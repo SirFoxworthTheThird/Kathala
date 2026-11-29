@@ -1,7 +1,7 @@
 # UX expert run, 2026-11-29, part 3: Paper across the app, the phone and keyboard columns, and folder sync
 
 Build: commit `ae2ca4f`, production build already served at `http://localhost:4203` (Library staged, e2e seam on).
-Nothing was built or restarted. Scripts and screenshots are in
+Nothing was built. Part-way through, the session's worker restarted that server from the same `dist/`; every script launches its own empty profile anyway, so nothing measured depends on it. The gap-filling after the restart: the 360 sweep, phone dialogs, the selector, Structure and Map-tools keyboard checks. Scripts and screenshots are in
 `/tmp/claude-0/-home-user-PlotWeave/0059390a-1dc2-55c6-9e96-a775864ab3c7/scratchpad/ux4c/`, called "scratch/" below.
 
 This run covers the three gaps the 2026-11-23 run left:
@@ -50,18 +50,18 @@ measuring it in place, I say so.
 | **m** | measured by script: overflow, clipping and target sizes, but I did not look at the screenshot |
 | **s** | I also looked at the screenshot |
 
-| Screen | Paper laptop (text contrast) | Paper non-text (borders, focus rings) | Phone 390 | Phone 320 | 44px where promised | Keyboard: Tab walk and focus ring | Keyboard: reach every action | Escape / dialogs by keyboard | SR snapshot | Notes |
+| Screen | Paper laptop (text contrast) | Paper non-text (borders, focus rings) | Phone 390 | Phone 320 (and 360: **m** on every rail screen) | 44px where promised | Keyboard: Tab walk and focus ring | Keyboard: reach every action | Escape / dialogs by keyboard | SR snapshot | Notes |
 |---|---|---|---|---|---|---|---|---|---|---|
-| World selector (app theme Paper) | ✓ (0 under AA) | ✓ | ✗ | ✗ | ✗ | ✗ | ✗ | n/a | ✗ | Selector is outside the rail; looked at only in Paper |
-| Library dialog (Paper) | ✓ (0 under AA) | ✓ (search box 1.39) | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | Earlier runs covered its keyboard |
+| World selector (app theme Paper) | ✓ (0 under AA) | ✓ | ✗ | ✗ | ✗ | ✓ 14 stops, every ring ≥3.86 | ✓ | n/a | ✗ | Selector is outside the rail. Phone not checked here; part 1 of 2026-11-23 did 390/360/320 |
+| Library dialog (Paper) | ✓ (0 under AA) | ✓ (search box 1.39) | m (fits; ✕ 44) | m (fits; ✕ 44) | ✓ | ✗ | ✗ | ✗ | ✗ | Earlier runs covered its keyboard |
 | Dashboard | ✓ | ✓ | m | m | ✓ | ✓ 45 stops | ✓ | n/a | ✗ | |
 | Manuscript (book, Page) | ✓ | ✓ | m | m | ✓ | ✓ | ✓ (binder is a roving tree) | ✓ Export, Drafts, Find & replace | ✗ | |
 | Manuscript at a chapter | ✓ | ✓ | m | s | ✓ | ✓ | ✓ | ✓ | ✗ | |
 | Calendar | ✓ | ✓ | m | s | ✓ | ✓ | ✓ | ◐ chip → panel loses focus | ✗ | |
-| Structure | ✓ | ✓ | m | m | ✓ | ✓ | ✓ | ✗ template picker not opened by key | ✗ | |
+| Structure | ✓ | ✓ | m | m | ✓ | ✓ | ✓ | ✓ template picker: Enter opens, ↓ moves, Escape closes and returns focus | ◐ picker named *Structure template Three-Act* | |
 | Characters roster | ✓ | ✓ | m | m | ✓ | ✓ | ✓ | ✓ Add Character, Generate | ✗ | |
 | Character detail (all tabs on Paper) | ✓ | ✓ | m | s | ✓ | ✓ | ✓ | n/a | ✗ | |
-| Maps | ✓ | ✓ | s | s | ✓ | ✓ | ✓ | ◐ location panel; ⋯ menu not found by my locator | ✓ filter bar | |
+| Maps | ✓ | ✓ | s | s | ✓ | ✓ | ✓ | ✓ *Map tools* menu: ↓ opens on its first item, ↓ moves, Escape closes and returns focus. ◐ location panel | ✓ filter bar | |
 | Items, item detail | ✓ | ✓ | s | s | ✓ | ✓ | ✓ | ✓ Add Item | ✗ | |
 | Relationships | ✓ | ✓ | m | s | ✓ | ✓ | n/a (graph is out of the Tab order by design) | ✓ New Relationship | ✗ | |
 | Family | ✓ | ✓ | m | m | ✓ | ✓ | ✓ | n/a | ✗ | |
@@ -71,11 +71,11 @@ measuring it in place, I say so.
 | Knowledge, fact panel | ✓ | ✓ | m | s | ✓ | ✓ | ✓ | ◐ New Fact inline | ✗ | |
 | Research | ✓ | ✓ | m | m | ✓ | ✓ | ✓ | ✓ Add research | ✗ | |
 | Settings (all sections) | ✓ | ✓ | m | s (Cloud Sync) | ✓ | ✓ | ✓ | ✓ Disconnect confirm | ✓ Cloud Sync | |
-| Search palette | ✓ | ✓ | ✗ | ✗ | ✗ | ✓ | ✓ | ◐ Escape loses focus | ✗ | |
-| Help | ✓ | ✓ | ✗ | ✗ | ✗ | ✓ | ✓ | ✓ | ✗ | |
-| Writer's Brief | ✓ | ✓ | ✗ | ✗ | ✗ | ✗ (focus never enters) | ✗ | ✗ (UX-6-12) | ✗ | |
-| Continuity Checker | ✓ | ✓ | ✗ | ✗ | ✗ | ✓ | ✓ | ◐ Escape loses focus | ✗ | |
-| Recent changes | ✓ | ✓ | ✗ | ✗ | ✗ | ✗ (focus never enters) | ✗ | ✗ (UX-6-12) | ✗ | |
+| Search palette | ✓ | ✓ | m (full width) | m | n/a | ✓ | ✓ | ◐ Escape loses focus | ✗ | |
+| Help | ✓ | ✓ | m (✕ 16×16, UX-6-18) | ✗ | ✗ (not promised) | ✓ | ✓ | ✓ | ✗ | |
+| Writer's Brief | ✓ | ✓ | m (✕ 44) | m (✕ 44) | ✓ | ✗ (focus never enters) | ✗ | ✗ (UX-6-12) | ✗ | |
+| Continuity Checker | ✓ | ✓ | m (✕ 16×16, UX-6-18) | ✗ | ✗ (not promised) | ✓ | ✓ | ◐ Escape loses focus | ✗ | |
+| Recent changes | ✓ | ✓ | m (✕ 44) | ✗ | ✓ | ✗ (focus never enters) | ✗ | ✗ (UX-6-12) | ✗ | |
 | **Cloud Sync** (bound, every state) | ✓ | ✓ | n/a: no phone has the picker | s (unsupported path, 390 and 320) | ✓ | ✓ | ✓ | ✗ Load preview fails (UX-6-2) | ✓ | |
 | **Load preview** | ✓ (Paper; OS light and OS dark) | ✓ | n/a | n/a | n/a | ✗ (UX-6-2) | ✗ | ✗ | ✓ | |
 
@@ -83,7 +83,9 @@ measuring it in place, I say so.
 
 - **Light-theme states other than Paper**, and dark themes other than Dark Slate. Exceptions: Gothic, Cosy and Noir
   tokens were measured by `scratch/tokens.mjs`.
-- **Phone at 360.** Only the Relationships header was checked there.
+- **Phone at 360.** Measured by script on every rail screen, but I did not look at the screenshots.
+- **Phone dialogs at 320.** Only Search, the Brief and the Library were measured.
+- **The Add Character dialog on a phone:** it fits at 390 (358×394), but its ✕ was not measured.
 - **Empty states and reading mode on Paper.**
 - **Series folder sync.**
 
@@ -392,6 +394,7 @@ In reading mode, the gate already hides unreached titles. In writing mode these 
   chapters*, and a tap on *Next scene* left the cursor on `dracula-event-1`.
 - **Maps, 320.** Play, speed, compare, clear and hide take x 6–230. The scene's name is cut ("Eastward by F") and
   neither stepper nor any chapter is on screen at all. Screenshot: `scratch/bar-320-maps.png`.
+- **Maps, 360.** The same steppers sit at x 347–391 and *Later chapters* at x 353–397, past a 360px screen, inside the bar's `overflow: hidden`. Neither can be reached.
 - **Every other screen, 390 and 320.** The track shows at most one partial chapter. The top bar's cursor steppers
   still work, so the cursor can still be moved.
 
@@ -471,7 +474,7 @@ per-theme `--status-ink` and pass (5.7–10.5).
 
 ### UX-6-16 — low — Narrow phones: controls clipped or covered
 
-- **Arc at 320.** The toolbar's last button, **PNG**, runs from x=306 to 364, past a 320px screen, inside an
+- **Arc at 320 and 360.** The toolbar's last button, **PNG**, runs from x=306 to 364, past a 320px and a 360px screen, inside an
   `overflow: hidden` row. It cannot be reached (`scratch/ph320-arc.png`).
 - **Relationships at 320 and 360.** The floating *Factions* toggle (x 222–305 at 320, 262–345 at 360) covers the
   right of **Generate with AI** (x 155–286), whose label reads "Genera…" (`scratch/ph320-relationships.png`).
@@ -503,6 +506,7 @@ least 44px. The script's "promised but smaller" list was empty on all 17 routes.
 | Calendar scene chips | 34×19 |
 | A character's *Open in the family tree* | 127×16 |
 | Settings, Prose checks number fields | 64×22 |
+| **Help's ✕** (*Close help*) and **the Continuity Checker's ✕**, at 390 | **16×16**, with no `::after` and no `pw-tap`. The Brief's, Recent changes' and every shared dialog's ✕ are 28×28 with a 44×44 overlay (`scratch/close.mjs`, `scratch/close-Help.png`). On a phone, with no Escape key, the ✕ is how you leave Help |
 
 ### UX-6-19 — low — Sync wording and smaller behaviour
 
