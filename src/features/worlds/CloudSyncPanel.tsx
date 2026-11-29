@@ -1,4 +1,4 @@
-import { momentSaid } from '@/lib/when'
+import { clockSaid, momentSaid } from '@/lib/when'
 import { useState, useEffect } from 'react'
 import { FolderOpen, RefreshCw, Upload, Download, Unlink } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -95,7 +95,7 @@ export function CloudSyncPanel({ worldId, worldName }: { worldId: string; worldN
       setBinding(updated)
       setFolderState('in-sync')
       setSyncState('idle')
-      setStatusMsg(`Saved — ${new Date().toLocaleTimeString()}`)
+      setStatusMsg(`Saved — ${clockSaid(Date.now())}`)
     } catch (e) {
       setSyncState('error')
       setStatusMsg((e as Error).message)
@@ -135,7 +135,7 @@ export function CloudSyncPanel({ worldId, worldName }: { worldId: string; worldN
       const updated = await markPulled(binding.worldId, binding)
       setBinding(updated)
       setFolderState('in-sync')
-      setStatusMsg(`Loaded (${mode === 'merge' ? 'merged' : 'replaced'}) — ${new Date().toLocaleTimeString()}`)
+      setStatusMsg(`Loaded (${mode === 'merge' ? 'merged' : 'replaced'}) — ${clockSaid(Date.now())}`)
     } catch (e) {
       setSyncState('error')
       setStatusMsg((e as Error).message)

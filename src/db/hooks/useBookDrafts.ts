@@ -1,3 +1,4 @@
+import { daySaid } from '@/lib/when'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from '@/db/database'
 import { generateId } from '@/lib/id'
@@ -40,7 +41,7 @@ export async function saveBookDraft(worldId: string, name: string, now = Date.no
   const record: BookDraftRecord = {
     id: generateId(),
     worldId,
-    name: name.trim() || `Draft of ${new Date(now).toLocaleDateString()}`,
+    name: name.trim() || `Draft of ${daySaid(now)}`,
     createdAt: now,
     words: draftWords(book),
     scenes: draftScenes(book),

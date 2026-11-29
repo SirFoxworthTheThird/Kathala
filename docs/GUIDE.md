@@ -28,9 +28,11 @@ you have chosen somewhere to keep a copy, and *Backed up 4m ago* once you have.
 Export a `.pwk` copy by hand and, with no folder chosen, it says when: *Copy
 exported 2h ago*, since that is a copy as the world was then, and what you
 write after it is only in this browser.
-Clicking it opens [Folder and cloud sync](#folder-and-cloud-sync), where you
+Clicking it opens [Cloud Sync](#cloud-sync), where you
 choose the folder — or, in a browser without the folder picker, export a copy
-instead. Once a world has its first scene, the dashboard offers the same thing
+instead. The chip needs room: on a laptop narrower than about 1280 pixels it is
+an icon whose name says the same words, and on a phone the top bar gives its
+space to the time cursor, so there the standing is in **Settings → Cloud Sync**. Once a world has its first scene, the dashboard offers the same thing
 once, and you can dismiss it for good if you keep your own backups.
 
 **The app itself loads nothing from anywhere but itself.** No fonts, no scripts,
@@ -363,23 +365,22 @@ many books it found on the other one and offer to take you there — so a book i
 never simply missing. **Escape** closes the Library, and closes the replace
 confirm first if that is showing.
 
-Each entry shows its cast, chapter and scene counts, and the download size. Map
-images and portraits are a separate, much larger download, so they sit behind
-their own button rather than coming along by default — useful if you're on a
-phone.
+Each entry shows its cast, chapter and scene counts, and one **Download**
+button whose size is everything that comes down with it. The card also says how
+the book's pictures come: **Pictures load from the web** for most — the maps,
+portraits and covers inside the book are links, fetched when they are shown (see
+[What leaves your device](#what-leaves-your-device)) — or **Embedded images** for
+the few that carry them inside the file, which is why those downloads run to
+megabytes.
 
-Books whose cover is a linked image show it on the card. **These are the only
-pictures in Kathala that are not on your own machine.** The cover is fetched
-from wherever it is hosted — currently 26 of the 33 entries, from a mix of
-Wikimedia Commons, Project Gutenberg, and a few commercial sites — so opening
-the Library asks those hosts for an image, and they see your IP address and that
-you opened it. Nothing about your worlds is sent, and nothing is uploaded; it is
-an ordinary image request, of the kind any web page makes. Cards load lazily, so
-only the ones you scroll to are fetched, and a card whose cover cannot be loaded
-simply goes without one rather than showing a broken frame. Books whose artwork lives inside the image bundle stay
-text-only here: opening the catalogue is not the same as asking for a book, and
-pulling tens of megabytes down to decorate a card you may scroll past would make
-it so.
+Each card shows the book's cover. Almost all of them come from the Library's own
+site, as the books do; a couple are fetched from the site that published the
+cover. Either way, opening the Library asks for an image, and whoever serves it
+sees your IP address and that you opened it. Nothing about your worlds is sent,
+and nothing is uploaded; it is an ordinary image request, of the kind any web
+page makes. Cards load lazily, so only the ones you scroll to are fetched, and a
+card whose cover cannot be loaded simply goes without one rather than showing a
+broken frame.
 
 ### Reading alongside a book
 
@@ -452,9 +453,9 @@ chapters into leaves you forty chapters in.
 
 ### Reading the book itself
 
-Most of the Library's books carry their own text — 39 of the 46 on the shelf
-today are complete public-domain novels, and each one's catalogue entry names
-the Project Gutenberg edition it came from. Those are the ones filed under
+Most of the Library's books carry their own text — complete public-domain
+novels, each one's catalogue entry naming the Project Gutenberg edition it came
+from. Those are the ones filed under
 **Books you can read**. In reading mode the navigation's **Manuscript** is
 called **Book**, and on those it opens on [Read](#reading-the-book): the book,
 chapter by chapter, with none of the writing furniture. No Page, no word
@@ -717,9 +718,10 @@ characters, places and subplots you have not read yet, though your place in the
 book is kept so turning it back on resumes where you were. Everything comes
 back exactly as it was.
 
-The library worlds carry **no text from the books**. They are structural
-references only: characters, chapters, scenes, places, relationships and lore.
-They are unofficial and fan-made, and are not affiliated with or endorsed by the
+The books under **Structure only** carry **no text from the books**: they are
+structural references, characters, chapters, scenes, places, relationships and
+lore. Those under **Books you can read** carry the whole text as well, from the
+Project Gutenberg edition their card names. All of them are unofficial and fan-made, and are not affiliated with or endorsed by the
 authors or publishers.
 
 Chapters are named as the book names them, including where the book uses only
@@ -867,8 +869,10 @@ card's menu (the ▾ next to Export) on the world selector.
 
 ![Start a sequel](images/25-start-sequel.png)
 
-A wizard lets you choose exactly what carries over — everything is selected by
-default, and you tick off what doesn't return:
+One dialog lets you choose exactly what carries over — everything is selected by
+default, and you tick off what doesn't return. It shows a section only for what
+the world has: a world with no factions, items or maps offers its characters
+alone.
 
 - **Characters, factions, items, and maps** — pick which come along. Each is
   copied with a fresh identity into the new book (portraits and map images
@@ -965,7 +969,7 @@ series' cast* rather than making a second one.
 - **Dissolve series**, on its card, does the same for every book at once and then
   removes the series: nothing in the books is lost, they just stop sharing.
 - **Folder sync** keeps the whole series, not one book: choose a folder in any
-  book's [Cloud Sync](#folder-and-cloud-sync) and it holds the series as one file,
+  book's [Cloud Sync](#cloud-sync) and it holds the series as one file,
   `The_Salt_Books_series.pwk`, with the shared cast and world and every book.
   Every book of the series shows the same folder and the same standing, and an
   edit in any of them is saved to it. A book taken out of the series, or the
@@ -1064,8 +1068,12 @@ divider, with the rest below.
 ![Navigation rail](images/37-navigation.png)
 
 On a phone the rail is replaced by a **☰ menu** in the top bar. The top bar
-itself keeps the world name, the [time cursor](#core-concept-the-time-cursor),
-search (**Ctrl/⌘ K**), and the Writer's Brief, Continuity, and Help tools.
+itself keeps the [time cursor](#core-concept-the-time-cursor) and its steppers,
+undo, redo and search, and the logo takes you back to the world list. **Recent
+changes**, the **Writer's Brief**, the **Continuity Checker** and **Help** are at
+the foot of the ☰ menu, under the screens. The world's name is not shown, and
+nor is the backup chip: see [What leaves your device](#what-leaves-your-device).
+A laptop window narrower than about 1024 pixels is laid out the same way.
 
 **An empty section tells you what to do about it.** Wherever a list or panel has
 nothing in it yet, it says what belongs there and offers the way to put it there
@@ -2752,7 +2760,9 @@ when you are reading it — see [Writing on one page](#writing-on-one-page) and
   and scenes. Turn it off for a Markdown file meant for readers; Word, EPUB and
   HTML never carry scene titles.
 
-  **Chapter headings**, for every format but Markdown, says how each chapter is
+  **Include chapter titles**, on by default, heads each chapter; turned off, the
+  chapters run on from one to the next with no heading between them.
+  **Chapter headings**, under it for every format but Markdown, says how each chapter is
   headed, and shows each choice on your own book's first chapter: *Ch. 1 — The
   Furnace Goes Cold* as before; *Chapter One*, *Chapter 1* or *1* with the title
   on its own line beneath; the title alone; or *Chapter One* alone.
@@ -2770,6 +2780,15 @@ when you are reading it — see [Writing on one page](#writing-on-one-page) and
   a beta reader, or an agent — using the status you already set on each scene.
   Because the five statuses are a progression, this is one threshold rather than
   a row of tick-boxes, and it applies to all six formats.
+
+  **Only written scenes**, also on by default, leaves out a scene with no prose
+  yet, and a chapter left with none goes too; turn it off to include them. It works with **Scenes to include**: a scene
+  must pass both.
+
+  **Include world cover** puts the world's cover at the front of a Word, EPUB or
+  HTML file. It is on whenever the world has a cover, and not offered for plain
+  text, a Word **submission**, or a PDF, whose cover is made apart. A cover in a
+  format the file cannot carry goes in as a JPEG.
 
   The word and scene counts above the buttons describe **the export**, not the
   book: narrow the selection and they fall with it, so the figure you read is
@@ -2880,8 +2899,10 @@ one-by-one fixes does not push the scene's own writing out of its last twenty.
 
 Every scene keeps a **revision history**. As you revise a scene's prose,
 Kathala automatically saves earlier drafts (grouped so a burst of edits becomes
-one snapshot, and capped to the most recent 20). A **History** link appears above
-the scene draft once there are saved versions.
+one snapshot, and capped to the most recent 20). Once there are saved versions,
+**History (3)** — the number is how many — appears above the scene's draft on its
+card in Cards, and on the Page in the open chapter's panel, in the **This scene**
+block for the scene the caret is in.
 
 ![Scene history](images/34-scene-history.png)
 
@@ -3748,7 +3769,8 @@ Found on the dashboard, **Cast Balance** answers *"who is actually carrying this
 book?"* Each character gets a word-weighted **screen-time** bar (measured from
 your scene prose), a **presence strip** showing which chapters they appear in,
 and automatic flags when someone important **drops out for a long stretch** or
-goes quiet late in the story.
+goes quiet late in the story. The strip needs a wide screen: below about 768
+pixels, on a phone, it is left out, and the bar and the flags stay.
 
 ![Cast Balance](images/20-cast-balance.png)
 
@@ -3927,6 +3949,8 @@ between the three acts**, with each act's width its share of the book:
 - Each row also carries a **dot on a track**, marking where that beat falls
   along the book. Read down the list they form a profile: two dots pinned to the
   right edge mean a climax and a resolution crammed into the same last chapter.
+  The track is a wide-screen view: on a phone, below about 640 pixels, it is
+  left out.
 - Until you've placed a beat in Act 2 *and* one in Act 3, there's no division to
   draw and the board says so rather than guessing.
 - An act ends after its closing beat — Plot Point 1 for Act 1, Plot Point 2 for
@@ -4022,7 +4046,10 @@ The map's own controls **float over the canvas** rather than sitting in header
 rows above it, so the map itself runs from the top of the view to the chapter
 bar. Which layer is open — and its scale — reads from the breadcrumb at the top
 of the window (*Kathala / your world / Middle Earth · 1 km = 2 px*), leaving
-the canvas corners free. Top-left holds the **Show** chips —
+the canvas corners free. That needs a wide window: the scale is shown from about
+1280 pixels and the layer's name from about 1024. Narrower, hover the layer's
+name for its scale, or find it in the map's **⋯** menu as *Recalibrate (…)*; on a
+phone the layer's name is in the sidebar drawer. Top-left holds the **Show** chips —
 toggles for characters, trails, labels, journeys, and locations (the chevrons
 narrow those to particular characters or location types). Top-right holds the
 two commands you reach for while working a map, **Location** and **Label**,
@@ -4166,7 +4193,7 @@ bar's **Undo** brings it back too, as it does a map's other edits.
 - Regions have a fill colour, opacity, notes, and a scene-based condition. They
   can belong to a faction and can link directly to a sub-map. Open a region and
   its panel carries **At this moment** — whether the place is *active, occupied,
-  contested, abandoned, destroyed* or *unknown* at the scene on your cursor,
+  contested, abandoned, destroyed, rebuilt* or *unknown* at the scene on your cursor,
   with a note for that moment beside it. A condition set at one scene holds at
   the scenes after it until one sets another, so the panel and the region's row
   in the sidebar always agree. The region's own **Notes** above are
@@ -4575,7 +4602,7 @@ the research attached to it; the research stays, and one left on nothing
 says *Attached to nothing*. Deleting a research item deletes its file with
 it. Undo brings back either.
 
-**Backups.** A [.pwk copy](#folder-and-cloud-sync) carries research and its files.
+**Backups.** A [.pwk copy](#cloud-sync) carries research and its files.
 **Include research files** says how much the files come to, and can be
 unticked to take the research without them. Above 200 MB of files it starts
 unticked, with a warning, because a copy that large may not open again in a
@@ -4591,8 +4618,12 @@ labelled, colour-coded relationship (allies, rivals, family, lovers…), and the
 graph is fully pannable/zoomable with a minimap.
 
 Create a relationship with the form or drag from one character node to another.
-Relationships may be bidirectional or directed, can begin at a chosen scene, and
-carry a label, strength, sentiment, and description. Selecting an edge opens its
+Relationships may be bidirectional or directed, and carry a label, strength,
+sentiment, and description. A new one begins at the scene under the [time
+cursor](#core-concept-the-time-cursor) — the dialog says which, and that it will
+not appear before it — so move the cursor first to start one elsewhere; with no
+scene chosen it holds from the beginning. Once made, its panel's **Started in**
+moves its start to any scene. Selecting an edge opens its
 editor and an **Evolution** history of every scene-based change. The faction
 overlay colours character nodes by their active memberships.
 
@@ -4704,6 +4735,10 @@ how many, **Open** goes to their page, and the pencil opens their **Family** bes
 the tree, to change it there.
 
 ![The family tree: Wuthering Heights at chapter 20, with the Heights passed to Hareton](images/146-family-tree.png)
+
+*The family in this picture was entered for it: the Library's* Wuthering
+Heights *comes with its cast and no family recorded, so its tree opens on* No
+family recorded *until you add one on a character's page.*
 
 **Succession.** **Add a succession** names what is inherited, *the Heights*, and its
 founder. **Eldest first** reads the line from the founder down: each child in birth
@@ -5239,9 +5274,9 @@ already written.
 
   **A calendar has leap years only when you give it them.** One made before
   this existed, or from a shape other than Earth's, keeps every year the same
-  length, because its dates were worked out that way: of the 31 books in the
-  reading library with an Earth year, 20 have scenes after at least one
-  29 February, and a rule added under them would move each of those dates. So
+  length, because its dates were worked out that way: when the rule was added,
+  20 of the 31 books in the reading library with an Earth year had scenes after
+  at least one 29 February, and a rule added under them would move each of those dates. So
   adding, changing or removing a rule moves every date after the first leap
   day by a day for each one before it, as the editor says beside the rule; the
   scenes stay where they are in the story. An Earth calendar without the rule offers
@@ -5667,8 +5702,11 @@ The world's **name** and **description** are edited by clicking what they say:
 the row is the control, and an empty description reads *Describe your world…*
 rather than announcing that there isn't one.
 
-There are twelve sections in all, so the screen opens with a row of chips —
-one per section — that stays put as you scroll and jumps you straight to the
+The sections are **World**, **Reading mode**, **Pictures**, **Theme**, **Travel
+Modes**, **Custom fields**, **Continuity**, **Manuscript**, **Prose checks**,
+**When the story begins**, **Calendar**, **Share**, **DB Health** and **Cloud
+Sync**, so the screen opens with a row of chips — one per section, under the
+same names — that stays put as you scroll and jumps you straight to the
 one you came for, its heading landing just below the row. It lists only the
 sections actually on screen: reading mode puts most of them away, and the chips
 go with them. On a phone the chips are one line that you swipe sideways, rather
@@ -5765,7 +5803,7 @@ app. Click the cover to
 
 ![World settings](images/15-settings.png)
 
-**Export** options:
+**Share** — exporting the world:
 
 - **Export as HTML** — a read-only, shareable snapshot of the world that anyone
   can open in a browser.
@@ -5773,14 +5811,14 @@ app. Click the cover to
   optionally split with a **`.pwb`** images file. These are the files you import
   back on the world selector — the app's portable, offline save format.
 
-### Database health
+### DB Health
 
 Deleting a parent record can occasionally leave an old snapshot, membership, or
 sub-map reference behind—especially after importing older files. **Scan for
 orphans** reports those unreachable records by table, and **Clean up** removes
 only the records whose parent no longer exists.
 
-### Folder and cloud sync
+### Cloud Sync
 
 Choose a **sync folder** to bind the world to a `.pwk` file in any local
 folder—including one managed by Google Drive, OneDrive, Dropbox, or another
@@ -5877,7 +5915,7 @@ If Kathala has lost permission to the folder (browsers drop it between
 sessions), the indicator says **Reconnect folder** — auto-save does nothing
 until you re-grant access from World Settings.
 
-![Database health and folder sync](images/43-settings-sync.png)
+![DB Health and Cloud Sync](images/43-settings-sync.png)
 
 ---
 

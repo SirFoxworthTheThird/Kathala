@@ -126,6 +126,9 @@ test('a sprint on the Page: the words typed in it, not while paused, its end sai
   const today = page.getByRole('list', { name: 'Today’s sprints' })
   await expect(today.getByRole('listitem')).toHaveCount(1)
   await expect(today.getByRole('listitem')).toContainText('15 minutes')
+  // When it began, on the 24-hour clock every time in the app is written on (UX-2-27): never "9:05 AM".
+  await expect(today.getByRole('listitem')).toHaveText(/^\d{2}:\d{2}/)
+  await expect(today.getByRole('listitem')).not.toContainText(/AM|PM/)
   await expect(today.getByRole('listitem')).toContainText('6 added')
   await expect(today.getByRole('listitem')).toContainText('1 cut')
   await expect(page.getByTestId('sprints-30')).toHaveText('Last 30 days: 1 sprint, 15 minutes, 6 added, 1 cut')

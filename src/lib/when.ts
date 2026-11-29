@@ -9,6 +9,8 @@
  */
 const DAY = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
 const MOMENT = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })
+const DAY_MONTH = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short' })
+const CLOCK = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit' })
 
 /** *23 Nov 2026* */
 export function daySaid(at: number): string {
@@ -18,4 +20,14 @@ export function daySaid(at: number): string {
 /** *23 Nov 2026, 18:10* */
 export function momentSaid(at: number): string {
   return MOMENT.format(at)
+}
+
+/** *23 Nov*, for a date in a list that is all this year. */
+export function dayMonthSaid(at: number): string {
+  return DAY_MONTH.format(at)
+}
+
+/** *18:10* */
+export function clockSaid(at: number): string {
+  return CLOCK.format(at)
 }

@@ -35,6 +35,8 @@ describe('relativeTime', () => {
     expect(out, 'an all-numeric date is the ambiguity itself').not.toMatch(/^\d+[/.-]\d+[/.-]\d+$/)
     expect(out, 'the month should be a word').toMatch(/[A-Za-z]/)
     expect(out).toContain('2026')
+    // The one form (UX-2-27): the day first, whatever the browser's language.
+    expect(out).toMatch(/^\d{1,2} [A-Z][a-z]{2} \d{4}$/)
   })
 
   it('does not run backwards for a timestamp in the future', () => {

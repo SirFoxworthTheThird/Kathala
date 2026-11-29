@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { daySaid, momentSaid } from '../when'
+import { daySaid, momentSaid, dayMonthSaid, clockSaid } from '../when'
 import { sentDraftName } from '@/db/hooks/useBookDrafts'
 
 describe('one date format (UX-2-27)', () => {
@@ -16,5 +16,11 @@ describe('one date format (UX-2-27)', () => {
     // A sent draft's name and the line under it say the instant the same way.
     expect(sentDraftName('a.docx', at)).toContain('23 Nov, 18:10')
     expect(momentSaid(at).replace(' 2026', '')).toBe('23 Nov, 18:10')
+  })
+
+  it('a day in this year, and a time alone, the same way', () => {
+    expect(dayMonthSaid(at)).toBe('23 Nov')
+    expect(clockSaid(at)).toBe('18:10')
+    expect(clockSaid(new Date(2026, 0, 2, 9, 5).getTime())).toBe('09:05')
   })
 })
