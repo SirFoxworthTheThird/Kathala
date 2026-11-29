@@ -99,7 +99,8 @@ next commit put it back from the commit before and moved Part 6's checks to `say
 ## Mutants
 
 70 mutants in a worktree at `3192109`, one at a time, each gated by `tsc -b`, `eslint` on its file and a check that
-the change landed, and each run against only its own tests. All 70 were killed.
+the change landed, and each run against only its own tests. All 70 were killed. One more, at `b9647ab`, after the
+trigger's name was rebuilt (below): the value left out of the composed name. Killed.
 
 - **Unit (9).** `colorName`'s pink band and its grey threshold; `brief` cutting mid-word, and without its ellipsis;
   dates in the US form, and on a 12-hour clock; a caller's `aria-labelledby` without the trigger's own id (the source
@@ -129,3 +130,19 @@ the change landed, and each run against only its own tests. All 70 were killed.
   `BlockingReason` list the key's mutant covers.
 
 ## Checks at the commit shipped
+
+- **Unit:** 383 files, 4,247 passed, 1 skipped, at `b9647ab`. `tsc -b` and `npm run lint` clean.
+- **Browser, full suite** on a production build with the Library staged.
+  - **At `3f57764`: 1,177 passed, 9 failed.** Eight were specs looking a control up by the name this part replaced:
+    *Read to here* without its chapter, a goal box by its placeholder (one of them a kind the app does not know, now
+    named by its own word), the lore title by *Untitled*, the Arc's cells counted from a name cell that is now a
+    row header, and an earlier draft's text without *removed:*. They read the new names.
+  - **The ninth was this part's fault.** The first `SelectTrigger` named itself from a hidden span holding the
+    label, so *Reader learns at* was in the page twice and `knowledge.spec` and `spoilerWords.spec` found two. The
+    label and the value are now composed into the trigger's own `aria-label`, with no copy in the page.
+  - **At `b9647ab`: 1,185 passed, 1 failed** in 22.2 minutes: `dashboardTiles.spec.ts`, *the Maps tile counts the
+    maps a reader can open*. It read the tile's number and the map list's length each once, at once, and either can
+    still be 0 then; run alone it failed 2 in 4. **It does the same on `development`**: the unchanged spec, on a
+    build of `origin/development`, failed 2 in 4 with the list read as 0. It now polls both, taking the list's count
+    from the poll itself, since a second read after it once found the list empty; 10 in 10 pass. That commit changes
+    the spec and this record only.

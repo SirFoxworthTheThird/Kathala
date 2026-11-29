@@ -156,7 +156,7 @@ test('the Maps tile counts the maps a reader can open, not the roots', async ({ 
     'the dashboard has rendered').toBeVisible({ timeout: 20_000 })
   await settle(page)
 
-  const onTile = Number(await page.evaluate(() => {
+  const readTile = async () => Number(await page.evaluate(() => {
     const text = document.body.innerText.replace(/\s+/g, ' ')
     const m = text.match(/Maps\s+maps you have reached\s+(\d+)|(\d+)\s+Maps\s+maps you have reached/)
     if (m) return m[1] ?? m[2]
@@ -164,12 +164,21 @@ test('the Maps tile counts the maps a reader can open, not the roots', async ({ 
     const before = text.slice(Math.max(0, i - 40), i)
     return (before.match(/(\d+)\s+Maps\s*$/) ?? [])[1] ?? '0'
   }))
+  // The same for the tile: its count arrives after the dashboard does, and read at once it was 0.
+  await expect.poll(readTile, { timeout: 20_000 }).toBeGreaterThan(0)
+  const onTile = await readTile()
 
   await page.goto(`/#/worlds/${worldId}/maps`, { waitUntil: 'load' })
   await waitForMapReady(page)
-  const listed = await page.locator('[data-map-layer]').count()
-
-  expect(listed, 'this book offers a reader more than one map').toBeGreaterThan(1)
+  /*
+    Counted once the list has drawn. Read the moment the map was ready, it was
+    sometimes 0 — the layer list fills a beat after the canvas — and failed 2
+    runs in 4 on one build.
+  */
+  const layers = page.locator('[data-map-layer]')
+  // The count is the poll's own reading: read again after it, the list was once found empty for a moment.
+  let listed = 0
+  await expect.poll(async () => (listed = await layers.count()), { message: 'this book offers a reader more than one map', timeout: 20_000 }).toBeGreaterThan(1)
   expect(onTile, 'the tile counts what the Maps screen lists').toBe(listed)
 })
 
