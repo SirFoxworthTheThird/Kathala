@@ -64,7 +64,7 @@ and `when.ts`'s clock and day-and-month formats in the US form.
 
 ## Checks at the commit shipped
 
-- **Unit:** 384 files, 4,250 passed, 1 skipped, at `d286844`. `tsc -b` and `npm run lint` clean.
+- **Unit:** 4,250 passed, 1 skipped, at `d286844`. `tsc -b` and `npm run lint` clean.
 - **Browser, full suite** on a production build with the Library staged, at `d286844`: 1,185 passed, 1 failed, in
   23.7 minutes. The failure was Part 6's own `oneVoice.spec.ts`: its item test pressed **Undo** by name, and once
   there is something to undo the top bar's button is named *Undo* as well as the toast's, so the lookup found two —
