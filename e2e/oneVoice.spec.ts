@@ -61,7 +61,8 @@ test.describe('Deleting, in one voice (D-8)', () => {
     await confirm.getByRole('button', { name: 'Delete', exact: true }).click()
     await expect.poll(async () => (await rows(page, 'items')).some((i) => i.id === item.id)).toBe(false)
     // The promise kept.
-    await page.getByRole('button', { name: 'Undo', exact: true }).click()
+    // The toast's Undo, the one with the word on it: the top bar's is named *Undo* too, once there is something to undo.
+    await page.getByRole('button', { name: 'Undo', exact: true }).filter({ hasText: 'Undo' }).click()
     await expect.poll(async () => (await rows(page, 'items')).some((i) => i.id === item.id), { timeout: 15_000 }).toBe(true)
   })
 
