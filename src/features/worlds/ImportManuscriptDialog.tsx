@@ -260,7 +260,8 @@ export function ImportManuscriptDialog({ open, onOpenChange, onImported }: Impor
           {error && <p className="text-xs text-red-400" role="alert">{error}</p>}
         </div>
 
-        <DialogFooter>
+        {/* Room above the buttons: the World name field sat against them (UX-1-20). */}
+        <DialogFooter className="pt-4">
           <Button type="button" variant="outline" onClick={() => { reset(); onOpenChange(false) }}>
             Cancel
           </Button>

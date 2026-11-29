@@ -57,7 +57,7 @@ export default function CharacterDetailView() {
   const gate = useGate()
   const [confirmOpen, setConfirmOpen] = useState(false)
   // In a series, the delete says which books it takes them from (issue #698, part 4).
-  const deleteWords = useDeleteWords(worldId, character, 'character', 'This will permanently remove the character and all their snapshots.')
+  const deleteWords = useDeleteWords(worldId, character, 'character', 'This removes the character and all their snapshots. Undo brings them back.')
   const [portraitLinkOpen, setPortraitLinkOpen] = useState(false)
   const portraitFileRef = useRef<HTMLInputElement>(null)
 
@@ -335,10 +335,10 @@ export default function CharacterDetailView() {
               <TabsTrigger value="appearances">
                 Appearances<TabCount n={appearances.present.length} />
                 {appearances.remote.length > 0 && (
-                  <span className="ml-1 text-[10px] tabular-nums opacity-70">· {appearances.remote.length} on the phone</span>
+                  <span className="ml-1 text-[11px] font-normal tabular-nums">· {appearances.remote.length} on the phone</span>
                 )}
                 {appearances.mentioned.length > 0 && (
-                  <span className="ml-1 text-[10px] tabular-nums opacity-70">· {appearances.mentioned.length} mentioned</span>
+                  <span className="ml-1 text-[11px] font-normal tabular-nums">· {appearances.mentioned.length} mentioned</span>
                 )}
               </TabsTrigger>
             )}

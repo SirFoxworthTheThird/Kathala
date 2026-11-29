@@ -77,6 +77,8 @@ function GoalRow({ goal, isActive, options, onDelete }: {
           className="min-h-7 min-w-0 flex-1 resize-none px-2 py-1 text-sm [field-sizing:content]"
           defaultValue={goal.text}
           placeholder="What drives them…"
+          // Named for its kind, not its placeholder (UX-2-25).
+          aria-label={cfg.label}
           onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); e.currentTarget.blur() } }}
           onBlur={(e) => {
             const text = e.target.value.trim()

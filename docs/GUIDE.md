@@ -733,8 +733,11 @@ page, so you can tell an author's title from ours.
 ### Reading mode on your own world
 
 Reading mode is a per-world setting, so it works on anything — not just library
-worlds. Turn it on in **Settings** before handing a world to a beta reader and
-they can follow along without the ending being spoiled by the cast list.
+worlds. Turn it on with **Use reading mode** in **Settings** before handing a
+world to a beta reader and they can follow along without the ending being
+spoiled by the cast list. The button keeps its name both ways: it shows pressed,
+with *Reading mode is on.* beside it, while it is on, and pressing it again turns
+it off.
 
 > **Note:** downloading a world you already have **replaces** your copy and
 > discards any changes you made in it, so Kathala asks first. Use it
@@ -2897,7 +2900,9 @@ changed since you sent it.
 
 - **Save one.** **Drafts**, in the Manuscript's header, names it — *Draft 2,
   sent to Ana* — and saves the book as it is now. The list says when each was
-  saved and how long the book was.
+  saved — *23 Nov 2026, 18:10*, the day first and the clock 24-hour, the way
+  every date in Kathala is written, so a sent draft's name and the line under it
+  agree — and how long the book was.
 - **Compare.** **Compare with now** lists every scene that has changed since
   the draft, with the whole book's words then and now. Choose another draft as
   **To** to compare two drafts. Each scene says what happened to it:
@@ -2908,7 +2913,8 @@ changed since you sent it.
   split in two or joined to another, which — *Split from "Scene 1"* on the new
   half and *Split: the rest is now "The Count"* on the first, so its shorter
   prose reads as moved, not cut. Choose a scene to see its prose with what
-  changed marked, as History shows it.
+  changed marked, as History shows it: added words underlined, removed ones
+  struck through, and each said as *added* or *removed* to a screen reader.
 - **Restore a scene.** Comparing with now, **Restore this scene from the
   draft** puts that scene's prose back as the draft had it. What it says now is
   kept in its History first, so you can change your mind. A whole draft is not
@@ -3409,9 +3415,10 @@ settings). They open it in Kathala, turn on **reading mode**, and read it on
   a bar offers how they read: **Lost**, **Slow**, **Loved it**, **Didn't believe
   it**, **Where am I?**, with a line to say why if you like.
 - **Your notes · 3** lists them, to read over or delete. Give your name and
-  press **Send to the author**: it saves a file to send them. The file holds
-  your notes, each with the few words it is on, and how far you have read —
-  not the book.
+  press **Send to the author**: it saves a file to send them, and says so —
+  the file's name, that it is in your downloads, and that it reaches the author
+  when they bring it in. The file holds your notes, each with the few words it
+  is on, and how far you have read — not the book.
 
 ![A reader’s reaction: words chosen in the book, and how they read](images/123-reader-reaction.png)
 
@@ -3424,9 +3431,11 @@ settings). They open it in Kathala, turn on **reading mode**, and read it on
 - In the **Notes panel**, **From** has each reader by name, as well as every
   reader together; each note says how the reader reacted.
 - **Readers · 2** shows who has sent notes, how far each had read, and the
-  **reactions map**: chapter by chapter, how many were lost, slow, loved it,
-  did not believe it or did not know where they were, and where each reader
-  stopped. **Whose reactions** narrows it to one reader.
+  **reactions map**: chapter by chapter, where each reader stopped (second, so a
+  phone shows it before the table scrolls), and how many were lost, slow, loved it,
+  did not believe it or did not know where they were; a chapter with none says
+  *none* to a screen reader, where the eye sees a dot. Each reader is listed with
+  the day they sent their notes. **Whose reactions** narrows it to one reader.
 - A second file from the same reader **replaces** their first: they send all
   their notes each time. Bringing a file in is one step of **Undo**. A file of
   notes on another book is refused.
@@ -3595,7 +3604,7 @@ section and added to the **world you're already in** — no new world is created
 
 Opening a character gives you a tabbed profile:
 
-- **Overview** — biography, aliases, portrait, map/Arc colour, and an optional
+- **Overview** — biography, aliases, portrait, **Colour** (on the map and the Arc grid), and an optional
   birth date when the world has a calendar.
 - **Current State** — location, inventory notes, alive status, and travel mode
   *at the current scene*. **Save State** writes it; leaving the tab or the screen
@@ -3958,10 +3967,14 @@ one with `@` while writing and it is simply made; scenes happen there,
 characters are there, the Writer's Brief and the Continuity Checker know it.
 The pin is something a place **gains**, not something it is.
 
-**Making one when you have no map at all.** The map screen offers **Add a
-place**, which names one that is on no map — so a book set in a kitchen and an
-office can be recorded before a single picture exists. (The screen used to say
-the opposite, and sent people looking for a route that was in front of them.)
+**Making one when you have no map at all.** The empty Maps screen offers four
+ways in, each once and under one name: **Add a place**, **Upload Map**, **Start
+a blank map** and **Generate locations with AI**. **Add a place** names one that
+is on no map — so a book set in a kitchen and an office can be recorded before
+a single picture exists. A place made that way starts with no type, rather than
+*City*, a map's word; choose one, or name your own with **Custom**. (The screen
+used to say the opposite, and sent people looking for a route that was in front
+of them.)
 A place can also be made from a scene's [header](#the-scene-header), with
 `@` while writing, or from a character's **Current State**: its **Current
 Location** offers **New place…** at the end of the list, which names the place
@@ -4065,7 +4078,10 @@ a drag: there is no keyboard equivalent for it yet.) The
 small delete beside a map, a route or a region appears when you hover the row or
 tab onto it — on a map's row it is the next **Tab** stop after the name — and on
 a touch screen it is always drawn. Deleting a map asks first, and says it
-cannot be undone.
+cannot be undone — which is true of a map, its picture going with it. Deleting
+a place, a person, an item, a lore page, a faction or a fact says *Undo brings
+it back*, because it does: the toast after it offers **Undo**, and so does the
+top bar.
 
 With a moment selected, the Characters list splits into **On the map** and
 **Not placed**, so the people in the scene you're looking at read as a short
@@ -4173,6 +4189,7 @@ bar's **Undo** brings it back too, as it does a map's other edits.
   the chapter you are on where that matters. Where a panel can delete what it is
   showing, that control sits alone at the foot of the panel in the quietest
   weight there is: it is the last thing on the panel, never the loudest. The
+  relationship, faction and fact panels end the same way. The
   character panel has no delete on purpose — a character outlives every marker
   they stand on, so their panel links to the character screen instead.
 - A location's detail panel stores its description, scene-based condition and
@@ -4291,8 +4308,8 @@ the first.
 
 ### Generate locations with AI
 
-Have a world in mind but no places recorded yet? **Generate with AI** (on the
-empty Maps screen, and as **AI Locations** in the map toolbar’s **⋯** menu)
+Have a world in mind but no places recorded yet? **Generate locations with AI**
+(on the empty Maps screen, and as **AI Locations** in the map toolbar’s **⋯** menu)
 builds a whole **tree of places** for you — where a blank map gives you somewhere
 to put pins, this fills it.
 Copy the prompt, describe your world, and paste back a nested JSON tree
@@ -4713,7 +4730,8 @@ straight down the row. **Fields** appears once a person has a value for a
 field, each cell the value at that column, bold where the column says it.
 
 In a multi-timeline world, use **All** or a timeline pill to focus the columns.
-The search box filters character rows, and **Clear filter** beside it empties
+The search box filters the rows — *Filter characters…*, or threads, factions or
+fields when those are the rows — and **Clear filter** beside it empties
 the box; the moment you are on is left as it is, for the top bar to change. The **Factions**, **Status**, and
 **POV** overlays add membership, scene-status, and point-of-view colour cues.
 Click a column to move the time cursor, expand a notes cell for its full text, or
@@ -5580,7 +5598,10 @@ the checker, gets it ready:
    and you choose one (or type its name); the one you chose is remembered for
    next time. A book can take a few minutes;
    **Stop** gives up. If the key is refused, or the assistant declines, the
-   panel says so, and the prompt is still there to copy.
+   panel says so, and the prompt is still there to copy. While **Run the audit**
+   cannot run yet, the line beside it says what it needs — *Needs a key.*, or
+   *a model* for an assistant you choose one for — and **Check the quotes** says
+   *Needs the reply pasted above.* until there is one.
 
    **How the key is kept.** Each assistant's key is its own. Without asking,
    it is held only while the audit is open. Asked to keep it:
@@ -5708,8 +5729,10 @@ that is not an adventure; and **Cosy** is moss, cream and a lamp in the window
 — the one theme here that is not moody, and the only one with rounded corners.
 
 **If you would rather write on a light desk, pick Paper.** It is the one light
-theme: cream, ink and daylight, with the pacing curve, the status pills and your
-cast darkened to read on a pale page rather than a dark one. Set it as the app
+theme: cream, ink and daylight, with the pacing curve, the status pills, your
+cast, the dashboard's warnings and a delete's red darkened to read on a pale
+page rather than a dark one. The relationship graph's canvas, its lines and its
+zoom buttons take the theme as everything else does. Set it as the app
 theme and everything wears it, or set it on a single world and leave the rest as
 they are. The other sixteen are dark by design — Paper is a light *theme*, not a
 switch that turns the other sixteen inside out, and Kathala does not follow
@@ -5900,8 +5923,25 @@ A choice is named by its field and its answer together — *Point of View, Isott
 Ferro*; *Setting, The Ferro furnace* — so you hear what it is for as well as
 what it says, and voice control can still ask for the words on screen. Buttons
 that repeat down a list say which row they belong to: each Library card's
-*Download (1.7 MB)* is also named by its book, and each scene's **Replace** in
-Find & replace by its scene.
+*Download (1.7 MB)* is also named by its book, each scene's **Replace** in
+Find & replace by its scene, a world card's export and delete by its world, a
+chapter row's **View from here** by its chapter (*View from here: chapter 3*),
+a fact's **+ learned it** by the person, and a revision task — its group, its
+tick and its delete — by its first few words rather than the whole paragraph
+three times over. The binder counts in words: *1 scene*, *4 scenes*.
+
+**Colours and pictures are named too.** A colour swatch — a faction's, a lore
+category's, a map label's — says its colour, *Colour: teal*, and which one is
+chosen. A map's markers are named by their place (or the people standing
+there), the map's picture by its layer, and the chevrons beside the map's
+filters say what they open. On the relationship graph and the family tree each
+line is named by the people it joins — *Mina and Jonathan: Married* — never by
+an id; neither graph puts its cards and lines in the **Tab** order, since none
+of them does anything from the keyboard: a character's relationships and family
+are edited, by keyboard or not, on their own **Relationships** and **Family**
+tabs. The Arc grid has a heading and a header for each row, so a screen reader
+says whose row you are in. A comparison of two versions marks what was added
+and what was removed in words, not only in colour.
 
 **Every choice works from the keyboard.** On a choice's button, Enter, Space or
 ↓ opens its list on the answer it has now. ↑ and ↓ move, Home and End go to the

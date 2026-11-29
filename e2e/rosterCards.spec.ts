@@ -22,7 +22,7 @@ test.describe('Roster cards', () => {
     await page.waitForTimeout(2000)
     const id = new URL(page.url()).hash.split('/')[2]
     await page.goto(`/#/worlds/${id}/settings`)
-    await page.getByRole('button', { name: 'Turn off reading mode' }).click().catch(() => {})
+    await page.getByRole('button', { name: 'Use reading mode', exact: true, pressed: true }).click().catch(() => {})
     await page.waitForTimeout(1200)
     return id
   }

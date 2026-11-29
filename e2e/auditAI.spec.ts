@@ -55,15 +55,24 @@ test('an audit’s reply is checked quote by quote, and what is kept is shown in
   expect(prompt).toContain('# Chapter 3: Cinder · era: The Second Age')
   expect(prompt).toContain('at least two quotes')
 
+  // Off, and saying why (UX-3-24): no key yet, and no reply. It used to be greyed out and silent.
+  await expect(audit.getByRole('button', { name: 'Run the audit' })).toBeDisabled()
+  await expect(audit.getByText('Needs a key.', { exact: true })).toBeVisible()
+  await expect(audit.getByRole('button', { name: 'Check the quotes' })).toBeDisabled()
+  await expect(audit.getByText('Needs the reply pasted above.', { exact: true })).toBeVisible()
+
   // Not JSON: said so, nothing kept.
   await audit.getByLabel('The assistant’s reply').fill('Here is what I found…')
+  // The reply is there, so that reason goes; the key's stays, since there is still none.
+  await expect(audit.getByText('Needs the reply pasted above.', { exact: true })).toHaveCount(0)
+  await expect(audit.getByText('Needs a key.', { exact: true })).toBeVisible()
   await audit.getByRole('button', { name: 'Check the quotes' }).click()
   await expect(audit.getByRole('alert')).toContainText('JSON')
 
   // A real finding and an invented one: the first kept, the second dropped and named.
   await audit.getByLabel('The assistant’s reply').fill(REPLY)
   await audit.getByRole('button', { name: 'Check the quotes' }).click()
-  await expect(audit.getByRole('status')).toContainText('1 finding with every quote in the book. 1 finding dropped.')
+  await expect(audit.getByRole('status').filter({ hasText: 'finding' })).toContainText('1 finding with every quote in the book. 1 finding dropped.')
   await expect(audit.getByRole('list', { name: 'Dropped findings' })).toContainText('The colony was never founded — “The colony was never founded” is not in the book.')
   await audit.getByRole('button', { name: 'Show them in the checker' }).click()
   // Kept on the device: the one finding, not the invented one.

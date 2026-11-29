@@ -1,3 +1,4 @@
+import { colorName } from '@/lib/colorName'
 import { useState, useRef, useEffect, useMemo } from 'react'
 import L from 'leaflet'
 import { useParams } from 'react-router-dom'
@@ -1191,7 +1192,9 @@ function MapView({ worldId, layerId }: { worldId: string; layerId: string }) {
                         {['#ffffff', '#fbbf24', '#34d399', '#60a5fa', '#f87171', '#a78bfa', '#fb923c'].map((c) => (
                           <button
                             key={c}
-                            title={c}
+                            title={colorName(c)}
+                            aria-label={`Colour: ${colorName(c)}`}
+                            aria-pressed={ann.color === c}
                             onClick={() => updateMapAnnotation(ann.id, { color: c })}
                             className="h-5 w-5 rounded-full border-2 transition-transform hover:scale-110"
                             style={{
@@ -1224,7 +1227,7 @@ function MapView({ worldId, layerId }: { worldId: string; layerId: string }) {
               <div className="w-72 rounded-lg border border-[hsl(var(--border))] bg-[hsl(var(--card))] shadow-xl">
                 <div className="flex items-center justify-between border-b border-[hsl(var(--border))] px-4 py-2.5">
                   <div>
-                    <div className="text-xs font-semibold text-amber-500 uppercase tracking-wide">Historical Echo</div>
+                    <div className="text-xs font-semibold text-[hsl(var(--warning))] uppercase tracking-wide">Historical Echo</div>
                     <div className="text-sm font-medium text-[hsl(var(--foreground))]">
                       {echoPopoverMarker?.name ?? 'Location'}
                     </div>
@@ -1503,7 +1506,7 @@ export default function MapExplorerView() {
   if (rootLayers.length === 0) {
     return (
       <div className="flex h-full flex-col">
-        <EmptyMapHeader reading={gate.active} onGenerate={()=>setGenLocOpen(true)} onUpload={()=>setUploadOpen(true)} />
+        <EmptyMapHeader />
         {/*
           Three doors, and the middle one is new.
 
@@ -1534,7 +1537,7 @@ export default function MapExplorerView() {
                   </Button>
                   <Button variant="outline" className="gap-1.5" onClick={() => setUploadOpen(true)}>
                     <Upload className="h-4 w-4" />
-                    Add Map
+                    Upload Map
                   </Button>
                   <Button variant="outline" className="gap-1.5" disabled={blankPending} onClick={() => { void startBlankMap() }}>
                     <Grid3x3 className="h-4 w-4" />

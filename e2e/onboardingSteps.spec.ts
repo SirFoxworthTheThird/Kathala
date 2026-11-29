@@ -97,6 +97,9 @@ test.describe('The first-run wizard says what it is asking for', () => {
     // page-wide match here is ambiguous by construction.
     await expect(page.getByRole('main').getByText('The wreck', { exact: true })).toBeVisible()
     await expect(page.getByLabel('Timeline name'), 'the form is done with').toHaveCount(0)
+    // Where to rename them is the Manuscript: "the Timeline screen" is a name no screen has had for a while (UX-1-19).
+    await expect(page.getByRole('main')).toContainText('Rename any of the three whenever you like, in the Manuscript.')
+    await expect(page.getByRole('main')).not.toContainText('Timeline screen')
 
     await page.getByRole('button', { name: 'Continue' }).click()
     await expect(page.getByRole('heading', { name: 'Every story needs someone to follow' })).toBeVisible()
@@ -233,4 +236,27 @@ test('step 3 asks when, and says where is for later; step 4 says it once (round-
   const done = await page.getByRole('main').innerText()
   expect(done.match(/alive/g)).toHaveLength(1)
   expect(done).not.toContain('Your world is alive')
+})
+
+test('UX-1-20: the step indicator is one row, at a laptop and a phone, with every connector leading to a step', async ({ page }) => {
+  for (const size of [{ width: 1280, height: 800 }, { width: 390, height: 844 }]) {
+    await page.setViewportSize(size)
+    await firstRun(page)
+    const steps = page.getByRole('navigation', { name: 'Wizard progress' }).getByRole('listitem')
+    await expect(steps).toHaveCount(4)
+    // One row: the four steps share a top. At 576px "4 Done" fell to a second line, after a connector to nowhere.
+    const tops = await steps.evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().top)))
+    expect(new Set(tops).size, `steps' tops at ${size.width}: ${tops}`).toBe(1)
+    // Three connectors, each starting right of its own dot and ending left of the next step's.
+    const gaps = await page.getByRole('navigation', { name: 'Wizard progress' }).evaluate((nav) => {
+      const items = Array.from(nav.querySelectorAll('li'))
+      return items.slice(0, -1).map((li, i) => {
+        const line = li.querySelector('[data-connector]')!.getBoundingClientRect()
+        const dot = li.querySelector('[aria-label^="Step"]')!.getBoundingClientRect()
+        const next = items[i + 1].querySelector('[aria-label^="Step"]')!.getBoundingClientRect()
+        return { after: line.left >= dot.right - 1, before: line.right <= next.left + 1, wide: line.width > 4 }
+      })
+    })
+    expect(gaps).toEqual([0, 1, 2].map(() => ({ after: true, before: true, wide: true })))
+  }
 })

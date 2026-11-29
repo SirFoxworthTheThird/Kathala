@@ -93,7 +93,7 @@ export default function ItemDetailView() {
   // Cross-timeline artifact form state
   const [confirmOpen, setConfirmOpen] = useState(false)
   // In a series, the delete says which books it takes the item from (issue #698, part 4).
-  const deleteWords = useDeleteWords(worldId, item, 'item', 'This will permanently remove the item and all its snapshots.')
+  const deleteWords = useDeleteWords(worldId, item, 'item', 'This removes the item and all its snapshots. Undo brings it back.')
   const [addingArtifact, setAddingArtifact] = useState(false)
   const [artifactOriginId, setArtifactOriginId] = useState('')
   const [artifactEncounterId, setArtifactEncounterId] = useState('')
@@ -329,7 +329,7 @@ export default function ItemDetailView() {
         {!gate.active && markers.length > 0 && (
           <div className="flex flex-col gap-2">
             <div className="flex items-center gap-2">
-              <MapPin className="h-3.5 w-3.5 text-amber-500" />
+              <MapPin className="h-3.5 w-3.5 text-[hsl(var(--warning))]" />
               <span className="text-xs font-semibold uppercase tracking-wide text-[hsl(var(--muted-foreground))]">
                 Where it is
               </span>
@@ -385,7 +385,7 @@ export default function ItemDetailView() {
         {custody.length > 0 && (
           <div className="flex flex-col gap-3">
             <div className="flex items-center gap-2">
-              <History className="h-3.5 w-3.5 text-amber-500" />
+              <History className="h-3.5 w-3.5 text-[hsl(var(--warning))]" />
               <span className="text-xs font-semibold uppercase tracking-wide text-[hsl(var(--muted-foreground))]">
                 Whereabouts
               </span>
@@ -444,7 +444,7 @@ export default function ItemDetailView() {
         {timelines.length >= 2 && (
           <div className="flex flex-col gap-3">
             <div className="flex items-center gap-2">
-              <Layers className="h-3.5 w-3.5 text-amber-500" />
+              <Layers className="h-3.5 w-3.5 text-[hsl(var(--warning))]" />
               <span className="text-xs font-semibold uppercase tracking-wide text-[hsl(var(--muted-foreground))]">
                 Cross-Timeline Appearances
               </span>

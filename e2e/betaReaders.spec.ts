@@ -71,7 +71,7 @@ test('a reader reacts as they read and sends their notes; the writer finds them 
   await reader.locator('input[type="file"][accept=".pwk,.pwb,application/json"]').setInputFiles(copy)
   await expect(reader).toHaveURL(/#\/worlds\//, { timeout: 30_000 })
   await reader.goto(`/#/worlds/${worldId}/settings`, { waitUntil: 'load' })
-  await reader.getByRole('button', { name: 'Turn on reading mode' }).click()
+  await reader.getByRole('button', { name: 'Use reading mode', exact: true, pressed: false }).click()
   await reader.goto(`/#/worlds/${worldId}/manuscript?view=read`, { waitUntil: 'load' })
   const reacting = reader.getByRole('button', { name: 'Notes for the author' })
   await reacting.click()
@@ -96,9 +96,13 @@ test('a reader reacts as they read and sends their notes; the writer finds them 
   await expect(yours.getByRole('listitem')).toHaveCount(2)
   await expect(yours.getByRole('listitem', { name: 'Lost: belonged to her' })).toContainText('Whose road was it before?')
   await yours.getByRole('textbox', { name: 'Your name' }).fill('Ines')
+  // Nothing said before it is sent; after, what was saved and what is the reader's to do (UX-2-28).
+  await expect(yours.getByRole('status')).toHaveText('')
   const sent = reader.waitForEvent('download')
   await yours.getByRole('button', { name: 'Send to the author' }).click()
   const download = await sent
+  await expect(yours.getByRole('status')).toContainText('Saved the-long-road-notes-from-ines.json to your downloads')
+  await expect(yours.getByRole('status')).toContainText('Bring in a reader’s notes…')
   expect(download.suggestedFilename()).toBe('the-long-road-notes-from-ines.json')
   const text = await readFile(await download.path(), 'utf8')
   const file = JSON.parse(text)
@@ -132,7 +136,33 @@ test('a reader reacts as they read and sends their notes; the writer finds them 
   const map = writer.getByRole('table', { name: 'Reactions by chapter' })
   const ch1 = map.getByRole('row', { name: 'Ch. 1' })
   const ch2 = map.getByRole('row', { name: 'Ch. 2' })
-  await expect(ch1.getByRole('cell').nth(1)).toHaveText('1')
-  await expect(ch2.getByRole('cell').nth(3)).toHaveText('1')
+  // Chapter, Stopped here, then the reactions: the key column second, so a phone shows it (UX-2-28).
+  await expect(map.getByRole('columnheader').nth(1)).toHaveText('Stopped here')
+  await expect(ch1.getByRole('cell').nth(2)).toHaveText('1')
+  await expect(ch2.getByRole('cell').nth(4)).toHaveText('1')
+  // A zero is "none" to a screen reader, not "dot"; the dot is still there to see.
+  await expect(ch1.getByRole('cell').nth(3)).toHaveText('·none')
+  await expect(ch1.getByRole('cell').nth(3).getByText('none')).toHaveClass(/sr-only/)
+  // When Ines sent them, with the month named (UX-2-27): never 11/29/2026.
+  await expect(writer.getByRole('list', { name: 'Readers' })).toContainText(/sent \d{1,2} [A-Z][a-z]{2} \d{4}/)
+  await expect(writer.getByRole('list', { name: 'Readers' })).not.toContainText(/\d+\/\d+\/\d+/)
   await expect(map.getByRole('row').filter({ hasText: 'Ines' })).toHaveCount(1)
+
+  // On a phone the table scrolls sideways; where each reader stopped is in view without scrolling.
+  await writer.setViewportSize({ width: 390, height: 844 })
+  // The book's toolbar is laid out again for a phone, and the dialog with it: opened again there.
+  // Opened afresh at that width, where the book's tools fold under *Book tools*.
+  await writer.reload({ waitUntil: 'load' })
+  const tools = writer.getByRole('button', { name: 'Book tools' })
+  await expect(tools).toHaveAttribute('aria-expanded', 'false', { timeout: 30_000 })
+  await tools.click()
+  await expect(tools).toHaveAttribute('aria-expanded', 'true')
+  await writer.getByRole('button', { name: 'Readers · 1' }).click()
+  const stopped = map.getByRole('columnheader', { name: 'Stopped here' })
+  await expect(stopped).toBeVisible()
+  const box = await stopped.boundingBox()
+  expect(box && box.x + box.width).toBeLessThanOrEqual(390)
+  // And the last column is not: it does scroll, so the check above is about the order.
+  const last = await map.getByRole('columnheader', { name: 'Other notes' }).boundingBox()
+  expect(last && last.x + last.width).toBeGreaterThan(390)
 })

@@ -246,7 +246,11 @@ export default function WorldSelectorView() {
               </div>
             </div>
 
-            <div aria-hidden="true" className="hidden w-px self-stretch bg-[hsl(var(--border))] sm:block" />
+            {/*
+              No rule between the groups: their headings divide them. A rule drawn
+              from \`sm\` up stood alone at 1280, right of the first group, once the
+              second had wrapped beneath it (UX-1-20).
+            */}
 
             <div role="group" aria-labelledby="bring-in-heading" className="flex flex-col gap-1.5">
               <span id="bring-in-heading" className="text-[10px] font-semibold uppercase tracking-wider text-[hsl(var(--muted-foreground))]">

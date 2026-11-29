@@ -48,6 +48,9 @@ test('a draft saved, the book split and edited, compared, and a scene restored f
   await expect(drafts.getByRole('listitem')).toHaveCount(1)
   await expect(drafts).toContainText('Draft 1, sent to Ana')
   await expect(drafts).toContainText('12 words')
+  // When it was saved, as every date in the app is written: the day first, the month named, the clock 24-hour (UX-2-27).
+  await expect(drafts).toContainText(/\d{1,2} [A-Z][a-z]{2} \d{4}, \d{2}:\d{2} · 12 words/)
+  await expect(drafts).not.toContainText(/AM|PM/)
   await page.keyboard.press('Escape')
 
   // After it: the scene split before "Mira", and its first line edited.
@@ -80,6 +83,11 @@ test('a draft saved, the book split and edited, compared, and a scene restored f
   const diff = dialog.getByLabel('What changed in the scene')
   await expect(diff.locator('[data-diff="add"]', { hasText: 'late.' })).toBeVisible()
   await expect(diff.locator('[data-diff="remove"]').first()).toBeVisible()
+  // Marked as insertions and deletions, not only by colour: a screen reader hears "added" and "removed" (UX-2-21).
+  await expect(diff.locator('ins [data-diff="add"]', { hasText: 'late.' })).toBeVisible()
+  await expect(diff.locator('del [data-diff="remove"]').first()).toBeVisible()
+  await expect(diff.locator('ins .sr-only').first()).toHaveText('added: ')
+  await expect(diff.locator('del .sr-only').first()).toHaveText('removed: ')
 
   // Restored from the draft: its prose is the draft's again, all three paragraphs, and the comparison says so.
   await dialog.getByRole('button', { name: 'Restore this scene from the draft' }).click()

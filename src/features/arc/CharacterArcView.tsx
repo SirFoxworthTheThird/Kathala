@@ -539,7 +539,12 @@ function TellingOrderArc() {
   function cellProps(row: number, col: number, onActivate?: () => void) {
     const isFocused = focus.row === row && focus.col === col
     return {
-      role: 'gridcell' as const,
+      /*
+        The first column says whose row it is, so arrowing down a column reads
+        "Mina Harker" with each cell, not "No state recorded" alone; the top
+        corner heads that column (UX-3-20).
+      */
+      role: (col === 0 ? (row === 0 ? 'columnheader' : 'rowheader') : 'gridcell') as 'gridcell' | 'rowheader' | 'columnheader',
       tabIndex: isFocused ? 0 : -1,
       'data-grid-cell': `${row}-${col}`,
       onFocus: () => {
@@ -789,7 +794,8 @@ function TellingOrderArc() {
     <div className="flex h-full flex-col overflow-hidden">
       {/* Header */}
       <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-[hsl(var(--border))] bg-[hsl(var(--card))] px-4 py-2.5">
-        <span className="text-sm font-semibold">Character Arc</span>
+        {/* The page's heading, as every other screen has one (UX-3-20). */}
+        <h1 className="text-sm font-semibold">Character Arc</h1>
         <TimeSwitch />
         <span className="text-xs text-[hsl(var(--muted-foreground))]">
           {viewType === 'factions'
@@ -920,7 +926,8 @@ function TellingOrderArc() {
             type="text"
             value={filterText}
             onChange={(e) => setFilterText(e.target.value)}
-            placeholder="Filter characters…"
+            // What the rows are: it said "characters" over threads (UX-2-25).
+            placeholder={viewType === 'threads' ? 'Filter threads…' : viewType === 'factions' ? 'Filter factions…' : viewType === 'fields' ? 'Filter fields…' : 'Filter characters…'}
             className="h-7 rounded-md border border-[hsl(var(--border))] bg-[hsl(var(--background))] pl-6 pr-2 text-xs text-[hsl(var(--foreground))] placeholder:text-[hsl(var(--muted-foreground))] focus:outline-none focus:ring-1 focus:ring-[hsl(var(--ring))]"
           />
         </div>

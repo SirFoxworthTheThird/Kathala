@@ -47,8 +47,7 @@ export async function updateItem(id: string, data: Partial<Omit<Item, 'id'>>) {
 }
 
 /**
- * The confirmation says this "will permanently remove the item and all its
- * snapshots", and for a long time two of the places holding its id were left
+ * The confirmation says this removes "the item and all its snapshots", and for a long time two of the places holding its id were left
  * alone: a character's inventory went on listing it, falling through to
  * `{item?.name ?? itemId}` and printing a raw nanoid on the Current State tab
  * and nothing at all in History, and a scene's `involvedItemIds` kept it, where

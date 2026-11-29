@@ -729,6 +729,8 @@ export function LeafletMapCanvas({
       const isSingle = group.length === 1
       const marker = L.marker([first.y, first.x], {
         icon: makeCharacterGroupIcon(group, zoom),
+        // Named by who is there (UX-3-8).
+        title: group.map((g) => g.character.name).join(', '),
         zIndexOffset: 1000,
         draggable: isSingle && !first.inSubMap && !readOnly,
       }).addTo(map)
@@ -846,7 +848,7 @@ export function LeafletMapCanvas({
         let marker = charMarkersRef.current.get(id)
         if (!marker) {
           marker = L.marker([fromPos.y, fromPos.x], {
-            icon, zIndexOffset: 1000, interactive: true,
+            icon, zIndexOffset: 1000, interactive: true, title: pin.character.name,
           }).addTo(map)
           marker.on('click', () => onCharacterClickRef.current?.(id))
           charMarkersRef.current.set(id, marker)
@@ -974,6 +976,7 @@ export function LeafletMapCanvas({
       if (!Number.isFinite(pin.x) || !Number.isFinite(pin.y)) continue
       const marker = L.marker([pin.y, pin.x], {
         icon: makeGhostIcon(pin, mapZoom),
+        title: `${pin.name} — ${pin.outerTimelineName}`,
         zIndexOffset: 900, // below regular character pins (1000)
         interactive: true,
         draggable: false,
@@ -1119,7 +1122,8 @@ export function LeafletMapCanvas({
         <ZoomTracker onZoomChange={setMapZoom} />
         {onViewChange && <ViewTracker onViewChange={onViewChange} />}
         {/* No address, no overlay: a map whose picture is missing draws its places on the bare canvas (UX-3-1, UX-3-25). */}
-        {imageUrl && <ImageOverlay url={imageUrl} bounds={bounds} />}
+        {/* The picture says what it is: it was an image with no alt (UX-3-8). */}
+        {imageUrl && <ImageOverlay url={imageUrl} bounds={bounds} alt={`Map: ${layer.name}`} />}
         <ClickHandler onMapClickRef={onMapClickRef} />
         <ContextMenuHandler onContextMenu={setContextMenu} disabled={directMapClick || readOnly} />
 
@@ -1168,6 +1172,8 @@ export function LeafletMapCanvas({
               key={`region-badge-${region.id}`}
               position={[c.y, c.x]}
               icon={makeSubMapBadgeIcon()}
+              // A marker's button is named by its title (UX-3-8).
+              title={`Open the map inside ${region.name}`}
               zIndexOffset={600}
               eventHandlers={{ click: (e) => { e.originalEvent.stopPropagation(); onRegionDrillDown?.(region.linkedMapLayerId!) } }}
             />
@@ -1297,6 +1303,8 @@ export function LeafletMapCanvas({
             key={marker.id}
             position={[marker.y, marker.x]}
             icon={makeLocationIcon(marker.iconType, locationTypeLabel(marker), !!marker.linkedMapLayerId && showSubMapLinks, marker.name, markersAreTargets, locationStatuses[marker.id] ?? 'active', showLocationLabels && labelledIds.has(marker.id))}
+            // The dot is a button; its title names it. Twenty-one on Fellowship's map had no name (UX-3-8).
+            title={marker.name}
             zIndexOffset={markersAreTargets ? 2000 : -100}
             // A marker under the measuring point must not take the click or be
             // shoved aside by the drag that places it.

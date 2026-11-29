@@ -73,7 +73,7 @@ test.describe('The writing screens', () => {
     // them the chapters and scenes. This is the evidence for withdrawing the
     // finding, and it fails the moment that stops holding.
     await page.goto(`/#/worlds/${worldId}/settings`, { waitUntil: 'load' })
-    await page.getByRole('button', { name: 'Turn on reading mode' }).click()
+    await page.getByRole('button', { name: 'Use reading mode', exact: true, pressed: false }).click()
     await settle(page)
     await page.goto(`/#/worlds/${worldId}/manuscript?view=read`, { waitUntil: 'load' })
     await expect(page.getByRole('main').getByRole('button', { name: /^Ch\. 1\b/ }).first()).toBeVisible({ timeout: 20_000 })

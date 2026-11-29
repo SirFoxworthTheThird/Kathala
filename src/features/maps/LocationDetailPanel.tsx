@@ -169,7 +169,7 @@ export function LocationDetailPanel({ markerId, worldId, activeMomentLabel, onCl
   const [uploadSubMapOpen, setUploadSubMapOpen] = useState(false)
   const [confirmOpen, setConfirmOpen] = useState(false)
   // In a series, the delete says which books it takes the place from (issue #698, part 4).
-  const deleteWords = useDeleteWords(worldId, marker, 'place', 'This location marker will be permanently removed from the map.')
+  const deleteWords = useDeleteWords(worldId, marker, 'place', 'This removes the place from the map. Undo brings it back.')
   const [addingChar, setAddingChar] = useState(false)
   const [creatingChapter, setCreatingChapter] = useState(false)
   const [newChapterTitle, setNewChapterTitle] = useState('')

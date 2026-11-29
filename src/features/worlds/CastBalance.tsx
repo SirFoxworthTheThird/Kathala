@@ -80,7 +80,7 @@ export function CastBalance({ worldId, characters, chapters, events }: {
                 />
               </div>
               {warn && (
-                <span className="mt-0.5 flex items-center gap-1 text-[10px] text-amber-500">
+                <span className="mt-0.5 flex items-center gap-1 text-[10px] text-[hsl(var(--warning))]">
                   <AlertTriangle className="h-2.5 w-2.5" /> {warn}
                 </span>
               )}

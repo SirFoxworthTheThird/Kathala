@@ -19,7 +19,7 @@ test('the pacing curve names its scale and its chapters', async ({ page }) => {
   await settle(page)
   const id = new URL(page.url()).hash.split('/')[2]
   await page.goto(`/#/worlds/${id}/settings`)
-  await page.getByRole('button', { name: 'Turn off reading mode' }).click().catch(() => {})
+  await page.getByRole('button', { name: 'Use reading mode', exact: true, pressed: true }).click().catch(() => {})
   await page.waitForTimeout(1200)
 
   await page.goto(`/#/worlds/${id}/manuscript?view=cards`)
@@ -58,7 +58,7 @@ test('the pacing curve carries its data as a table for anyone not reading the pi
   await settle(page)
   const id = new URL(page.url()).hash.split('/')[2]
   await page.goto(`/#/worlds/${id}/settings`)
-  await page.getByRole('button', { name: 'Turn off reading mode' }).click().catch(() => {})
+  await page.getByRole('button', { name: 'Use reading mode', exact: true, pressed: true }).click().catch(() => {})
   await page.waitForTimeout(1200)
 
   await page.goto(`/#/worlds/${id}/manuscript?view=cards`)
@@ -141,7 +141,7 @@ test('the pacing curve is not shown to a reader, and names the whole book to a w
   // With reading mode off the chart is back, and the table names the whole book
   // — which is what makes the absence above a gate and not a missing feature.
   await page.goto(`/#/worlds/${id}/settings`)
-  await page.getByRole('button', { name: 'Turn off reading mode' }).click()
+  await page.getByRole('button', { name: 'Use reading mode', exact: true, pressed: true }).click()
   await settle(page)
   await page.goto(`/#/worlds/${id}/manuscript?view=cards`)
   await expect(table).toBeAttached({ timeout: 30_000 })

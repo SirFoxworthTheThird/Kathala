@@ -71,8 +71,8 @@ export function StepTimeline({ worldId, onComplete, onSkip, doneTitle, onContinu
           </h2>
           <p className="mt-1.5 text-sm text-[hsl(var(--muted-foreground))]">
             Done — your story opens on <strong className="text-[hsl(var(--foreground))]">{doneTitle}</strong>,
-            in Chapter 1 of your new timeline. Rename any of the three whenever you like, from the
-            Timeline screen.
+            in Chapter 1 of your new timeline. Rename any of the three whenever you like, in the
+            Manuscript.
           </p>
         </div>
         <div className="flex flex-col items-start gap-2">

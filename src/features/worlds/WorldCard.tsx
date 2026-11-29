@@ -1,3 +1,4 @@
+import { daySaid } from '@/lib/when'
 import { useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Trash2, Globe, Download, Loader2, ChevronDown, Files, BookCopy, BookMarked, Users, Library } from 'lucide-react'
@@ -17,12 +18,8 @@ import { worldActivity } from '@/lib/worldActivity'
 import { shelfCounts, hasShelfCounts } from '@/lib/shelfCounts'
 import { exportWorld, exportWorldSplit } from '@/lib/exportImport'
 
-/** A date a reader cannot misread: the month is named, not numbered (X-6). */
-function formatDate(ts: number): string {
-  return new Date(ts).toLocaleDateString(undefined, {
-    day: 'numeric', month: 'short', year: 'numeric',
-  })
-}
+/** A date a reader cannot misread: the month is named, not numbered (X-6), and written as everywhere else (UX-2-27). */
+const formatDate = daySaid
 
 interface WorldCardProps {
   world: World
@@ -80,7 +77,7 @@ export function WorldCard({ world }: WorldCardProps) {
       className="group relative flex cursor-pointer flex-col gap-3 rounded-lg border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-5 transition-colors hover:border-[hsl(var(--ring))] hover:bg-[hsl(var(--accent))]"
     >
       <div className="flex items-start justify-between gap-2">
-        <div className="flex items-center gap-3">
+        <div className="flex min-w-0 items-center gap-3">
           <PortraitImage
             imageId={world.coverImageId}
             alt=""
@@ -110,7 +107,14 @@ export function WorldCard({ world }: WorldCardProps) {
           </div>
         </div>
 
-        <div className="flex items-center gap-1 opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100">
+        {/*
+          Over the card's corner rather than beside the title: kept in the row,
+          invisible, they still took their width, and *Strange Case of Dr Jekyll
+          and Mr Hyde* wrapped to three lines around nothing (UX-1-20). They sit
+          on the hover's own ground, so a long title runs under them only while
+          they are shown.
+        */}
+        <div className="absolute right-3 top-3 flex items-center gap-1 rounded-md bg-[hsl(var(--accent))] opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100">
           {/* Export split-button */}
           <div ref={menuRef} className="relative" onClick={(e) => e.stopPropagation()}>
             <div className="flex">
@@ -121,6 +125,7 @@ export function WorldCard({ world }: WorldCardProps) {
                 onClick={() => handleExport(exportWorld)}
                 disabled={exporting}
                 title="Export world (single file)"
+                aria-label={`Export ${world.name} (single file)`}
               >
                 {exporting && exportProgress
                   ? <span className="text-[10px] tabular-nums">{exportProgress.done}/{exportProgress.total}</span>
@@ -238,6 +243,7 @@ export function WorldCard({ world }: WorldCardProps) {
             className="h-7 w-7 pointer-events-none hover:text-red-400 group-hover:pointer-events-auto focus-visible:pointer-events-auto"
             onClick={handleDelete}
             title="Delete world"
+            aria-label={`Delete ${world.name}`}
           >
             <Trash2 className="h-3.5 w-3.5" />
           </Button>

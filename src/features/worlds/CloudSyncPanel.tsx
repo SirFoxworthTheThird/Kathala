@@ -1,3 +1,4 @@
+import { momentSaid } from '@/lib/when'
 import { useState, useEffect } from 'react'
 import { FolderOpen, RefreshCw, Upload, Download, Unlink } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -152,7 +153,7 @@ export function CloudSyncPanel({ worldId, worldName }: { worldId: string; worldN
   }
 
   const lastSynced = binding?.lastSyncedAt
-    ? new Date(binding.lastSyncedAt).toLocaleString()
+    ? momentSaid(binding.lastSyncedAt)
     : null
 
   return (

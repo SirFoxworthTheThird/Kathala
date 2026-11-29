@@ -176,7 +176,7 @@ export function CadenceManager<T extends Entity>({
                   <Trash2 className="h-3.5 w-3.5" />
                 </button>
                 {warn ? (
-                  <span className="order-last flex basis-full items-center gap-1 text-[10px] text-amber-500 xl:order-none xl:w-56 xl:shrink-0 xl:basis-auto xl:justify-end" data-cadence-warning>
+                  <span className="order-last flex basis-full items-center gap-1 text-[10px] text-[hsl(var(--warning))] xl:order-none xl:w-56 xl:shrink-0 xl:basis-auto xl:justify-end" data-cadence-warning>
                     <AlertTriangle className="h-2.5 w-2.5 shrink-0" aria-hidden="true" /> {warn}
                   </span>
                 ) : (

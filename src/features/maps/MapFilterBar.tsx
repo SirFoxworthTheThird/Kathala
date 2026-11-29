@@ -94,6 +94,9 @@ export function MapFilterBar({
           <button
             className={chevronBtn(charOpen)}
             onClick={() => { setCharOpen(v => !v); setTypeOpen(false) }}
+            // The chip's other half: choose which characters (UX-3-8).
+            aria-label="Choose which characters to show"
+            aria-expanded={charOpen}
           >
             <ChevronDown className="h-3 w-3" />
           </button>
@@ -175,6 +178,8 @@ export function MapFilterBar({
           <button
             className={chevronBtn(typeOpen)}
             onClick={() => { setTypeOpen(v => !v); setCharOpen(false) }}
+            aria-label="Choose which kinds of place to show"
+            aria-expanded={typeOpen}
           >
             <ChevronDown className="h-3 w-3" />
           </button>

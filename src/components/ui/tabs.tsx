@@ -61,8 +61,13 @@ TabsContent.displayName = TabsPrimitive.Content.displayName
  * Only a tab holding a *list* takes one. Overview and Current State each show a
  * single record, and "Overview 1" would be noise.
  */
+/*
+  In the tab's own ink, not faded from it: at opacity 0.7 a count measured
+  3.70:1 at 10px, and a zero at 0.4 less (UX-2-26). A zero is told apart by
+  weight instead, which costs no contrast.
+*/
 const TabCount = ({ n }: { n: number }) => (
-  <span className={cn('ml-1.5 text-[10px] tabular-nums', n === 0 ? 'opacity-40' : 'opacity-70')}>
+  <span className={cn('ml-1.5 text-[11px] tabular-nums', n === 0 ? 'font-normal' : 'font-semibold')}>
     {n}
   </span>
 )

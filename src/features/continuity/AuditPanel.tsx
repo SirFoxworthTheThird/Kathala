@@ -1,3 +1,4 @@
+import { BlockingReason } from '@/components/BlockingReason'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Check, Copy, ArrowLeft, Sparkles, Play, Square } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -248,6 +249,13 @@ export function AuditPanel({ worldId, chapterId = null, onDone }: {
           {(apiKey || kept) && !running && (
             <Button size="sm" variant="ghost" onClick={forget}>Forget the key</Button>
           )}
+          {/* Why it is off, as X-9 says every disabled action does: it said nothing (UX-3-24). */}
+          {!running && (
+            <BlockingReason checks={[
+              { met: !!apiKey.trim(), need: 'a key' },
+              { met: !!(PROVIDERS[provider].model ?? model.trim()), need: 'a model' },
+            ]} />
+          )}
           {running && (
             <>
               <span role="status" className="text-[hsl(var(--muted-foreground))]">Auditing… a book can take a few minutes.</span>
@@ -270,9 +278,12 @@ export function AuditPanel({ worldId, chapterId = null, onDone }: {
           className="w-full rounded border border-[hsl(var(--border))] bg-[hsl(var(--background))] p-2 font-mono text-[11px] text-[hsl(var(--foreground))] focus:outline-none focus:ring-1 focus:ring-[hsl(var(--ring))]"
         />
         {error && <p role="alert" className="text-red-400">{error}</p>}
-        <Button size="sm" variant="outline" onClick={() => check()} disabled={!reply.trim()}>
-          <Sparkles className="h-4 w-4" /> Check the quotes
-        </Button>
+        <div className="flex items-center gap-2">
+          <Button size="sm" variant="outline" onClick={() => check()} disabled={!reply.trim()}>
+            <Sparkles className="h-4 w-4" /> Check the quotes
+          </Button>
+          <BlockingReason checks={[{ met: !!reply.trim(), need: 'the reply pasted above' }]} />
+        </div>
       </div>
 
       {checked && (

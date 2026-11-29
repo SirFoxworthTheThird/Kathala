@@ -231,7 +231,7 @@ test('search does not hand a reader a route from the end of the book', async ({ 
   const worldPath = new URL(page.url()).hash.replace(/^#/, '').split('/').slice(0, 3).join('/')
   await page.goto(`/#${worldPath}/settings`)
   await settle(page)
-  await page.getByRole('button', { name: 'Turn off reading mode' }).click()
+  await page.getByRole('button', { name: 'Use reading mode', exact: true, pressed: true }).click()
   await settle(page)
   expect(await search('Hunters')).toContain('The Hunters to Varna')
 })

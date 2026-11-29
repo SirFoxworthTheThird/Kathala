@@ -98,9 +98,11 @@ function Select({ value: controlledValue, defaultValue = '', onValueChange, chil
 
 const SelectTrigger = React.forwardRef<HTMLButtonElement, React.ButtonHTMLAttributes<HTMLButtonElement>>(
   ({ className, children, id, onKeyDown, ...props }, ref) => {
-    const { open, setOpen, triggerRef, listboxId } = React.useContext(SelectContext)
+    const { open, setOpen, triggerRef, listboxId, value, getLabel } = React.useContext(SelectContext)
     // The trigger is the focusable control, so a <Field>'s label points here.
     const fieldId = useFieldId(id)
+    const ownId = React.useId()
+    const buttonId = fieldId ?? ownId
     /*
       Named by the label *and* its own content — see `useFieldLabelId`. Without
       the self-reference the label simply replaces the value, and the trigger
@@ -108,7 +110,21 @@ const SelectTrigger = React.forwardRef<HTMLButtonElement, React.ButtonHTMLAttrib
       the trigger itself, which is how the triggers outside a <Field> are named.
     */
     const fieldLabelId = useFieldLabelId()
-    const named = props['aria-label'] !== undefined || props['aria-labelledby'] !== undefined
+    /*
+      A trigger named outside a <Field> by a plain \`aria-label\` — "Attached to",
+      "Character A" — is named by it *and* its value, the same way: the label
+      said the field and never what was chosen, so "Character A" stayed
+      "Character A" after picking Mr Swales (UX-3-10). With nothing chosen the
+      placeholder is showing, and the label alone is the name.
+
+      Composed into the \`aria-label\` rather than referenced from a hidden
+      span: a span repeating "Reader learns at" in the page was a second match
+      for every lookup of that text.
+    */
+    const { 'aria-label': ariaLabel, ...rest } = props
+    const chosen = getLabel(value)
+    const fullName = typeof ariaLabel === 'string' && props['aria-labelledby'] === undefined && chosen ? `${ariaLabel} ${chosen}` : ariaLabel
+    const named = ariaLabel !== undefined || props['aria-labelledby'] !== undefined
     const labelledBy = !named && fieldLabelId && fieldId ? `${fieldLabelId} ${fieldId}` : undefined
 
     function handleRef(el: HTMLButtonElement | null) {
@@ -118,9 +134,10 @@ const SelectTrigger = React.forwardRef<HTMLButtonElement, React.ButtonHTMLAttrib
     }
 
     return (
+      <>
       <button
         ref={handleRef}
-        id={fieldId}
+        id={buttonId}
         type="button"
         /*
           F16: the trigger was a bare button, so a screen reader announced
@@ -149,11 +166,13 @@ const SelectTrigger = React.forwardRef<HTMLButtonElement, React.ButtonHTMLAttrib
           if (!open && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) { e.preventDefault(); setOpen(true) }
           onKeyDown?.(e)
         }}
-        {...props}
+        {...rest}
+        aria-label={fullName}
       >
         {children}
-        <ChevronDown className="h-4 w-4 shrink-0 opacity-50" />
+        <ChevronDown className="ml-1 h-4 w-4 shrink-0 opacity-50" />
       </button>
+      </>
     )
   }
 )
@@ -163,7 +182,12 @@ function SelectValue({ placeholder }: { placeholder?: string }) {
   const { value, getLabel } = React.useContext(SelectContext)
   const label = getLabel(value)
   return (
-    <span className={cn(!label && 'text-[hsl(var(--muted-foreground))]')}>
+    /*
+      Cut to the trigger's width: a long scene title ran under the chevron and
+      into the chip beside it, on the lore editor's *Revealed at* (UX-3-27).
+      The whole value is still the trigger's name.
+    */
+    <span className={cn('min-w-0 flex-1 truncate text-left', !label && 'text-[hsl(var(--muted-foreground))]')}>
       {label ?? placeholder ?? ''}
     </span>
   )

@@ -1,3 +1,4 @@
+import { momentSaid } from '@/lib/when'
 import { useEffect, useMemo, useState } from 'react'
 import { GitCompare, RotateCcw, Save, Trash2 } from 'lucide-react'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
@@ -73,7 +74,7 @@ export function DraftsDialog({ worldId, open, onOpenChange }: { worldId: string;
                     <div className="min-w-0 flex-1">
                       <p className="truncate font-medium">{d.name}</p>
                       <p className="text-[11px] text-[hsl(var(--muted-foreground))]">
-                        {new Date(d.createdAt).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })} · {plural(d.words, 'word')} · {plural(d.scenes, 'scene')}
+                        {momentSaid(d.createdAt)} · {plural(d.words, 'word')} · {plural(d.scenes, 'scene')}
                       </p>
                       {/* Which draft a file for an editor came from, and whether its changes are waiting (round-trip-plan.md, T2.3). */}
                       {d.sentAs && <p className="truncate text-[11px] text-[hsl(var(--muted-foreground))]">Sent as {d.sentAs}</p>}
