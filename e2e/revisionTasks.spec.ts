@@ -311,3 +311,24 @@ test('the third loop’s two letters: the sign-off not work, the long numbered h
   await expect(open.getByRole('group', { name: /^To do: Ch3: give her a reason\./ })).toContainText('From Maren Hollis’s letter of 14 November')
   await expect(open.getByRole('group', { name: /^To do: Ch3: give her a reason\./ })).not.toContainText('second')
 })
+
+test('a long task is named once, briefly: its group, its tick and its delete each say the first words, not the whole paragraph (UX-2-20)', async ({ page }) => {
+  test.setTimeout(120_000)
+  const worldId = await imported(page)
+  const long = 'The middle chapters lose the thread of the road entirely, and by chapter five the reader has forgotten why Mira left at all; bring the road back into every chapter, even briefly.'
+  await page.evaluate(async ([id, text]) => {
+    const db = (window as { __pwdb?: never }).__pwdb as unknown as { revisionTasks: { add: (v: unknown) => Promise<unknown> } }
+    const now = Date.now()
+    await db.revisionTasks.add({ id: 'long', worldId: id, text, links: [], done: false, order: 0, createdAt: now, updatedAt: now })
+  }, [worldId, long])
+  const revisions = await dashboard(page, worldId)
+  const task = revisions.getByRole('group', { name: /^To do: The middle chapters/ })
+  await expect(task).toBeVisible({ timeout: 30_000 })
+  // The whole paragraph is still on screen; the name is its first words and an ellipsis.
+  await expect(task).toContainText(long)
+  const name = await task.getAttribute('aria-label')
+  expect(name).toMatch(/…$/)
+  expect(name!.length).toBeLessThan(80)
+  await expect(task.getByRole('checkbox', { name: /^Done: The middle chapters .*…$/ })).toBeVisible()
+  await expect(task.getByRole('button', { name: /^Delete: The middle chapters .*…$/ })).toBeVisible()
+})

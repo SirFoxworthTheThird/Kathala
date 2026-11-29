@@ -105,6 +105,15 @@ test.describe('Every control says what it is', () => {
     await expect(swatches.nth(3)).toHaveAttribute('aria-pressed', 'true')
     await expect(swatches.nth(4)).toHaveAttribute('aria-pressed', 'false')
     await expect(colours.getByRole('textbox', { name: 'Custom colour' }).or(colours.getByLabel('Custom colour'))).toHaveCount(1)
+
+    // A new lore category's colours, the same way.
+    await page.goto(`/#/worlds/${worldId}/lore`, { waitUntil: 'load' })
+    await page.getByRole('button', { name: 'New category' }).click({ timeout: 60_000 })
+    const lore = page.getByRole('button', { name: /^Colour: [a-z]+$/ })
+    expect(await lore.count()).toBeGreaterThan(4)
+    const loreNames = await lore.evaluateAll((els) => els.map((e) => e.getAttribute('aria-label')))
+    expect(new Set(loreNames).size).toBe(loreNames.length)
+    await expect(lore.and(page.locator('[aria-pressed="true"]'))).toHaveCount(1)
   })
 
   test('the Arc grid has row headers, a heading, and a filter that says what it filters', async ({ page }) => {
@@ -149,6 +158,11 @@ test.describe('Every control says what it is', () => {
     await expect(page.getByRole('textbox', { name: 'Fact', exact: true })).toBeVisible({ timeout: 30_000 })
     await expect(page.getByRole('button', { name: /^Reader learns at .+/ })).toBeVisible()
     await expect(page.getByRole('button', { name: /^Becomes true at .+/ })).toBeVisible()
+    // Who would have learned it where: each "+ learned it" says whose row it is (UX-3-10).
+    const learned = page.getByRole('button', { name: /^\+ learned it/ })
+    await expect.poll(() => learned.count(), { timeout: 15_000 }).toBeGreaterThan(0)
+    const whose = await learned.evaluateAll((els) => els.map((e) => e.getAttribute('aria-label') ?? ''))
+    expect(whose.every((w) => /^\+ learned it: \S/.test(w)), whose.join(' | ')).toBe(true)
   })
 
   test('a character: the colour field, and each goal box by its kind', async ({ page }) => {

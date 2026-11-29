@@ -127,6 +127,15 @@ test.describe('The empty Maps screen offers each door once (UX-3-23)', () => {
     // A map's picture is named for its layer.
     await page.getByRole('button', { name: 'Start a blank map', exact: true }).click()
     await expect(page.locator('.leaflet-image-layer').first()).toHaveAttribute('alt', 'Map: Places', { timeout: 30_000 })
+
+    // A label on it: its colours named, as the faction and lore swatches are (UX-3-8).
+    await page.getByRole('button', { name: /^Label$/ }).click()
+    await page.locator('.leaflet-container').click({ position: { x: 300, y: 250 } })
+    const colours = page.getByRole('button', { name: /^Colour: / })
+    await expect(colours).toHaveCount(7, { timeout: 15_000 })
+    const names = await colours.evaluateAll((els) => els.map((e) => e.getAttribute('aria-label')))
+    expect(new Set(names).size).toBe(7)
+    await expect(page.getByRole('button', { name: /^Colour: / }).and(page.locator('[aria-pressed="true"]'))).toHaveCount(1)
   })
 })
 
