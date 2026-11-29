@@ -98,4 +98,34 @@ next commit put it back from the commit before and moved Part 6's checks to `say
 
 ## Mutants
 
+70 mutants in a worktree at `3192109`, one at a time, each gated by `tsc -b`, `eslint` on its file and a check that
+the change landed, and each run against only its own tests. All 70 were killed.
+
+- **Unit (9).** `colorName`'s pink band and its grey threshold; `brief` cutting mid-word, and without its ellipsis;
+  dates in the US form, and on a 12-hour clock; a caller's `aria-labelledby` without the trigger's own id (the source
+  rule); the empty Maps header without its count, and with a door back in it.
+- **Browser (61), on a production build with the Library staged.** Every row name above put back to the shared one
+  (chapter rows, world cards, the binder's plural); a marker's or a group's title dropped; a chevron's `aria-expanded`;
+  a graph edge named by React Flow again, and its nodes focusable, on both graphs; a swatch named by its hex, unpressed,
+  or its row not a group, on factions, lore and map labels; the Arc's row headers, heading and filter; a trigger's
+  value not joined; the lore title, its *entities*, the fact title and *+ learned it* unnamed; the character's colour
+  label pointing nowhere, and the goal box unnamed; *Send to the author* silent, *dot* for none, *Stopped here* last,
+  the US date in Beta readers and Drafts, the diff without `ins`/`del`, a task named by its whole text; the toggle's
+  changing words; amber-500 on Paper, faded tab counts, the faded prompt and chapter number; the navy canvas, the
+  controls and attribution unthemed; a filled delete, the danger ink too light on Paper, the fact panel's delete
+  destructive again, *permanently* back in the item, faction and fact confirms, *Delete permanently*; *Add Map*,
+  *City* for an unmapped place, *Add Location* under *Add a place*, the map picture unnamed; Audit's two reasons
+  gone; *Timeline screen*; the wrapping step indicator, the lone rule, the card actions in the row, the Import gap,
+  centred faction cards, an untruncated select value, a lower-case heading.
+- **Four did not build at first.** Each left a binding unused (`nameOf`, `colorName` twice, `value`), which `tsc`
+  refuses. They were rewritten to keep the binding and still break the behaviour, and were killed; none is counted
+  twice.
+- **Killed for the reason meant.** A killed mutant's output is not kept, so two were run again by hand and read: the
+  faded chapter number fails `chapterBarContrast` with *"1" 8.96px/700 … = 3.80*, the review's own figure, and the
+  card actions back in the row fail `oneVoice` with the title on 3 lines.
+- **Not mutated.** The icon-only uses of the warning token (`RouteError`, `DbHealthPanel`, three item-page icons):
+  the token's Paper value is held by the dashboard mutant. The audit's *a model* reason is neither mutated nor
+  shown by a spec: no spec chooses an assistant that needs a model chosen. It is one more entry in the same
+  `BlockingReason` list the key's mutant covers.
+
 ## Checks at the commit shipped
