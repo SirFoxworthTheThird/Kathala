@@ -44,6 +44,12 @@ describe('a draft of the book', () => {
     expect(await openBookDraft(draft)).toEqual(await currentBook(world.id))
   })
 
+  it('unnamed, is named for its day, the month a word: never 11/23/2026 (UX-2-27)', async () => {
+    const { world } = await book()
+    const draft = await saveBookDraft(world.id, '  ', new Date(2026, 10, 23, 18, 10).getTime())
+    expect(draft.name).toBe('Draft of 23 Nov 2026')
+  })
+
   it('sent to an editor: named for the minute and the file, and says what was made from it (round-trip-plan.md, T2.3)', async () => {
     const { world } = await book()
     const at = new Date(2026, 10, 9, 14, 5).getTime()

@@ -1,3 +1,4 @@
+import { daySaid, dayMonthSaid } from './when'
 import type { NotePlace } from '@/lib/noteAnchor'
 import { plural } from '@/lib/plural'
 import type { NoteAuthorKind, ProseNote } from '@/types'
@@ -34,9 +35,8 @@ export const answeredIn = (note: ProseNote, importId: string): boolean =>
  * `relativeTime` does: 4/7 is April or July depending on the reader.
  */
 export function replyDate(at: number, now: number = Date.now()): string {
-  const d = new Date(at)
-  const thisYear = d.getFullYear() === new Date(now).getFullYear()
-  return d.toLocaleDateString(undefined, { day: 'numeric', month: 'short', ...(thisYear ? {} : { year: 'numeric' }) })
+  const thisYear = new Date(at).getFullYear() === new Date(now).getFullYear()
+  return thisYear ? dayMonthSaid(at) : daySaid(at)
 }
 
 /** The filter value for one beta reader's notes. */

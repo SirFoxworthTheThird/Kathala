@@ -126,5 +126,8 @@ describe('the threads an edited file answered', () => {
     const day = (s: string) => s.replace(/[^0-9A-Za-z ]/g, '').split(' ').filter(Boolean)
     expect(day(replyDate(Date.UTC(2026, 10, 8, 12), now)).sort()).toEqual(['8', 'Nov'].sort())
     expect(day(replyDate(Date.UTC(2025, 10, 8, 12), now)).sort()).toEqual(['2025', '8', 'Nov'].sort())
+    // In that order, as every date is written (UX-2-27).
+    expect(replyDate(Date.UTC(2026, 10, 8, 12), now)).toBe('8 Nov')
+    expect(replyDate(Date.UTC(2025, 10, 8, 12), now)).toBe('8 Nov 2025')
   })
 })

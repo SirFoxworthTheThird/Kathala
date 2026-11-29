@@ -1,3 +1,4 @@
+import { clockSaid, daySaid } from '@/lib/when'
 import { useMemo, useState } from 'react'
 import { Flame, CalendarClock, Target, Timer } from 'lucide-react'
 import { useWorldSceneTexts } from '@/db/hooks/useManuscript'
@@ -27,7 +28,7 @@ function currentDayKey(): string {
 /** Format a `YYYY-MM-DD` key as e.g. "9 Aug 2026". */
 function formatDate(key: string): string {
   const [y, m, d] = key.split('-').map(Number)
-  return new Date(y, m - 1, d).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })
+  return daySaid(new Date(y, m - 1, d).getTime())
 }
 
 /** Small circular progress ring (0–100%). */
@@ -211,7 +212,7 @@ export function WritingProgress({ worldId, wordTarget, targetDate }: WritingProg
               <ul aria-label="Today’s sprints" className="mt-1 flex flex-col gap-0.5">
                 {history.today.map((s) => (
                   <li key={s.id} className="flex flex-wrap gap-x-2 tabular-nums text-[hsl(var(--foreground))]">
-                    <span>{new Date(s.startedAt).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}</span>
+                    <span>{clockSaid(s.startedAt)}</span>
                     <span>{plural(minutesOf(ranMs(s, s.endedAt!)), 'minute')}{s.ended === 'stopped' ? ' (stopped)' : ''}</span>
                     <span className="text-emerald-400">{fmt(s.wordsAdded)} added</span>
                     <span className="text-[hsl(var(--muted-foreground))]">{fmt(s.wordsCut)} cut</span>
