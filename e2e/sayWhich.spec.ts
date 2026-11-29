@@ -139,6 +139,9 @@ test.describe('Every control says what it is', () => {
     const pageId = await firstId(page, 'lorePages')
     await page.goto(`/#/worlds/${worldId}/lore/${pageId}`, { waitUntil: 'load' })
     await expect(page.getByRole('textbox', { name: 'Title', exact: true })).toBeVisible({ timeout: 60_000 })
+    // Its links say what they are: "1 linked" said nothing of what (UX-3-10).
+    await expect(page.getByRole('button', { name: /^(\d+ linked entities|Link entities)$/ })).toBeVisible()
+    await expect(page.getByRole('button', { name: /^\d+ linked$/ })).toHaveCount(0)
 
     // "Revealed at" and its value, never the label alone (UX-3-10, CLAUDE.md on <Field>).
     const revealed = page.getByRole('button', { name: /^Revealed at / })

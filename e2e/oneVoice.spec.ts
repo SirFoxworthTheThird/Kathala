@@ -204,7 +204,7 @@ test.describe('Smaller faults, measured (UX-1-20, UX-3-27)', () => {
     await expect(chip).toBeVisible({ timeout: 60_000 })
     const fit = await chip.evaluate((b) => {
       const box = b.getBoundingClientRect()
-      const text = b.querySelector('span.truncate')!.getBoundingClientRect()
+      const text = b.querySelector('span')!.getBoundingClientRect()
       const chevron = b.querySelector('svg:last-of-type')!.getBoundingClientRect()
       return { textEnds: text.right, chevronStarts: chevron.left, chevronEnds: chevron.right, chipEnds: box.right, overflow: b.scrollWidth > b.clientWidth + 1 }
     })
