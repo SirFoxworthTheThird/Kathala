@@ -619,7 +619,7 @@ test('a lore page reads as an article rather than a document', async ({ page }) 
   await page.goto(`/#${await worldPath(page)}/lore/${lore!.id}`)
   await settleNav(page)
   // The writer's title is a field holding the same words the reader read as text.
-  await expect(page.getByRole('main').getByRole('textbox', { name: 'Untitled' })).toHaveValue(lore!.title, { timeout: 20_000 })
+  await expect(page.getByRole('main').getByRole('textbox', { name: 'Title', exact: true })).toHaveValue(lore!.title, { timeout: 20_000 })
   await expect(page.getByPlaceholder('Add tag…')).toBeVisible()
 })
 

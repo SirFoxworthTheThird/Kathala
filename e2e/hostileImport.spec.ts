@@ -99,8 +99,9 @@ test.describe('a world written by something else', () => {
     await page.getByText('Ana').first().click()
     await page.getByRole('tab', { name: /goals/i }).click()
 
-    // Goal text lives in an editable field, so it is read as a value.
-    await expect(page.getByRole('textbox', { name: /what drives them/i }).first())
+    // Goal text lives in an editable field, so it is read as a value — the box
+    // named by its kind, here the unknown one's own word (UX-2-25).
+    await expect(page.getByRole('textbox', { name: 'escape', exact: true }))
       .toHaveValue('Get out of the castle.')
     // The unknown type keeps its own name rather than being relabelled…
     await expect(page.getByText('escape', { exact: true })).toBeVisible()

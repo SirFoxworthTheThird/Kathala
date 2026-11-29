@@ -172,7 +172,9 @@ test.describe('the scene’s details beside the Page', () => {
     await scene.getByRole('button', { name: 'History (1)' }).click()
     const dialog = page.getByRole('dialog')
     await expect(dialog.getByText('Scene history')).toBeVisible()
-    await expect(dialog).toContainText('The court met.')
+    // The earlier draft's words, its changed one marked removed (UX-2-21).
+    await expect(dialog).toContainText('The court')
+    await expect(dialog.locator('del [data-diff="remove"]', { hasText: 'met.' })).toBeVisible()
   })
 
   test('a scene is moved to another chapter, or deleted, from its menu', async ({ page }) => {

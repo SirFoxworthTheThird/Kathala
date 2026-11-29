@@ -116,14 +116,16 @@ const SelectTrigger = React.forwardRef<HTMLButtonElement, React.ButtonHTMLAttrib
       said the field and never what was chosen, so "Character A" stayed
       "Character A" after picking Mr Swales (UX-3-10). With nothing chosen the
       placeholder is showing, and the label alone is the name.
+
+      Composed into the \`aria-label\` rather than referenced from a hidden
+      span: a span repeating "Reader learns at" in the page was a second match
+      for every lookup of that text.
     */
     const { 'aria-label': ariaLabel, ...rest } = props
-    const fieldName = typeof ariaLabel === 'string' && props['aria-labelledby'] === undefined && getLabel(value) ? ariaLabel : undefined
-    const nameId = `${buttonId}-field`
+    const chosen = getLabel(value)
+    const fullName = typeof ariaLabel === 'string' && props['aria-labelledby'] === undefined && chosen ? `${ariaLabel} ${chosen}` : ariaLabel
     const named = ariaLabel !== undefined || props['aria-labelledby'] !== undefined
-    const labelledBy = fieldName
-      ? `${nameId} ${buttonId}`
-      : !named && fieldLabelId && fieldId ? `${fieldLabelId} ${fieldId}` : undefined
+    const labelledBy = !named && fieldLabelId && fieldId ? `${fieldLabelId} ${fieldId}` : undefined
 
     function handleRef(el: HTMLButtonElement | null) {
       (triggerRef as React.MutableRefObject<HTMLButtonElement | null>).current = el
@@ -133,7 +135,6 @@ const SelectTrigger = React.forwardRef<HTMLButtonElement, React.ButtonHTMLAttrib
 
     return (
       <>
-      {fieldName && <span id={nameId} hidden>{fieldName}</span>}
       <button
         ref={handleRef}
         id={buttonId}
@@ -166,7 +167,7 @@ const SelectTrigger = React.forwardRef<HTMLButtonElement, React.ButtonHTMLAttrib
           onKeyDown?.(e)
         }}
         {...rest}
-        aria-label={fieldName ? undefined : ariaLabel}
+        aria-label={fullName}
       >
         {children}
         <ChevronDown className="ml-1 h-4 w-4 shrink-0 opacity-50" />
