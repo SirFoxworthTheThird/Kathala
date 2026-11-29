@@ -43,7 +43,7 @@ background, and with the element's opacity multiplied in.
 | Playback: play, speed, stop, the map as a stage | ✓ Alice, writer and reader | ✓ 390/360/320, measured | ✓ Tab to Play (27 presses), Enter, Stop | ✓ bar controls | ✓ bar contrast | Pins gliding: watched in screenshots only, not measured. |
 | Playback off the Map screen | ✓ Characters, Manuscript Page, reader's Read | — | ✓ top-bar steppers disabled | ✓ bar snapshot | — | |
 | Journeys, trails (Show chips) | partly: state and contrast only | screenshot | — | ✓ | ✓ measured | Drawing of trails/journeys not re-measured; the last review verified them (`ux-review.md` §14). |
-| Levels: Add level, floor switcher | ✓ blank world and Alice | ✓ touch, sizes, invisible controls | ✓ tab sequence, rename, delete confirm | ✓ | ✓ measured | **Deleting the ground floor (re-pointing the pin) was not driven.** The **+** on the switcher was not pressed. |
+| Levels: Add level, floor switcher | ✓ blank world and Alice | ✓ touch, sizes, invisible controls | ✓ tab sequence, rename, delete confirm | ✓ | ✓ measured | Ground-floor delete and the switcher's **+** driven after the server restart (`S/f5.mjs`). |
 | Characters moving between floors; floors in playback | ✓ Ch.4, measured every 2.5 s | — | — | — | — | Needed a database write to set up (above). "At the building's pin on the parent map" was not checked. |
 | Routes: drawing, HUD, route panel, delete, Undo | ✓ blank map | ✓ 390 and 320 | ✓ New route, Escape | ✓ HUD and panel | ✓ HUD measured | Region drawing not driven. A long-press opening the context menu was simulated with a synthetic `contextmenu` event only. |
 | Setting a scale; Measure | ✓ | — | partly: Escape | ✓ dialog | — | Recalibrate not driven; Clear scale is UX-3-5's and was not re-checked. |
@@ -451,6 +451,12 @@ Playback is a visual feature, but the scene it reached is the moment the whole a
   - The bar is a named `toolbar`, and its sentence counter is not a live region, as the guide promises.
   - Nothing overflows at 390, 360 or 320.
   - In Paper the mark is 12:1.
+- **Deleting the ground floor keeps the building reachable,** as the guide says. With *Tower*, *Upper floor* and
+  *Ground floor*, I deleted Ground. The parent pin *The White Rabbit's House* was re-pointed from *Ground floor*
+  to *Upper floor*, and opening the building from Map Layers landed on *Upper floor* (`S/f5.mjs`,
+  `S/f10-after-ground-delete.png`). The switcher's **+** opens the same *Add Level* dialog as the ⋯ menu, and a
+  third floor was stacked on top. Its confirm says *cannot be undone*, and this one is true: adding and deleting
+  floors write the table directly (`ux-fix-part4.md`).
 - **The floor switcher's text contrast holds:** 5.5–6.6:1 in dark, 4.9–5.5:1 in Paper, measured over both black and
   white beneath its 95% card. Its delete confirm is keyboard-complete: focus starts on Cancel, and Escape returns
   focus to the trash button.
