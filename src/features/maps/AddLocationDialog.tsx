@@ -43,7 +43,13 @@ export function AddLocationDialog({
 }: AddLocationDialogProps) {
   const [name, setName] = useState('')
   const [description, setDescription] = useState('')
-  const [iconType, setIconType] = useState<LocationIconType>('city')
+  /*
+    City is a map's word: a place with no map yet is often a kitchen or an
+    office, and the guide's own book of one opened on *City* (UX-3-23). With
+    no map it starts as no type at all, which Custom left empty already means.
+  */
+  const firstType: LocationIconType = mapLayerId ? 'city' : 'custom'
+  const [iconType, setIconType] = useState<LocationIconType>(firstType)
   const [customType, setCustomType] = useState('')
   const [saving, setSaving] = useState(false)
   const places = useAllLocationMarkers(worldId)
@@ -67,7 +73,7 @@ export function AddLocationDialog({
     setSaving(false)
     setName('')
     setDescription('')
-    setIconType('city')
+    setIconType(firstType)
     setCustomType('')
     onOpenChange(false)
     onCreated?.(marker)
@@ -135,7 +141,8 @@ export function AddLocationDialog({
             <BlockingReason className="mr-auto" checks={[{ met: !!name.trim(), need: 'a name' }]} />
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>Cancel</Button>
             <Button type="submit" disabled={!name.trim() || saving}>
-              {saving ? 'Saving...' : 'Add Location'}
+              {/* Says what the title says: it read *Add Location* under *Add a place* (UX-3-23). */}
+              {saving ? 'Saving...' : mapLayerId ? 'Add Location' : 'Add a place'}
             </Button>
           </DialogFooter>
         </form>

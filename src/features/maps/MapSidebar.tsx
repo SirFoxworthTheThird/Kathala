@@ -775,7 +775,7 @@ export function LocationsSection({
 function SameNameBadge() {
   return (
     <span
-      className="shrink-0 rounded bg-amber-500/15 px-1 text-[10px] text-amber-500"
+      className="shrink-0 rounded bg-[hsl(var(--warning)/0.15)] px-1 text-[10px] text-[hsl(var(--warning))]"
       title="Another place here has this name. A scene header naming it cannot tell the two apart."
     >
       same name

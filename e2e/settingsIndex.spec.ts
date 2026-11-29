@@ -73,7 +73,7 @@ test.describe('World settings can be navigated', () => {
     // pictures on this device, and how it looks. A list maintained by hand
     // would go on offering chips that scroll nowhere; reading the DOM drops
     // the World chip with the block it points at, and keeps the rest.
-    await page.getByRole('button', { name: 'Turn on reading mode' }).click()
+    await page.getByRole('button', { name: 'Use reading mode', exact: true, pressed: false }).click()
     await expect(page.locator('#settings-world')).toHaveCount(0, { timeout: 15_000 })
     await expect(page.locator('[data-settings-section]')).toHaveCount(3)
     await expect(index(page).getByRole('link', { name: 'World', exact: true })).toHaveCount(0)
@@ -83,7 +83,7 @@ test.describe('World settings can be navigated', () => {
 
     // Back again — so this is not passing because the index broke on the first
     // render and stayed broken.
-    await page.getByRole('button', { name: 'Turn off reading mode' }).click()
+    await page.getByRole('button', { name: 'Use reading mode', exact: true, pressed: true }).click()
     await expect(index(page).getByRole('link', { name: 'World', exact: true }))
       .toBeVisible({ timeout: 15_000 })
   })

@@ -43,7 +43,7 @@ test.describe('Help panel', () => {
 
     // Turn reading mode off; the same topics come back.
     await page.goto(`/#/worlds/${id}/settings`)
-    await page.getByRole('button', { name: 'Turn off reading mode' }).click()
+    await page.getByRole('button', { name: 'Use reading mode', exact: true, pressed: true }).click()
     await settle(page)
 
     await page.getByRole('button', { name: 'Help' }).click()

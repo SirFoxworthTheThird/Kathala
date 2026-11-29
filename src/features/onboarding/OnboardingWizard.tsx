@@ -167,15 +167,21 @@ export function OnboardingWizard({ worldId, onExit }: OnboardingWizardProps) {
 
         Below `sm` only the current step keeps its name, since four labels in a
         row do not fit a phone — the numbers and the tick still carry position.
+
+        Four columns, each a dot over its name, and the connectors drawn between
+        the dots. It was one wrapping row, and at 576px *4 Done* fell to a second
+        line after a connector that led nowhere; on a phone the ticks wrapped
+        above the current step (UX-1-20). A column's name wraps inside it now,
+        and the row cannot break.
       */}
       <nav aria-label="Wizard progress">
-        <ol className="flex flex-wrap items-center gap-x-2 gap-y-1">
+        <ol className="grid grid-cols-4 gap-2">
           {STEP_LABELS.map((label, i) => {
             const stepNum = (i + 1) as WizardStep
             const isActive    = state.step === stepNum
             const isCompleted = state.step > stepNum
             return (
-              <li key={stepNum} className="flex items-center gap-2">
+              <li key={stepNum} className="relative flex flex-col items-center gap-1 text-center">
                 <span
                   aria-label={`Step ${stepNum} of 4: ${label}${isCompleted ? ' (completed)' : isActive ? ' (current)' : ''}`}
                   aria-current={isActive ? 'step' : undefined}
@@ -193,7 +199,7 @@ export function OnboardingWizard({ worldId, onExit }: OnboardingWizardProps) {
                 <span
                   aria-hidden="true"
                   className={cn(
-                    'text-[11px] leading-tight',
+                    'text-[11px] leading-tight [overflow-wrap:anywhere]',
                     isActive
                       ? 'font-medium text-[hsl(var(--foreground))]'
                       : 'hidden text-[hsl(var(--muted-foreground))] sm:inline',
@@ -204,8 +210,9 @@ export function OnboardingWizard({ worldId, onExit }: OnboardingWizardProps) {
                 {i < STEP_LABELS.length - 1 && (
                   <span
                     aria-hidden="true"
+                    data-connector
                     className={cn(
-                      'h-px w-6 transition-colors',
+                      'absolute top-3 left-[calc(50%+1rem)] right-[calc(-50%+1rem)] h-px transition-colors',
                       isCompleted ? 'bg-[hsl(var(--foreground))]' : 'bg-[hsl(var(--border))]'
                     )}
                   />

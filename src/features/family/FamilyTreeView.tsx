@@ -171,9 +171,12 @@ export default function FamilyTreeView() {
   })
   const xOf = new Map(layout.nodes.map((n) => [n.id, n.x]))
   const leftToRight = (a: string, b: string) => (xOf.get(a) ?? 0) <= (xOf.get(b) ?? 0)
+  // Named by the people, not their ids (UX-3-8).
+  const said = (id: string) => people.find((p) => p.id === id)?.name || 'Someone'
   const drawnEdges: Edge[] = layout.edges.map((e) => e.kind === 'parent'
     ? {
         id: e.id, source: e.from, sourceHandle: 'b', target: e.to, targetHandle: 't', type: 'smoothstep',
+        ariaLabel: `${said(e.from)}, ${e.parent !== 'birth' ? `${PARENT_WORDS[e.parent!].toLowerCase()} ` : ''}parent of ${said(e.to)}`,
         label: e.parent !== 'birth' ? PARENT_WORDS[e.parent!].toLowerCase() : undefined,
         style: { stroke: 'hsl(var(--muted-foreground))', strokeDasharray: e.parent !== 'birth' ? '5 4' : undefined },
         labelStyle: { fontSize: 10, fill: 'hsl(var(--muted-foreground))' },
@@ -181,6 +184,7 @@ export default function FamilyTreeView() {
       }
     : {
         id: e.id, source: e.from, target: e.to, type: 'straight',
+        ariaLabel: `${said(e.from)} and ${said(e.to)}, ${PARTNER_WORDS[e.partner!].toLowerCase()}${e.active ? '' : ', ended'}`,
         ...(leftToRight(e.from, e.to) ? { sourceHandle: 'rs', targetHandle: 'lt' } : { sourceHandle: 'ls', targetHandle: 'rt' }),
         label: `${PARTNER_WORDS[e.partner!].toLowerCase()}${e.active ? '' : ', ended'}`,
         style: { stroke: e.active ? 'hsl(var(--ring))' : 'hsl(var(--muted-foreground))', strokeDasharray: e.active ? undefined : '3 3' },
@@ -258,6 +262,12 @@ export default function FamilyTreeView() {
       <div className="flex min-h-0 flex-1">
         <div className="relative min-w-0 flex-1" aria-label="Family tree" role="region">
           <ReactFlow nodes={nodes} edges={edges} onNodesChange={onNodesChange} onEdgesChange={onEdgesChange} nodeTypes={nodeTypes} nodesConnectable={false} nodesDraggable={false}
+            /*
+              A person's node holds its own buttons (Open, Edit family, Fold), so
+              the node is not a button too: one inside another is not reliably
+              reached (UX-3-8). The edges are pictures, named.
+            */
+            nodesFocusable={false} edgesFocusable={false}
             elementsSelectable={false} minZoom={0.02} proOptions={{ hideAttribution: true }}>
             <Background gap={24} size={1} />
             <Controls showInteractive={false} />

@@ -17,7 +17,7 @@ export function SameNameWarning({ id, name, mapLayerId, places, except }: {
 }) {
   const clash = sameNameOnMap(name, mapLayerId, places, except)
   return (
-    <p id={id} role="status" className="text-xs text-amber-500 empty:hidden">
+    <p id={id} role="status" className="text-xs text-[hsl(var(--warning))] empty:hidden">
       {clash.length > 0 && `${mapLayerId ? 'Another place on this map' : 'Another place with no map'} is already called “${clash[0].name}”. A scene header naming it could not tell the two apart.`}
     </p>
   )

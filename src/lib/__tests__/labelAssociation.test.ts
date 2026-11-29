@@ -50,3 +50,48 @@ describe('a Label says what it labels', () => {
     expect(offenders).toEqual([])
   })
 })
+
+/**
+ * A select trigger shows its answer, so its name has to carry it (CLAUDE.md, on
+ * `<Field>`; UX-3-10). `SelectTrigger` joins a `<Field>`'s label, or a plain
+ * static `aria-label`, to its own content by itself. A caller who writes the
+ * `aria-labelledby` has taken that over, and must splice the value back in the
+ * same way: by naming the trigger's own id last in the list. Without it,
+ * "From" stayed "From" whichever scene was picked.
+ */
+function triggerTags(src: string): string[] {
+  return [...src.matchAll(/<SelectTrigger(\s[^>]*?)?>/g)].map((m) => m[1] ?? '')
+}
+
+/** An attribute's value as written: `"a b"`, or the inside of `{`a b`}` / `{"a b"}`. */
+function written(attrs: string, name: string): string | undefined {
+  const m = attrs.match(new RegExp(`\\b${name}=(?:"([^"]*)"|\\{\`([^\`]*)\`\\}|\\{'([^']*)'\\})`))
+  return m ? (m[1] ?? m[2] ?? m[3]) : undefined
+}
+
+describe('a select trigger is named by its field and its value', () => {
+  it('finds triggers whose callers name them, so the rule is not looking at an empty set', () => {
+    const named = Object.values(sources).flatMap(triggerTags).filter((a) => /aria-labelledby=/.test(a))
+    expect(named.length).toBeGreaterThan(1)
+  })
+
+  it('names its own id last wherever a caller writes the aria-labelledby', () => {
+    const offenders: string[] = []
+    for (const [path, src] of Object.entries(sources)) {
+      for (const attrs of triggerTags(src)) {
+        const by = written(attrs, 'aria-labelledby')
+        if (!/aria-labelledby=/.test(attrs)) continue
+        const id = written(attrs, 'id')
+        const ids = by?.trim().split(/\s+/) ?? []
+        if (!id || ids.length < 2 || ids[ids.length - 1] !== id) offenders.push(`${path}: <SelectTrigger${attrs}>`)
+      }
+    }
+    expect(offenders).toEqual([])
+  })
+
+  it('reads an attribute as written, so the rule above can tell a self-reference from none', () => {
+    expect(written(' id="p" aria-labelledby="l p"', 'aria-labelledby')).toBe('l p')
+    expect(written(' id={`${g}-p`} aria-labelledby={`${g}-l ${g}-p`}', 'id')).toBe('${g}-p')
+    expect(written(' aria-label="x"', 'aria-labelledby')).toBeUndefined()
+  })
+})

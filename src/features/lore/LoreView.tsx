@@ -1,3 +1,4 @@
+import { colorName } from '@/lib/colorName'
 import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { Plus, BookMarked, Pencil, Trash2, Check, X, Eye, Sparkles, PanelLeft } from 'lucide-react'
@@ -76,7 +77,7 @@ function AddCategoryForm({ worldId, onDone }: { worldId: string; onDone: () => v
           <button
             key={c}
             onClick={() => setColor(c)}
-            aria-label={`Color: ${c}`}
+            aria-label={`Colour: ${colorName(c)}`}
             aria-pressed={color === c}
             className="h-4 w-4 rounded-full border-2 transition-transform hover:scale-110"
             style={{
@@ -456,7 +457,7 @@ export default function LoreView() {
       <ConfirmDialog
         open={deletePageId !== null}
         title="Delete page?"
-        description="This will permanently delete the lore page. This cannot be undone."
+        description="This deletes the lore page. Undo brings it back."
         confirmLabel="Delete"
         onConfirm={async () => { await deleteLorePage(deletePageId!); setDeletePageId(null) }}
         onOpenChange={(v) => { if (!v) setDeletePageId(null) }}

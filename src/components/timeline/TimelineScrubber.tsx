@@ -110,7 +110,8 @@ export function ChapterSegment({
           whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
           transition: 'color 0.2s', flexShrink: 0,
         }}>
-          <span style={{ opacity: 0.6 }}>{chapter.number}</span>
+          {/* In the label's ink: faded to 0.6 it measured 3.8:1 at 9px on Paper (UX-1-18). */}
+          <span>{chapter.number}</span>
           {label.title && <span> · {label.title}</span>}
         </div>
       )}
@@ -202,7 +203,7 @@ export function ChapterSegment({
           whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
           transition: 'color 0.2s',
         }}>
-          <span style={{ opacity: 0.6 }}>{chapter.number}</span>
+          <span>{chapter.number}</span>
           {label.title && <span> · {label.title}</span>}
         </div>
       )}

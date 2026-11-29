@@ -4,6 +4,19 @@
 @layer base {
   /* ── Default (Dark Slate) ── */
   :root {
+    /*
+      A warning's ink: amber, which every dark theme carries at 8:1 or so. On
+      Paper's pale card the same amber-500 measured 2.10:1 at 10px (UX-2-10), so
+      Paper darkens it to amber-700, as it darkens the cast colours below.
+    */
+    --warning: 38 92% 50%;
+    /* A quiet delete's ink (D-8): red-400 on the dark themes; on Paper, red-700, or it was 2.8:1. */
+    --danger-ink: 0 91% 71%;
+    /* A relationship's line, by how it stands: on a dark canvas the 400s; Paper darkens them to the 700s, or a line on cream was 1.8:1. */
+    --rel-positive: 142 69% 58%;
+    --rel-neutral: 215 20% 65%;
+    --rel-negative: 0 91% 71%;
+    --rel-complex: 43 96% 56%;
     --background: 222 47% 11%;
     --foreground: 213 31% 91%;
     --card: 222 47% 14%;
@@ -877,6 +890,12 @@
     tokens already allowed for.
   */
   .theme-paper {
+    --warning: 26 90% 37%;
+    --danger-ink: 0 74% 42%;
+    --rel-positive: 142 72% 29%;
+    --rel-neutral: 215 16% 47%;
+    --rel-negative: 0 74% 42%;
+    --rel-complex: 26 90% 37%;
     --background: 40 30% 96%;
     --foreground: 30 14% 15%;
     --card: 40 40% 99%;
@@ -1537,4 +1556,35 @@
 ::highlight(read-aloud) {
   background-color: hsl(48 96% 60% / 0.45);
   color: inherit;
+}
+
+/*
+  React Flow's zoom buttons were white in every theme, and set inline to navy
+  over that (UX-3-6). They take the theme's card and ink, as the graph's own
+  toolbar does. Scoped under \`.react-flow\` so they outrank React Flow's own
+  stylesheet, which loads after this one.
+*/
+.react-flow .react-flow__controls {
+  border: 1px solid hsl(var(--border));
+  box-shadow: none;
+}
+.react-flow .react-flow__controls-button {
+  background: hsl(var(--card));
+  color: hsl(var(--foreground));
+  fill: hsl(var(--foreground));
+  border-bottom: 1px solid hsl(var(--border));
+}
+.react-flow .react-flow__controls-button:hover {
+  background: hsl(var(--accent));
+}
+.react-flow .react-flow__controls-button svg {
+  fill: currentColor;
+}
+
+/* React Flow's attribution, on the same canvas: grey #999 on Paper's cream was 2.64:1. */
+.react-flow .react-flow__attribution {
+  background: hsl(var(--card) / 0.85);
+}
+.react-flow .react-flow__attribution a {
+  color: hsl(var(--muted-foreground));
 }

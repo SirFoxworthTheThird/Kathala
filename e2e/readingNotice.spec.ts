@@ -35,7 +35,7 @@ test('the landing screen says it is in reading mode, and how to leave', async ({
   // Turning the mode off takes the notice away — the presence half above cannot
   // be passing on a banner that is simply always there.
   await settleNav(page)
-  await page.getByRole('button', { name: 'Turn off reading mode' }).click()
+  await page.getByRole('button', { name: 'Use reading mode', exact: true, pressed: true }).click()
   await settle(page)
   await page.goto(`/#${world}`)
   await settleNav(page)

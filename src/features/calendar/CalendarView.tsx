@@ -125,7 +125,7 @@ export default function CalendarView() {
           Scenes by in-world date.{readOnly ? '' : ' Drag a scene to a day to pin it there.'}
         </p>
         {provisionalCount > 0 && (
-          <p className="mt-1.5 flex items-center gap-1.5 text-xs text-amber-500">
+          <p className="mt-1.5 flex items-center gap-1.5 text-xs text-[hsl(var(--warning))]">
             <CircleDashed className="h-3 w-3 shrink-0" aria-hidden="true" />
             <span>
               {plural(provisionalCount, 'scene has', 'scenes have')} no timing yet — shown dashed,

@@ -132,6 +132,10 @@ function YourNotes({ worldId, worldName, book, open, onOpenChange }: { worldId: 
   const mine = useMemo(() => notes.filter(isOwnReaderNote).sort((a, b) => a.createdAt - b.createdAt), [notes])
   const place = useActiveEventId()
   const [name, setName] = useState(readName)
+  // What *Send* did. It downloaded a file and left the dialog as it was, so
+  // nothing said the notes were saved, or that getting them to the author was
+  // now the reader's to do (UX-2-28).
+  const [sent, setSent] = useState<string | null>(null)
   const scene = (id: string) => book.manuscript.chapters.flatMap((c) => c.scenes.map((s) => ({ c, s }))).find((x) => x.s.eventId === id)
   const at = place ? scene(place) : undefined
   const readTo = at ? { eventId: at.s.eventId, chapter: at.c.number, scene: at.s.title } : null
@@ -139,7 +143,9 @@ function YourNotes({ worldId, worldName, book, open, onOpenChange }: { worldId: 
   const send = async () => {
     keepName(name.trim())
     const file = await readerNotesFor(worldId, name.trim(), readTo)
-    downloadBlob(new Blob([JSON.stringify(file, null, 1)], { type: 'application/json' }), readerNotesFileName(file))
+    const fileName = readerNotesFileName(file)
+    downloadBlob(new Blob([JSON.stringify(file, null, 1)], { type: 'application/json' }), fileName)
+    setSent(fileName)
   }
 
   return (
@@ -174,6 +180,9 @@ function YourNotes({ worldId, worldName, book, open, onOpenChange }: { worldId: 
           <Field label="Your name">
             <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="So the author knows whose notes they are" />
           </Field>
+          <p role="status" className="text-xs text-[hsl(var(--foreground))]">
+            {sent && <>Saved <span className="font-medium">{sent}</span> to your downloads. Send it to the author, by email or however you share files: they bring it in with <span className="font-medium">Bring in a reader’s notes…</span>.</>}
+          </p>
           <div className="flex justify-end">
             <Button type="submit" disabled={!name.trim() || mine.length === 0}><Send className="h-4 w-4" aria-hidden="true" /> Send to the author</Button>
           </div>

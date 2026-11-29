@@ -36,7 +36,7 @@ export function RouteError() {
   return (
     <div role="alert" className="flex h-full min-h-0 flex-1 items-center justify-center overflow-auto p-6">
       <div className="max-w-md space-y-3 text-center">
-        <AlertTriangle className="mx-auto h-8 w-8 text-amber-500" aria-hidden="true" />
+        <AlertTriangle className="mx-auto h-8 w-8 text-[hsl(var(--warning))]" aria-hidden="true" />
         <h1 className="text-lg font-semibold">{missing ? 'There is no page here' : 'This screen stopped working'}</h1>
         <p className="text-sm text-[hsl(var(--muted-foreground))]">
           {missing

@@ -471,7 +471,7 @@ export default function WorldDashboardView() {
               >
                 {world?.description
                   ? <span className="text-sm text-[hsl(var(--muted-foreground))]">{world.description}</span>
-                  : <span className="text-sm italic text-[hsl(var(--muted-foreground)/0.5)]">Describe your world…</span>
+                  : <span className="text-sm italic text-[hsl(var(--muted-foreground))]">Describe your world…</span>
                 }
                 <Pencil className="ml-auto mt-0.5 h-3.5 w-3.5 shrink-0 text-[hsl(var(--muted-foreground))] transition-colors group-hover:text-[hsl(var(--foreground))]" aria-hidden="true" />
               </button>

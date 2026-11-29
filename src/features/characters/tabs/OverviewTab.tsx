@@ -1,3 +1,4 @@
+import { useFieldId } from '@/components/ui/field'
 import { useMemo, useState } from 'react'
 import { useBookOf } from '@/db/hooks/useSeries'
 import { Link } from 'react-router-dom'
@@ -210,10 +211,10 @@ export function OverviewTab({ character }: OverviewTabProps) {
         onChange={setReveal}
         scenes={scenes}
       />
-      <Field label="Arc colour" className="flex flex-col gap-1.5">
+      {/* One name for it, the Overview's; and the swatch is the field's control, so the label names it (UX-2-25). */}
+      <Field label="Colour" className="flex flex-col gap-1.5">
         <div className="flex items-center gap-2">
-          <input
-            type="color"
+          <FieldInputColour
             value={color || '#888888'}
             onChange={(e) => setColor(e.target.value)}
             className="h-8 w-10 cursor-pointer rounded border border-[hsl(var(--border))] bg-transparent p-0.5"
@@ -230,6 +231,7 @@ export function OverviewTab({ character }: OverviewTabProps) {
           {!color && (
             <span className="text-xs text-[hsl(var(--muted-foreground))] italic">No colour set</span>
           )}
+          <span className="text-xs text-[hsl(var(--muted-foreground))]">on the map and the Arc grid</span>
         </div>
       </Field>
       <div className="flex flex-col gap-1.5">
@@ -267,4 +269,10 @@ export function OverviewTab({ character }: OverviewTabProps) {
       </div>
     </div>
   )
+}
+
+/** A colour swatch that takes its \`Field\`'s id, so the field's label names it. */
+function FieldInputColour(props: Omit<React.InputHTMLAttributes<HTMLInputElement>, 'type' | 'id'>) {
+  const id = useFieldId()
+  return <input id={id} type="color" {...props} />
 }

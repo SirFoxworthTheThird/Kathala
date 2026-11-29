@@ -352,11 +352,16 @@ function WorldSettingsBody() {
     >
         <div className="flex flex-wrap items-center gap-2">
           {/*
-            A toggle, so it says so: `aria-pressed` carries the state and the
-            label stays an action in both directions. It previously read
-            "Reading mode is on" when on and "Turn on reading mode" when off —
-            a status in one direction and an instruction in the other, which
-            left the on state looking like a label rather than a control.
+            A toggle, so its name is the thing it toggles and `aria-pressed`
+            says whether it is on (UX-1-17, D-6). It read "Turn off reading
+            mode, pressed" — an instruction and a state that contradicted each
+            other, since the APG toggle pattern reads *pressed* as "on" whatever
+            the words. Before that it read "Reading mode is on" one way and
+            "Turn on reading mode" the other; both answers were to the same
+            worry, that the on state looked like a label. The pressed styling
+            and the line beside it carry that now. *Use* reading mode, not D-6's
+            bare *Reading mode*: that is the name of this section's own header
+            button, and the two would answer to one lookup.
           */}
           <Button
             variant={world.readingMode ? 'default' : 'outline'}
@@ -364,8 +369,8 @@ function WorldSettingsBody() {
             aria-pressed={!!world.readingMode}
             onClick={() => void updateWorld(world.id, { readingMode: !world.readingMode })}
           >
-            <BookOpen className="h-4 w-4" />
-            {world.readingMode ? 'Turn off reading mode' : 'Turn on reading mode'}
+            <BookOpen className="h-4 w-4" aria-hidden="true" />
+            Use reading mode
           </Button>
           {world.readingMode && (
             <span className="text-xs font-medium text-[hsl(var(--muted-foreground))]">

@@ -203,8 +203,8 @@ test.describe('scene keys while reading', () => {
     await page.keyboard.press('Control+Alt+ArrowDown')
     await expect.poll(() => cursor(page)).toBe('e2')
     await page.goto(`/#/worlds/${worldId}/settings`, { waitUntil: 'load' })
-    await page.getByRole('button', { name: 'Turn on reading mode' }).click()
-    await expect(page.getByRole('button', { name: 'Turn off reading mode' })).toBeVisible()
+    await page.getByRole('button', { name: 'Use reading mode', exact: true, pressed: false }).click()
+    await expect(page.getByRole('button', { name: 'Use reading mode', exact: true, pressed: true })).toBeVisible()
 
     await writeIn(page, worldId, 'c1', 'Teodora at the table')
     // Chapter 2 is not reached: nothing to go to.

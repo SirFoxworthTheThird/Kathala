@@ -1,6 +1,7 @@
 import { test, expect, type Page } from '@playwright/test'
 import { resetDB } from './helpers/reset'
 import { settle } from './helpers/settle'
+import { inkUnder, belowAA } from './helpers/ink'
 
 /**
  * W19-10. **A timeline's stored colour is an identity mark, not ink.**
@@ -199,5 +200,15 @@ test.describe('The chapter bar on a light ground', () => {
 
     // The presence half: the colour did not simply leave the bar.
     expect(await colourAsMark(page, THEME_COLOUR)).toBe(true)
+
+    /*
+      Again, with opacity. \`textInBar\` reads \`color\`, which \`opacity\` leaves
+      alone, so the chapter number in the track label — faded to 0.6, 3.8:1 at
+      9px on Paper (UX-1-18) — passed the check above. \`inkUnder\` blends each
+      text into its ground by its opacity, as a person sees it.
+    */
+    const seen = await inkUnder(page, '[data-chapter-bar]')
+    expect(seen.some((n) => n.text === '1'), 'the chapter number is measured').toBe(true)
+    expect(belowAA(seen), `sub-AA text in the chapter bar, as seen:\n${belowAA(seen).join('\n')}`).toEqual([])
   })
 })

@@ -110,6 +110,7 @@ export function ChapterRow({
     ? allSorted.filter((e) => (e.threadIds ?? []).includes(threadFilter))
     : allSorted
   const isActive = sortedEvents.some((e) => e.id === activeEventId)
+  const viewWords = gate.active ? (isActive ? 'Reading here' : 'Read to here') : (isActive ? 'Viewing' : 'View from here')
   /*
     An unreached chapter does not open while reading.
 
@@ -439,6 +440,13 @@ export function ChapterRow({
             cheap way to set a position (2 taps against ~50 on the stepper) that
             nothing invites you to use.
           */
+          /*
+            Which row it is: nine "Read to here" read alike to a screen reader and
+            to voice control (UX-1-12). The visible words first, so voice control
+            can still say what is on screen; an sr-only span read ": chapter 1"
+            with a space before the colon, being drawn apart from the words.
+          */
+          aria-label={`${viewWords}: chapter ${chapter.number}`}
           title={gate.active
             ? (isActive
               ? 'This is where you have read up to'
@@ -447,9 +455,7 @@ export function ChapterRow({
               ? 'The time cursor is in this chapter — press to view all chapters again'
               : "Move the time cursor to this chapter's first moment")}
         >
-          {gate.active
-            ? (isActive ? 'Reading here' : 'Read to here')
-            : (isActive ? 'Viewing' : 'View from here')}
+          {viewWords}
         </Button>
 
         <Button

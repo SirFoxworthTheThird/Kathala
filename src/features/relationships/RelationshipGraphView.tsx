@@ -1,3 +1,4 @@
+import { QUIET_DANGER } from '@/components/quietDanger'
 import { useState, useEffect, useRef, useMemo } from 'react'
 import { BlockingReason } from '@/components/BlockingReason'
 import { useParams } from 'react-router-dom'
@@ -97,11 +98,12 @@ function CharacterNode({ data }: { data: { name: string; portraitImageId: string
 
 // ─── Custom Edge ────────────────────────────────────────────────────────────
 
+/* The theme's, not fixed: on Paper's cream the 400s were 1.8:1 (UX-3-6). */
 const SENTIMENT_COLORS: Record<RelationshipSentiment, string> = {
-  positive: '#4ade80',
-  neutral: '#94a3b8',
-  negative: '#f87171',
-  complex: '#fbbf24',
+  positive: 'hsl(var(--rel-positive))',
+  neutral: 'hsl(var(--rel-neutral))',
+  negative: 'hsl(var(--rel-negative))',
+  complex: 'hsl(var(--rel-complex))',
 }
 
 /**
@@ -121,7 +123,7 @@ function RelationshipEdge({
 }) {
   const zoom = useStore((s) => s.transform[2])
   const [edgePath, labelX, labelY] = getStraightPath({ sourceX, sourceY, targetX, targetY })
-  const color = SENTIMENT_COLORS[data!.sentiment] ?? '#94a3b8'
+  const color = SENTIMENT_COLORS[data!.sentiment] ?? SENTIMENT_COLORS.neutral
   // Inherited edges are dashed to signal "carrying forward from a previous chapter"
   const strokeDasharray = data!.isInherited ? '6 3' : undefined
 
@@ -150,7 +152,7 @@ function ZoomHint({ edgeCount }: { edgeCount: number }) {
   // No edges drawn, no labels to read: at Ch. 1 it said to zoom in to labels that do not exist (UX-3-19).
   if (zoom >= LABEL_MIN_ZOOM || edgeCount === 0) return null
   return (
-    <span className="rounded-md bg-[hsl(222,47%,14%)] px-2 py-1 text-[11px] text-[hsl(210,40%,70%)] shadow-md">
+    <span className="rounded-md bg-[hsl(var(--card))] px-2 py-1 text-[11px] text-[hsl(var(--muted-foreground))] shadow-md">
       Zoom in to read the relationship labels
     </span>
   )
@@ -601,11 +603,14 @@ export default function RelationshipGraphView() {
       // Hide relationships explicitly ended via a snapshot
       if (activeEventId && !isActive) return []
 
+      const nameOf = (id: string) => characters.find((c) => c.id === id)?.name ?? 'Someone'
       return [{
         id: r.id,
         source: r.characterAId,
         target: r.characterBId,
         type: 'relationship',
+        // Named by the people, not their ids: it read "Edge from dracula-char-jonathan to dracula-char-mina" (UX-3-8).
+        ariaLabel: `${nameOf(r.characterAId)} and ${nameOf(r.characterBId)}: ${snap?.label ?? r.label}`,
         data: {
           label:       snap?.label     ?? r.label,
           sentiment:   snap?.sentiment ?? r.sentiment,
@@ -619,7 +624,7 @@ export default function RelationshipGraphView() {
       }]
     })
     setEdges(edges)
-  }, [relationships, snapshots, setEdges, activeEventId, allChapters, allEvents, visibleIds])
+  }, [relationships, snapshots, setEdges, activeEventId, allChapters, allEvents, visibleIds, characters])
 
   const selectedRel      = relationships.find((r) => r.id === selectedRelId)
   const selectedSnap     = snapshots.find((s) => s.relationshipId === selectedRelId)
@@ -653,7 +658,8 @@ export default function RelationshipGraphView() {
 
   return (
     <div className="relative flex h-full">
-      <div className="flex-1 relative" style={{ background: 'hsl(222,47%,9%)' }}>
+      {/* The theme's own ground: it stayed navy under Paper's cream and Gothic's red-black (UX-3-6). */}
+      <div className="flex-1 relative" style={{ background: 'hsl(var(--background))' }}>
         <ReactFlow
           nodes={nodes}
           edges={edges}
@@ -662,6 +668,15 @@ export default function RelationshipGraphView() {
           nodeTypes={nodeTypes}
           edgeTypes={edgeTypes}
           connectionMode={ConnectionMode.Loose}
+          /*
+            Out of the Tab order: X-7a gave the graph no keyboard navigation, and
+            its nodes and edges did nothing on Enter, yet React Flow made each a
+            Tab stop — 40 dead presses before New Relationship on Dracula at
+            Ch. 20 (UX-3-9). The relationships have their keyboard home on each
+            character's Relationships tab.
+          */
+          nodesFocusable={false}
+          edgesFocusable={false}
           fitView
           /*
             R13: fitting everything is the right arrival for a writer surveying
@@ -679,7 +694,7 @@ export default function RelationshipGraphView() {
           */
           fitViewOptions={{ padding: 0.15, ...(gate.active && { minZoom: LABEL_MIN_ZOOM }) }}
           minZoom={0.1}
-          style={{ background: 'hsl(222,47%,9%)' }}
+          style={{ background: 'hsl(var(--background))' }}
           onConnect={(c) => {
             // Drag between two characters → open the create dialog pre-filled.
             if (c.source && c.target && c.source !== c.target) {
@@ -699,7 +714,7 @@ export default function RelationshipGraphView() {
           }}
         >
           <FitWhenNodesArrive count={nodes.length} minZoom={gate.active ? LABEL_MIN_ZOOM : undefined} top={toolbarFoot} refitKey={focusId ? `${focusId}:${focusDepth}:${nodes.length}` : ''} />
-          <Background color="#334155" gap={20} />
+          <Background color="hsl(var(--border))" gap={20} />
           <Panel position="top-left">
             <div ref={toolbarRef} className="flex flex-col items-start gap-2">
               {!gate.active && (
@@ -720,13 +735,13 @@ export default function RelationshipGraphView() {
                   <LayoutGrid className="h-4 w-4" /> Tidy up
                 </Button>
 
-                <div className="flex items-center gap-1.5 rounded-md border border-[hsl(217,33%,30%)] bg-[hsl(222,47%,14%)] px-2 py-1 shadow-md">
-                  <Focus className="h-3.5 w-3.5 text-[hsl(210,40%,70%)]" aria-hidden="true" />
+                <div className="flex items-center gap-1.5 rounded-md border border-[hsl(var(--border))] bg-[hsl(var(--card))] px-2 py-1 shadow-md">
+                  <Focus className="h-3.5 w-3.5 text-[hsl(var(--muted-foreground))]" aria-hidden="true" />
                   <select
                     aria-label="Focus on one character"
                     value={focusId ?? ''}
                     onChange={(e) => setFocusId(e.target.value || null)}
-                    className="h-6 max-w-[10rem] rounded bg-transparent text-xs text-[hsl(210,40%,80%)] focus:outline-none focus:ring-1 focus:ring-[hsl(var(--ring))]"
+                    className="h-6 max-w-[10rem] rounded bg-transparent text-xs text-[hsl(var(--foreground))] focus:outline-none focus:ring-1 focus:ring-[hsl(var(--ring))]"
                   >
                     <option value="">Everyone</option>
                     {characters.map((c) => (
@@ -738,7 +753,7 @@ export default function RelationshipGraphView() {
                       aria-label="How far from them to show"
                       value={focusDepth}
                       onChange={(e) => setFocusDepth(Number(e.target.value))}
-                      className="h-6 rounded bg-transparent text-xs text-[hsl(210,40%,80%)] focus:outline-none focus:ring-1 focus:ring-[hsl(var(--ring))]"
+                      className="h-6 rounded bg-transparent text-xs text-[hsl(var(--foreground))] focus:outline-none focus:ring-1 focus:ring-[hsl(var(--ring))]"
                     >
                       <option value={1}>who they know</option>
                       <option value={2}>and who those know</option>
@@ -747,7 +762,7 @@ export default function RelationshipGraphView() {
                 </div>
 
                 {focusId && (
-                  <span className="rounded-md bg-[hsl(222,47%,14%)] px-2 py-1 text-[11px] text-[hsl(210,40%,70%)] shadow-md">
+                  <span className="rounded-md bg-[hsl(var(--card))] px-2 py-1 text-[11px] text-[hsl(var(--muted-foreground))] shadow-md">
                     {nodes.length} of {characters.length} shown
                   </span>
                 )}
@@ -759,7 +774,7 @@ export default function RelationshipGraphView() {
               </div>
             </div>
           </Panel>
-          <Controls style={{ background: 'hsl(222,47%,14%)', borderColor: 'hsl(217,33%,22%)' }} />
+          <Controls />
           {/*
             REL-2: the minimap was a smear. Its nodes were `hsl(222,47%,20%)` on
             an `hsl(222,47%,11%)` background — the same hue nine points apart —
@@ -796,7 +811,7 @@ export default function RelationshipGraphView() {
                     'flex items-center gap-1.5 rounded-md border px-2.5 py-1.5 text-xs font-medium shadow-md transition-colors',
                     showFactionOverlay
                       ? 'border-indigo-400 bg-indigo-600 text-white'
-                      : 'border-[hsl(217,33%,30%)] bg-[hsl(222,47%,14%)] text-[hsl(210,40%,70%)] hover:bg-[hsl(222,47%,20%)]'
+                      : 'border-[hsl(var(--border))] bg-[hsl(var(--card))] text-[hsl(var(--muted-foreground))] hover:bg-[hsl(var(--accent))]'
                   )}
                 >
                   <Shield className="h-3.5 w-3.5" />
@@ -805,7 +820,7 @@ export default function RelationshipGraphView() {
                 {showFactionOverlay && allFactions.map((f) => (
                   <div
                     key={f.id}
-                    className="flex items-center gap-1.5 rounded border border-[hsl(217,33%,30%)] bg-[hsl(222,47%,14%)] px-2 py-1 text-[10px] text-[hsl(210,40%,70%)]"
+                    className="flex items-center gap-1.5 rounded border border-[hsl(var(--border))] bg-[hsl(var(--card))] px-2 py-1 text-[10px] text-[hsl(var(--muted-foreground))]"
                   >
                     <span className="h-3 w-3 rounded-full shrink-0" style={{ background: f.color }} />
                     {f.name}
@@ -930,7 +945,7 @@ export default function RelationshipGraphView() {
                     {points.map((p, i) => (
                       <div key={i} className="flex items-start gap-2">
                         <div className="flex flex-col items-center self-stretch">
-                          <span className="mt-1 h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: SENTIMENT_COLORS[p.sentiment] ?? '#94a3b8' }} />
+                          <span className="mt-1 h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: SENTIMENT_COLORS[p.sentiment] ?? SENTIMENT_COLORS.neutral }} />
                           {i < points.length - 1 && <span className="w-px flex-1 bg-[hsl(var(--border))]" />}
                         </div>
                         <div className="min-w-0 flex-1 pb-2">
@@ -975,10 +990,11 @@ export default function RelationshipGraphView() {
                 <Trash2 className="h-3.5 w-3.5" /> End in this scene
               </Button>
             )}
+            {/* Undoable, with the toast every delete gets, so it was never "permanently" (D-8). */}
             <Button
-              variant="destructive"
+              variant="ghost"
               size="sm"
-              className="w-full gap-1.5"
+              className={QUIET_DANGER}
               onClick={async () => {
                 await deleteRelationship(selectedRel.id)
                 setSelectedRelId(null)
@@ -986,7 +1002,7 @@ export default function RelationshipGraphView() {
                 setEditingSnapshot(false)
               }}
             >
-              <Trash2 className="h-3.5 w-3.5" /> Delete permanently
+              <Trash2 className="h-3.5 w-3.5" aria-hidden="true" /> Delete relationship
             </Button>
           </div>
         </div>

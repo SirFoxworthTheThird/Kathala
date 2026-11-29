@@ -1,3 +1,4 @@
+import { momentSaid } from '@/lib/when'
 import { useState } from 'react'
 import { AlertTriangle, GitMerge, RefreshCw } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -80,7 +81,7 @@ function StatRow({ label, added, updated }: StatRowProps) {
       <span className="text-[hsl(var(--muted-foreground))]">{label}</span>
       <span className="flex gap-2">
         {added   > 0 && <span className="text-green-500">+{added} new</span>}
-        {updated > 0 && <span className="text-amber-500">~{updated} updated</span>}
+        {updated > 0 && <span className="text-[hsl(var(--warning))]">~{updated} updated</span>}
       </span>
     </div>
   )
@@ -102,7 +103,7 @@ export function LoadPreviewDialog({ preview, seriesName, onReplace, onMerge, onC
         <div>
           <h2 className="text-sm font-semibold">Load from folder</h2>
           <p className="mt-1 text-xs text-[hsl(var(--muted-foreground))]">
-            Saved {new Date(preview.exportedAt).toLocaleString()}
+            Saved {momentSaid(preview.exportedAt)}
           </p>
           {seriesName && (
             <p className="mt-1 text-xs text-[hsl(var(--muted-foreground))]">

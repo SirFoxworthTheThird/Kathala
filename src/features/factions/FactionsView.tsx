@@ -1,3 +1,5 @@
+import { QUIET_DANGER } from '@/components/quietDanger'
+import { colorName } from '@/lib/colorName'
 import { useEffect, useState, type ChangeEvent } from 'react'
 import { escapeCloses, somethingAbove } from '@/lib/escapeCloses'
 import { useParams } from 'react-router-dom'
@@ -8,7 +10,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { db, bibleOf } from '@/db/database'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { Field } from '@/components/ui/field'
+import { Field, FieldName } from '@/components/ui/field'
 import { Textarea } from '@/components/ui/textarea'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { ConfirmDialog } from '@/components/ConfirmDialog'
@@ -241,6 +243,7 @@ function RelationRow({
       </Select>
       <button
         onClick={() => setConfirmDelete(true)}
+        aria-label={`Remove the relation with ${otherFaction.name}`}
         className="text-[hsl(var(--muted-foreground))] hover:text-red-400 transition-colors"
       >
         <X className="h-3.5 w-3.5" />
@@ -495,13 +498,18 @@ function FactionDetailPanel({
             <Field label="Description">
               <Textarea className="mt-1 resize-none text-sm" rows={3} value={description} onChange={(e) => setDescription(e.target.value)} onBlur={save} />
             </Field>
-            <Field label="Colour">
+            {/* A row of swatches is no one control, so a group named "Colour" rather than a label that names nothing. */}
+            <div role="group" aria-labelledby={`${faction.id}-colour`}>
+              <FieldName id={`${faction.id}-colour`}>Colour</FieldName>
               <div className="mt-1.5 flex flex-wrap gap-1.5">
                 {PRESET_COLORS.map((c) => (
                   <button
                     key={c}
                     className={`h-6 w-6 rounded-full border-2 transition-transform ${color === c ? 'border-white scale-110' : 'border-transparent'}`}
                     style={{ background: c }}
+                    // Ten swatches with no name at all (UX-3-8).
+                    aria-label={`Colour: ${colorName(c)}`}
+                    aria-pressed={color === c}
                     onClick={() => { setColor(c); updateFaction(faction.id, { color: c }); setSavedFlash(true); setTimeout(() => setSavedFlash(false), 1500) }}
                   />
                 ))}
@@ -512,9 +520,10 @@ function FactionDetailPanel({
                   onChange={(e) => setColor(e.target.value)}
                   onBlur={() => save()}
                   title="Custom colour"
+                  aria-label="Custom colour"
                 />
               </div>
-            </Field>
+            </div>
           </div>
         )}
 
@@ -526,7 +535,7 @@ function FactionDetailPanel({
                 <span key={t} className="flex items-center gap-1 rounded bg-[hsl(var(--border))] px-2 py-0.5 text-xs text-[hsl(var(--foreground))]">
                   {t}
                   {!gate.active && (
-                    <button onClick={() => removeTag(t)} className="text-[hsl(var(--muted-foreground))] hover:text-destructive">
+                    <button onClick={() => removeTag(t)} aria-label={`Remove tag ${t}`} className="text-[hsl(var(--muted-foreground))] hover:text-destructive">
                       <X className="h-3 w-3" />
                     </button>
                   )}
@@ -714,12 +723,12 @@ function FactionDetailPanel({
       {!gate.active && (
         <div className="border-t border-[hsl(var(--border))] p-3">
           <Button
-            variant="destructive"
+            variant="ghost"
             size="sm"
-            className="w-full gap-1.5"
+            className={QUIET_DANGER}
             onClick={() => setConfirmOpen(true)}
           >
-            <Trash2 className="h-3.5 w-3.5" /> Delete Faction
+            <Trash2 className="h-3.5 w-3.5" aria-hidden="true" /> Delete faction
           </Button>
         </div>
       )}
@@ -728,7 +737,7 @@ function FactionDetailPanel({
         open={confirmOpen}
         onOpenChange={setConfirmOpen}
         title={`Delete "${faction.name}"?`}
-        description="All memberships in this faction will also be removed."
+        description="Its memberships go with it. Undo brings them back."
         onConfirm={handleDelete}
       />
     </div>
@@ -817,7 +826,7 @@ export default function FactionsView() {
                   autoFocus
                 />
                 <Button size="sm" onClick={handleCreate} disabled={!newName.trim()}>Create</Button>
-                <Button size="sm" variant="ghost" onClick={() => { setCreating(false); setNewName('') }}>
+                <Button size="sm" variant="ghost" aria-label="Cancel the new faction" onClick={() => { setCreating(false); setNewName('') }}>
                   <X className="h-3.5 w-3.5" />
                 </Button>
               </div>
@@ -871,7 +880,9 @@ export default function FactionsView() {
                   <button
                     key={faction.id}
                     onClick={() => setSelectedId(isSelected ? null : faction.id)}
-                    className={`rounded-lg border p-4 text-left transition-colors hover:border-[hsl(var(--ring)/0.4)] ${
+                    // A column from the top: a button centres what it holds, so in a row of cards of
+                    // different heights the titles sat at y=188 and y=198 (UX-3-27).
+                    className={`flex flex-col justify-start rounded-lg border p-4 text-left transition-colors hover:border-[hsl(var(--ring)/0.4)] ${
                       isSelected
                         ? 'border-[hsl(var(--ring))] bg-[hsl(var(--accent)/0.15)]'
                         : 'border-[hsl(var(--border))] bg-[hsl(var(--card))]'

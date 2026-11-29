@@ -423,7 +423,7 @@ export function Binder({
                     </span>
                     {!row.expanded && row.sceneCount > 0 && (
                       <span className="ml-auto shrink-0 pl-1 text-[10px] font-normal text-[hsl(var(--muted-foreground))]">
-                        {row.sceneCount}<span className="sr-only"> scenes</span>
+                        {row.sceneCount}<span className="sr-only"> {row.sceneCount === 1 ? 'scene' : 'scenes'}</span>
                       </span>
                     )}
                   </>

@@ -54,7 +54,7 @@ test.describe('Reading ahead in the chapter bar', () => {
       would pass just as well against a bar that had lost its titles entirely.
     */
     await page.goto(`/#/worlds/${worldId}/settings`, { waitUntil: 'load' })
-    await page.getByRole('button', { name: 'Turn off reading mode' }).click()
+    await page.getByRole('button', { name: 'Use reading mode', exact: true, pressed: true }).click()
     await settle(page)
     await page.goto(`/#/worlds/${worldId}/manuscript`, { waitUntil: 'load' })
     await expect(bar(page)).toBeVisible({ timeout: 60_000 })
