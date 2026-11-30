@@ -1402,7 +1402,11 @@
    invisible and unreachable. On any coarse-pointer / hover-less device, force
    hover-reveal controls (opacity-0 + group-hover:opacity-*) to be visible. ── */
 @media (hover: none), (pointer: coarse) {
-  [class~="opacity-0"][class*="group-hover:opacity-"] {
+  [class~="opacity-0"][class*="group-hover:opacity-"],
+  /* And a named group’s, `group-hover/floor:opacity-100`, which the rule above
+     does not match: the floor switcher's rename and delete were drawn at 0 and
+     still took taps, so a tap on a floor's name opened Delete (UX-5-4). */
+  [class~="opacity-0"][class*="group-hover/"][class*=":opacity-"] {
     opacity: 1 !important;
   }
 
@@ -1422,7 +1426,8 @@
      Visible therefore implies tappable. The invisible-and-live shape LORE-1
      measured is a *hover* device's problem, and there the gate is untouched: no
      hover, no reveal, no pointer events. */
-  [class~="pointer-events-none"][class*="group-hover:pointer-events-"] {
+  [class~="pointer-events-none"][class*="group-hover:pointer-events-"],
+  [class~="pointer-events-none"][class*="group-hover/"][class*=":pointer-events-"] {
     pointer-events: auto !important;
   }
 

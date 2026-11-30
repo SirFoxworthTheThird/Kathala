@@ -131,7 +131,7 @@ export function FamilySection({ bookId, character }: { bookId: string; character
     <section aria-label="Family" className="flex flex-col gap-2">
       <div className="flex items-center gap-2">
         <h3 className="text-xs font-semibold uppercase tracking-wider text-[hsl(var(--muted-foreground))]">Family</h3>
-        <Link to={`/worlds/${bookId}/family?focus=${character.id}`} className="ml-auto flex items-center gap-1 text-xs text-[hsl(var(--muted-foreground))] hover:underline">
+        <Link to={`/worlds/${bookId}/family?focus=${character.id}`} className="ml-auto flex items-center gap-1 text-xs text-[hsl(var(--muted-foreground))] hover:underline pointer-coarse:min-h-11">
           <GitFork className="h-3 w-3" aria-hidden="true" /> Open in the family tree
         </Link>
       </div>
@@ -144,7 +144,7 @@ export function FamilySection({ bookId, character }: { bookId: string; character
               <li key={l.relationshipId} className={row}>
                 <Link to={`/worlds/${bookId}/characters/${l.parentId}`} className="hover:underline">{nameOf(l.parentId)}</Link>
                 {l.parent !== 'birth' && <span className={muted}>{PARENT_WORDS[l.parent]}</span>}
-                {!gate.active && <Button size="sm" variant="ghost" className="ml-auto h-6 w-6 p-0" aria-label={`Take ${nameOf(l.parentId)} off as ${character.name}’s parent`} onClick={() => void removeKin(l.relationshipId)}><X className="h-3 w-3" aria-hidden="true" /></Button>}
+                {!gate.active && <Button size="sm" variant="ghost" className="ml-auto h-6 w-6 p-0 pointer-coarse:h-11 pointer-coarse:w-11" aria-label={`Take ${nameOf(l.parentId)} off as ${character.name}’s parent`} onClick={() => void removeKin(l.relationshipId)}><X className="h-3 w-3" aria-hidden="true" /></Button>}
               </li>
             ))}
           </ul>
@@ -174,7 +174,7 @@ export function FamilySection({ bookId, character }: { bookId: string; character
                       </Select>
                     </div>
                   )}
-                  {!gate.active && <Button size="sm" variant="ghost" className={`${cursor && now ? '' : 'ml-auto '}h-6 w-6 p-0`} aria-label={`Take ${nameOf(other)} off as ${character.name}’s partner`} onClick={() => void removeKin(l.relationshipId)}><X className="h-3 w-3" aria-hidden="true" /></Button>}
+                  {!gate.active && <Button size="sm" variant="ghost" className={`${cursor && now ? '' : 'ml-auto '}h-6 w-6 p-0 pointer-coarse:h-11 pointer-coarse:w-11`} aria-label={`Take ${nameOf(other)} off as ${character.name}’s partner`} onClick={() => void removeKin(l.relationshipId)}><X className="h-3 w-3" aria-hidden="true" /></Button>}
                 </li>
               )
             })}
@@ -191,10 +191,11 @@ export function FamilySection({ bookId, character }: { bookId: string; character
                 {l.parent !== 'birth' && <span className={muted}>{l.parent === 'adoptive' ? 'adopted' : 'stepchild'}</span>}
                 {unborn(l.childId) && <span className={muted}>not born yet</span>}
                 {!gate.active && (
-                  <span className="ml-auto flex">
-                    <Button size="sm" variant="ghost" className="h-6 w-6 p-0" disabled={i === 0} aria-label={`${nameOf(l.childId)}: earlier`} onClick={() => move(i, -1)}><ArrowUp className="h-3 w-3" aria-hidden="true" /></Button>
-                    <Button size="sm" variant="ghost" className="h-6 w-6 p-0" disabled={i === children.length - 1} aria-label={`${nameOf(l.childId)}: later`} onClick={() => move(i, 1)}><ArrowDown className="h-3 w-3" aria-hidden="true" /></Button>
-                    <Button size="sm" variant="ghost" className="h-6 w-6 p-0" aria-label={`Take ${nameOf(l.childId)} off as ${character.name}’s child`} onClick={() => void removeKin(l.relationshipId)}><X className="h-3 w-3" aria-hidden="true" /></Button>
+                  /* "later" and "take off" were 24px each and touching (UX-4-15): a finger's size on touch, the ✕ set apart. */
+                  <span className="ml-auto flex items-center">
+                    <Button size="sm" variant="ghost" className="h-6 w-6 p-0 pointer-coarse:h-11 pointer-coarse:w-11" disabled={i === 0} aria-label={`${nameOf(l.childId)}: earlier`} onClick={() => move(i, -1)}><ArrowUp className="h-3 w-3" aria-hidden="true" /></Button>
+                    <Button size="sm" variant="ghost" className="h-6 w-6 p-0 pointer-coarse:h-11 pointer-coarse:w-11" disabled={i === children.length - 1} aria-label={`${nameOf(l.childId)}: later`} onClick={() => move(i, 1)}><ArrowDown className="h-3 w-3" aria-hidden="true" /></Button>
+                    <Button size="sm" variant="ghost" className="ml-1 h-6 w-6 p-0 pointer-coarse:ml-3 pointer-coarse:h-11 pointer-coarse:w-11" aria-label={`Take ${nameOf(l.childId)} off as ${character.name}’s child`} onClick={() => void removeKin(l.relationshipId)}><X className="h-3 w-3" aria-hidden="true" /></Button>
                   </span>
                 )}
               </li>

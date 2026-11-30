@@ -2214,7 +2214,20 @@ export default function DraftBook({ worldId, timelineId, target, open = null, on
   )
 
   // No reading-mode case: the Page is not offered in reading mode (`pageOffered`).
-  const researchButton = (
+  // In *Book tools* below the Page's full width, beside Notes (UX-4-5): it was rendered only where Book tools is
+  // not, so on a tablet or a phone the Page had no Research at all.
+  const researchButton = focusSlot ? (
+    <Button
+      variant={researchOpen ? 'secondary' : 'outline'}
+      size="sm"
+      className="gap-1 pointer-coarse:h-11"
+      aria-pressed={researchOpen}
+      title="Research on the scene the caret is in"
+      onClick={() => { setResearchOpen((o) => !o); setNotesOpen(false) }}
+    >
+      <Library className="h-4 w-4" aria-hidden="true" /> Research
+    </Button>
+  ) : (
     <Button
       size="sm"
       variant={researchOpen ? 'secondary' : 'outline'}
@@ -2260,6 +2273,7 @@ export default function DraftBook({ worldId, timelineId, target, open = null, on
     <div className="flex min-h-0 min-w-0 flex-1 flex-col">
       {focusSlot && createPortal(focusButton, focusSlot)}
       {focusSlot && notesSlot && createPortal(notesButton, notesSlot)}
+      {focusSlot && notesSlot && createPortal(researchButton, notesSlot)}
       {/* A sprint too (#706): in the row it wrapped it, and cost the page 44px with the keyboard up. */}
       {focusSlot && notesSlot && createPortal(<SprintControl worldId={worldId} />, notesSlot)}
       {/*

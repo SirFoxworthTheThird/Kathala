@@ -1673,7 +1673,9 @@ browser's red.
 Hearing the prose catches what reading it over does not: a doubled *the*, a
 dropped word, a sentence that runs out of breath, a line of dialogue nobody
 would say. **Read aloud**, beside *Prose pass* on Read, reads the book to you a
-sentence at a time, and marks each sentence on the page as it is spoken.
+sentence at a time, and marks each sentence on the page as it is spoken. On a
+phone it is under **Book tools**, which fold away as it starts, so the sentence
+being read is on the screen.
 
 ![Read aloud on Jekyll and Hyde: the sentence being spoken marked on the page, and the bar above the book](images/148-read-aloud.png)
 
@@ -1720,7 +1722,10 @@ sentence at a time, and marks each sentence on the page as it is spoken.
   row; pick a chapter or a scene and it goes, with the page at what you picked.
 - **Buttons are a finger wide** on a touch screen: those in the header, and
   Focus, are at least 44 pixels each way, and so are the chapter bar's along
-  the bottom. Its two scene arrows are stacked, so each is 44 wide and as tall
+  the bottom, the Read aloud bar's, the ✕ that closes Help and the Continuity
+  Checker, and the small buttons on research cards, the family editor, a
+  calendar's months and the dashboard's suggestions. A research card's ✕ on
+  each place it is attached to is 32, which is what its row of chips holds. Its two scene arrows are stacked, so each is 44 wide and as tall
   as the bar has room for, and the scene's name beside them is narrower so the
   strip of chapters keeps its room.
 - **On Cards, the pacing curve and the plot-thread filters fold away** behind
@@ -4189,6 +4194,14 @@ bar's **Undo** brings it back too, as it does a map's other edits.
 - **Right-click** the canvas for quick actions: add a location or annotation, or
   begin a route or region at that point. The **Label** tool does the same from the
   toolbar; select an annotation to change its text, size, colour, or delete it.
+- **New route** and **New region**, in the map's **Routes** and **Regions**
+  panels, start the same drawing without a right-click, which is the way on a
+  phone or tablet. On a phone the map's panels slide away when you start, so the
+  map is clear to tap points onto, and the route's bar along the bottom is
+  kept small: its name and kind share one line, and it counts the points you
+  have placed rather than listing them.
+
+  ![Drawing a route on a phone: the map clear, and the route's bar small along the bottom](images/159-route-phone.png)
 - While you're placing or drawing — a location, a label, a route or region's
   vertices, a scale calibration — the floating controls fade and stop taking
   clicks, so the whole canvas underneath them stays reachable. Press
@@ -4286,7 +4299,10 @@ one highlighted. Tap a floor to jump to it; your pan and zoom are held so a
 stairwell or tower lines up between floors. Each floor is a full map with **its
 own locations**, routes and regions, so a marker on the First floor stays on the
 First floor. Add more floors with the **+** on the switcher, **rename** a floor
-(double-click it, or the pencil), or remove one with its trash icon — deleting
+(double-click it, or the pencil), or remove one with its trash icon. The pencil
+and the trash show when you point at a floor, or Tab to them; on a touch screen
+they are always shown, a finger's size, so a tap on a floor's name switches
+floor rather than landing on its trash. Deleting
 the ground floor re-points the place's pin to the next floor so it stays
 reachable. Levels differ from sub-maps: sub-maps are places you *drill into*
 (Grounds → Castle), while floors are levels of the same place you *flip between* —
@@ -4609,7 +4625,7 @@ panel on the map each have a **Research** section: what is attached there,
 with **Add research** to add straight onto it and **Attach research you
 have…** for something already kept. On the [Page](#writing-on-one-page),
 **Research** beside **Notes** opens the scene the caret is in, in the same
-column. Its pictures make a **mood board** at the top; drag one onto another
+column; on a tablet or a phone both are under **Book tools**. Its pictures make a **mood board** at the top; drag one onto another
 to change their order, which is the same order the Research screen shows. An
 image opens full size, a PDF in the browser's own viewer in a new tab, and a
 link in a new tab.
@@ -4753,7 +4769,10 @@ line between the two, dashed once it has ended. Everything is as of the scene un
 the [time cursor](#core-concept-the-time-cursor): the dead are marked †, and someone
 not born yet is faded. The arrow on a person folds their descendants away and says
 how many, **Open** goes to their page, and the pencil opens their **Family** beside
-the tree, to change it there.
+the tree, to change it there. On a phone the tree takes most of the screen and
+the panel is below it, with the succession; the pencil scrolls down to it.
+
+![The family tree on a phone: the tree has the screen, and its panel is below it](images/158-family-phone.png)
 
 ![The family tree: Wuthering Heights at chapter 20, with the Heights passed to Hareton](images/146-family-tree.png)
 
@@ -5250,7 +5269,8 @@ already written.
   the year. Open it to rename them, set each month's length in days, and add or
   remove months; a fantasy calendar can have any number of months of any
   length. The line beside the heading tells you how long the year is and how
-  many months make it without opening anything.
+  many months make it without opening anything. On a phone each month's name has
+  a line of its own, with its length and buttons below it.
 
 - **Days outside the months** — tick *outside the months* on an entry and it
   stops being a month: a one-day entry reads as its bare name, so the Shire

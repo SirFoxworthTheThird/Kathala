@@ -75,7 +75,7 @@ export function AddResearchDialog({ open, onOpenChange, worldId, attachTo, attac
           <div role="group" aria-label="Kind of research" className="flex w-fit overflow-hidden rounded-md border border-[hsl(var(--border))] text-xs">
             {KINDS.map((k) => (
               <button key={k.kind} type="button" aria-pressed={kind === k.kind} onClick={() => { setKind(k.kind); setError(null) }}
-                className={`px-3 py-1 ${kind === k.kind ? 'bg-[hsl(var(--accent))] text-[hsl(var(--foreground))]' : 'text-[hsl(var(--muted-foreground))]'}`}>
+                className={`px-3 py-1 pointer-coarse:min-h-11 ${kind === k.kind ? 'bg-[hsl(var(--accent))] text-[hsl(var(--foreground))]' : 'text-[hsl(var(--muted-foreground))]'}`}>
                 {k.label}
               </button>
             ))}

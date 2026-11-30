@@ -687,7 +687,8 @@ function OpenChecker() {
           )}
           <button
             aria-label="Close Continuity Checker"
-            className="ml-auto text-[hsl(var(--muted-foreground))] hover:text-[hsl(var(--foreground))] transition-colors"
+            // A 44px target on touch, as every dialog's ✕ is (UX-6-18).
+            className="pw-tap ml-auto rounded-sm p-1 text-[hsl(var(--muted-foreground))] hover:text-[hsl(var(--foreground))] transition-colors"
             onClick={() => setCheckerOpen(false)}
           >
             <X className="h-4 w-4" aria-hidden="true" />

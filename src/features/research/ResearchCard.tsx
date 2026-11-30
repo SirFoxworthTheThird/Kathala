@@ -39,6 +39,13 @@ function Thumb({ item }: { item: ResearchItem }) {
   return <img src={url} alt="" className="h-16 w-24 shrink-0 rounded border border-[hsl(var(--border))] object-cover" />
 }
 
+/*
+  A chip's ✕, a finger's size on touch (UX-4-15): it was 12px. The chips wrap
+  with 6px between them, so a 44px overlay would reach the next chip; the
+  button itself grows to 32 instead, which the chip's padding holds.
+*/
+const CHIP_X = 'inline-flex items-center justify-center rounded-full pointer-coarse:-my-1.5 pointer-coarse:h-8 pointer-coarse:w-8'
+
 export function ResearchCard({ item, targets, label, onOpen, here }: {
   item: ResearchItem
   /** Everything it may be attached to, in this book. */
@@ -68,7 +75,7 @@ export function ResearchCard({ item, targets, label, onOpen, here }: {
       <KindIcon item={item} />
       <div className="flex min-w-0 flex-1 flex-col gap-1.5">
         <div className="flex flex-wrap items-baseline gap-2">
-          <button type="button" className="text-left text-sm font-medium hover:underline" onClick={() => onOpen(item)}
+          <button type="button" className="text-left text-sm font-medium hover:underline pointer-coarse:min-h-11" onClick={() => onOpen(item)}
             aria-label={`Open ${item.title}`} disabled={item.kind === 'clip'}>
             {item.title}
           </button>
@@ -101,13 +108,13 @@ export function ResearchCard({ item, targets, label, onOpen, here }: {
           {item.toWorld && (
             <li className="flex items-center gap-1 rounded-full border border-[hsl(var(--border))] px-2 py-0.5">
               <Globe className="h-3 w-3" aria-hidden="true" /> The world
-              <button type="button" aria-label={`Take ${item.title} off the world`} onClick={() => void updateResearchItem(item.id, { toWorld: false })}><X className="h-3 w-3" aria-hidden="true" /></button>
+              <button type="button" className={CHIP_X} aria-label={`Take ${item.title} off the world`} onClick={() => void updateResearchItem(item.id, { toWorld: false })}><X className="h-3 w-3" aria-hidden="true" /></button>
             </li>
           )}
           {shownOn.map(({ l, name }) => (
             <li key={`${l.kind}:${l.id}`} className="flex items-center gap-1 rounded-full border border-[hsl(var(--border))] px-2 py-0.5">
               <span className="text-[hsl(var(--muted-foreground))]">{TARGET_WORDS[l.kind]}:</span> {name}
-              <button type="button" aria-label={`Take ${item.title} off ${name}`} onClick={() => void detachResearch(item.id, l)}><X className="h-3 w-3" aria-hidden="true" /></button>
+              <button type="button" className={CHIP_X} aria-label={`Take ${item.title} off ${name}`} onClick={() => void detachResearch(item.id, l)}><X className="h-3 w-3" aria-hidden="true" /></button>
             </li>
           ))}
           {isLoose(item) && <li className="italic text-[hsl(var(--muted-foreground))]">Attached to nothing</li>}
@@ -128,12 +135,12 @@ export function ResearchCard({ item, targets, label, onOpen, here }: {
           </div>
           <div className="flex">
             {here && (
-              <Button size="sm" variant="ghost" className="h-7 text-xs" onClick={() => void detachResearch(item.id, here)}>Take off</Button>
+              <Button size="sm" variant="ghost" className="h-7 text-xs pointer-coarse:h-11" onClick={() => void detachResearch(item.id, here)}>Take off</Button>
             )}
-            <Button size="sm" variant="ghost" className="h-7 w-7 p-0" aria-label={`Edit research ${item.title}`} onClick={() => setEditing(true)}>
+            <Button size="sm" variant="ghost" className="h-7 w-7 p-0 pointer-coarse:h-11 pointer-coarse:w-11" aria-label={`Edit research ${item.title}`} onClick={() => setEditing(true)}>
               <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
             </Button>
-            <Button size="sm" variant="ghost" className="h-7 w-7 p-0" aria-label={`Delete research ${item.title}`} onClick={() => setConfirm(true)}>
+            <Button size="sm" variant="ghost" className="h-7 w-7 p-0 pointer-coarse:h-11 pointer-coarse:w-11" aria-label={`Delete research ${item.title}`} onClick={() => setConfirm(true)}>
               <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
             </Button>
           </div>

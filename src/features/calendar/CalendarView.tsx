@@ -217,7 +217,7 @@ export default function CalendarView() {
                                   ev.isFlashback ? '(flashback)' : null,
                                   ev.provisional ? '— no timing set; this date is derived, not chosen' : null,
                                 ].filter(Boolean).join(' ')}
-                                className={`flex items-center gap-0.5 truncate rounded px-1 py-0.5 text-left text-[10px] transition-colors ${
+                                className={`flex items-center gap-0.5 truncate rounded px-1 py-0.5 text-left text-[10px] transition-colors pointer-coarse:min-h-8 ${
                                   isActive
                                     ? 'bg-[hsl(var(--ring))] text-white'
                                     : 'bg-[hsl(var(--accent))] text-[hsl(var(--foreground))] hover:bg-[hsl(var(--accent)/0.7)]'

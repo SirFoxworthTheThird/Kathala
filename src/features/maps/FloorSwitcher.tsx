@@ -50,7 +50,8 @@ export function FloorSwitcher({
         {!readOnly && <button
           onClick={onAddLevel}
           title="Add a level above"
-          className="flex items-center justify-center rounded-md px-2 py-1 text-[hsl(var(--muted-foreground))] transition-colors hover:bg-[hsl(var(--accent))] hover:text-[hsl(var(--foreground))]"
+          aria-label="Add a level above"
+          className="flex items-center justify-center rounded-md px-2 py-1 text-[hsl(var(--muted-foreground))] transition-colors hover:bg-[hsl(var(--accent))] hover:text-[hsl(var(--foreground))] pointer-coarse:min-h-11"
         >
           <Plus className="h-3.5 w-3.5" />
         </button>}
@@ -81,7 +82,7 @@ export function FloorSwitcher({
                 onDoubleClick={readOnly ? undefined : () => startEdit(f)}
                 title={readOnly ? (f.levelLabel || 'Level') : `${f.levelLabel || 'Level'} — double-click to rename`}
                 aria-current={active ? 'true' : undefined}
-                className={`flex w-full min-w-[4rem] max-w-[9rem] items-center rounded-md py-1 pl-2 ${readOnly ? 'pr-2' : 'pr-10'} text-left text-[11px] transition-colors ${
+                className={`flex w-full min-w-[4rem] max-w-[9rem] items-center rounded-md py-1 pl-2 ${readOnly ? 'pr-2' : 'pr-10 pointer-coarse:pr-[4.5rem]'} text-left text-[11px] transition-colors pointer-coarse:min-h-11 pointer-coarse:max-w-[11rem] ${
                   active
                     ? 'bg-[hsl(var(--ring))] font-medium text-[hsl(var(--background))]'
                     : 'text-[hsl(var(--muted-foreground))] hover:bg-[hsl(var(--muted))] hover:text-[hsl(var(--foreground))]'
@@ -89,11 +90,19 @@ export function FloorSwitcher({
               >
                 <span className="flex-1 truncate">{f.levelLabel || 'Level'}</span>
               </button>
-              {!readOnly && <div className="absolute right-0.5 top-1/2 flex -translate-y-1/2 items-center opacity-0 transition-opacity group-hover/floor:opacity-100">
+              {/*
+                Shown on hover, and to the keyboard as soon as either button has
+                focus: they were two stops per floor that Tab reached unseen
+                (UX-5-4). On touch the named-group rule in `index.css` shows
+                them, and here they are a finger's size, the row tall enough to
+                hold them, so a tap on the name does not land on Delete.
+              */}
+              {!readOnly && <div className="absolute right-0.5 top-1/2 flex -translate-y-1/2 items-center opacity-0 transition-opacity group-hover/floor:opacity-100 focus-within:opacity-100">
                 <button
                   onClick={(e) => { e.stopPropagation(); startEdit(f) }}
                   title="Rename this level"
-                  className={`rounded p-0.5 ${active ? 'text-[hsl(var(--background))]' : 'text-[hsl(var(--muted-foreground))] hover:text-[hsl(var(--foreground))]'}`}
+                  aria-label="Rename this level"
+                  className={`rounded p-0.5 pointer-coarse:p-2.5 ${active ? 'text-[hsl(var(--background))]' : 'text-[hsl(var(--muted-foreground))] hover:text-[hsl(var(--foreground))]'}`}
                 >
                   <Pencil className="h-3 w-3" />
                 </button>
@@ -101,7 +110,8 @@ export function FloorSwitcher({
                   <button
                     onClick={(e) => { e.stopPropagation(); setConfirmId(f.id) }}
                     title="Delete this level"
-                    className={`rounded p-0.5 ${active ? 'text-[hsl(var(--background))]' : 'text-[hsl(var(--muted-foreground))] hover:text-red-400'}`}
+                    aria-label="Delete this level"
+                    className={`rounded p-0.5 pointer-coarse:p-2.5 ${active ? 'text-[hsl(var(--background))]' : 'text-[hsl(var(--muted-foreground))] hover:text-red-400'}`}
                   >
                     <Trash2 className="h-3 w-3" />
                   </button>

@@ -987,7 +987,12 @@ function TellingOrderArc() {
         )}
 
         {revealAllDialog}
-        <div className="ml-auto flex items-center gap-2">
+        {/*
+          Wraps, as the row it sits in does (UX-6-16): five buttons that could
+          not break put the last, PNG, past a 320 or 360 screen inside a row
+          that hides what overflows.
+        */}
+        <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
           {/*
             The filter box's, and only while it holds something (UX-3-17, D-11).
             It was shown whenever a moment was chosen and cleared the time

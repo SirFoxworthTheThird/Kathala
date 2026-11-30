@@ -14,6 +14,7 @@ import { useGate } from '@/db/hooks/ReadingGateContext'
 import { familyLayout } from '@/lib/family'
 import { PARENT_WORDS, PARTNER_WORDS } from '@/lib/kinship'
 import { cn } from '@/lib/utils'
+import { useMediaQuery } from '@/lib/useMediaQuery'
 import { FamilySection } from './FamilySection'
 import { SuccessionPanel } from './SuccessionPanel'
 import { useFamily } from './useFamily'
@@ -136,6 +137,12 @@ export default function FamilyTreeView() {
   const [generations, setGenerations] = useState(3)
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set())
   const [editing, setEditing] = useState<string | null>(null)
+  const wide = useMediaQuery('(min-width: 768px)')
+  const asideRef = useRef<HTMLElement>(null)
+  // On a phone the family editor opens below the tree: brought into view, or the pencil seems to do nothing.
+  useEffect(() => {
+    if (!wide && editing) asideRef.current?.scrollIntoView({ block: 'start', behavior: 'smooth' })
+  }, [wide, editing])
 
   const inFamily = [...family.people.values()].sort((a, b) => a.name.localeCompare(b.name))
   const asked = params.get('focus')
@@ -257,11 +264,18 @@ export default function FamilyTreeView() {
     )
   }
 
+  /*
+    Beside the tree on a laptop, below it on a phone (UX-4-1). The aside was a
+    fixed 320px at every width, so at 390 the tree had 70px, at 360 it had 40,
+    and at 320 none: on a phone the screen was the Succession panel. Below
+    `md` the tree takes most of a screen and the panel follows it, the page
+    scrolling between them, as the chapter panel goes under its row.
+  */
   return (
     <div className="flex h-full flex-col">
       {header}
-      <div className="flex min-h-0 flex-1">
-        <div className="relative min-w-0 flex-1" aria-label="Family tree" role="region">
+      <div className={wide ? 'flex min-h-0 flex-1' : 'flex min-h-0 flex-1 flex-col overflow-y-auto'}>
+        <div className={wide ? 'relative min-w-0 flex-1' : 'relative h-[60vh] min-h-[18rem] w-full shrink-0'} aria-label="Family tree" role="region">
           <ReactFlow nodes={nodes} edges={edges} onNodesChange={onNodesChange} onEdgesChange={onEdgesChange} nodeTypes={nodeTypes} nodesConnectable={false} nodesDraggable={false}
             /*
               A person's node holds its own buttons (Open, Edit family, Fold), so
@@ -275,7 +289,9 @@ export default function FamilyTreeView() {
             <Fit />
           </ReactFlow>
         </div>
-        <aside aria-label="Beside the tree" className="flex w-80 shrink-0 flex-col gap-4 overflow-auto border-l border-[hsl(var(--border))] p-3">
+        <aside ref={asideRef} aria-label="Beside the tree" className={wide
+          ? 'flex w-80 shrink-0 flex-col gap-4 overflow-auto border-l border-[hsl(var(--border))] p-3'
+          : 'flex w-full shrink-0 flex-col gap-4 border-t border-[hsl(var(--border))] p-3'}>
           {editingPerson && (
             <div className="flex flex-col gap-2">
               <div className="flex items-center gap-2">
