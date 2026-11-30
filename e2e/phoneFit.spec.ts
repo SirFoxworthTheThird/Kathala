@@ -175,6 +175,10 @@ test.describe('On a phone', () => {
     expect(await side(card.getByRole('button', { name: /^Take .* off / }).first())).toBeGreaterThanOrEqual(32)
     for (const name of [/^Edit research /, /^Delete research /]) expect(await side(card.getByRole('button', { name }))).toBeGreaterThanOrEqual(44)
     expect((await boxOf(card.getByRole('button', { name: /^Open / }))).height).toBeGreaterThanOrEqual(44)
+    // And the Add research dialog's kinds, which were 24 tall.
+    await page.getByRole('main').getByRole('button', { name: 'Add research' }).first().tap()
+    const dialog = page.getByRole('dialog')
+    for (const name of ['File', 'Link', 'Clipping']) expect((await boxOf(dialog.getByRole('button', { name, exact: true }))).height).toBeGreaterThanOrEqual(44)
   })
 
   test('drawing a route puts the drawer away, and the HUD stays small and says tap (UX-5-15)', async ({ page }) => {
