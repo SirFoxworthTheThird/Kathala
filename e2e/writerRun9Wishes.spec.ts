@@ -96,6 +96,7 @@ test.describe('writer run 9’s wishes', () => {
 
     // 16 October is day 288 — the timeline's eighth — and was a Thursday.
     await pinned.getByLabel('Day').fill('16')
+    await pinned.getByLabel('Day').press('Enter')  // a date field writes when left (UX-4-7)
     await expect.poll(() => pinOf(page, 'e2')).toBe(8)
     await expect(pinned.locator('[data-weekday]')).toHaveText('Thursday')
 
@@ -125,6 +126,7 @@ test.describe('writer run 9’s wishes', () => {
     await pinned.getByRole('button', { name: 'Pin to a date' }).click()
     await expect(pinned.getByLabel('Day')).toHaveValue('9')
     await pinned.getByLabel('Day').fill('16')
+    await pinned.getByLabel('Day').press('Enter')  // a date field writes when left (UX-4-7)
     await expect.poll(() => pinOf(page, 'e2')).toBe(8)
     await expect(pinned.getByLabel('Day')).toHaveValue('16')
     // The card's own date says where the clock put it.
@@ -282,6 +284,7 @@ test.describe('writer run 9’s wishes', () => {
     // Year 1 began on a Monday; 2025 on a Wednesday.
     await expect(firstDay).toHaveValue('0')
     await page.getByLabel('Start year').fill('2025')
+    await page.getByLabel('Start year').press('Enter')  // a date field writes when left (UX-4-7)
     await expect(firstDay).toHaveValue('2')
 
     const stored = () => page.evaluate(async (id) => {

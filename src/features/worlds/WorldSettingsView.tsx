@@ -562,7 +562,7 @@ function WorldSettingsBody() {
                 value={world?.continuityStaleThreshold ?? 5}
                 onChange={(e) => {
                   const n = parseInt(e.target.value, 10)
-                  if (worldId && !isNaN(n) && n >= 2) updateWorld(worldId, { continuityStaleThreshold: n })
+                  if (worldId && !isNaN(n) && n >= 2) updateWorld(worldId, { continuityStaleThreshold: n }, { burst: 'continuityStaleThreshold' })
                 }}
               />
               <span className="text-xs text-[hsl(var(--muted-foreground))]">scenes</span>
@@ -588,7 +588,7 @@ function WorldSettingsBody() {
                   if (!worldId) return
                   const v = e.target.value.trim()
                   const n = v === '' ? null : Math.max(0, Math.floor(Number(v)))
-                  updateWorld(worldId, { wordTarget: n === null || isNaN(n) ? null : n })
+                  updateWorld(worldId, { wordTarget: n === null || isNaN(n) ? null : n }, { burst: 'wordTarget' })
                 }}
               />
               <span className="text-xs text-[hsl(var(--muted-foreground))]">words</span>
@@ -603,7 +603,7 @@ function WorldSettingsBody() {
                 onChange={(e) => {
                   if (!worldId) return
                   const v = e.target.value.trim()
-                  updateWorld(worldId, { targetDate: v === '' ? null : v })
+                  updateWorld(worldId, { targetDate: v === '' ? null : v }, { burst: 'targetDate' })
                 }}
               />
               {world?.targetDate && (

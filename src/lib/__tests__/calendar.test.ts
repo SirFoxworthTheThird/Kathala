@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { daysPerYear, dayNumberToDate, dateToDayNumber, formatInWorldDate, dayLabel, ageInYears, defaultCalendar, pinOnDate, earthWeek, gregorianFirstWeekday, isEarthYear, isEarthWeek, weekdayOf, weekdayName } from '@/lib/calendar'
+import { daysPerYear, dayNumberToDate, dateToDayNumber, formatInWorldDate, dayLabel, ageInYears, defaultCalendar, pinOnDate, earthWeek, gregorianFirstWeekday, isEarthYear, isEarthWeek, weekdayOf, weekdayName, calendarSummary } from '@/lib/calendar'
 import type { WorldCalendar } from '@/types'
 
 // A simple 3-month calendar: 10 + 20 + 5 = 35 days/year, starting in year 100.
@@ -197,5 +197,19 @@ describe('dayLabel', () => {
     expect(dayLabel(cal, 40)).not.toMatch(/^Day /)
     expect(dayLabel(null, 113491)).toBe('Day 113491')
     expect(dayLabel(undefined, 0)).toBe('Day 0')
+  })
+})
+
+describe('calendarSummary (UX-4-2, D-3)', () => {
+  it('names what a calendar holds, for the confirm before it goes', () => {
+    const cal = defaultCalendar()
+    expect(calendarSummary({ ...cal, week: undefined, leap: undefined, eras: undefined })).toBe('12 months')
+    expect(calendarSummary({
+      ...cal,
+      months: [...cal.months, { name: 'Overlithe', days: 1, intercalary: true }],
+      week: { days: ['Sterday', 'Sunday', 'Monday', 'Trewsday', 'Hevensday', 'Mersday', 'Highday'], first: 0 },
+      leap: { month: 12, days: 1, every: 4 },
+      eras: [{ name: 'Before', label: 'BC', backwards: true }, { name: 'After', label: 'AD' }],
+    } as never)).toBe('12 months, 1 named day, a week of 7 days, a leap rule and 2 eras')
   })
 })

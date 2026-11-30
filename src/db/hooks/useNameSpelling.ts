@@ -1,3 +1,4 @@
+import { changeWorld } from './useWorlds'
 import { useEffect } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { nameWords, worldNames } from '@/lib/nameSpelling'
@@ -39,13 +40,11 @@ export function useNameSource(worldId: string | null | undefined): NameSource | 
  */
 export async function setSpellingAccepted(worldId: string, word: string, accepted: boolean): Promise<void> {
   const key = word.toLowerCase()
-  await db.transaction('rw', db.worlds, async () => {
-    const world = await db.worlds.get(worldId)
-    if (!world) return
+  await changeWorld(worldId, (world) => {
     const now = new Set(world.spellingAccepted ?? [])
     if (accepted) now.add(key)
     else now.delete(key)
-    await db.worlds.update(worldId, { spellingAccepted: [...now].sort(), updatedAt: Date.now() })
+    return { spellingAccepted: [...now].sort() }
   })
 }
 

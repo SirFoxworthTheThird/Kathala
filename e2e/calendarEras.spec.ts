@@ -84,12 +84,14 @@ test.describe('eras', () => {
 
     // 10 BBY: nine years after the story's start, though the number went down.
     await pinned.getByLabel('Year', { exact: true }).fill('10')
+    await pinned.getByLabel('Year', { exact: true }).press('Enter')  // a date field writes when left (UX-4-7)
     await expect.poll(() => pinOf(page, 'e2')).toBe(9 * 60)
     await expect(pinned.getByLabel('Year era', { exact: true })).toHaveValue('0')
 
     // 4 ABY: the turning point is 19 years after the start, and four more after it.
     await pinned.getByLabel('Year era', { exact: true }).selectOption({ label: 'ABY' })
     await pinned.getByLabel('Year', { exact: true }).fill('4')
+    await pinned.getByLabel('Year', { exact: true }).press('Enter')  // a date field writes when left (UX-4-7)
     await expect.poll(() => pinOf(page, 'e2')).toBe((19 + 4) * 60)
     await expect(pinned.getByLabel('Year', { exact: true })).toHaveValue('4')
   })
@@ -124,6 +126,7 @@ test.describe('eras', () => {
     await page.goto(`/#/worlds/${worldId}/settings`, { waitUntil: 'load' })
     await page.getByRole('button', { name: 'Enable calendar' }).click()
     await page.getByLabel('Start year', { exact: true }).fill('14')
+    await page.getByLabel('Start year', { exact: true }).press('Enter')  // a date field writes when left (UX-4-7)
     const eras = page.getByRole('group', { name: 'Eras' })
     // Before: a suffix, and no era to pick.
     await expect(page.getByLabel('Year suffix')).toBeVisible()
@@ -156,6 +159,7 @@ test.describe('eras', () => {
     })
     await page.getByLabel('Start year era', { exact: true }).selectOption({ label: 'BC' })
     await page.getByLabel('Start year', { exact: true }).fill('44')
+    await page.getByLabel('Start year', { exact: true }).press('Enter')  // a date field writes when left (UX-4-7)
     await expect.poll(stored).toEqual({ startYear: -43, eras: ['BC', 'AD'] })
     await expect(eras).toContainText('The story begins in 44 BC.')
 

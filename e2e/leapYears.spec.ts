@@ -101,6 +101,7 @@ test.describe('leap years', () => {
     await expect(pinned.locator('[data-weekday]')).toHaveText('Tuesday')
 
     await pinned.getByLabel('Year', { exact: true }).fill('2027')
+    await pinned.getByLabel('Year', { exact: true }).press('Enter')  // a date field writes when left (UX-4-7)
     await expect.poll(() => pinOf(page, 'e2')).toBe(365 * 2 + 31 + 27)
     await expect(pinned.getByLabel('Day', { exact: true })).toHaveValue('28')
   })
@@ -167,6 +168,8 @@ test.describe('leap years', () => {
 
     // Four seasons: none, until one is added.
     await page.getByRole('button', { name: 'Disable calendar' }).click()
+    // It asks first now, naming what goes (UX-4-2).
+    await page.getByRole('dialog', { name: 'Disable the calendar?' }).getByRole('button', { name: 'Disable calendar' }).click()
     await page.getByRole('button', { name: /Four seasons/ }).click()
     await expect(leap).toContainText('No leap years: every year is 364 days.')
     // Not Earth's year, so not Earth's rule to offer.

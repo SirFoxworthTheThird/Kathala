@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import type { WorldCalendar } from '@/types'
-import { Input } from '@/components/ui/input'
+import { CommitNumberInput } from '@/components/CommitNumberInput'
 import { eraIndexOf, yearInEra, yearLabel } from '@/lib/calendar'
 
 /**
@@ -46,16 +46,14 @@ export function YearField({ calendar, year, onChange, label = 'Year', id, classN
   }
   return (
     <>
-      <Input
+      <CommitNumberInput
         id={id}
         className={className}
-        type="number"
         // Named by its <label> where it has one (`id`), and by `label` where it has none.
         {...(id ? {} : { 'aria-label': label })}
         value={said.number}
-        onChange={(e) => {
-          ask(at, Math.floor(Number(e.target.value) || 0))
-        }}
+        // Written when left, not per keystroke: 1893 typed went through 189, 18, 1 and 0 (UX-4-7).
+        onCommit={(n) => ask(at, n)}
       />
       {at !== null ? (
         <select

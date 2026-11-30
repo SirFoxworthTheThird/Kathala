@@ -76,6 +76,7 @@ test.describe('Calendar view', () => {
     // Straight from one field into the next, with nothing in between — the
     // sequence the finding describes.
     await page.getByLabel('Start year').fill('742')
+    await page.getByLabel('Start year').press('Enter')  // a date field writes when left (UX-4-7)
     await page.getByLabel('Year suffix').fill('HB')
     await openMonths(page)
     await page.getByLabel('Month 1 name').fill('Afteryule')

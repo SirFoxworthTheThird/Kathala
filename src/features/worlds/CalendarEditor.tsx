@@ -1,9 +1,10 @@
 import { useState } from 'react'
 import { Plus, Trash2, CalendarDays, ChevronRight } from 'lucide-react'
 import { updateWorld, updateWorldCalendar } from '@/db/hooks/useWorlds'
-import { defaultCalendar, daysPerYear, earthWeek, isEarthWeek, isEarthYear, EARTH_WEEKDAYS, formatInWorldDate, withEntryInserted, withEntryRemoved } from '@/lib/calendar'
+import { calendarSummary, defaultCalendar, daysPerYear, earthWeek, isEarthWeek, isEarthYear, EARTH_WEEKDAYS, formatInWorldDate, withEntryInserted, withEntryRemoved } from '@/lib/calendar'
 import type { World, WorldCalendar } from '@/types'
 import { Button } from '@/components/ui/button'
+import { ConfirmDialog } from '@/components/ConfirmDialog'
 import { Input } from '@/components/ui/input'
 import { FieldName } from '@/components/ui/field'
 import { Label } from '@/components/ui/label'
@@ -25,6 +26,7 @@ interface CalendarEditorProps {
  */
 export function CalendarEditor({ world }: CalendarEditorProps) {
   const cal = world.calendar ?? null
+  const [disabling, setDisabling] = useState(false)
   const namedDays = cal?.months.filter((m) => m.intercalary).length ?? 0
   /*
     HB-9: twelve month rows sat open in the middle of Settings, and on a world
@@ -46,8 +48,13 @@ export function CalendarEditor({ world }: CalendarEditorProps) {
     updateWorldCalendar(world.id, mutate)
   }
 
+  /** A field being typed in: its keystrokes are one undo step, apart from any act before or after (second plan, Part 1). */
+  function type(field: string, mutate: (current: WorldCalendar) => WorldCalendar) {
+    updateWorldCalendar(world.id, mutate, { burst: `calendar:${field}` })
+  }
+
   function updateMonth(index: number, field: 'name' | 'days', value: string) {
-    patch((c) => ({
+    type(`month:${index}:${field}`, (c) => ({
       ...c,
       months: c.months.map((m, i) =>
         i === index
@@ -132,7 +139,7 @@ export function CalendarEditor({ world }: CalendarEditorProps) {
                   year={cal.startYear}
                   onChange={(y) => {
                     // An Earth year with Earth's week keeps its weekdays true to the year: 1 January 2025 was a Wednesday.
-                    patch((c) => ({ ...c, startYear: y, ...(isEarthYear(c) && isEarthWeek(c.week) ? { week: earthWeek(y) } : {}) }))
+                    type('startYear', (c) => ({ ...c, startYear: y, ...(isEarthYear(c) && isEarthWeek(c.week) ? { week: earthWeek(y) } : {}) }))
                   }}
                 />
               </div>
@@ -146,7 +153,7 @@ export function CalendarEditor({ world }: CalendarEditorProps) {
                 className="h-8 w-28 text-xs"
                 placeholder="e.g. AC, TA"
                 value={cal.yearSuffix ?? ''}
-                onChange={(e) => { const s = e.target.value; patch((c) => ({ ...c, yearSuffix: s })) }}
+                onChange={(e) => { const s = e.target.value; type('yearSuffix', (c) => ({ ...c, yearSuffix: s })) }}
               />
               <p className="text-[10px] text-[hsl(var(--muted-foreground))]">Shown after the year.</p>
             </div>}
@@ -254,7 +261,7 @@ export function CalendarEditor({ world }: CalendarEditorProps) {
                     className="h-7 w-24 text-xs"
                     value={d}
                     aria-label={`Weekday ${i + 1} name`}
-                    onChange={(e) => { const name = e.target.value; patch((c) => (c.week ? { ...c, week: { ...c.week, days: c.week.days.map((x, j) => (j === i ? name : x)) } } : c)) }}
+                    onChange={(e) => { const name = e.target.value; type(`weekday:${i}`, (c) => (c.week ? { ...c, week: { ...c.week, days: c.week.days.map((x, j) => (j === i ? name : x)) } } : c)) }}
                   />
                 ))}
                 <Button
@@ -309,12 +316,24 @@ export function CalendarEditor({ world }: CalendarEditorProps) {
 
           <div className="border-t border-[hsl(var(--border))] pt-3">
             <button
-              /* Removing the calendar entirely is not a partial edit of it. */
-              onClick={() => updateWorld(world.id, { calendar: null })}
+              /*
+                Removing the calendar entirely is not a partial edit of it. It asks
+                first, naming what goes: one click took a hand-built calendar and
+                every date in the book with it (UX-4-2, D-3). Undo brings it back.
+              */
+              onClick={() => setDisabling(true)}
               className="inline-flex items-center gap-1 text-xs text-[hsl(var(--muted-foreground))] transition-colors hover:text-destructive"
             >
-              <Trash2 className="h-3 w-3" /> Disable calendar
+              <Trash2 className="h-3 w-3" aria-hidden="true" /> Disable calendar
             </button>
+            <ConfirmDialog
+              open={disabling}
+              onOpenChange={setDisabling}
+              title="Disable the calendar?"
+              description={`This takes away ${calendarSummary(cal)}, and every date in the book becomes a day number. Undo brings it back.`}
+              confirmLabel="Disable calendar"
+              onConfirm={() => void updateWorld(world.id, { calendar: null })}
+            />
           </div>
         </div>
       )}

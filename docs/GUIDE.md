@@ -5096,6 +5096,11 @@ back one *action*, which is not always one record:
 - **A burst of typing** in chapter notes or a lore page counts as one edit, not
   one per pause — so undo takes back what you just wrote rather than a fragment
   of a sentence.
+- **The world's own settings** are edits like any other: its name, description,
+  cover, theme, calendar, word target and deadline, how chapters are headed, and
+  the prose checks. Each is a step of Undo, and each reaches a [folder you sync
+  to](#cloud-sync). Reading mode, and whether a later book counts the earlier
+  ones as read, are a reader's choices, so they are not.
 - **Joining or splitting scenes, and starting or joining a chapter,** is one
   action, and the Undo button names it as one — *Undo: Joined “Rain” into
   “Opening”* — rather than by the last record it happened to touch.
@@ -5284,6 +5289,15 @@ already written.
 
   ![Leap years in the calendar editor: February gains a day every fourth year, except every hundredth, unless every four-hundredth](images/100-leap-years.png)
 
+**Every change to the calendar can be undone,** a month renamed or removed, the
+week, the leap rule, the eras: **Undo** in the top bar takes back the last, and a
+name typed a letter at a time is one step. **Disable calendar**, at the foot of
+the section, asks first and names what goes — *12 months, a week of 7 days, a
+leap rule and 2 eras* — since every date in the book becomes a day number with
+it; Undo brings it back whole.
+
+![Disable the calendar? The confirm says what goes and that Undo brings it back](images/153-calendar-disable.png)
+
 ![Calendar editor](images/30-calendar.png)
 
 With a calendar set, in-world dates appear wherever the day clock is shown: the
@@ -5339,7 +5353,12 @@ month out in rows of seven, starting in the first column.
   A scene can be pinned from its own panel too, under **More about this
   scene**: with a calendar, the pin is a date — **Pin to a date** starts from
   the date the scene is on now, so moving it a day or two is a change of one
-  number, and **Clear** takes the pin off. A pin that carries a time of day keeps
+  number, and **Clear** takes the pin off. The day and the year are written when
+  you leave them — **Enter**, **Tab** or a click elsewhere — so a year can be
+  cleared and typed afresh without the scenes after it passing through every
+  year on the way; **Escape** puts back what was there. The line under the pin
+  says what it does in this book: count the scenes after it on from its date, or
+  keep its own date only. A pin that carries a time of day keeps
   it when its date changes. Without a calendar the pin is a day number, as the
   clock counts.
 
