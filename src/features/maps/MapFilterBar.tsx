@@ -64,7 +64,13 @@ export function MapFilterBar({
   }
 
   const activeBtn = 'border-[hsl(var(--ring))] bg-[hsl(var(--ring)/0.12)] text-[hsl(var(--foreground))]'
-  const inactiveBtn = 'border-[hsl(var(--border))] text-[hsl(var(--muted-foreground))] opacity-50'
+  /*
+    Off is drawn as off, not as disabled (UX-5-10, UX-6-15): it was faded to half
+    on muted ink, 2.1:1 on Paper, so *Journeys*, off by default, looked like a
+    control that could not be used. It keeps the muted ink, and says it is off
+    by having no fill and a plain border, and to a screen reader by aria-pressed.
+  */
+  const inactiveBtn = 'border-[hsl(var(--border))] text-[hsl(var(--muted-foreground))] hover:text-[hsl(var(--foreground))]'
   const chevronBtn = (open: boolean) =>
     `flex items-center border border-l-0 px-1 py-1 transition-colors rounded-r-md ${
       open ? 'border-[hsl(var(--ring))] bg-[hsl(var(--ring)/0.12)] text-[hsl(var(--foreground))]'
@@ -81,6 +87,7 @@ export function MapFilterBar({
         <button
           onClick={() => onChange({ ...filters, showCharacters: !filters.showCharacters })}
           aria-label="Characters"
+          aria-pressed={filters.showCharacters}
           title="Show character pins"
           className={`flex items-center gap-1 rounded-l-md border px-2 py-1 text-[10px] font-medium transition-colors ${filters.showCharacters ? activeBtn : inactiveBtn}`}
         >
@@ -116,6 +123,7 @@ export function MapFilterBar({
                 <button
                   key={c.id}
                   onClick={() => toggleCharId(c.id)}
+                  aria-pressed={checked}
                   className="flex w-full items-center gap-2 px-3 py-1.5 text-left transition-colors hover:bg-[hsl(var(--muted))]"
                 >
                   <span className={`h-2.5 w-2.5 shrink-0 rounded-sm border-2 transition-colors ${checked ? 'border-[hsl(var(--ring))] bg-[hsl(var(--ring))]' : 'border-[hsl(var(--border))]'}`} />
@@ -131,6 +139,7 @@ export function MapFilterBar({
       <button
         onClick={() => onChange({ ...filters, showTrails: !filters.showTrails })}
         aria-label="Trails"
+        aria-pressed={filters.showTrails}
         title="Show character movement paths within the active scene"
         className={`flex items-center gap-1 rounded-md border px-2 py-1 text-[10px] font-medium transition-colors ${filters.showTrails ? activeBtn : inactiveBtn}`}
       >
@@ -142,6 +151,7 @@ export function MapFilterBar({
       <button
         onClick={() => onChange({ ...filters, showLocationLabels: !filters.showLocationLabels })}
         aria-label="Labels"
+        aria-pressed={filters.showLocationLabels}
         title="Show location name labels"
         className={`flex items-center gap-1 rounded-md border px-2 py-1 text-[10px] font-medium transition-colors ${filters.showLocationLabels ? activeBtn : inactiveBtn}`}
       >
@@ -153,6 +163,7 @@ export function MapFilterBar({
       <button
         onClick={() => onChange({ ...filters, showJourneys: !filters.showJourneys })}
         aria-label="Journeys"
+        aria-pressed={filters.showJourneys}
         title="Show each character's complete path across all scenes"
         className={`flex items-center gap-1 rounded-md border px-2 py-1 text-[10px] font-medium transition-colors ${filters.showJourneys ? activeBtn : inactiveBtn}`}
       >
@@ -165,6 +176,7 @@ export function MapFilterBar({
         <button
           onClick={() => onChange({ ...filters, showLocations: !filters.showLocations })}
           aria-label="Locations"
+          aria-pressed={filters.showLocations}
           title="Show location markers"
           className={`flex items-center gap-1 rounded-l-md border px-2 py-1 text-[10px] font-medium transition-colors ${filters.showLocations ? activeBtn : inactiveBtn}`}
         >
@@ -199,6 +211,7 @@ export function MapFilterBar({
                 <button
                   key={type}
                   onClick={() => toggleLocType(type)}
+                  aria-pressed={checked}
                   className="flex w-full items-center gap-2 px-3 py-1.5 text-left transition-colors hover:bg-[hsl(var(--muted))]"
                 >
                   <span className={`h-2.5 w-2.5 shrink-0 rounded-sm border-2 transition-colors ${checked ? 'border-[hsl(var(--ring))] bg-[hsl(var(--ring))]' : 'border-[hsl(var(--border))]'}`} />
@@ -213,6 +226,7 @@ export function MapFilterBar({
             <div className="mt-1 border-t border-[hsl(var(--border))] px-3 py-1.5">
               <button
                 onClick={() => onChange({ ...filters, showSubMapLinks: !filters.showSubMapLinks })}
+                aria-pressed={filters.showSubMapLinks}
                 className="flex w-full items-center gap-2 text-left transition-colors hover:bg-[hsl(var(--muted))]"
               >
                 <span className={`h-2.5 w-2.5 shrink-0 rounded-sm border-2 transition-colors ${filters.showSubMapLinks ? 'border-[hsl(var(--ring))] bg-[hsl(var(--ring))]' : 'border-[hsl(var(--border))]'}`} />

@@ -180,7 +180,7 @@ export function FindReplaceDialog({ open, onOpenChange, worldId }: FindReplaceDi
                 {replace ? <> → <span className="font-medium text-[hsl(var(--foreground))]">"{replace}"</span> (name + aliases)</> : ' (enter a replacement)'}
               </label>
               {nameTaken && (
-                <p id="rename-taken" className="pl-6 text-amber-600 dark:text-amber-400">
+                <p id="rename-taken" className="pl-6 text-amber-800 dark:text-amber-400">
                   {nameTaken.name === replace.trim() ? `“${nameTaken.name}”` : `“${replace.trim()}” (${nameTaken.name})`} is already a character in this book, so no one is renamed: two people with one name could not be told apart. The words in the prose are still replaced.
                 </p>
               )}

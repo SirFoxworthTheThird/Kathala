@@ -271,7 +271,7 @@ function WorldSettingsBody() {
             {descEditing ? (
               <div className="space-y-2">
                 <textarea
-                  className="w-full rounded border border-[hsl(var(--border))] bg-[hsl(var(--background))] p-2 text-sm text-[hsl(var(--foreground))] placeholder:text-[hsl(var(--muted-foreground))] focus:outline-none focus:ring-1 focus:ring-[hsl(var(--ring))] resize-none"
+                  className="w-full rounded border border-[hsl(var(--input))] bg-[hsl(var(--background))] p-2 text-sm text-[hsl(var(--foreground))] placeholder:text-[hsl(var(--muted-foreground))] focus:outline-none focus:ring-1 focus:ring-[hsl(var(--ring))] resize-none"
                   rows={4}
                   value={desc}
                   onChange={(e) => setDesc(e.target.value)}
@@ -294,7 +294,7 @@ function WorldSettingsBody() {
               >
                 {world?.description
                   ? <span className="text-sm text-[hsl(var(--muted-foreground))]">{world.description}</span>
-                  : <span className="text-sm italic text-[hsl(var(--muted-foreground)/0.5)]">Describe your world…</span>
+                  : <span className="text-sm italic text-[hsl(var(--muted-foreground))]">Describe your world…</span>
                 }
                 <Pencil className="ml-auto mt-0.5 h-3.5 w-3.5 shrink-0 text-[hsl(var(--muted-foreground))] transition-colors group-hover:text-[hsl(var(--foreground))]" aria-hidden="true" />
               </button>
@@ -440,7 +440,7 @@ function WorldSettingsBody() {
             id="app-theme"
             value={appTheme}
             onChange={(e) => setAppTheme(e.target.value as AppTheme)}
-            className="h-8 rounded-md border border-[hsl(var(--border))] bg-[hsl(var(--background))] px-2 text-xs text-[hsl(var(--foreground))] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--ring))]"
+            className="h-8 rounded-md border border-[hsl(var(--input))] bg-[hsl(var(--background))] px-2 text-xs text-[hsl(var(--foreground))] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--ring))]"
           >
             {APP_THEMES.map((t) => (
               <option key={t.id} value={t.id}>{t.icon} {t.label}</option>
@@ -558,7 +558,7 @@ function WorldSettingsBody() {
                 type="number"
                 min="2"
                 max="50"
-                className="w-20 rounded border border-[hsl(var(--border))] bg-[hsl(var(--background))] px-2 py-1 text-xs text-[hsl(var(--foreground))] focus:outline-none focus:ring-1 focus:ring-[hsl(var(--ring))]"
+                className="w-20 rounded border border-[hsl(var(--input))] bg-[hsl(var(--background))] px-2 py-1 text-xs text-[hsl(var(--foreground))] focus:outline-none focus:ring-1 focus:ring-[hsl(var(--ring))]"
                 value={world?.continuityStaleThreshold ?? 5}
                 onChange={(e) => {
                   const n = parseInt(e.target.value, 10)
@@ -582,7 +582,7 @@ function WorldSettingsBody() {
                 min="0"
                 step="1000"
                 placeholder="e.g. 90000"
-                className="w-32 rounded border border-[hsl(var(--border))] bg-[hsl(var(--background))] px-2 py-1 text-xs text-[hsl(var(--foreground))] focus:outline-none focus:ring-1 focus:ring-[hsl(var(--ring))]"
+                className="w-32 rounded border border-[hsl(var(--input))] bg-[hsl(var(--background))] px-2 py-1 text-xs text-[hsl(var(--foreground))] focus:outline-none focus:ring-1 focus:ring-[hsl(var(--ring))]"
                 value={world?.wordTarget ?? ''}
                 onChange={(e) => {
                   if (!worldId) return
@@ -598,7 +598,7 @@ function WorldSettingsBody() {
               <input
                 id="target-date"
                 type="date"
-                className="w-40 rounded border border-[hsl(var(--border))] bg-[hsl(var(--background))] px-2 py-1 text-xs text-[hsl(var(--foreground))] focus:outline-none focus:ring-1 focus:ring-[hsl(var(--ring))]"
+                className="w-40 rounded border border-[hsl(var(--input))] bg-[hsl(var(--background))] px-2 py-1 text-xs text-[hsl(var(--foreground))] focus:outline-none focus:ring-1 focus:ring-[hsl(var(--ring))]"
                 value={world?.targetDate ?? ''}
                 onChange={(e) => {
                   if (!worldId) return
@@ -662,7 +662,7 @@ function WorldSettingsBody() {
                           id={`tl-offset-${tl.id}`}
                           type="number"
                           step="1"
-                          className="w-28 rounded border border-[hsl(var(--border))] bg-[hsl(var(--background))] px-2 py-1 text-xs text-[hsl(var(--foreground))] focus:outline-none focus:ring-1 focus:ring-[hsl(var(--ring))]"
+                          className="w-28 rounded border border-[hsl(var(--input))] bg-[hsl(var(--background))] px-2 py-1 text-xs text-[hsl(var(--foreground))] focus:outline-none focus:ring-1 focus:ring-[hsl(var(--ring))]"
                           value={tl.dayOffset ?? 0}
                           onChange={(e) => {
                             const n = Math.floor(Number(e.target.value))

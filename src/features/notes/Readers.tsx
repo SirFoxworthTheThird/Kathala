@@ -109,7 +109,7 @@ export function ReadersButton({ worldId, className }: { worldId: string; classNa
                     <td className="px-2 py-1">{row.stopped.join(', ')}</td>
                     {REACTIONS.map((r) => {
                       const n = row.reactions[r] ?? 0
-                      return <td key={r} className={cell}>{n > 0 ? <span className={r === 'loved' ? 'font-semibold text-emerald-600 dark:text-emerald-400' : 'font-semibold text-amber-600 dark:text-amber-400'}>{n}</span> : <NoneCell />}</td>
+                      return <td key={r} className={cell}>{n > 0 ? <span className={r === 'loved' ? 'font-semibold text-emerald-800 dark:text-emerald-400' : 'font-semibold text-amber-800 dark:text-amber-400'}>{n}</span> : <NoneCell />}</td>
                     })}
                     <td className={cell}>{row.plain || <NoneCell />}</td>
                   </tr>

@@ -606,7 +606,7 @@ function NewChapter({
           value={numberText}
           onChange={(e) => setNumberText(e.target.value)}
           onKeyDown={keys}
-          className="h-6 w-10 shrink-0 rounded-sm border border-[hsl(var(--border))] bg-[hsl(var(--background))] px-1 text-center text-sm outline-none focus:border-[hsl(var(--ring))]"
+          className="h-6 w-10 shrink-0 rounded-sm border border-[hsl(var(--input))] bg-[hsl(var(--background))] px-1 text-center text-sm outline-none focus:border-[hsl(var(--ring))]"
         />
         <input
           autoFocus

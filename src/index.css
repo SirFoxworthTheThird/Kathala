@@ -1,6 +1,15 @@
 @import "tailwindcss";
 @import "leaflet/dist/leaflet.css";
 
+/*
+  `dark:` means every theme but Paper (D-6, UX-6-9). Tailwind's own reads the
+  computer's light or dark setting, so a `dark:` colour on Paper followed the
+  operating system: "Changed in both copies" was 2.87:1 with the OS light and
+  1.54:1 with it dark, in the same theme. Kathala's theme is the world's, and
+  Paper is its only light one.
+*/
+@custom-variant dark (&:where(html:not(.theme-paper) *));
+
 @layer base {
   /* ── Default (Dark Slate) ── */
   :root {
@@ -12,6 +21,13 @@
     --warning: 38 92% 50%;
     /* A quiet delete's ink (D-8): red-400 on the dark themes; on Paper, red-700, or it was 2.8:1. */
     --danger-ink: 0 91% 71%;
+    /*
+      An error message's ink (UX-4-3). Refusals were drawn in --destructive, which
+      is a button's dark red fill meant to carry light text: as ink on the dark
+      themes it measured 1.8 to 2.5:1. The same light red as a quiet delete, kept
+      as its own token so the two can part.
+    */
+    --error-ink: 0 91% 71%;
     /* A relationship's line, by how it stands: on a dark canvas the 400s; Paper darkens them to the 700s, or a line on cream was 1.8:1. */
     --rel-positive: 142 69% 58%;
     --rel-neutral: 215 20% 65%;
@@ -34,7 +50,15 @@
     --destructive: 0 63% 31%;
     --destructive-foreground: 210 40% 98%;
     --border: 217 33% 22%;
-    --input: 217 33% 22%;
+    /*
+      A text field's outline (UX-6-13). It was each theme's --border, 1.3 to 1.9:1
+      against the ground, so a search box was found by its placeholder. Non-text
+      needs 3:1: the theme's muted ink measures 4.67:1 or more on every ground in
+      every theme (the least on Paper's muted panel), where a mix of it with the
+      border at 70% fell to 2.94. Set here only, so each theme's own muted ink is
+      what it reads.
+    */
+    --input: var(--muted-foreground);
     --ring: 212 72% 59%;
     --radius: 0.5rem;
 
@@ -125,7 +149,6 @@
     --destructive: 0 55% 35%;
     --destructive-foreground: 38 60% 88%;
     --border: 42 24% 25%;
-    --input: 42 24% 25%;
     --ring: 43 70% 58%;
     --radius: 0.25rem;
     --tension-h-cool: 100;
@@ -237,7 +260,6 @@
     --destructive: 0 70% 40%;
     --destructive-foreground: 195 80% 85%;
     --border: 196 43% 24%;
-    --input: 196 43% 24%;
     --ring: 185 78% 57%;
     --radius: 0.375rem;
     --tension-h-cool: 195;
@@ -275,7 +297,6 @@
     --destructive: 0 80% 45%;
     --destructive-foreground: 300 100% 85%;
     --border: 300 40% 26%;
-    --input: 300 40% 26%;
     --ring: 304 90% 64%;
     --radius: 0rem;
     --tension-h-cool: 185;
@@ -313,7 +334,6 @@
     --destructive: 0 80% 35%;
     --destructive-foreground: 0 10% 85%;
     --border: 353 24% 22%;
-    --input: 353 24% 22%;
     --ring: 354 63% 48%;
     --radius: 0rem;
     --tension-h-cool: 20;
@@ -352,7 +372,6 @@
     --destructive: 5 65% 35%;
     --destructive-foreground: 35 50% 85%;
     --border: 30 32% 26%;
-    --input: 30 32% 26%;
     --ring: 34 70% 55%;
     --radius: 0.1875rem;
     --tension-h-cool: 45;
@@ -391,7 +410,6 @@
     --destructive: 0 80% 45%;
     --destructive-foreground: 210 12% 92%;
     --border: 213 14% 25%;
-    --input: 213 14% 25%;
     --ring: 24 95% 57%;
     --radius: 0rem;
     --tension-h-cool: 210;
@@ -438,7 +456,6 @@
     --destructive: 0 65% 35%;
     --destructive-foreground: 40 8% 88%;
     --border: 40 4% 24%;
-    --input: 40 4% 24%;
     --ring: 3 48% 50%;
     --radius: 0rem;
     --tension-h-cool: 45;
@@ -490,7 +507,6 @@
     --destructive: 0 75% 40%;
     --destructive-foreground: 345 28% 92%;
     --border: 338 25% 27%;
-    --input: 338 25% 27%;
     --ring: 344 55% 67%;
     --radius: 0.75rem;
     --tension-h-cool: 280;
@@ -538,7 +554,6 @@
     --destructive: 348 52% 38%;
     --destructive-foreground: 340 30% 92%;
     --border: 267 16% 25%;
-    --input: 267 16% 25%;
     --ring: 344 44% 52%;
     --radius: 0rem;
     --tension-h-cool: 265;
@@ -590,7 +605,6 @@
     --destructive: 2 58% 40%;
     --destructive-foreground: 30 40% 92%;
     --border: 212 24% 26%;
-    --input: 212 24% 26%;
     --ring: 40 68% 55%;
     --radius: 0.0625rem;
     --tension-h-cool: 210;
@@ -639,7 +653,6 @@
     --destructive: 8 56% 40%;
     --destructive-foreground: 35 40% 92%;
     --border: 194 26% 25%;
-    --input: 194 26% 25%;
     --ring: 32 62% 52%;
     --radius: 0.25rem;
     --tension-h-cool: 196;
@@ -687,7 +700,6 @@
     --destructive: 6 56% 40%;
     --destructive-foreground: 35 42% 92%;
     --border: 167 20% 25%;
-    --input: 167 20% 25%;
     --ring: 36 66% 54%;
     --radius: 0.1875rem;
     --tension-h-cool: 168;
@@ -736,7 +748,6 @@
     --destructive: 12 58% 40%;
     --destructive-foreground: 20 30% 92%;
     --border: 88 9% 25%;
-    --input: 88 9% 25%;
     --ring: 16 58% 48%;
     --radius: 0rem;
     --tension-h-cool: 80;
@@ -788,7 +799,6 @@
     --destructive: 355 50% 38%;
     --destructive-foreground: 30 35% 92%;
     --border: 32 14% 26%;
-    --input: 32 14% 26%;
     --ring: 350 42% 44%;
     --radius: 0.0625rem;
     --tension-h-cool: 32;
@@ -840,7 +850,6 @@
     --destructive: 4 48% 42%;
     --destructive-foreground: 30 35% 92%;
     --border: 140 12% 26%;
-    --input: 140 12% 26%;
     --ring: 58 42% 54%;
     --radius: 0.625rem;
     --tension-h-cool: 140;
@@ -892,6 +901,7 @@
   .theme-paper {
     --warning: 26 90% 37%;
     --danger-ink: 0 74% 42%;
+    --error-ink: 0 74% 42%;
     --rel-positive: 142 72% 29%;
     --rel-neutral: 215 16% 47%;
     --rel-negative: 0 74% 42%;
@@ -913,7 +923,6 @@
     --destructive: 0 62% 42%;
     --destructive-foreground: 40 40% 99%;
     --border: 38 18% 84%;
-    --input: 38 18% 84%;
     --ring: 214 58% 44%;
     --radius: 0.25rem;
     --tension-h-cool: 210;
@@ -950,6 +959,39 @@
     /* Daylight off the page, not a glow in the dark. */
     --theme-backdrop: radial-gradient(ellipse at 22% 8%, hsl(45 70% 88% / 0.7), transparent 34%), radial-gradient(ellipse at 86% 90%, hsl(35 40% 86% / 0.6), transparent 38%), linear-gradient(150deg, hsl(42 34% 97%), hsl(38 26% 93%));
     --theme-atmosphere: none;
+  }
+
+  /*
+    Paper's palette (D-5, UX-6-3). Text in the app is written in Tailwind's palette
+    as well as in tokens, and its light shades, 200 to 400, are tuned for a dark
+    ground: amber-400 measured 1.69:1 on Paper's card, and the Checker's
+    amber-300 titles 1.30:1 on their tinted card. Paper points each of them at
+    the same hue's 800, so a class written for the dark themes reads on this one
+    too, the next one included.
+
+    800 and not 700: on the 20% tint a warning or a badge sits on, amber, green,
+    emerald, teal, cyan, lime, yellow, orange, pink and rose at 700 measure 4.08
+    to 4.45:1, and every 800 measures 5.77:1 or more (the table is in
+    docs/records/ux-fix-2-part5.md).
+  */
+  .theme-paper {
+    --color-red-200: var(--color-red-800); --color-red-300: var(--color-red-800); --color-red-400: var(--color-red-800);
+    --color-orange-200: var(--color-orange-800); --color-orange-300: var(--color-orange-800); --color-orange-400: var(--color-orange-800);
+    --color-amber-200: var(--color-amber-800); --color-amber-300: var(--color-amber-800); --color-amber-400: var(--color-amber-800);
+    --color-yellow-200: var(--color-yellow-800); --color-yellow-300: var(--color-yellow-800); --color-yellow-400: var(--color-yellow-800);
+    --color-lime-200: var(--color-lime-800); --color-lime-300: var(--color-lime-800); --color-lime-400: var(--color-lime-800);
+    --color-green-200: var(--color-green-800); --color-green-300: var(--color-green-800); --color-green-400: var(--color-green-800);
+    --color-emerald-200: var(--color-emerald-800); --color-emerald-300: var(--color-emerald-800); --color-emerald-400: var(--color-emerald-800);
+    --color-teal-200: var(--color-teal-800); --color-teal-300: var(--color-teal-800); --color-teal-400: var(--color-teal-800);
+    --color-cyan-200: var(--color-cyan-800); --color-cyan-300: var(--color-cyan-800); --color-cyan-400: var(--color-cyan-800);
+    --color-sky-200: var(--color-sky-800); --color-sky-300: var(--color-sky-800); --color-sky-400: var(--color-sky-800);
+    --color-blue-200: var(--color-blue-800); --color-blue-300: var(--color-blue-800); --color-blue-400: var(--color-blue-800);
+    --color-indigo-200: var(--color-indigo-800); --color-indigo-300: var(--color-indigo-800); --color-indigo-400: var(--color-indigo-800);
+    --color-violet-200: var(--color-violet-800); --color-violet-300: var(--color-violet-800); --color-violet-400: var(--color-violet-800);
+    --color-purple-200: var(--color-purple-800); --color-purple-300: var(--color-purple-800); --color-purple-400: var(--color-purple-800);
+    --color-fuchsia-200: var(--color-fuchsia-800); --color-fuchsia-300: var(--color-fuchsia-800); --color-fuchsia-400: var(--color-fuchsia-800);
+    --color-pink-200: var(--color-pink-800); --color-pink-300: var(--color-pink-800); --color-pink-400: var(--color-pink-800);
+    --color-rose-200: var(--color-rose-800); --color-rose-300: var(--color-rose-800); --color-rose-400: var(--color-rose-800);
   }
 
 
@@ -1115,6 +1157,15 @@
   background-color: hsl(var(--leaflet-card));
   color: hsl(var(--leaflet-muted)) !important;
   opacity: 0.45;
+}
+
+/* Leaflet's credit was its own blue link on its own pale strip over the map, 3.2:1. The theme's card and ink instead. */
+.leaflet-container .leaflet-control-attribution {
+  background: hsl(var(--leaflet-card) / 0.9);
+  color: hsl(var(--leaflet-muted));
+}
+.leaflet-container .leaflet-control-attribution a {
+  color: hsl(var(--leaflet-fg));
 }
 
 .movement-distance-tooltip {
@@ -1557,10 +1608,33 @@
   .tl-panel { flex-basis: 10rem !important; }
 }
 
-/* The sentence being read aloud (issue #704, D-6): the browser's highlight, so the page's own marks stay as they are. */
+/*
+  Ink for text on a colour the theme or the writer chose (UX-6-14): black or white, whichever reads on it. Set
+  `--on` to the colour. The choice is made on the colour's luminance, the Y of XYZ, at 0.179, where black and white
+  read the same, 4.58:1; either side, the one chosen reads better. A fixed white was 1.7:1 on Dark Slate's yellow
+  tension level and about 2:1 on every Cosy level, and no single ink suits every level of every theme. Browsers
+  without relative colours keep the white.
+*/
+.pw-ink-on {
+  color: #fff;
+  color: color(from var(--on) xyz-d65
+    calc(clamp(0, (0.179 - y) * 1000000, 1) * 0.9505)
+    clamp(0, (0.179 - y) * 1000000, 1)
+    calc(clamp(0, (0.179 - y) * 1000000, 1) * 1.089));
+}
+
+/*
+  The sentence being read aloud (issue #704, D-6): the browser's highlight, so the page's own marks stay as they are.
+  The text keeps its own ink, so the mark has to stay dark enough under light text: at 0.45 it was 4.2:1 on the dark
+  themes (UX-5-9). At 0.3 the text under it measured 6.5 to 6.9:1 on Dark Slate, Horror, Gothic, Cosy and Noir;
+  `readAloud.spec.ts` holds every theme at 4.5. Paper's dark text keeps the stronger mark, at 12:1.
+*/
 ::highlight(read-aloud) {
-  background-color: hsl(48 96% 60% / 0.45);
+  background-color: hsl(48 96% 60% / 0.3);
   color: inherit;
+}
+.theme-paper ::highlight(read-aloud) {
+  background-color: hsl(48 96% 60% / 0.45);
 }
 
 /*

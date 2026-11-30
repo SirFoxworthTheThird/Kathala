@@ -2,12 +2,21 @@ import type { CharacterGoal, CharacterGoalType, Chapter, WorldEvent } from '@/ty
 import { bookPosition } from '@/lib/bookOrder'
 
 /** Display metadata per goal type — one place so the tab, Arc View, and the
- *  Writer's Brief label and colour goals identically. */
+ *  Writer's Brief label and colour goals identically.
+ *
+ *  The colours are the palette's variables rather than their hex values, so
+ *  they follow the theme: written as `#60a5fa`, *Want* was 2.2:1 on Paper,
+ *  which points the palette's light shades at darker ones (UX-6-3). */
 export const GOAL_TYPE_CONFIG: Record<CharacterGoalType, { label: string; color: string; hint: string }> = {
-  want: { label: 'Want', color: '#60a5fa', hint: 'The conscious objective they are chasing.' },
-  need: { label: 'Need', color: '#34d399', hint: 'What they actually require — often at odds with the want.' },
-  fear: { label: 'Fear', color: '#f87171', hint: 'What they are avoiding.' },
-  flaw: { label: 'Flaw', color: '#fbbf24', hint: 'The trait that keeps getting in their way.' },
+  want: { label: 'Want', color: 'var(--color-blue-400)', hint: 'The conscious objective they are chasing.' },
+  need: { label: 'Need', color: 'var(--color-emerald-400)', hint: 'What they actually require — often at odds with the want.' },
+  fear: { label: 'Fear', color: 'var(--color-red-400)', hint: 'What they are avoiding.' },
+  flaw: { label: 'Flaw', color: 'var(--color-amber-400)', hint: 'The trait that keeps getting in their way.' },
+}
+
+/** A goal colour as a wash behind its label (an appended hex alpha only works on a hex colour). */
+export function goalWash(color: string): string {
+  return `color-mix(in srgb, ${color} 13%, transparent)`
 }
 
 /** The goal types Kathala knows, in the order it presents them. */
@@ -31,7 +40,7 @@ export function goalTypeConfig(type: unknown): { label: string; color: string; h
     return GOAL_TYPE_CONFIG[type as CharacterGoalType]
   }
   const label = typeof type === 'string' && type.trim() ? type.trim() : 'Goal'
-  return { label, color: '#94a3b8', hint: 'This goal has a type Kathala does not recognise.' }
+  return { label, color: 'hsl(var(--muted-foreground))', hint: 'This goal has a type Kathala does not recognise.' }
 }
 
 /**

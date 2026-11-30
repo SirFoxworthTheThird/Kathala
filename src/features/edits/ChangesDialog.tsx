@@ -173,7 +173,7 @@ export function ChangesDialog({ worldId, open, onOpenChange, focusedId }: {
                     </p>
                   )}
                   {cannot > 0 && (
-                    <p role="status" className="text-[11px] text-amber-600 dark:text-amber-400">
+                    <p role="status" className="text-[11px] text-amber-800 dark:text-amber-400">
                       {makeable === 0
                         ? `${cannot === 1 ? 'This change' : 'These changes'} could not be made. Make ${cannot === 1 ? 'it' : 'them'} by hand, or reject ${cannot === 1 ? 'it' : 'them'}.`
                         : `${plural(cannot, 'change')} could not be made, and ${cannot === 1 ? 'is' : 'are'} left for you.`}
@@ -215,8 +215,8 @@ const REFUSED: Record<Refusal, string> = {
 /** What a change says under it, and its first button, by what accepting it would do. */
 function Said({ state }: { state: State }) {
   if (state === 'ok') return null
-  if (state === 'made') return <p role="status" className="text-[11px] text-emerald-700 dark:text-emerald-400">Already in the scene: it reads this way now. Clear takes it off the list.</p>
-  return <p role="alert" className="text-[11px] text-amber-600 dark:text-amber-400">{REFUSED[state]}</p>
+  if (state === 'made') return <p role="status" className="text-[11px] text-emerald-800 dark:text-emerald-400">Already in the scene: it reads this way now. Clear takes it off the list.</p>
+  return <p role="alert" className="text-[11px] text-amber-800 dark:text-amber-400">{REFUSED[state]}</p>
 }
 
 /** Accept, or Clear for a change already made; refused, it cannot be pressed. */
@@ -271,9 +271,9 @@ function Change({ s, state, focused, onAccept, onReject }: { s: EditSuggestion; 
         <p className="whitespace-pre-wrap leading-relaxed">
           <span className="text-[hsl(var(--muted-foreground))]">{before.length >= 32 && '…'}<Emphasised runs={leadRuns} /></span>
           {brk
-            ? <span className="mx-0.5 rounded bg-emerald-500/15 px-1 text-xs font-medium text-emerald-700 dark:text-emerald-400">{brk === 'split' ? '¶ New paragraph' : '⌒ Paragraphs joined'}</span>
+            ? <span className="mx-0.5 rounded bg-emerald-500/15 px-1 text-xs font-medium text-emerald-800 dark:text-emerald-400">{brk === 'split' ? '¶ New paragraph' : '⌒ Paragraphs joined'}</span>
             : italics
-              ? <span className="mx-0.5 rounded bg-emerald-500/15 px-1 text-xs font-medium italic text-emerald-700 dark:text-emerald-400">Italics changed</span>
+              ? <span className="mx-0.5 rounded bg-emerald-500/15 px-1 text-xs font-medium italic text-emerald-800 dark:text-emerald-400">Italics changed</span>
               : <ProseDiff tokens={tokens} />}
           <span className="text-[hsl(var(--muted-foreground))]"><Emphasised runs={tailRuns} />{after.length >= 32 && '…'}</span>
         </p>
@@ -339,7 +339,7 @@ function Move({ from, to, elsewhere, goingThere, state, focused, onAccept, onRej
     >
       <div className="min-w-0 flex-1 space-y-1 max-sm:basis-full">
         <p className="leading-relaxed">
-          <span className="mr-1 rounded bg-sky-500/15 px-1 text-xs font-medium text-sky-700 dark:text-sky-300">⇄ Moved</span>
+          <span className="mr-1 rounded bg-sky-500/15 px-1 text-xs font-medium text-sky-800 dark:text-sky-300">⇄ Moved</span>
           <span className="italic">“{head}”</span>
         </p>
         <p className="text-xs text-[hsl(var(--muted-foreground))]">

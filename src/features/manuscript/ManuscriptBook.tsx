@@ -56,7 +56,7 @@ export function ChapterGoal({ chapterId, words, goal }: { chapterId: string; wor
           onChange={(e) => setValue(e.target.value)}
           onBlur={commit}
           onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur() }}
-          className="h-7 w-20 rounded-md border border-[hsl(var(--border))] bg-[hsl(var(--background))] px-2 text-xs tabular-nums text-[hsl(var(--foreground))]"
+          className="h-7 w-20 rounded-md border border-[hsl(var(--input))] bg-[hsl(var(--background))] px-2 text-xs tabular-nums text-[hsl(var(--foreground))]"
         />
       </label>
       {goal != null && goal > 0 && (
@@ -747,7 +747,7 @@ export function BookGoal({ worldId, words }: { worldId: string; words: number })
           placeholder="none"
           aria-label="Word goal for the book"
           onChange={(e) => updateGoal(Number(e.target.value))}
-          className="h-8 w-24 rounded-md border border-[hsl(var(--border))] bg-[hsl(var(--background))] px-2 text-xs tabular-nums text-[hsl(var(--foreground))]"
+          className="h-8 w-24 rounded-md border border-[hsl(var(--input))] bg-[hsl(var(--background))] px-2 text-xs tabular-nums text-[hsl(var(--foreground))]"
         />
       </label>
       {goal > 0 && (

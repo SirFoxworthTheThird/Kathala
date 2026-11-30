@@ -88,7 +88,7 @@ function CharacterNode({ data }: { data: { name: string; portraitImageId: string
         {data.name}
       </span>
       {data.factionColor && data.factionName && (
-        <span className="pointer-events-none text-[9px] font-semibold px-1.5 py-0.5 rounded-full" style={{ background: data.factionColor + '33', color: data.factionColor }}>
+        <span className="pointer-events-none text-[9px] font-semibold px-1.5 py-0.5 rounded-full" style={{ background: data.factionColor + '33', color: 'hsl(var(--foreground))', boxShadow: `inset 0 0 0 1px ${data.factionColor}` }}>
           {data.factionName}
         </span>
       )}
@@ -976,7 +976,7 @@ export default function RelationshipGraphView() {
               <Button
                 variant="outline"
                 size="sm"
-                className="w-full gap-1.5 text-[hsl(var(--destructive))] hover:bg-[hsl(var(--destructive))] hover:text-white border-[hsl(var(--destructive))]/40"
+                className="w-full gap-1.5 text-[hsl(var(--danger-ink))] hover:bg-[hsl(var(--destructive))] hover:text-white border-[hsl(var(--destructive))]/40"
                 onClick={async () => {
                   await upsertRelationshipSnapshot({
                     worldId,

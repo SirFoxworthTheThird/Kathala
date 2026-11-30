@@ -292,7 +292,7 @@ export function CalendarEditor({ world }: CalendarEditorProps) {
               <label className="flex flex-wrap items-center gap-2 text-xs text-[hsl(var(--muted-foreground))]">
                 The story's first day, {formatInWorldDate(cal, 0)}, is a
                 <select
-                  className="h-7 rounded border border-[hsl(var(--border))] bg-[hsl(var(--background))] px-2 text-xs text-[hsl(var(--foreground))]"
+                  className="h-7 rounded border border-[hsl(var(--input))] bg-[hsl(var(--background))] px-2 text-xs text-[hsl(var(--foreground))]"
                   value={cal.week.first}
                   onChange={(e) => { const first = Number(e.target.value); patch((c) => (c.week ? { ...c, week: { ...c.week, first } } : c)) }}
                 >

@@ -14,7 +14,7 @@ import {
 import { useAppStore } from '@/store'
 import { useSceneOptions as useEventOptions, type SceneOptions } from '../useSceneOptions'
 import { useGate } from '@/db/hooks/ReadingGateContext'
-import { eventPositions, isGoalActiveAt, goalTypeConfig } from '@/lib/characterGoals'
+import { eventPositions, isGoalActiveAt, goalTypeConfig, goalWash } from '@/lib/characterGoals'
 import { CHARACTER_GOAL_TYPES, type Character, type CharacterGoal, type CharacterGoalType } from '@/types'
 import { cn } from '@/lib/utils'
 
@@ -36,19 +36,20 @@ function GoalRow({ goal, isActive, options, onDelete }: {
       <div
         className={cn(
           'rounded-lg border bg-[hsl(var(--card))] px-3 py-2.5',
-          isActive ? 'border-[hsl(var(--border))]' : 'border-[hsl(var(--border))] opacity-60',
+          // Not held here: dashed, and its words in the muted ink. At 0.6 they were under AA on Paper (as UX-6-17).
+          isActive ? 'border-[hsl(var(--border))]' : 'border-dashed border-[hsl(var(--border))]',
         )}
         style={{ borderLeft: `3px solid ${cfg.color}` }}
       >
         <div className="flex items-center gap-2.5">
           <span
             className="shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide"
-            style={{ background: `${cfg.color}22`, color: cfg.color }}
+            style={{ background: goalWash(cfg.color), color: cfg.color }}
             title={cfg.hint}
           >
             {cfg.label}
           </span>
-          <span className="flex-1 text-sm text-[hsl(var(--foreground))]">{goal.text}</span>
+          <span className={cn('flex-1 text-sm', isActive ? 'text-[hsl(var(--foreground))]' : 'text-[hsl(var(--muted-foreground))]')}>{goal.text}</span>
         </div>
       </div>
     )
@@ -58,14 +59,14 @@ function GoalRow({ goal, isActive, options, onDelete }: {
     <div
       className={cn(
         'rounded-lg border bg-[hsl(var(--card))] px-3 py-2.5',
-        isActive ? 'border-[hsl(var(--border))]' : 'border-[hsl(var(--border))] opacity-60',
+        isActive ? 'border-[hsl(var(--border))]' : 'border-dashed border-[hsl(var(--border))]',
       )}
       style={{ borderLeft: `3px solid ${cfg.color}` }}
     >
       <div className="flex items-start gap-2.5">
         <span
           className="mt-1 shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide"
-          style={{ background: `${cfg.color}22`, color: cfg.color }}
+          style={{ background: goalWash(cfg.color), color: cfg.color }}
           title={cfg.hint}
         >
           {cfg.label}
@@ -74,7 +75,7 @@ function GoalRow({ goal, isActive, options, onDelete }: {
             few words (UX-2-24): the box grows to hold what is written. */}
         <Textarea
           rows={1}
-          className="min-h-7 min-w-0 flex-1 resize-none px-2 py-1 text-sm [field-sizing:content]"
+          className={cn('min-h-7 min-w-0 flex-1 resize-none px-2 py-1 text-sm [field-sizing:content]', !isActive && 'text-[hsl(var(--muted-foreground))]')}
           defaultValue={goal.text}
           placeholder="What drives them…"
           // Named for its kind, not its placeholder (UX-2-25).

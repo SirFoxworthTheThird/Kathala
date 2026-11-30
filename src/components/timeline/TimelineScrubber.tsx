@@ -45,7 +45,14 @@ export function ChapterSegment({
 
   const activeIdx  = activeEventId ? events.findIndex((e) => e.id === activeEventId) : -1
   const fillRatio  = isPast ? 1 : (isActive && activeIdx >= 0) ? (activeIdx + 0.5) / events.length : 0
-  const opacity    = isEmpty ? 0.28 : (!isActive && !isPast) ? 0.42 : 1
+  /*
+    UX-6-10: a chapter after the cursor was faded to 0.42 as a whole, and its
+    label with it, to 1.8:1 in every theme: with a world open at Ch. 1, every
+    title on the bar but one. What is still to come is already drawn — its rail
+    unfilled and its ticks in the border colour — so the label keeps its ink.
+    An empty chapter stays faded: it cannot be chosen.
+  */
+  const opacity    = isEmpty ? 0.28 : 1
   /*
     W19-10, the same rule as the panel beside it: a timeline's stored colour is
     an identity mark, not ink. The active chapter's name was painted in it at

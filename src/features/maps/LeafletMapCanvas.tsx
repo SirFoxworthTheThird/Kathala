@@ -188,17 +188,18 @@ function makeCharacterGroupIcon(pins: CharacterPin[], zoom: number): L.DivIcon {
     initials underneath show. Not an `onerror` attribute: the page's CSP has
     no 'unsafe-inline' for scripts, so an inline handler would never run.
   */
-  const initials = `<span style="color:${V.border};font-size:${fontSize}px;font-weight:bold;font-family:${V.font};line-height:1;user-select:none;">${escapeHtml(first.character.name.slice(0, 2).toUpperCase())}</span>`
+  // In the pill's ink: in the ring colour they were 2.6:1 on Dark Slate and 2.8:1 on Paper (UX-6-3's sweep).
+  const initials = `<span style="color:${V.fg};font-size:${fontSize}px;font-weight:bold;font-family:${V.font};line-height:1;user-select:none;">${escapeHtml(first.character.name.slice(0, 2).toUpperCase())}</span>`
   const portrait = first.portraitUrl
     ? `<img data-pin-portrait alt="" src="${escapeHtml(first.portraitUrl)}" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block;">`
     : ''
 
   const avatarInner = `<div style="position:relative;width:${size}px;height:${size}px;overflow:hidden;display:flex;align-items:center;justify-content:center;background:${V.bg};opacity:${opacity};${greyed}flex-shrink:0;">${initials}${portrait}</div>`
 
-  // "+N" overflow badge
+  // "+N" overflow badge: the card's colour on the ink, which reads in every theme; on the ring colour it was 4.1:1.
   const bs    = Math.round(size * 0.38)
   const badge = extra > 0
-    ? `<div style="position:absolute;right:-${Math.round(bs * 0.2)}px;bottom:-${Math.round(bs * 0.2)}px;width:${bs}px;height:${bs}px;border-radius:50%;background:${V.border};border:1px solid ${V.fg};display:flex;align-items:center;justify-content:center;font-size:${Math.max(7, Math.round(bs * 0.55))}px;font-weight:bold;font-family:${V.font};color:${V.bg};z-index:10;">+${extra}</div>`
+    ? `<div style="position:absolute;right:-${Math.round(bs * 0.2)}px;bottom:-${Math.round(bs * 0.2)}px;width:${bs}px;height:${bs}px;border-radius:50%;background:${V.fg};border:1px solid ${V.border};display:flex;align-items:center;justify-content:center;font-size:${Math.max(7, Math.round(bs * 0.55))}px;font-weight:bold;font-family:${V.font};color:${V.bg};z-index:10;">+${extra}</div>`
     : ''
 
   const avatarWrap = `<div style="position:relative;flex-shrink:0;width:${size}px;height:${size}px;">${avatarInner}${badge}</div>`

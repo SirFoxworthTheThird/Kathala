@@ -79,9 +79,9 @@ function AddKin({ bookId, character, role, onDone }: { bookId: string; character
         </Field>
       </div>
       {isBirth && from !== BEFORE && (
-        <p className="text-[11px] text-[hsl(var(--muted-foreground))]">Before this scene the child is not born yet: faded in the tree, and not shown to a reader.</p>
+        <p className="text-[11px] text-[hsl(var(--muted-foreground))]">Before this scene the child is not born yet: dashed in the tree, and not shown to a reader.</p>
       )}
-      {error && <p role="alert" className="text-xs text-[hsl(var(--destructive))]">{error}</p>}
+      {error && <p role="alert" className="text-xs text-[hsl(var(--error-ink))]">{error}</p>}
       <div className="flex gap-2">
         <Button size="sm" className="h-7 text-xs" onClick={() => void add()}>Add</Button>
         <Button size="sm" variant="outline" className="h-7 text-xs" onClick={onDone}>Cancel</Button>
@@ -187,7 +187,7 @@ export function FamilySection({ bookId, character }: { bookId: string; character
           <ol aria-label="Children" className="flex flex-col gap-1">
             {children.map((l, i) => (
               <li key={l.relationshipId} className={row}>
-                <Link to={`/worlds/${bookId}/characters/${l.childId}`} className={unborn(l.childId) ? 'opacity-50 hover:underline' : 'hover:underline'}>{nameOf(l.childId)}</Link>
+                <Link to={`/worlds/${bookId}/characters/${l.childId}`} className={unborn(l.childId) ? 'text-[hsl(var(--muted-foreground))] hover:underline' : 'hover:underline'}>{nameOf(l.childId)}</Link>
                 {l.parent !== 'birth' && <span className={muted}>{l.parent === 'adoptive' ? 'adopted' : 'stepchild'}</span>}
                 {unborn(l.childId) && <span className={muted}>not born yet</span>}
                 {!gate.active && (

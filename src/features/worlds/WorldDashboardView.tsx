@@ -452,7 +452,7 @@ export default function WorldDashboardView() {
           {editingDesc ? (
             <div className="mt-2 flex flex-col gap-2">
               <textarea
-                className="w-full max-w-xl rounded border border-[hsl(var(--border))] bg-[hsl(var(--background))] p-2 text-sm text-[hsl(var(--foreground))] placeholder:text-[hsl(var(--muted-foreground))] focus:outline-none focus:ring-1 focus:ring-[hsl(var(--ring))] resize-none"
+                className="w-full max-w-xl rounded border border-[hsl(var(--input))] bg-[hsl(var(--background))] p-2 text-sm text-[hsl(var(--foreground))] placeholder:text-[hsl(var(--muted-foreground))] focus:outline-none focus:ring-1 focus:ring-[hsl(var(--ring))] resize-none"
                 rows={3}
                 value={descDraft}
                 onChange={(e) => setDescDraft(e.target.value)}

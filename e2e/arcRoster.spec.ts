@@ -119,22 +119,32 @@ test('the grid leads with who is in the book, and can put the blanks away', asyn
   await expect.poll(() => rowNames(page), { timeout: 10_000 })
     .toEqual(['Frodo', 'Bill the Pony', 'Barrow-wight'])
 
-  // ── ARC-2 ────────────────────────────────────────────────────────────────
+  // ── ARC-2, UX-6-17 ───────────────────────────────────────────────────────
   // Frodo's state was authored in The Shire and carried into Rivendell. The
-  // carried cell says so and recedes; the authored one does neither. Measured
-  // in the same read, so neither half can pass vacuously.
+  // carried cell says so and recedes; the authored one does neither. It
+  // recedes by its ink, the muted one, where it used to by opacity, which took
+  // its words under AA (2.0:1 on Paper). Measured in the same read, so neither
+  // half can pass vacuously.
   const cells = await page.evaluate(() => {
+    const probe = document.createElement('span')
+    document.body.append(probe)
+    const ink = (v: string) => { probe.style.color = `hsl(var(${v}))`; return getComputedStyle(probe).color }
+    const [foreground, muted] = [ink('--foreground'), ink('--muted-foreground')]
+    probe.remove()
     const tds = Array.from(document.querySelectorAll('[role="grid"] tbody tr td'))
       .filter((td) => (td.textContent ?? '').includes('Alive'))
-    return tds.map((td) => ({
-      carried: (td.textContent ?? '').includes('Carried forward'),
-      opacity: Number(getComputedStyle(td.firstElementChild as Element).opacity),
-    }))
+    return tds.map((td) => {
+      const body = getComputedStyle(td.firstElementChild as Element)
+      return {
+        carried: (td.textContent ?? '').includes('Carried forward'),
+        opacity: Number(body.opacity),
+        ink: body.color === foreground ? 'foreground' : body.color === muted ? 'muted' : body.color,
+      }
+    })
   })
   expect(cells, 'two chapters of state for Frodo').toHaveLength(2)
-  expect(cells[0]).toEqual({ carried: false, opacity: 1 })
-  expect(cells[1].carried, 'the second chapter inherits').toBe(true)
-  expect(cells[1].opacity, `the carried cell renders at ${cells[1].opacity}`).toBeLessThan(1)
+  expect(cells[0]).toEqual({ carried: false, opacity: 1, ink: 'foreground' })
+  expect(cells[1], 'the second chapter inherits, and recedes by its ink, not by fading').toEqual({ carried: true, opacity: 1, ink: 'muted' })
 })
 
 test('Clear filter clears the filter box, and only shows while the box holds something; the moment stays (UX-3-17, D-11)', async ({ page }) => {

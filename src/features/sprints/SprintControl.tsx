@@ -130,7 +130,7 @@ function SprintChooser({ onStart, onClose }: { onStart: (minutes: number) => voi
           step={1}
           value={typed}
           onChange={(e) => setTyped(e.target.value)}
-          className="h-7 w-14 rounded border border-[hsl(var(--border))] bg-[hsl(var(--background))] px-1.5 tabular-nums focus:outline-none focus:ring-1 focus:ring-[hsl(var(--ring))]"
+          className="h-7 w-14 rounded border border-[hsl(var(--input))] bg-[hsl(var(--background))] px-1.5 tabular-nums focus:outline-none focus:ring-1 focus:ring-[hsl(var(--ring))]"
         />
         <Button type="submit" size="sm" className="ml-auto h-7 px-2 text-xs pointer-coarse:h-11" disabled={!minutes}>Start</Button>
       </form>

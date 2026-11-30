@@ -55,7 +55,7 @@ export function InWorldDatePicker({ calendar, value, onChange, setLabel = 'Set d
       />
       )}
       <select
-        className="h-8 rounded border border-[hsl(var(--border))] bg-[hsl(var(--background))] px-2 text-xs text-[hsl(var(--foreground))] focus:outline-none focus:ring-1 focus:ring-[hsl(var(--ring))]"
+        className="h-8 rounded border border-[hsl(var(--input))] bg-[hsl(var(--background))] px-2 text-xs text-[hsl(var(--foreground))] focus:outline-none focus:ring-1 focus:ring-[hsl(var(--ring))]"
         aria-label="Month"
         value={value.month}
         onChange={(e) => {

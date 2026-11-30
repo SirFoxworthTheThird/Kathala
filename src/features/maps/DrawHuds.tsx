@@ -83,14 +83,14 @@ export function RouteDrawHud({
             placeholder="Route name…"
             value={name}
             onChange={(e) => setName(e.target.value)}
-            className="w-full min-w-0 rounded border border-[hsl(var(--border))] bg-[hsl(var(--background))] px-2 py-1 text-xs text-[hsl(var(--foreground))] focus:outline-none focus:border-[hsl(var(--ring))] pointer-coarse:h-[44px]"
+            className="w-full min-w-0 rounded border border-[hsl(var(--input))] bg-[hsl(var(--background))] px-2 py-1 text-xs text-[hsl(var(--foreground))] focus:outline-none focus:border-[hsl(var(--ring))] pointer-coarse:h-[44px]"
           />
           {compact && (
             <select
               aria-label="Kind of route"
               value={routeType}
               onChange={(e) => setRouteType(e.target.value as RouteType)}
-              className="shrink-0 rounded border border-[hsl(var(--border))] bg-[hsl(var(--background))] px-1 text-xs text-[hsl(var(--foreground))] pointer-coarse:h-[44px]"
+              className="shrink-0 rounded border border-[hsl(var(--input))] bg-[hsl(var(--background))] px-1 text-xs text-[hsl(var(--foreground))] pointer-coarse:h-[44px]"
             >
               {ROUTE_TYPES.map((t) => <option key={t} value={t}>{ROUTE_LABELS[t]}</option>)}
             </select>
@@ -211,7 +211,7 @@ export function RegionDrawHud({
             placeholder="Region name…"
             value={name}
             onChange={(e) => setName(e.target.value)}
-            className="w-full rounded border border-[hsl(var(--border))] bg-[hsl(var(--background))] px-2 py-1 text-xs text-[hsl(var(--foreground))] focus:outline-none focus:border-[hsl(var(--ring))]"
+            className="w-full rounded border border-[hsl(var(--input))] bg-[hsl(var(--background))] px-2 py-1 text-xs text-[hsl(var(--foreground))] focus:outline-none focus:border-[hsl(var(--ring))]"
           />
           <div className="flex items-center gap-1.5">
             <span className="text-[10px] text-[hsl(var(--muted-foreground))]">Color:</span>

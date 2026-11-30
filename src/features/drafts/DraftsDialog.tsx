@@ -78,7 +78,7 @@ export function DraftsDialog({ worldId, open, onOpenChange }: { worldId: string;
                       </p>
                       {/* Which draft a file for an editor came from, and whether its changes are waiting (round-trip-plan.md, T2.3). */}
                       {d.sentAs && <p className="truncate text-[11px] text-[hsl(var(--muted-foreground))]">Sent as {d.sentAs}</p>}
-                      {waitingFrom.has(d.id) && <p className="text-[11px] font-medium text-amber-600 dark:text-amber-400">Changes waiting from this draft</p>}
+                      {waitingFrom.has(d.id) && <p className="text-[11px] font-medium text-amber-800 dark:text-amber-400">Changes waiting from this draft</p>}
                     </div>
                     <Button size="sm" variant="outline" className="gap-1" onClick={() => { setFromId(d.id); setToId(NOW) }}>
                       <GitCompare className="h-3.5 w-3.5" aria-hidden="true" /> Compare with now
@@ -170,7 +170,7 @@ function Comparison({ worldId, drafts, fromId, toId, onFrom, onTo, onBack }: {
         </Field>
       </div>
 
-      {error && <p role="alert" className="text-xs text-red-400">{error}</p>}
+      {error && <p role="alert" className="text-xs text-[hsl(var(--error-ink))]">{error}</p>}
       {comparison && (
         <p role="status" className="text-xs text-[hsl(var(--muted-foreground))]">
           {comparison.changes.length === 0

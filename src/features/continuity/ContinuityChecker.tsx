@@ -188,7 +188,7 @@ function IssueRow({
           <input
             ref={inputRef}
             type="text"
-            className="flex-1 rounded border border-[hsl(var(--border))] bg-[hsl(var(--background))] px-2 py-1 text-xs text-[hsl(var(--foreground))] placeholder:text-[hsl(var(--muted-foreground))] focus:outline-none focus:ring-1 focus:ring-[hsl(var(--ring))]"
+            className="flex-1 rounded border border-[hsl(var(--input))] bg-[hsl(var(--background))] px-2 py-1 text-xs text-[hsl(var(--foreground))] placeholder:text-[hsl(var(--muted-foreground))] focus:outline-none focus:ring-1 focus:ring-[hsl(var(--ring))]"
             placeholder="Reason for suppressing (optional)…"
             value={noteInput}
             onChange={(e) => setNoteInput(e.target.value)}
@@ -265,7 +265,7 @@ function CategorySection({ title, icon: Icon, issues, focusedId, suppressedIds, 
               <span className="text-[11px] font-medium text-[hsl(var(--muted-foreground))]">
                 {group.label}
               </span>
-              <span className="text-[11px] tabular-nums text-[hsl(var(--muted-foreground)/0.7)]">
+              <span className="text-[11px] tabular-nums text-[hsl(var(--muted-foreground))]">
                 {group.issues.length}
               </span>
             </div>

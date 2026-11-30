@@ -1,4 +1,4 @@
-import { useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
+import { useId, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react'
 import { X, Plus, UserMinus, PackageMinus, MapPin, Tag, Package, Eye, History, Flame, Milestone, AtSign, Spline, Sparkle, Phone } from 'lucide-react'
 import { TENSION_LEVELS, tensionColor, tensionLabel } from '@/lib/tension'
 import { STORY_BEATS, beatById, beatActColor } from '@/lib/storyBeats'
@@ -640,10 +640,11 @@ export function TensionField({ value, onPick }: { value: number | null; onPick: 
           <button
             key={level}
             onClick={() => onPick(level)}
-            className="flex-1 rounded py-1 text-[10px] font-medium tabular-nums transition-opacity hover:opacity-90"
+            className={`flex-1 rounded py-1 text-[10px] font-medium tabular-nums transition-opacity hover:opacity-90 ${value === level ? 'pw-ink-on' : ''}`}
             style={
               value === level
-                ? { background: tensionColor(level), color: '#fff' }
+                // Black or white by the level's own colour: a fixed white was 1.7:1 on yellow (UX-6-14).
+                ? { background: tensionColor(level), '--on': tensionColor(level) } as CSSProperties
                 : { background: 'hsl(var(--muted))', color: 'hsl(var(--muted-foreground))' }
             }
             title={`${tensionLabel(level)} (${level}/5)`}

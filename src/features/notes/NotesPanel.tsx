@@ -260,7 +260,7 @@ function NoteCard({ row, focused, sceneTitle, chapters, canGoTo, onGoTo, act, fr
         </p>
       )}
       {!place && !note.outside && (
-        <p className="text-[11px] text-amber-600 dark:text-amber-400">
+        <p className="text-[11px] text-amber-800 dark:text-amber-400">
           Unplaced: these words are no longer in the book. The note is kept with the words it was made on.
         </p>
       )}
@@ -354,7 +354,7 @@ function NoteCard({ row, focused, sceneTitle, chapters, canGoTo, onGoTo, act, fr
             source: { kind: 'note', noteId: note.id, quote: clip(note.quote, 80) },
           })}
         />
-        <Button size="sm" variant="ghost" className="h-7 gap-1 px-2 text-xs text-red-600 dark:text-red-400" onClick={() => void deleteProseNote(note.id)}>
+        <Button size="sm" variant="ghost" className="h-7 gap-1 px-2 text-xs text-red-800 dark:text-red-400" onClick={() => void deleteProseNote(note.id)}>
           <Trash2 className="h-3 w-3" aria-hidden="true" /> Delete
         </Button>
       </div>

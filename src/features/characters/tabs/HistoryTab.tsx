@@ -157,7 +157,7 @@ function SnapshotRow({
         onClick={onDelete}
         aria-label={`Remove the recorded state at ${headline}`}
         title="Remove this recorded state"
-        className="pw-tap absolute right-2 top-2 rounded-md p-1.5 text-[hsl(var(--muted-foreground))] hover:bg-[hsl(var(--background))] hover:text-[hsl(var(--destructive))]"
+        className="pw-tap absolute right-2 top-2 rounded-md p-1.5 text-[hsl(var(--muted-foreground))] hover:bg-[hsl(var(--background))] hover:text-[hsl(var(--danger-ink))]"
       >
         <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
       </button>

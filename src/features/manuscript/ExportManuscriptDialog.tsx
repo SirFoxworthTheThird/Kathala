@@ -551,7 +551,7 @@ export function ExportManuscriptDialog({
 
           {submission && !details.name.trim() && <p className="text-xs text-[hsl(var(--muted-foreground))]">A submission needs the name on its byline.</p>}
           {/* Beside the button that was pressed: it sat under the cover box, far up a long dialog (UX-2-14). */}
-          {coverError && <p role="alert" className="text-xs text-red-400">{coverError}</p>}
+          {coverError && <p role="alert" className="text-xs text-[hsl(var(--error-ink))]">{coverError}</p>}
           {pdfMade && <p role="status" className="text-xs text-[hsl(var(--muted-foreground))]">Saved the PDF: {pdfMade}</p>}
           <div className="flex gap-2">
             {!fmt.binary && (

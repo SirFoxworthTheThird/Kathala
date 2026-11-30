@@ -6,11 +6,10 @@ import { cn } from '@/lib/utils'
 import { visibleNavItems, type NavItem } from './navItems'
 import { useReadingMode } from '@/db/hooks/useReading'
 
-function RailLink({ item, worldId, expanded, dim }: {
+function RailLink({ item, worldId, expanded }: {
   item: NavItem
   worldId: string
   expanded: boolean
-  dim?: boolean
 }) {
   const { to, label, icon: Icon, end } = item
   return (
@@ -26,7 +25,8 @@ function RailLink({ item, worldId, expanded, dim }: {
             ? 'bg-[hsl(var(--accent))] text-[hsl(var(--foreground))]'
             : cn(
                 'hover:bg-[hsl(var(--accent))] hover:text-[hsl(var(--foreground))]',
-                dim ? 'text-[hsl(var(--muted-foreground)/0.7)]' : 'text-[hsl(var(--muted-foreground))]'
+                // The second tier was 0.7 of the muted ink, under AA; the divider above it is what groups it.
+                'text-[hsl(var(--muted-foreground))]'
               )
         )
       }
@@ -86,13 +86,13 @@ export function NavRail() {
             barely registered — give it room to read as a grouping on its own. */}
         <div className="my-3 flex items-center px-2.5">
           <span className="h-px flex-1 bg-[hsl(var(--border))]" />
-          <span className={cn('overflow-hidden text-[10px] font-medium uppercase tracking-wider text-[hsl(var(--muted-foreground)/0.7)] transition-all duration-150', expanded ? 'ml-2 max-w-[6rem] opacity-100' : 'max-w-0 opacity-0')}>
+          <span className={cn('overflow-hidden text-[10px] font-medium uppercase tracking-wider text-[hsl(var(--muted-foreground))] transition-all duration-150', expanded ? 'ml-2 max-w-[6rem] opacity-100' : 'max-w-0 opacity-0')}>
             More
           </span>
         </div>
 
         {extended.map((item) => (
-          <RailLink key={item.to} item={item} worldId={worldId} expanded={expanded} dim />
+          <RailLink key={item.to} item={item} worldId={worldId} expanded={expanded} />
         ))}
       </div>
 

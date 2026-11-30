@@ -284,7 +284,7 @@ export function ChapterDiffModal() {
         {/* Chapter selectors */}
         <div className="flex items-center gap-3 border-b border-[hsl(var(--border))] bg-[hsl(var(--background))] px-5 py-3">
           <select
-            className="flex-1 rounded border border-[hsl(var(--border))] bg-[hsl(var(--card))] px-3 py-1.5 text-sm text-[hsl(var(--foreground))] outline-none"
+            className="flex-1 rounded border border-[hsl(var(--input))] bg-[hsl(var(--card))] px-3 py-1.5 text-sm text-[hsl(var(--foreground))] outline-none"
             value={baseChapterId}
             aria-label="Base chapter"
             onChange={(e) => setBaseChapterId(e.target.value)}
@@ -295,7 +295,7 @@ export function ChapterDiffModal() {
           </select>
           <ArrowRight className="h-4 w-4 shrink-0 text-[hsl(var(--muted-foreground))]" />
           <select
-            className="flex-1 rounded border border-[hsl(var(--border))] bg-[hsl(var(--card))] px-3 py-1.5 text-sm text-[hsl(var(--foreground))] outline-none"
+            className="flex-1 rounded border border-[hsl(var(--input))] bg-[hsl(var(--card))] px-3 py-1.5 text-sm text-[hsl(var(--foreground))] outline-none"
             value={compareChapterId}
             aria-label="Chapter to compare against"
             onChange={(e) => setCompareChapterId(e.target.value)}
