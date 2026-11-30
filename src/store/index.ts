@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import { DEFAULT_READING_TYPE, coerceReadingType, type ReadingType } from '@/lib/readingType'
+import type { HeldPlace } from '@/lib/playbackPlace'
 
 
 export type TimelineLayout = 'cards' | 'page' | 'read'
@@ -69,6 +70,19 @@ interface PlaybackSlice {
   isPlayingStory: boolean
   playbackSpeed: PlaybackSpeed
   setIsPlayingStory: (v: boolean) => void
+  /**
+   * A reader's place, held while playback plays the map up to it (D-4,
+   * `src/lib/playbackPlace.ts`). Null for a writer, and whenever nothing is
+   * playing or paused. Not persisted.
+   */
+  heldPlace: HeldPlace | null
+  setHeldPlace: (held: HeldPlace | null) => void
+  /**
+   * Leaving the map pauses playback where it reached (D-4, UX-5-1). Nothing
+   * else on screen shows what it is doing or can stop it, and the top bar's
+   * steppers are off while it plays. A reader's held place is put back.
+   */
+  leaveMapPlayback: () => void
   setPlaybackSpeed: (speed: PlaybackSpeed) => void
   /** The timeline whose events drive playback and map character positions.
    *  null = fall back to timelines[0] (existing behaviour). */
@@ -207,7 +221,7 @@ type AppStore = WorldSlice & EventSlice & MapSlice & UISlice & PlaybackSlice & S
 
 export const useAppStore = create<AppStore>()(
   persist(
-    (set, _get) => ({
+    (set, get) => ({
       // World
       activeWorldId: null,
       setActiveWorldId: (id) => set((state) => ({
@@ -333,6 +347,16 @@ export const useAppStore = create<AppStore>()(
       isPlayingStory: false,
       playbackSpeed: 'normal' as PlaybackSpeed,
       setIsPlayingStory: (v) => set({ isPlayingStory: v }),
+      heldPlace: null,
+      setHeldPlace: (held) => set({ heldPlace: held }),
+      leaveMapPlayback: () => {
+        const { heldPlace, isPlayingStory, setActiveEventId } = get()
+        if (isPlayingStory) set({ isPlayingStory: false })
+        if (heldPlace) {
+          setActiveEventId(heldPlace.eventId)
+          set({ heldPlace: null })
+        }
+      },
       setPlaybackSpeed: (speed) => set({ playbackSpeed: speed }),
       playbackTimelineId: null,
       setPlaybackTimelineId: (id) => set({ playbackTimelineId: id }),

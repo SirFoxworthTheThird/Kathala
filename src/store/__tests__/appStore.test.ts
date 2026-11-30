@@ -13,6 +13,7 @@ const INITIAL = {
   selectedCharacterId: null,
   theme: 'default',
   isPlayingStory: false,
+  heldPlace: null,
   playbackSpeed: 'normal',
   searchOpen: false,
   briefOpen: false,
@@ -551,5 +552,26 @@ describe('the Timeline layout, per world', () => {
     useAppStore.getState().setTimelineLayout('dracula', 'read')
     const stored = JSON.parse(localStorage.getItem('kathala-ui') ?? '{}')
     expect(stored.state.layoutByWorld.dracula).toBe('read')
+  })
+})
+
+describe('leaving the map pauses playback (D-4, UX-5-1)', () => {
+  it('a writer’s cursor stays where playback reached', () => {
+    useAppStore.setState({ activeWorldId: 'w', activeEventId: 'e3', isPlayingStory: true })
+    useAppStore.getState().leaveMapPlayback()
+    expect(useAppStore.getState().isPlayingStory).toBe(false)
+    expect(useAppStore.getState().activeEventId).toBe('e3')
+  })
+
+  it('a reader’s place is put back where it was when they pressed Play', () => {
+    useAppStore.setState({ activeWorldId: 'w', activeEventId: 'e2', isPlayingStory: true, heldPlace: { eventId: 'e5' } })
+    useAppStore.getState().leaveMapPlayback()
+    expect(useAppStore.getState()).toMatchObject({ isPlayingStory: false, activeEventId: 'e5', heldPlace: null })
+  })
+
+  it('a pause left on the map is put back too', () => {
+    useAppStore.setState({ activeWorldId: 'w', activeEventId: 'e2', isPlayingStory: false, heldPlace: { eventId: null } })
+    useAppStore.getState().leaveMapPlayback()
+    expect(useAppStore.getState()).toMatchObject({ activeEventId: null, heldPlace: null })
   })
 })
