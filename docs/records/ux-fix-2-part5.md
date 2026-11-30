@@ -198,4 +198,12 @@ Four were re-run with their output kept, to see that each failed on its own asse
 
 ## Checks at the commit shipped
 
-CHECKS-PENDING
+- **Unit:** 392 files, 4,322 passed, 1 skipped, at `096a107`. `tsc -b` and `npm run lint` are clean.
+- **Browser, full suite,** on a production build with the Library staged.
+  - **At `096a107`:** 1,228 passed and 2 failed. The two failures were this part's sweep, once per theme: its
+    inactive-goal check trusted the cursor to be at the first scene, and earlier screens in the same test had moved
+    it. The check now puts the cursor there itself. The sweep then passed in both themes twice running.
+  - **At `becd385`, which carries that fix:** 1,229 passed and 1 failed, in 23.0 minutes. The failure was
+    `customFields.spec.ts`'s first test, which had passed at `096a107`. Its snapshot shows the *Race* value not yet
+    stored when the page changed. Nothing in this part touches that path, and the spec passed 12 of 12 run alone
+    (`--repeat-each=4`). It is left as found.
