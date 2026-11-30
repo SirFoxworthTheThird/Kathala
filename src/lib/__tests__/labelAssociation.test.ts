@@ -89,6 +89,18 @@ describe('a select trigger is named by its field and its value', () => {
     expect(offenders).toEqual([])
   })
 
+  it('never writes its own answer into its label: SelectTrigger adds it, and twice is a stutter (UX-4-8)', () => {
+    // "Kind: ${kind}", "Around: ${name}": the label-then-value form, which read "Kind: Every kind Every kind".
+    const offenders: string[] = []
+    for (const [path, src] of Object.entries(sources)) {
+      for (const attrs of triggerTags(src)) {
+        const label = written(attrs, 'aria-label')
+        if (label !== undefined && /:\s*\$\{/.test(label)) offenders.push(`${path}: aria-label=${label}`)
+      }
+    }
+    expect(offenders).toEqual([])
+  })
+
   it('reads an attribute as written, so the rule above can tell a self-reference from none', () => {
     expect(written(' id="p" aria-labelledby="l p"', 'aria-labelledby')).toBe('l p')
     expect(written(' id={`${g}-p`} aria-labelledby={`${g}-l ${g}-p`}', 'id')).toBe('${g}-p')

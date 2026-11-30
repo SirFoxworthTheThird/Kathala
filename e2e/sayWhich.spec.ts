@@ -228,3 +228,38 @@ test.describe('Repeated controls say which row they are in', () => {
     await expect(binder.getByRole('treeitem', { name: /Landing/ })).toHaveAccessibleName(/2 scenes$/)
   })
 })
+
+test.describe('A trigger says its field and its answer once each (UX-4-8)', () => {
+  test.describe.configure({ timeout: 180_000 })
+
+  test('Research, the family tree and a succession', async ({ page }) => {
+    await resetDB(page)
+    await page.evaluate(async () => {
+      const db = (window as { __pwdb?: never }).__pwdb as unknown as Record<string, { add: (v: unknown) => Promise<unknown>; bulkAdd: (v: unknown[]) => Promise<unknown> }>
+      const now = Date.now()
+      await db.worlds.add({ id: 'w', name: 'The Heights', description: '', coverImageId: null, theme: null, createdAt: now, updatedAt: now })
+      const person = (id: string, name: string) => ({ id, worldId: 'w', name, description: '', aliases: [], tags: [], portraitImageId: null, isAlive: true, color: null, createdAt: now, updatedAt: now })
+      await db.characters.bulkAdd([person('a', 'Mr Earnshaw'), person('b', 'Hindley'), person('c', 'Catherine')])
+      const kin = (id: string, parent: string, child: string, order: number) => ({ id, worldId: 'w', characterAId: parent, characterBId: child, label: 'parent and child', strength: 'bond', sentiment: 'neutral', description: '', isBidirectional: true, startEventId: null, kinship: { kind: 'parent', parent: 'birth', order, parentId: parent, own: true }, createdAt: now, updatedAt: now })
+      await db.relationships.bulkAdd([kin('k1', 'a', 'b', 0), kin('k2', 'a', 'c', 1)])
+      await db.successions.add({ id: 's', worldId: 'w', title: 'the Heights', founderId: 'a', rule: 'eldest', line: [], createdAt: now, updatedAt: now })
+    })
+
+    // Research: a plain label and its value; and a value that already says the label, said once.
+    await page.goto('/#/worlds/w/research', { waitUntil: 'load' })
+    await expect(page.getByRole('button', { name: 'Kind Every kind', exact: true })).toBeVisible({ timeout: 30_000 })
+    await expect(page.getByRole('button', { name: 'Attached to anything', exact: true })).toBeVisible()
+    await expect(page.getByRole('button', { name: /Every kind Every kind|Attached to Attached to/ })).toHaveCount(0)
+
+    // The family tree: who it is around, and how far — the second named by what it shows.
+    await page.goto('/#/worlds/w/family', { waitUntil: 'load' })
+    const around = page.getByRole('button', { name: /^Around (?!them$)/ })
+    await expect(around).toBeVisible({ timeout: 30_000 })
+    const who = (await around.textContent())!.trim()
+    await expect(around).toHaveAccessibleName(`Around ${who}`)
+    await expect(page.getByRole('button', { name: /^\d generations? each way$/ })).toBeVisible()
+
+    // A succession's rule.
+    await expect(page.getByRole('button', { name: 'Rule for the Heights Eldest first', exact: true })).toBeVisible()
+  })
+})

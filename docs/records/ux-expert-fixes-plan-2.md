@@ -59,7 +59,7 @@ Then `ux-review` runs again over the screens the part touched.
 
 ## Decisions
 
-These need your call. Each has my recommendation.
+**Decided 30 November 2026: every recommendation below was taken.**
 
 - **D-1: binding a folder that already holds this world (UX-6-1).**
   - **Recommended:** choosing a folder reads its file first.
