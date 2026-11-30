@@ -200,6 +200,12 @@ Structure board, the Arc grid, the Calendar, the Lore roster and the Maps. It's 
 have no single moment in them, and off the lore page editor, which is a
 full-height writing surface.
 
+Each chapter on the bar is a rail with a tick for each scene. The chapters the
+cursor has passed are filled along their rail, and the one it is in is filled up
+to its scene; those still to come have an empty rail and grey ticks. Their titles
+are in the same ink as the rest, so the chapters ahead stay as readable as the
+ones behind. An empty chapter, which cannot be chosen, is faded.
+
 When you want the height back — on a map, or while writing — the **chevron at
 the end of the bar's controls** rolls it up into a thin strip. The strip still
 says which chapter and scene the cursor is on; click anywhere along it to bring
@@ -3759,8 +3765,8 @@ four classic axes:
 Each goal can be **scoped in time** — *From* a scene *until* another — so a want
 they pick up in chapter three and abandon in chapter nine is recorded as exactly
 that. Leave either end open for a drive they carry from the start, or to the end.
-Goals that aren't held at the current time cursor stay listed but dimmed and
-marked *inactive here*, so the whole arc is visible while you edit. A goal's box
+Goals that aren't held at the current time cursor stay listed, dashed, in the
+lighter ink and marked *inactive here*, so the whole arc is visible while you edit. A goal's box
 grows to hold all of what is written in it; **Enter** saves it.
 
 ![Character goals](images/51-character-goals.png)
@@ -4064,7 +4070,10 @@ the canvas corners free. That needs a wide window: the scale is shown from about
 name for its scale, or find it in the map's **⋯** menu as *Recalibrate (…)*; on a
 phone the layer's name is in the sidebar drawer. Top-left holds the **Show** chips —
 toggles for characters, trails, labels, journeys, and locations (the chevrons
-narrow those to particular characters or location types). Top-right holds the
+narrow those to particular characters or location types). A chip that is on is
+filled and outlined in the accent colour; one that is off is plain, and still
+yours to press. *Journeys* starts off. A screen reader hears each as pressed or
+not pressed. Top-right holds the
 two commands you reach for while working a map, **Location** and **Label**,
 plus a **⋯** menu for everything you set up once or use occasionally: map
 scale, add level, replace image, export as PNG, and the AI tools.
@@ -4769,7 +4778,7 @@ generations each way. **Whole family** shows everyone joined to them. Generation
 line up in rows, an adoptive or step-parent's line is dashed, and a partnership is a
 line between the two, dashed once it has ended. Everything is as of the scene under
 the [time cursor](#core-concept-the-time-cursor): the dead are marked †, and someone
-not born yet is faded. The arrow on a person folds their descendants away and says
+not born yet has a dashed outline, their name in the lighter ink. The arrow on a person folds their descendants away and says
 how many, **Open** goes to their page, and the pencil opens their **Family** beside
 the tree, to change it there. On a phone the tree takes most of the screen and
 the panel is below it, with the succession; the pencil scrolls down to it.
@@ -4823,9 +4832,11 @@ long grid that is usually the difference between a screen of story and a screen
 of blanks. Pressing it again brings them back.
 
 **A carried-forward cell looks carried forward.** Where a chapter records no
-change, the grid shows the state inherited from earlier — dimmed, and marked with
-a small clock — so a run of eleven unchanged chapters reads as one decision
-holding rather than eleven decisions taken.
+change, the grid shows the state inherited from earlier, in the lighter ink and
+marked with a small clock, while a state recorded in that chapter is in the full
+ink. So a run of eleven unchanged chapters reads as one decision holding rather
+than eleven decisions taken. A dead character's cells are in the lighter ink
+too, and every cell stays readable.
 
 **Click a cell to record what is missing.** The grid stays a readout — you don't
 type into it — but every cell is a way *to* the place you'd type. Clicking a cell
@@ -5831,12 +5842,17 @@ that is not an adventure; and **Cosy** is moss, cream and a lamp in the window
 **If you would rather write on a light desk, pick Paper.** It is the one light
 theme: cream, ink and daylight, with the pacing curve, the status pills, your
 cast, the dashboard's warnings and a delete's red darkened to read on a pale
-page rather than a dark one. The relationship graph's canvas, its lines and its
+page rather than a dark one. So is every coloured word across the app: the
+Continuity Checker's warnings, a sync state that needs you, the factions'
+counts and the goals' kinds all take a darker shade of their colour on
+Paper. The relationship graph's canvas, its lines and its
 zoom buttons take the theme as everything else does. Set it as the app
 theme and everything wears it, or set it on a single world and leave the rest as
 they are. The other sixteen are dark by design — Paper is a light *theme*, not a
 switch that turns the other sixteen inside out, and Kathala does not follow
 your system's light/dark setting on its own.
+
+![The Continuity Checker on Paper: each warning's title in a dark amber on its pale amber card](images/160-paper-checker.png)
 
 Each theme also has a **tempo**: the dot marking your place on the timeline bar
 pulses at a speed that suits it — Action races, Noir barely stirs, Cosy is

@@ -62,7 +62,7 @@ for (const [label, theme] of [['Paper', 'theme-paper'], ['Dark Slate', null]] as
     const { worldId, ids } = await dracula(page, theme)
     const routes = [
       '', 'manuscript', `manuscript/${ids.chapter}`, 'calendar', 'structure', 'characters',
-      `characters/${ids.character}`, 'maps', 'items', `items/${ids.item}`, 'relationships',
+      `characters/${ids.character}`, `characters/${ids.character}?tab=goals`, 'maps', 'items', `items/${ids.item}`, 'relationships',
       'family', 'arc', 'lore', `lore/${ids.lore}`, 'factions', 'knowledge', 'research', 'settings',
     ]
     const under: string[] = []
@@ -88,6 +88,15 @@ for (const [label, theme] of [['Paper', 'theme-paper'], ['Dark Slate', null]] as
       With the world opened at its first scene that is every chapter but one, so
       a sweep that read the bar at all read them; this makes sure it did.
     */
+    /*
+      A goal not held at the cursor, named: Arthur's want starts at scene 13, and
+      the world opens at its first. It was the row at 0.6, its words under AA.
+    */
+    await at(page, worldId, `characters/${ids.character}?tab=goals`, theme)
+    const goals = await inkUnder(page, '[role="tabpanel"]')
+    expect(goals.map((n) => n.text), 'an inactive goal is on the tab').toContain('inactive here')
+    expect(belowAA(goals)).toEqual([])
+
     await at(page, worldId, 'manuscript', theme)
     const bar = await inkUnder(page, '[data-chapter-bar]')
     expect(bar.filter((n) => /Seward/.test(n.text)).length, 'a later chapter’s title is on the bar').toBeGreaterThan(0)

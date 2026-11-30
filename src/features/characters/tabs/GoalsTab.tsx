@@ -36,7 +36,8 @@ function GoalRow({ goal, isActive, options, onDelete }: {
       <div
         className={cn(
           'rounded-lg border bg-[hsl(var(--card))] px-3 py-2.5',
-          isActive ? 'border-[hsl(var(--border))]' : 'border-[hsl(var(--border))] opacity-60',
+          // Not held here: dashed, and its words in the muted ink. At 0.6 they were under AA on Paper (as UX-6-17).
+          isActive ? 'border-[hsl(var(--border))]' : 'border-dashed border-[hsl(var(--border))]',
         )}
         style={{ borderLeft: `3px solid ${cfg.color}` }}
       >
@@ -48,7 +49,7 @@ function GoalRow({ goal, isActive, options, onDelete }: {
           >
             {cfg.label}
           </span>
-          <span className="flex-1 text-sm text-[hsl(var(--foreground))]">{goal.text}</span>
+          <span className={cn('flex-1 text-sm', isActive ? 'text-[hsl(var(--foreground))]' : 'text-[hsl(var(--muted-foreground))]')}>{goal.text}</span>
         </div>
       </div>
     )
@@ -58,7 +59,7 @@ function GoalRow({ goal, isActive, options, onDelete }: {
     <div
       className={cn(
         'rounded-lg border bg-[hsl(var(--card))] px-3 py-2.5',
-        isActive ? 'border-[hsl(var(--border))]' : 'border-[hsl(var(--border))] opacity-60',
+        isActive ? 'border-[hsl(var(--border))]' : 'border-dashed border-[hsl(var(--border))]',
       )}
       style={{ borderLeft: `3px solid ${cfg.color}` }}
     >
@@ -74,7 +75,7 @@ function GoalRow({ goal, isActive, options, onDelete }: {
             few words (UX-2-24): the box grows to hold what is written. */}
         <Textarea
           rows={1}
-          className="min-h-7 min-w-0 flex-1 resize-none px-2 py-1 text-sm [field-sizing:content]"
+          className={cn('min-h-7 min-w-0 flex-1 resize-none px-2 py-1 text-sm [field-sizing:content]', !isActive && 'text-[hsl(var(--muted-foreground))]')}
           defaultValue={goal.text}
           placeholder="What drives them…"
           // Named for its kind, not its placeholder (UX-2-25).
