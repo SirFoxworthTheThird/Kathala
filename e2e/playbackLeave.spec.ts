@@ -175,3 +175,33 @@ test.describe('The chapter bar on a phone, on the map', () => {
     })
   }
 })
+
+test.describe('The chapter bar on the narrowest phone', () => {
+  test.describe.configure({ timeout: 180_000 })
+  /*
+    A folded Galaxy Fold is 280px. There the map's bar is still a little wider
+    than the screen, so this is where the bar's row could be scrolled: at 320
+    and up it now fits, and nothing is there to scroll. The active tick is shown
+    by scrolling its strip only, so the row stays put and Play and Pause stay
+    where they are.
+  */
+  test.use({ viewport: { width: 280, height: 653 }, hasTouch: true, isMobile: true })
+
+  test('playing scene after scene never scrolls the bar’s row (UX-5-2)', async ({ page }) => {
+    const worldId = await dracula(page, false)
+    const order = await playOrder(page, worldId)
+    await page.goto(`/#/worlds/${worldId}/maps`, { waitUntil: 'load' })
+    await readAt(page, order[0])
+    await onMap(page, worldId)
+    const bar = page.locator('[data-chapter-bar]')
+    const row = bar.locator(':scope > div').first()
+    // The row really is wider than its box here: the case the old scroll moved.
+    expect(await row.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeGreaterThan(0)
+
+    await bar.getByRole('button', { name: 'Play story on the map' }).tap()
+    await expect.poll(async () => order.indexOf(await cursor(page)), { timeout: 90_000 }).toBeGreaterThanOrEqual(4)
+    expect(await row.evaluate((el) => el.scrollLeft)).toBe(0)
+    expect((await bar.getByRole('button', { name: 'Pause' }).boundingBox())!.x).toBeGreaterThanOrEqual(0)
+  })
+})
+
