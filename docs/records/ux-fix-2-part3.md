@@ -121,4 +121,13 @@ Rerun against that test, the mutant was killed.
 
 ## Checks at the commit shipped
 
-To be filled in.
+- **Unit:** 391 files, 4,312 passed, 1 skipped, at `383ed34`. `tsc -b` and `npm run lint` are clean. The only
+  commit since then changes a spec.
+- **Browser, full suite, first run at `383ed34`:** 1,199 passed and 3 failed.
+  - **`blockedActions.spec.ts`** looked up `getByRole('status')` across the whole page on the map. The map's two
+    new live regions made that three matches. The spec now names the route's own status line; this was the one
+    failure this part caused.
+  - **`oneVoice.spec.ts`** (a lore heading) and **`seriesScope.spec.ts`** (a checkbox) touch neither the map nor
+    the bar. Both passed when rerun on their own.
+- **Browser, full suite at `f15805a`**, on a production build with the Library staged: **1,202 passed, none
+  failed**, in 24.2 minutes.
