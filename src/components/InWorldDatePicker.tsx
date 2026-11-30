@@ -1,5 +1,5 @@
 import type { WorldCalendar, InWorldDate } from '@/types'
-import { Input } from '@/components/ui/input'
+import { CommitNumberInput } from '@/components/CommitNumberInput'
 import { dateToDayNumber, longestLength, monthLength, weekdayName } from '@/lib/calendar'
 import { YearField } from '@/components/YearField'
 
@@ -44,17 +44,14 @@ export function InWorldDatePicker({ calendar, value, onChange, setLabel = 'Set d
   return (
     <div className="flex flex-wrap items-center gap-2">
       {!bare && (
-      <Input
+      <CommitNumberInput
         className="h-8 w-16 text-xs"
-        type="number"
         min="1"
         max={monthLen}
         aria-label="Day"
         value={value.day}
-        onChange={(e) => {
-          const day = Math.max(1, Math.min(monthLen, Math.floor(Number(e.target.value) || 1)))
-          onChange({ ...value, day })
-        }}
+        // Written when left, not per keystroke, and emptiable while typing (UX-4-7).
+        onCommit={(n) => onChange({ ...value, day: Math.max(1, Math.min(monthLen, n)) })}
       />
       )}
       <select

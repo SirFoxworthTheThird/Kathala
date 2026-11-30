@@ -46,6 +46,7 @@ export const ENTITY_TABLE: Record<OperationEntity, string> = {
   researchItem: 'researchItems',
   succession: 'successions',
   mapLayer: 'mapLayers',
+  world: 'worlds',
 }
 
 /**
@@ -93,4 +94,5 @@ export const ENTITY_LABEL: Record<OperationEntity, string> = {
   researchItem: 'research item',
   succession: 'succession',
   mapLayer: 'map',
+  world: 'world',
 }

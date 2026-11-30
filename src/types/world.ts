@@ -108,6 +108,8 @@ export interface InWorldDate {
 
 export interface World {
   id: string
+  /** Journal version (second plan, Part 1); read as `?? 1` — a world from before it has none. */
+  version?: number
   name: string
   description: string
   coverImageId: string | null

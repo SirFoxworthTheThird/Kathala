@@ -3,7 +3,7 @@ import { db } from '@/db/database'
 import type { World, WorldCalendar } from '@/types'
 import { generateId } from '@/lib/id'
 import { worldActivity } from '@/lib/worldActivity'
-import { lastOperationAt } from './useOperations'
+import { lastOperationAt, withJournal } from './useOperations'
 
 /**
  * Every world, most recently worked on first.
@@ -72,8 +72,63 @@ export async function createWorld(data: Pick<World, 'name' | 'description'>): Pr
   return world
 }
 
-export async function updateWorld(id: string, data: Partial<Omit<World, 'id' | 'createdAt'>>) {
-  await db.worlds.update(id, { ...data, updatedAt: Date.now() })
+/**
+ * What a reader decides, not what a writer wrote: kept off the journal, so it is
+ * neither an undo step nor a reason to back the book up again.
+ */
+const QUIET: ReadonlySet<keyof World> = new Set<keyof World>(['readingMode', 'readEarlierBooks'])
+
+/**
+ * Change the world's own record, on the journal (second plan, Part 1).
+ *
+ * It was written straight to `db.worlds`, outside it. So *Disable calendar*,
+ * which takes a hand-built calendar with it, could not be undone (UX-4-2), and
+ * folder sync, which compares journal sequence numbers, never saw a rename, a
+ * theme or a calendar change while the chip said *Backed up* (UX-6-6).
+ *
+ * `change` reads the world as stored, inside the same transaction as the write,
+ * so two changes close together do not carry a stale copy of each other.
+ * Returning null writes nothing.
+ *
+ * Every write is its own undo step unless it names a `burst`: typing a month's
+ * name passes one, and its keystrokes are one step. The calendar is a single
+ * field, so the burst has to be named — an unnamed rule would fold typing into
+ * the *Disable calendar* just before it, and one undo would take both.
+ */
+export async function changeWorld(
+  id: string,
+  change: (world: World) => Partial<Omit<World, 'id' | 'createdAt'>> | null,
+  options: { burst?: string } = {},
+): Promise<void> {
+  await db.transaction('rw', [db.worlds, db.operations, db.tombstones], async () => {
+    const world = await db.worlds.get(id)
+    if (!world) return
+    const data = change(world)
+    if (!data) return
+    const keys = Object.keys(data) as (keyof World)[]
+    if (keys.length > 0 && keys.every((k) => QUIET.has(k))) {
+      await db.worlds.update(id, { ...data, updatedAt: Date.now() })
+      return
+    }
+    const base = world.version ?? 1
+    const patch = { ...data, updatedAt: Date.now(), version: base + 1 }
+    await withJournal([db.worlds], {
+      worldId: id,
+      entityType: 'world',
+      entityId: id,
+      type: 'update',
+      baseVersion: base,
+      payload: patch as Record<string, unknown>,
+      previous: world as unknown as Record<string, unknown>,
+      coalesce: !!options.burst,
+      coalesceKey: options.burst,
+      apply: async () => { await db.worlds.update(id, patch) },
+    })
+  })
+}
+
+export async function updateWorld(id: string, data: Partial<Omit<World, 'id' | 'createdAt'>>, options: { burst?: string } = {}) {
+  await changeWorld(id, () => data, options)
 }
 
 /**
@@ -100,13 +155,10 @@ export async function updateWorld(id: string, data: Partial<Omit<World, 'id' | '
 export async function updateWorldCalendar(
   id: string,
   mutate: (calendar: WorldCalendar) => WorldCalendar | null,
+  options: { burst?: string } = {},
 ): Promise<void> {
-  await db.transaction('rw', db.worlds, async () => {
-    const world = await db.worlds.get(id)
-    // Nothing to edit part of — enabling a calendar goes through `updateWorld`.
-    if (!world?.calendar) return
-    await db.worlds.update(id, { calendar: mutate(world.calendar), updatedAt: Date.now() })
-  })
+  // Nothing to edit part of — enabling a calendar goes through `updateWorld`.
+  await changeWorld(id, (world) => (world.calendar ? { calendar: mutate(world.calendar) } : null), options)
 }
 
 export async function deleteWorld(id: string) {
