@@ -113,7 +113,7 @@ export function MentionMenu({ matches, highlight, onHighlight, onSelect, nobody,
       <div
         ref={listRef}
         style={style}
-        className="z-[3000] w-64 rounded-md border border-[hsl(var(--border))] bg-[hsl(var(--popover))] px-2 py-1.5 text-xs text-[hsl(var(--muted-foreground))] shadow-lg"
+        className="z-[4100] w-64 rounded-md border border-[hsl(var(--border))] bg-[hsl(var(--popover))] px-2 py-1.5 text-xs text-[hsl(var(--muted-foreground))] shadow-lg"
         role="status"
       >
         Nobody called “{nobody}” yet — type a single <b>@</b> to create them.
@@ -125,7 +125,7 @@ export function MentionMenu({ matches, highlight, onHighlight, onSelect, nobody,
     <div
       ref={listRef}
       style={style}
-      className="z-[3000] w-64 overflow-hidden rounded-md border border-[hsl(var(--border))] bg-[hsl(var(--popover))] shadow-lg"
+      className="z-[4100] w-64 overflow-hidden rounded-md border border-[hsl(var(--border))] bg-[hsl(var(--popover))] shadow-lg"
     >
       {/* Said aloud as the highlight moves: see `mentionAnnouncement`. */}
       <span className="sr-only" role="status" aria-live="polite">{mentionAnnouncement(matches, highlight, (k) => KIND_LABEL[k])}</span>

@@ -344,7 +344,7 @@ export default function WorldDashboardView() {
       // In the writer's words: "0 · root map layers · 3 markers" was how a world with three places and no map read.
       pills: [
         ...(!gate.active && subMapCount > 0 ? [{ label: subMapCount === 1 ? 'sub-map' : 'sub-maps', value: subMapCount }] : []),
-        ...(locationMarkers.length > 0 ? [{ label: 'places', value: locationMarkers.length }] : []),
+        ...(locationMarkers.length > 0 ? [{ label: locationMarkers.length === 1 ? 'place' : 'places', value: locationMarkers.length }] : []),
       ],
       description: gate.active ? 'maps you have reached' : maps.length === 0 && locationMarkers.length > 0 ? 'no map yet' : 'maps',
     },

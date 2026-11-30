@@ -49,7 +49,7 @@ import { HEADING_PREFIX, draftBook, sceneRegion, type DraftChapter } from '@/lib
 import {
   draftState, draftSegments, enterOnHeading, headingsField, refused, joined, lineTyped, settled, stillTyping, typedBeforeHeader, typedHeading, joinedProse, insertedHeadingLines,
   lineToHeading, clearLine, joinSpec, stepScene, openSceneLine, abandonedLine, focusScene, sceneBeside, mentionAt, placeInBook,
-  toProse, regionOf, headerLineOf, firstLineOf, pastedHeaderScene, pastedAtEnd, headerOf, openBlockOf, headerScenes, showHeader, hideHeader, headerSyncSpec, joinedHeaderSpec,
+  toProse, headingScrollPos, regionOf, headerLineOf, firstLineOf, pastedHeaderScene, pastedAtEnd, headerOf, openBlockOf, headerScenes, showHeader, hideHeader, headerSyncSpec, joinedHeaderSpec,
   type Refusal, type Join, type Typed,
 } from '@/lib/draftEditor'
 import {
@@ -2141,7 +2141,7 @@ export default function DraftBook({ worldId, timelineId, target, open = null, on
     if (i < 0) return
     view.dispatch({
       ...(headings[i].kind === 'scene' ? toProse(view.state, i) : { selection: { anchor: headings[i].pos } }),
-      effects: EditorView.scrollIntoView(headings[i].pos, { y: 'start', yMargin: 16 }),
+      effects: EditorView.scrollIntoView(headingScrollPos(headings, i), { y: 'start', yMargin: 16 }),
     })
     if (target.focus) view.focus()
   }, [target, ready])
@@ -2459,6 +2459,15 @@ export default function DraftBook({ worldId, timelineId, target, open = null, on
               return true
             },
             make: (kind, title, at) => { void makeFromFocus(focus.id, kind, title, at) },
+          }}
+          mentions={{
+            candidates,
+            canCreateLocation: true,
+            excludePresent: offStage,
+            onPick: (suggestion, intent) => {
+              void recordMention(focus.id, suggestion, intent, placesRef.current)
+                .then((made) => { if (made) setNewCharacters((all) => [...all.filter((c) => c.id !== made.id), made]) })
+            },
           }}
         />
       )}

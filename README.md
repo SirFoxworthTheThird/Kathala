@@ -174,9 +174,10 @@ scenes, with overlays for status, POV, goals, and factions.*
 
 ### Themes that match the genre
 
-Kathala includes nine visual profiles—Dark Slate, Fantasy, Sci-Fi, Cyberpunk,
-Horror, Western, Action, Noir, and Romance. A world can override the global
-theme so each project keeps its own atmosphere.
+Kathala includes seventeen visual profiles—Dark Slate, Fantasy, Sci-Fi,
+Cyberpunk, Horror, Western, Action, Noir, Gothic, Mystery, Mythic, Adventure,
+Dystopian, Historical, Cosy, Paper, and Romance. A world can override the
+global theme so each project keeps its own atmosphere.
 
 ---
 

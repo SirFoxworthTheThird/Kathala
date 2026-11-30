@@ -748,6 +748,12 @@ export function SceneDraftSection({
           initialText={sceneText?.text ?? ''}
           onExit={() => setFocusOpen(false)}
           keys={focusKeys}
+          mentions={{
+            candidates,
+            canCreateLocation,
+            excludePresent: new Set(characters.filter((c) => c.offStage).map((c) => c.id)),
+            onPick: (s, intent) => { void handlePick(s, intent) },
+          }}
         />
       )}
     </div>
