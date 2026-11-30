@@ -53,3 +53,12 @@ was never read, and putting it back passed the new rule. The scan now reads past
 Both dedupe mutants were rewritten to compile, the scan was fixed, and all 7 were killed.
 
 ## Checks at the commit shipped
+
+- **Unit:** 384 files, 4,253 passed, 1 skipped, at `6fab389`. `tsc -b` and `npm run lint` clean.
+- **Browser, full suite** on a production build with the Library staged, at `6fab389`: 1,185 passed, 2 failed, in
+  23.8 minutes. Both were specs looking the triggers up by the names this part removes:
+  - `familyTree.spec.ts`: `/^Generations each way/`;
+  - `research.spec.ts`: *Kind: Every kind*, *Kind: Images* and *Kind: Links*.
+
+  They read the new names now, and both files pass: 6 tests. The commit after `6fab389` changes those two specs and
+  this record only.
