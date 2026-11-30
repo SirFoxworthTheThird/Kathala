@@ -32,9 +32,9 @@ All measured on *Dracula* at 1280×800 on a production build, then at phone widt
 ### Where the row could still be scrolled
 
 With the phone fix, the map's bar fits at 320 and up, so the row has nothing to scroll there. At 280, with Stop
-showing, it is still about 25 pixels wider than its box, and that is where showing the tick through its strip is
-what keeps Pause on screen. The steppers there sit partly past the right edge while playing; a phone that narrow
-is the one case this part leaves.
+showing, it is still wider than its box (the test asserts that it overflows), and that is where showing the tick
+through its strip is what keeps Pause on screen. Whether the scene steppers are wholly on screen at 280 while
+playing was not measured; the stepper tests run at 390 and 320.
 
 ### Measured after
 
