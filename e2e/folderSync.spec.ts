@@ -208,12 +208,22 @@ test.describe('Folder sync', () => {
       return (await db.characters.where('worldId').equals(w).toArray()).slice(0, 8).map((c) => c.id)
     }, worldId)
     const file = (await readFile(page, 'Dracula.pwk')) ? 'Dracula.pwk' : (await fileNames(page))[0]
-    await otherDeviceWrites(page, file, { characters: Object.fromEntries(ids.map((id) => [id, { description: `THEIRS ${id}` }])) })
-    for (const id of ids) await editHere(page, worldId, id, `MINE ${id}`)
+    // Two values each, a name and a description: rows enough to be far taller than the screen.
+    await otherDeviceWrites(page, file, { characters: Object.fromEntries(ids.map((id) => [id, { description: `THEIRS ${id}`, name: `Their name ${id}` }])) })
+    for (const id of ids) {
+      await editHere(page, worldId, id, `MINE ${id}`)
+      await page.evaluate(async (c) => {
+        const db = (window as { __pwdb?: never }).__pwdb as unknown as Db
+        await db.characters.update(c, { name: `My name ${c}`, updatedAt: Date.now() })
+      }, id)
+    }
     await sync.getByRole('button', { name: 'Load', exact: true }).click()
     await expect(dialog).toContainText('Changed in both copies')
     await expect(dialog.getByText(/^MINE /).first()).toBeVisible()
 
+    // Taller than the screen, so the list has to scroll: without it, the title or Cancel is off it.
+    const list = dialog.getByRole('region', { name: 'What the folder’s copy holds' })
+    expect(await list.evaluate((el) => el.scrollHeight)).toBeGreaterThan(800)
     // Its title and Cancel are both on the screen.
     const title = await dialog.getByRole('heading', { name: 'Load from folder' }).boundingBox()
     const cancel = await dialog.getByRole('button', { name: 'Cancel' }).boundingBox()
