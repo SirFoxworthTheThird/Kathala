@@ -1,7 +1,8 @@
-import { useEffect } from 'react'
+import { useEffect, useMemo, useRef } from 'react'
 import { useGate } from '@/db/hooks/ReadingGateContext'
 import { useActiveEventId, useAppStore, type PlaybackSpeed } from '@/store'
 import { readingHoldMs } from '@/lib/playbackTiming'
+import { startOfPlay, stepOfPlay } from '@/lib/playbackPlace'
 import { outerEventAt } from '@/lib/syncPoints'
 import type { WorldEvent, TimelineRelationship } from '@/types'
 
@@ -32,29 +33,54 @@ export function useTimelinePlayback(
     isAnimating,
     setActiveEventId,
     setActiveOuterEventId,
+    heldPlace, setHeldPlace,
   } = useAppStore()
   const gate = useGate()
+  const order = useMemo(() => orderedEvents.map((e) => e.id), [orderedEvents])
+  /** The scene playback itself last moved to, to tell its moves from the reader's own. */
+  const playedTo = useRef<string | null>(null)
+  const play = (event: WorldEvent) => {
+    playedTo.current = event.id
+    activatePlaybackEvent(event, setActiveEventId)
+  }
 
   // Advance to the next event on a timer while playing
   useEffect(() => {
     if (!isPlayingStory || !orderedEvents.length || isAnimating) return
-    if (!activeEventId) { activatePlaybackEvent(orderedEvents[0], setActiveEventId); return }
+    if (!activeEventId) { play(orderedEvents[0]); return }
     const idx = orderedEvents.findIndex((e) => e.id === activeEventId)
     if (idx === -1) return
     const ev = orderedEvents[idx]
     const holdMs = readingHoldMs([ev.title, ev.description ?? ''].join(' '), playbackSpeed)
     const t = setTimeout(() => {
-      if (idx >= orderedEvents.length - 1) { setIsPlayingStory(false); return }
+      // The end of the book, or for a reader their place (D-4): never past it.
+      const next = stepOfPlay({ order, cursor: activeEventId, held: heldPlace, reading: gate.active })
+      if (!next) {
+        setIsPlayingStory(false)
+        if (heldPlace) { setActiveEventId(heldPlace.eventId); setHeldPlace(null) }
+        return
+      }
       // The sync used to be applied here, so it only ever fired when the timer
       // moved the cursor (MT-6). It follows the cursor now — see the effect
       // below — which covers this move and every scrub as one rule.
-      activatePlaybackEvent(orderedEvents[idx + 1], setActiveEventId)
+      const event = orderedEvents.find((e) => e.id === next)
+      if (event) play(event)
     }, holdMs)
     return () => clearTimeout(t)
-  }, [
+  }, [ // eslint-disable-line react-hooks/exhaustive-deps -- `play` is a closure over setActiveEventId, listed
     isPlayingStory, isAnimating, activeEventId, orderedEvents, playbackSpeed,
-    setActiveEventId, setIsPlayingStory,
+    setActiveEventId, setIsPlayingStory, order, heldPlace, gate.active, setHeldPlace,
   ])
+
+  /*
+    A reader who moves their place themselves while playback is paused has
+    chosen it: the held place gives way, and Stop or leaving the map does not
+    take them back over their own choice.
+  */
+  useEffect(() => {
+    if (!heldPlace || isPlayingStory) return
+    if (activeEventId !== playedTo.current && activeEventId !== heldPlace.eventId) setHeldPlace(null)
+  }, [activeEventId, heldPlace, isPlayingStory, setHeldPlace])
 
   /*
     MT-6: which moment of the frame story is in force, kept in step with the
@@ -83,10 +109,12 @@ export function useTimelinePlayback(
     if (isPlayingStory) {
       setIsPlayingStory(false)
     } else {
-      if (!activeEventId || orderedEvents.findIndex((e) => e.id === activeEventId) >= orderedEvents.length - 1) {
-        const first = orderedEvents[0]
-        if (first) activatePlaybackEvent(first, setActiveEventId)
-      }
+      // A writer resumes from the cursor; a reader plays from the first scene up to their place (D-4).
+      const { from, held } = startOfPlay({ order, cursor: activeEventId, held: heldPlace, reading: gate.active })
+      if (held !== heldPlace) setHeldPlace(held)
+      const first = from ? orderedEvents.find((e) => e.id === from) : undefined
+      if (first && first.id !== activeEventId) play(first)
+      else if (first) playedTo.current = first.id
       setIsPlayingStory(true)
       // The jump to the map that used to be here is gone with the reason for
       // it: the play button only exists on the map now, so by the time it can
@@ -102,10 +130,15 @@ export function useTimelinePlayback(
       null is the full-reveal state, and it arrived from a nine-pixel square
       with no confirmation: the fault the chapter rows had, in a smaller target.
 
-      So stopping leaves a reader's place where playback carried it, which is
-      also the truthful answer — they watched those scenes go by.
+      So stopping puts a reader's place back where it was when they pressed
+      Play (D-4). It used to leave it where playback had carried it, which was
+      past where they had read.
     */
-    if (!gate.active) setActiveEventId(null)
+    if (gate.active) {
+      if (heldPlace) { setActiveEventId(heldPlace.eventId); setHeldPlace(null) }
+    } else {
+      setActiveEventId(null)
+    }
   }
 
   function cycleSpeed() {

@@ -1281,7 +1281,7 @@ inside it.
 - Select scenes with their checkboxes; **Shift+click** selects a range. The bulk
   toolbar can move the selection to another chapter, add a tag, or delete it.
 - The chapter bar at the bottom of the screen also lets you **play the story**
-  and **Compare chapters** — a diff of exactly what changed between any two points
+  (on the Map screen) and **Compare chapters** — a diff of exactly what changed between any two points
   (who moved, gained or lost items, died, or shifted relationships). It appears
   as soon as there are two chapters to compare, and opens with both sides
   already chosen. What it reads is the **state recorded at each chapter's last
@@ -1289,7 +1289,11 @@ inside it.
   states set will tell you there is nothing recorded to compare, rather than
   that they are the same. A changed **status note** is shown in full, the old
   version above the new one, since a note is the one thing in that list long
-  enough to need the room.
+  enough to need the room. On a phone, the Map screen's bar gives Compare's place
+  to the player, so the scene and its steppers stay on screen; Compare is in the
+  bar on every other screen.
+
+  ![The Map screen's chapter bar on a phone: the player, the scene and its steppers](images/157-map-bar-phone.png)
 
 ![A chapter row's menu](images/58-row-menu.png)
 
@@ -4173,7 +4177,8 @@ plate's bar is labelled in a script we could not read.
 
 **Measure** takes over the canvas while it is armed: clicks place the two points
 and nothing else, so a region or marker underneath will not open its panel over
-the spot you were aiming at.
+the spot you were aiming at. A screen reader announces the distance when it is
+measured.
 
 **Clear scale**, in the same menu once a map has a scale, takes it off. It says
 so — *"Scale cleared from Middle Earth"* — with **Undo** beside it, and the top
@@ -4303,9 +4308,21 @@ is on every screen, but playing the story is a thing the map does, and a
 transport control in the Manuscript was driving a stage you
 could not see.
 
-If you are reading rather than writing, **stop** ends playback and leaves your
-place where the story carried you; for a writer it clears the time cursor back
-to *all chapters*, which is the reset a viewfinder wants when you put it down.
+**Leaving the map pauses playback** where it has reached. The time cursor stays
+on that scene, the top bar's steppers work again, and **play** on the map carries
+on from there. Nothing else on screen shows playback or can stop it, so it no
+longer runs on behind you.
+
+**If you are reading rather than writing, playback never moves your place.**
+**Play** shows the map the story up to where you have read: it starts at the
+first scene, walks forward, and stops at your place. **Stop**, or leaving the
+map part-way, puts your place back where it was. If you pause and then choose a
+scene yourself, that scene is your place from then on. For a writer, **stop**
+clears the time cursor back to *all chapters*, which is the reset a viewfinder
+wants when you put it down.
+
+With a screen reader, each scene playback reaches is announced as it comes
+(*Playing Ch. 3: The Carriage at Borgo Pass*), and so is where it stopped.
 
 **While reading, opening Maps takes you to the scene you are on.** Books keep
 their places across several maps — *Alice* has the riverbank on *Wonderland* and
