@@ -89,3 +89,7 @@ the line under it means.
   Both were rewritten to compile and were killed.
 
 ## Checks at the commit shipped
+
+- **Unit:** 386 files, 4,263 passed, 1 skipped, at `2186022`. `tsc -b` and `npm run lint` clean.
+- **Browser, full suite** on a production build with the Library staged, at `2186022`: **1,190 passed, none failed**,
+  in 22.6 minutes.
