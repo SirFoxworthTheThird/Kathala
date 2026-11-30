@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { createElement, Fragment } from 'react'
-import { nodeText, selectItemLabel } from '@/lib/selectLabel'
+import { joinedName, nodeText, selectItemLabel } from '@/lib/selectLabel'
 
 describe('nodeText', () => {
   it('returns a plain string unchanged', () => {
@@ -42,5 +42,16 @@ describe('selectItemLabel', () => {
 
   it('is empty for empty content', () => {
     expect(selectItemLabel(null)).toBe('')
+  })
+})
+
+describe('joinedName (UX-4-8)', () => {
+  it('joins a label and a value that does not say the label', () => {
+    expect(joinedName('Kind', 'Every kind')).toBe('Kind Every kind')
+    expect(joinedName('Rule for the Heights', 'Eldest first')).toBe('Rule for the Heights Eldest first')
+  })
+  it('says a value once that already starts with the label', () => {
+    expect(joinedName('Attached to', 'Attached to anything')).toBe('Attached to anything')
+    expect(joinedName('Attached to', 'attached to nothing')).toBe('attached to nothing')
   })
 })

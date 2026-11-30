@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom'
 import { Check, ChevronDown, Search } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { computeSelectPosition } from '@/lib/selectPosition'
-import { selectItemLabel } from '@/lib/selectLabel'
+import { joinedName, selectItemLabel } from '@/lib/selectLabel'
 import { matchesQuery } from '@/lib/selectFilter'
 import { useFieldId, useFieldLabelId } from './field'
 
@@ -123,7 +123,7 @@ const SelectTrigger = React.forwardRef<HTMLButtonElement, React.ButtonHTMLAttrib
     */
     const { 'aria-label': ariaLabel, ...rest } = props
     const chosen = getLabel(value)
-    const fullName = typeof ariaLabel === 'string' && props['aria-labelledby'] === undefined && chosen ? `${ariaLabel} ${chosen}` : ariaLabel
+    const fullName = typeof ariaLabel === 'string' && props['aria-labelledby'] === undefined && chosen ? joinedName(ariaLabel, chosen) : ariaLabel
     const named = ariaLabel !== undefined || props['aria-labelledby'] !== undefined
     const labelledBy = !named && fieldLabelId && fieldId ? `${fieldLabelId} ${fieldId}` : undefined
 

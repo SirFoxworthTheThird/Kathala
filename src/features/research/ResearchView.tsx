@@ -57,7 +57,7 @@ export default function ResearchView() {
         <Input aria-label="Search research" placeholder="Search research…" value={query} onChange={(e) => setQuery(e.target.value)} className="h-8 max-w-xs text-sm" />
         <div className="w-36">
           <Select value={kind} onValueChange={setKind}>
-            <SelectTrigger className="h-8 text-xs" aria-label={`Kind: ${KINDS.find((k) => k.value === kind)!.label}`}><SelectValue /></SelectTrigger>
+            <SelectTrigger className="h-8 text-xs" aria-label="Kind"><SelectValue /></SelectTrigger>
             <SelectContent>{KINDS.map((k) => <SelectItem key={k.value} value={k.value} className="text-xs">{k.label}</SelectItem>)}</SelectContent>
           </Select>
         </div>

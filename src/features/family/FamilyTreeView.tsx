@@ -214,7 +214,7 @@ export default function FamilyTreeView() {
         <>
           <div className="w-52">
             <Select value={focusId ?? ''} onValueChange={setFocus}>
-              <SelectTrigger className="h-8 text-xs" aria-label={`Around: ${family.people.get(focusId ?? '')?.name ?? ''}`}><SelectValue /></SelectTrigger>
+              <SelectTrigger className="h-8 text-xs" aria-label="Around"><SelectValue /></SelectTrigger>
               <SelectContent>{inFamily.map((p) => <SelectItem key={p.id} value={p.id} className="text-xs">{p.name}</SelectItem>)}</SelectContent>
             </Select>
           </div>
@@ -229,7 +229,8 @@ export default function FamilyTreeView() {
           {scope === 'around' && (
             <div className="w-44">
               <Select value={String(generations)} onValueChange={(v) => setGenerations(Number(v))}>
-                <SelectTrigger className="h-8 text-xs" aria-label={`Generations each way: ${generations}`}><SelectValue /></SelectTrigger>
+                {/* No label of its own: what it shows, "3 generations each way", is the whole name (UX-4-8). */}
+                <SelectTrigger className="h-8 text-xs"><SelectValue /></SelectTrigger>
                 <SelectContent>{[1, 2, 3, 4, 5, 6].map((g) => <SelectItem key={g} value={String(g)} className="text-xs">{`${g} generation${g === 1 ? '' : 's'} each way`}</SelectItem>)}</SelectContent>
               </Select>
             </div>

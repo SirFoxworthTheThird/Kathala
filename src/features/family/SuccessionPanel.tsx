@@ -62,7 +62,7 @@ function SuccessionCard({ s, relationships, status, nameOf, people }: {
         <div className="flex flex-wrap items-center gap-2">
           <div className="w-40">
             <Select value={s.rule} onValueChange={(v) => void updateSuccession(s.id, { rule: v as SuccessionRule })}>
-              <SelectTrigger className="h-7 text-xs" aria-label={`Rule for ${s.title}: ${RULES[s.rule]}`}><SelectValue /></SelectTrigger>
+              <SelectTrigger className="h-7 text-xs" aria-label={`Rule for ${s.title}`}><SelectValue /></SelectTrigger>
               <SelectContent>{(Object.keys(RULES) as SuccessionRule[]).map((r) => <SelectItem key={r} value={r} className="text-xs">{RULES[r]}</SelectItem>)}</SelectContent>
             </Select>
           </div>

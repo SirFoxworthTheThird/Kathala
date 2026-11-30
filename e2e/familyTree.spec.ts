@@ -294,7 +294,7 @@ test.describe('the family tree', () => {
     }), { timeout: 10_000 }).toBe(0)
     // Folding the root's branch and opening it again, around them a generation each way: all 200 at once are too small to press (scale 0.04).
     await page.getByRole('group', { name: 'Show' }).getByRole('button', { name: 'Around them' }).click()
-    await page.getByRole('button', { name: /^Generations each way/ }).click()
+    await page.getByRole('button', { name: /^\d generations? each way$/ }).click()
     await page.getByRole('option', { name: '1 generation each way' }).click()
     await expect(tree.locator('[data-person]')).toHaveCount(6)
     const around = 6

@@ -60,7 +60,9 @@ describe('a Label says what it labels', () => {
  * "From" stayed "From" whichever scene was picked.
  */
 function triggerTags(src: string): string[] {
-  return [...src.matchAll(/<SelectTrigger(\s[^>]*?)?>/g)].map((m) => m[1] ?? '')
+  // An arrow's `=>` inside an attribute is not the tag's end: reading to the first `>` lost every
+  // attribute after one, and a label like `Kind: ${KINDS.find((k) => …)}` was never read (UX-4-8).
+  return [...src.matchAll(/<SelectTrigger(\s(?:=>|[^>])*?)?>/g)].map((m) => m[1] ?? '')
 }
 
 /** An attribute's value as written: `"a b"`, or the inside of `{`a b`}` / `{"a b"}`. */
@@ -89,7 +91,20 @@ describe('a select trigger is named by its field and its value', () => {
     expect(offenders).toEqual([])
   })
 
+  it('never writes its own answer into its label: SelectTrigger adds it, and twice is a stutter (UX-4-8)', () => {
+    // "Kind: ${kind}", "Around: ${name}": the label-then-value form, which read "Kind: Every kind Every kind".
+    const offenders: string[] = []
+    for (const [path, src] of Object.entries(sources)) {
+      for (const attrs of triggerTags(src)) {
+        const label = written(attrs, 'aria-label')
+        if (label !== undefined && /:\s*\$\{/.test(label)) offenders.push(`${path}: aria-label=${label}`)
+      }
+    }
+    expect(offenders).toEqual([])
+  })
+
   it('reads an attribute as written, so the rule above can tell a self-reference from none', () => {
+    expect(triggerTags('<SelectTrigger aria-label={`Kind: ${K.find((k) => k.v === v)!.label}`}>')[0]).toContain('Kind: ${')
     expect(written(' id="p" aria-labelledby="l p"', 'aria-labelledby')).toBe('l p')
     expect(written(' id={`${g}-p`} aria-labelledby={`${g}-l ${g}-p`}', 'id')).toBe('${g}-p')
     expect(written(' aria-label="x"', 'aria-labelledby')).toBeUndefined()
