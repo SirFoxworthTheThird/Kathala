@@ -3,7 +3,7 @@ import { EditorSelection, EditorState as PlainState, type EditorState, type Stat
 import { history, undo, redo } from '@codemirror/commands'
 import {
   draftState, draftSegments, enterOnHeading, headingsField, refused, joined, lineTyped, settled, typedHeading, joinedProse, insertedHeadingLines, pastedHeaderScene, pastedAtEnd, showHeader,
-  lineToHeading, joinSpec, clearLine, stepScene, openSceneLine, abandonedLine, focusScene, openedLine, sceneBeside, mentionAt, placeInBook, headerSyncSpec, joinedHeaderSpec, headerScenes, headerOf, openBlockOf, toProse, typedBeforeHeader, proseStart as proseStartAt, type Refusal, type Join,
+  lineToHeading, joinSpec, clearLine, stepScene, openSceneLine, abandonedLine, focusScene, openedLine, sceneBeside, mentionAt, placeInBook, headerSyncSpec, joinedHeaderSpec, headerScenes, headerOf, openBlockOf, toProse, headingScrollPos, typedBeforeHeader, proseStart as proseStartAt, type Refusal, type Join,
 } from '@/lib/draftEditor'
 import type { DraftChapter } from '@/lib/draftDocument'
 import { splitProse } from '@/lib/sceneStructure'
@@ -1178,5 +1178,17 @@ describe('a paste under a chapter heading, and a header pasted at a scene’s to
     expect(pastedAtEnd(end.tr.state, end.tr.changes)).toBe(true)
     const mid = paste(s0, at(s0, 'Wait and hope.'), 'Text.\n\n')
     expect(pastedAtEnd(mid.tr.state, mid.tr.changes)).toBe(false)
+  })
+})
+
+describe('headingScrollPos', () => {
+  it('scrolls to the chapter heading above a chapter’s first scene so the chapter title is not clipped', () => {
+    const headings = fresh().field(headingsField)
+    // headings: [c1, s1, s2, c2, s3]
+    expect(headingScrollPos(headings, 0)).toBe(headings[0].pos) // c1 -> c1
+    expect(headingScrollPos(headings, 1)).toBe(headings[0].pos) // s1 (first in c1) -> c1
+    expect(headingScrollPos(headings, 2)).toBe(headings[2].pos) // s2 (second in c1) -> s2
+    expect(headingScrollPos(headings, 3)).toBe(headings[3].pos) // c2 -> c2
+    expect(headingScrollPos(headings, 4)).toBe(headings[3].pos) // s3 (first in c2) -> c2
   })
 })
