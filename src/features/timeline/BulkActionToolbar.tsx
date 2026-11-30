@@ -96,7 +96,7 @@ export function BulkActionToolbar({ timelineId }: BulkActionToolbarProps) {
                 onChange={(e) => setTagInput(e.target.value)}
                 onKeyDown={(e) => { if (e.key === 'Enter') handleAddTag(); if (e.key === 'Escape') setTagOpen(false) }}
                 placeholder="tag name"
-                className="h-6 w-32 rounded border border-[hsl(var(--border))] bg-[hsl(var(--background))] px-2 text-xs outline-none focus:border-[hsl(var(--ring))]"
+                className="h-6 w-32 rounded border border-[hsl(var(--input))] bg-[hsl(var(--background))] px-2 text-xs outline-none focus:border-[hsl(var(--ring))]"
               />
               <Button size="sm" className="h-6 px-2 text-xs" onClick={handleAddTag}>Add</Button>
             </div>

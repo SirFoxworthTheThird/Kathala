@@ -14,7 +14,7 @@ import {
 import { useAppStore } from '@/store'
 import { useSceneOptions as useEventOptions, type SceneOptions } from '../useSceneOptions'
 import { useGate } from '@/db/hooks/ReadingGateContext'
-import { eventPositions, isGoalActiveAt, goalTypeConfig } from '@/lib/characterGoals'
+import { eventPositions, isGoalActiveAt, goalTypeConfig, goalWash } from '@/lib/characterGoals'
 import { CHARACTER_GOAL_TYPES, type Character, type CharacterGoal, type CharacterGoalType } from '@/types'
 import { cn } from '@/lib/utils'
 
@@ -43,7 +43,7 @@ function GoalRow({ goal, isActive, options, onDelete }: {
         <div className="flex items-center gap-2.5">
           <span
             className="shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide"
-            style={{ background: `${cfg.color}22`, color: cfg.color }}
+            style={{ background: goalWash(cfg.color), color: cfg.color }}
             title={cfg.hint}
           >
             {cfg.label}
@@ -65,7 +65,7 @@ function GoalRow({ goal, isActive, options, onDelete }: {
       <div className="flex items-start gap-2.5">
         <span
           className="mt-1 shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide"
-          style={{ background: `${cfg.color}22`, color: cfg.color }}
+          style={{ background: goalWash(cfg.color), color: cfg.color }}
           title={cfg.hint}
         >
           {cfg.label}

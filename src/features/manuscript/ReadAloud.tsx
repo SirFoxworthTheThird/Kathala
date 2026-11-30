@@ -285,7 +285,7 @@ export function ReadAloudBar({ chapters, scrollRef, onClose }: {
           <label className="ml-auto flex items-center gap-1">
             Voice
             <select
-              className="h-7 max-w-[14rem] pointer-coarse:h-11 rounded-md border border-[hsl(var(--border))] bg-[hsl(var(--background))] px-1"
+              className="h-7 max-w-[14rem] pointer-coarse:h-11 rounded-md border border-[hsl(var(--input))] bg-[hsl(var(--background))] px-1"
               value={voice?.voiceURI ?? ''}
               onChange={(e) => { setVoiceURI(e.target.value); store(VOICE_KEY, e.target.value) }}
             >
@@ -295,7 +295,7 @@ export function ReadAloudBar({ chapters, scrollRef, onClose }: {
           <label className="flex items-center gap-1">
             Speed
             <select
-              className="h-7 pointer-coarse:h-11 rounded-md border border-[hsl(var(--border))] bg-[hsl(var(--background))] px-1"
+              className="h-7 pointer-coarse:h-11 rounded-md border border-[hsl(var(--input))] bg-[hsl(var(--background))] px-1"
               value={String(rate)}
               onChange={(e) => { const r = Number(e.target.value); setRate(r); store(RATE_KEY, String(r)) }}
             >

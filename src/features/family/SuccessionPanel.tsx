@@ -152,7 +152,7 @@ export function SuccessionPanel({ bookId, relationships, status, people }: {
               <SelectContent>{people.map((p) => <SelectItem key={p.id} value={p.id} className="text-xs">{p.name}</SelectItem>)}</SelectContent>
             </Select>
           </Field>
-          {error && <p role="alert" className="text-xs text-[hsl(var(--destructive))]">{error}</p>}
+          {error && <p role="alert" className="text-xs text-[hsl(var(--error-ink))]">{error}</p>}
           <div className="flex gap-2">
             <Button size="sm" className="h-7 text-xs" onClick={() => void add()}>Add succession</Button>
             <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => { setAdding(false); setError(null) }}>Cancel</Button>

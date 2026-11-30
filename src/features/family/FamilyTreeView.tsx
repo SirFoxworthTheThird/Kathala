@@ -54,7 +54,12 @@ function PersonNode({ data }: { data: PersonData }) {
       className={cn(
         'flex flex-col gap-1 rounded-md border bg-[hsl(var(--card))] px-2 py-1.5 shadow',
         data.focus ? 'border-[hsl(var(--ring))]' : 'border-[hsl(var(--border))]',
-        !data.born && 'border-dashed opacity-50',
+        /*
+          Not born yet: a dashed outline and the name in the muted ink, rather
+          than the card at half strength, which took "not born yet" itself to
+          2.1:1 on Paper (UX-4-17).
+        */
+        !data.born && 'border-dashed text-[hsl(var(--muted-foreground))]',
       )}
       /*
         React Flow sets \`pointer-events: none\` on a node that is neither

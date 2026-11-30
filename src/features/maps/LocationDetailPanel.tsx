@@ -94,7 +94,7 @@ function LocationItemRow({ item, eventId, worldId, onRemove }: {
           <div className="flex items-center gap-1.5">
             <span className="w-16 shrink-0 text-[10px] font-medium text-[hsl(var(--muted-foreground))]">Condition</span>
             <select
-              className="flex-1 rounded border border-[hsl(var(--border))] bg-[hsl(var(--background))] px-1.5 py-0.5 text-[10px] text-[hsl(var(--foreground))]"
+              className="flex-1 rounded border border-[hsl(var(--input))] bg-[hsl(var(--background))] px-1.5 py-0.5 text-[10px] text-[hsl(var(--foreground))]"
               value={condition}
               onChange={(e) =>
                 upsertItemSnapshot({
@@ -112,7 +112,7 @@ function LocationItemRow({ item, eventId, worldId, onRemove }: {
             </select>
           </div>
           <textarea
-            className="w-full resize-none rounded border border-[hsl(var(--border))] bg-[hsl(var(--background))] px-1.5 py-1 text-[10px] text-[hsl(var(--foreground))] placeholder:text-[hsl(var(--muted-foreground))]"
+            className="w-full resize-none rounded border border-[hsl(var(--input))] bg-[hsl(var(--background))] px-1.5 py-1 text-[10px] text-[hsl(var(--foreground))] placeholder:text-[hsl(var(--muted-foreground))]"
             rows={2}
             placeholder="Chapter notes..."
             value={snap?.notes ?? ''}

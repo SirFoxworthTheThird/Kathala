@@ -110,7 +110,7 @@ function SidebarSearch({ value, onChange }: { value: string; onChange: (v: strin
         value={value}
         onChange={(e) => onChange(e.target.value)}
         placeholder="Search…"
-        className="w-full rounded border border-[hsl(var(--border))] bg-[hsl(var(--background))] py-1 pl-6 pr-6 text-[11px] text-[hsl(var(--foreground))] placeholder:text-[hsl(var(--muted-foreground))] focus:outline-none focus:border-[hsl(var(--ring))] transition-colors"
+        className="w-full rounded border border-[hsl(var(--input))] bg-[hsl(var(--background))] py-1 pl-6 pr-6 text-[11px] text-[hsl(var(--foreground))] placeholder:text-[hsl(var(--muted-foreground))] focus:outline-none focus:border-[hsl(var(--ring))] transition-colors"
       />
       {value && (
         <button
@@ -928,7 +928,7 @@ function ItemRow({
           <div className="flex items-center gap-1.5">
             <span className="text-[10px] font-medium text-[hsl(var(--muted-foreground))] w-16 shrink-0">Condition</span>
             <select
-              className="flex-1 rounded border border-[hsl(var(--border))] bg-[hsl(var(--background))] px-1.5 py-0.5 text-[10px] text-[hsl(var(--foreground))]"
+              className="flex-1 rounded border border-[hsl(var(--input))] bg-[hsl(var(--background))] px-1.5 py-0.5 text-[10px] text-[hsl(var(--foreground))]"
               value={condition}
               onChange={(e) =>
                 upsertItemSnapshot({
@@ -946,7 +946,7 @@ function ItemRow({
             </select>
           </div>
           <textarea
-            className="w-full resize-none rounded border border-[hsl(var(--border))] bg-[hsl(var(--background))] px-1.5 py-1 text-[10px] text-[hsl(var(--foreground))] placeholder:text-[hsl(var(--muted-foreground))]"
+            className="w-full resize-none rounded border border-[hsl(var(--input))] bg-[hsl(var(--background))] px-1.5 py-1 text-[10px] text-[hsl(var(--foreground))] placeholder:text-[hsl(var(--muted-foreground))]"
             rows={2}
             placeholder="Chapter notes..."
             value={snap?.notes ?? ''}

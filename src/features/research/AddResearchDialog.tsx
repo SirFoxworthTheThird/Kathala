@@ -109,7 +109,7 @@ export function AddResearchDialog({ open, onOpenChange, worldId, attachTo, attac
           <Field label="Research note (optional)">
             <Textarea className="min-h-[3rem] text-xs" value={note} onChange={(e) => setNote(e.target.value)} />
           </Field>
-          {error && <p role="alert" className="text-xs text-[hsl(var(--destructive))]">{error}</p>}
+          {error && <p role="alert" className="text-xs text-[hsl(var(--error-ink))]">{error}</p>}
         </div>
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)}>Cancel</Button>

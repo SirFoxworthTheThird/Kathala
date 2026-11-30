@@ -110,3 +110,23 @@ export function beatActColor(act: 1 | 2 | 3): string {
     case 3: return 'hsl(15, 75%, 58%)'
   }
 }
+
+/**
+ * An act's colour as ink, for its name in text. The colour itself is a mark —
+ * a stripe, a dot — and as text it read at 2.5:1 for Act 1 on Paper and under
+ * 4.5 for Act 2 on Dark Slate (UX-6-3). Half of it is the theme's own ink, which
+ * lightens it on a dark theme and darkens it on Paper, so it keeps its hue and
+ * reads in both.
+ */
+export function beatActInk(act: 1 | 2 | 3): string {
+  return `color-mix(in oklab, ${beatActColor(act)} 50%, hsl(var(--foreground)))`
+}
+
+/**
+ * An act's colour as a wash behind text. Written as a mix because the colour is
+ * an hsl() string: an appended hex alpha (`hsl(…)59`) is not a colour at all,
+ * and the act ruler and the beat chips were drawn with no wash.
+ */
+export function beatActWash(act: 1 | 2 | 3, percent: number): string {
+  return `color-mix(in srgb, ${beatActColor(act)} ${percent}%, transparent)`
+}

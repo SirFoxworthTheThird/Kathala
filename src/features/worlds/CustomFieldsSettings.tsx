@@ -115,7 +115,7 @@ function FieldForm({ kind, initial, locked, onSave, onCancel }: {
           It holds values, so its type{draft.type === 'link' ? ', what it links to' : ''} and whether it changes over time stay as they are. Its name and choices can change.
         </p>
       )}
-      {error && <p role="alert" className="text-xs text-[hsl(var(--destructive))]">{error}</p>}
+      {error && <p role="alert" className="text-xs text-[hsl(var(--error-ink))]">{error}</p>}
       <div className="flex gap-2">
         <Button size="sm" onClick={() => void save()}>{initial.name ? 'Save field' : 'Add field'}</Button>
         <Button size="sm" variant="outline" onClick={onCancel}>Cancel</Button>

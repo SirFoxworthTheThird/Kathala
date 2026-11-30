@@ -126,7 +126,7 @@ export function WritingProgress({ worldId, wordTarget, targetDate }: WritingProg
               placeholder="e.g. 500"
               value={sessionGoal || ''}
               onChange={(e) => updateSessionGoal(Number(e.target.value))}
-              className="mt-0.5 h-6 w-20 rounded border border-[hsl(var(--border))] bg-[hsl(var(--background))] px-1.5 text-xs tabular-nums text-[hsl(var(--foreground))] focus:outline-none focus:ring-1 focus:ring-[hsl(var(--ring))]"
+              className="mt-0.5 h-6 w-20 rounded border border-[hsl(var(--input))] bg-[hsl(var(--background))] px-1.5 text-xs tabular-nums text-[hsl(var(--foreground))] focus:outline-none focus:ring-1 focus:ring-[hsl(var(--ring))]"
               aria-label="Daily session word goal"
             />
           </div>

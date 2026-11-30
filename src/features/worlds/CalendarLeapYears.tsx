@@ -47,7 +47,7 @@ export function CalendarLeapYears({ calendar: cal, patch }: {
         <div className="flex flex-wrap items-center gap-2 text-xs text-[hsl(var(--muted-foreground))]">
           <span>In a leap year</span>
           <select
-            className="h-7 rounded border border-[hsl(var(--border))] bg-[hsl(var(--background))] px-2 text-xs text-[hsl(var(--foreground))]"
+            className="h-7 rounded border border-[hsl(var(--input))] bg-[hsl(var(--background))] px-2 text-xs text-[hsl(var(--foreground))]"
             aria-label="Entry that gains the leap days"
             value={leap.month}
             onChange={(e) => set({ month: Number(e.target.value) })}

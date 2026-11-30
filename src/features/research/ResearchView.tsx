@@ -77,7 +77,7 @@ export default function ResearchView() {
         </div>
       </PageHeader>
       <div className="flex-1 overflow-auto p-4">
-        {problem && <p role="alert" className="mb-3 text-xs text-[hsl(var(--destructive))]">{problem}</p>}
+        {problem && <p role="alert" className="mb-3 text-xs text-[hsl(var(--error-ink))]">{problem}</p>}
         {shown.length === 0 ? (
           <EmptyState icon={Library} title={items.length === 0 ? 'No research yet' : 'No matches'}
             description={items.length === 0

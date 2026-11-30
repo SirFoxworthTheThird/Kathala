@@ -291,7 +291,7 @@ export function MapAIDialog({ worldId, open, onOpenChange }: MapAIDialogProps) {
                 Paste Claude's JSON response below. It should be an array of location assignments.
               </p>
               <textarea
-                className="w-full h-64 rounded-lg border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-3 text-xs font-mono resize-none focus:outline-none focus:ring-1 focus:ring-[hsl(var(--ring))]"
+                className="w-full h-64 rounded-lg border border-[hsl(var(--input))] bg-[hsl(var(--card))] p-3 text-xs font-mono resize-none focus:outline-none focus:ring-1 focus:ring-[hsl(var(--ring))]"
                 placeholder='[{"characterId":"...","eventId":"...","locationMarkerId":"...","mapLayerId":"..."}]'
                 value={pasteText}
                 onChange={(e) => setPasteText(e.target.value)}

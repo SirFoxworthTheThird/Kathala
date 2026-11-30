@@ -57,7 +57,7 @@ export function YearField({ calendar, year, onChange, label = 'Year', id, classN
       />
       {at !== null ? (
         <select
-          className="h-8 rounded border border-[hsl(var(--border))] bg-[hsl(var(--background))] px-2 text-xs text-[hsl(var(--foreground))] focus:outline-none focus:ring-1 focus:ring-[hsl(var(--ring))]"
+          className="h-8 rounded border border-[hsl(var(--input))] bg-[hsl(var(--background))] px-2 text-xs text-[hsl(var(--foreground))] focus:outline-none focus:ring-1 focus:ring-[hsl(var(--ring))]"
           aria-label={`${label} era`}
           value={at}
           onChange={(e) => ask(Number(e.target.value), said.number)}

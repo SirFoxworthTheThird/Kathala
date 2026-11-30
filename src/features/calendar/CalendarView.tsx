@@ -219,7 +219,7 @@ export default function CalendarView() {
                                 ].filter(Boolean).join(' ')}
                                 className={`flex items-center gap-0.5 truncate rounded px-1 py-0.5 text-left text-[10px] transition-colors pointer-coarse:min-h-8 ${
                                   isActive
-                                    ? 'bg-[hsl(var(--ring))] text-white'
+                                    ? 'pw-ink-on bg-[hsl(var(--ring))] [--on:hsl(var(--ring))]'
                                     : 'bg-[hsl(var(--accent))] text-[hsl(var(--foreground))] hover:bg-[hsl(var(--accent)/0.7)]'
                                 } ${ev.provisional && !isActive ? 'border border-dashed border-amber-500/60' : ''} ${dragId === ev.id ? 'opacity-40' : ''}`}
                               >

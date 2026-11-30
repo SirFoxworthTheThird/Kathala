@@ -46,7 +46,7 @@ function CategoryRow({
         style={{ background: color ?? '#94a3b8' }}
       />
       <span className="flex-1 truncate font-medium">{name}</span>
-      <span className="shrink-0 tabular-nums opacity-60">{count}</span>
+      <span className="shrink-0 tabular-nums">{count}</span>
     </button>
   )
 }

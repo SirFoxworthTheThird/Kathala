@@ -213,7 +213,7 @@ export function CustomFieldsPanel({ kind, entity, bookId }: {
                       onSay={(v) => say(d.id, () => setFixedValue(bookId, d.id, entity.id, v))()} />
                   </Field>
                 )}
-                {error[d.id] && <p role="alert" className="mt-1 text-xs text-[hsl(var(--destructive))]">{error[d.id]}</p>}
+                {error[d.id] && <p role="alert" className="mt-1 text-xs text-[hsl(var(--error-ink))]">{error[d.id]}</p>}
               </div>
             ))}
           </div>
@@ -260,7 +260,7 @@ export function CustomFieldsPanel({ kind, entity, bookId }: {
                 ) : (
                   <p className="text-xs">{shown ?? <span className="italic text-[hsl(var(--muted-foreground))]">Not said.</span>}</p>
                 )}
-                {error[d.id] && <p role="alert" className="text-xs text-[hsl(var(--destructive))]">{error[d.id]}</p>}
+                {error[d.id] && <p role="alert" className="text-xs text-[hsl(var(--error-ink))]">{error[d.id]}</p>}
               </div>
             )
           })}

@@ -1198,7 +1198,7 @@ function MapView({ worldId, layerId }: { worldId: string; layerId: string }) {
                   </div>
                   <div className="space-y-3 p-3">
                     <textarea
-                      className="w-full resize-none rounded border border-[hsl(var(--border))] bg-[hsl(var(--input))] px-2 py-1.5 text-sm text-[hsl(var(--foreground))] focus:outline-none focus:ring-1 focus:ring-[hsl(var(--ring))]"
+                      className="w-full resize-none rounded border border-[hsl(var(--input))] bg-[hsl(var(--input))] px-2 py-1.5 text-sm text-[hsl(var(--foreground))] focus:outline-none focus:ring-1 focus:ring-[hsl(var(--ring))]"
                       rows={3}
                       value={ann.text}
                       onChange={(e) => updateMapAnnotation(ann.id, { text: e.target.value })}
@@ -1239,7 +1239,7 @@ function MapView({ worldId, layerId }: { worldId: string; layerId: string }) {
                         await deleteMapAnnotation(ann.id)
                         setSelectedAnnotationId(null)
                       }}
-                      className="flex w-full items-center justify-center gap-1.5 rounded border border-[hsl(var(--destructive)/0.4)] px-2 py-1 text-xs text-[hsl(var(--destructive))] hover:bg-[hsl(var(--destructive)/0.1)] transition-colors"
+                      className="flex w-full items-center justify-center gap-1.5 rounded border border-[hsl(var(--destructive)/0.4)] px-2 py-1 text-xs text-[hsl(var(--danger-ink))] hover:bg-[hsl(var(--danger-ink)/0.1)] transition-colors"
                     >
                       <Trash2 className="h-3 w-3" />
                       Delete label

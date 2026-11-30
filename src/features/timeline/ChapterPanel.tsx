@@ -613,7 +613,7 @@ export function ChapterPanel({ chapter, onClose, words, closeAs, sceneDetails = 
           ) : (
             <>
               <textarea
-                className="min-h-[10rem] resize-y rounded border border-[hsl(var(--border))] bg-[hsl(var(--background))] p-2.5 text-sm text-[hsl(var(--foreground))] placeholder:text-[hsl(var(--muted-foreground))] outline-none transition-colors focus:border-[hsl(var(--ring))] leading-relaxed lg:text-xs"
+                className="min-h-[10rem] resize-y rounded border border-[hsl(var(--input))] bg-[hsl(var(--background))] p-2.5 text-sm text-[hsl(var(--foreground))] placeholder:text-[hsl(var(--muted-foreground))] outline-none transition-colors focus:border-[hsl(var(--ring))] leading-relaxed lg:text-xs"
                 aria-label="Writer's notes for this chapter"
                 placeholder="Freeform notes for this chapter — reminders, things to fix, ideas, open questions…"
                 value={notes}

@@ -95,7 +95,7 @@ export function ResearchCard({ item, targets, label, onOpen, here }: {
           <div className="flex flex-col gap-2">
             <Field label="Title"><Input className="h-8 text-xs" value={title} onChange={(e) => setTitle(e.target.value)} /></Field>
             <Field label="Research note"><Textarea className="min-h-[3rem] text-xs" value={note} onChange={(e) => setNote(e.target.value)} /></Field>
-            {error && <p role="alert" className="text-xs text-[hsl(var(--destructive))]">{error}</p>}
+            {error && <p role="alert" className="text-xs text-[hsl(var(--error-ink))]">{error}</p>}
             <div className="flex gap-2">
               <Button size="sm" onClick={() => void save()}>Save</Button>
               <Button size="sm" variant="outline" onClick={() => { setEditing(false); setTitle(item.title); setNote(item.note) }}>Cancel</Button>

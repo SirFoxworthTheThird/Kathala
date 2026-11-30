@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test'
+import { allThemes, onTheme, ratioOf } from './helpers/ink'
 import { resetDB } from './helpers/reset'
 import { settle } from './helpers/settle'
 import { downloadLibraryBook } from './helpers/library'
@@ -289,4 +290,56 @@ test('a reader listens, and their place follows the voice, never ahead of it', a
   }
   expect(furthest, 'the place moved on with the voice').toBeGreaterThanOrEqual(2)
   await page.getByRole('toolbar', { name: 'Read aloud' }).getByRole('button', { name: 'Stop' }).click()
+})
+
+test('the sentence being read reads at AA under its mark, in every theme (UX-5-9)', async ({ page }) => {
+  test.setTimeout(120_000)
+  await recorder(page)
+  const worldId = await imported(page)
+  await openRead(page, worldId)
+  await page.getByRole('button', { name: 'Read aloud', exact: true }).click()
+  await finish(page)
+  await expect.poll(() => marked(page)).toBe('Mira lit the lantern before dawn.')
+
+  const themes = await allThemes(page)
+  expect(themes.length, 'the themes are read from the stylesheet').toBeGreaterThan(10)
+  expect(themes).toContain('theme-paper')
+  const seen: string[] = []
+  for (const theme of themes) {
+    await onTheme(page, theme)
+    /*
+      The mark's own colour, as the browser resolves it for the marked text, laid
+      over the ground under the text; the text keeps its own ink. At 0.45 the
+      mark measured 4.2:1 on Dark Slate. The presence half: the mark is there and
+      is not the page's own colour, or "reads" would pass on no mark at all.
+    */
+    const m = await page.evaluate(() => {
+      const h = (CSS as unknown as { highlights: Map<string, Set<Range>> }).highlights.get('read-aloud')!
+      const el = [...h][0].startContainer.parentElement!
+      const canvas = document.createElement('canvas')
+      canvas.width = canvas.height = 1
+      const ctx = canvas.getContext('2d', { willReadFrequently: true })!
+      const rgba = (v: string) => {
+        ctx.clearRect(0, 0, 1, 1); ctx.fillStyle = 'rgba(0,0,0,0)'; ctx.fillStyle = v; ctx.fillRect(0, 0, 1, 1)
+        const [r, g, b, a] = ctx.getImageData(0, 0, 1, 1).data
+        return [r, g, b, a / 255]
+      }
+      let ground = [255, 255, 255]
+      const layers: number[][] = []
+      for (let n: Element | null = el; n; n = n.parentElement) {
+        const c = rgba(getComputedStyle(n).backgroundColor)
+        if (c[3] > 0.99) { ground = c.slice(0, 3); break }
+        if (c[3] > 0.01) layers.push(c)
+      }
+      for (const c of layers.reverse()) ground = ground.map((v, i) => c[i] * c[3] + v * (1 - c[3]))
+      const mark = rgba(getComputedStyle(el, '::highlight(read-aloud)').backgroundColor)
+      const under = ground.map((v, i) => Math.round(mark[i] * mark[3] + v * (1 - mark[3])))
+      return { text: rgba(getComputedStyle(el).color).slice(0, 3), ground: ground.map(Math.round), under, alpha: mark[3] }
+    })
+    expect(m.alpha, `a mark is drawn on ${theme || 'the default theme'}`).toBeGreaterThan(0.1)
+    expect(m.under, `the mark is not the page's colour on ${theme || 'the default theme'}`).not.toEqual(m.ground)
+    const r = ratioOf(m.text, m.under)
+    seen.push(`${theme || 'default'} ${r.toFixed(2)}`)
+    expect(r, `the marked sentence on ${theme || 'the default theme'}: ${seen.join(', ')}`).toBeGreaterThanOrEqual(4.5)
+  }
 })

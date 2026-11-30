@@ -357,7 +357,7 @@ export function CloudSyncPanel({ worldId, worldName }: { worldId: string; worldN
           )}
 
           {status && (
-            <p role="status" className={`text-xs ${status.error ? 'text-[hsl(var(--destructive))]' : 'text-[hsl(var(--muted-foreground))]'}`}>
+            <p role="status" className={`text-xs ${status.error ? 'text-[hsl(var(--error-ink))]' : 'text-[hsl(var(--muted-foreground))]'}`}>
               {status.text}
             </p>
           )}
@@ -432,7 +432,7 @@ export function CloudSyncPanel({ worldId, worldName }: { worldId: string; worldN
             </Button>
             <Button
               size="sm" variant="ghost"
-              className="flex-1 gap-1.5 text-[hsl(var(--muted-foreground))] hover:text-[hsl(var(--destructive))]"
+              className="flex-1 gap-1.5 text-[hsl(var(--muted-foreground))] hover:text-[hsl(var(--danger-ink))]"
               onClick={() => setConfirmDisconnect(true)}
             >
               <Unlink className="h-3.5 w-3.5" />

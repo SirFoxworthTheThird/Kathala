@@ -81,7 +81,7 @@ export function ResearchPanel({ bookId, here, hereLabel }: {
           </Button>
         </div>
       </div>
-      {problem && <p role="alert" className="text-xs text-[hsl(var(--destructive))]">{problem}</p>}
+      {problem && <p role="alert" className="text-xs text-[hsl(var(--error-ink))]">{problem}</p>}
       {board.length > 0 && (
         <ul aria-label="Mood board" className="grid grid-cols-2 gap-2 sm:grid-cols-3">
           {board.map((i) => (
