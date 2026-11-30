@@ -195,10 +195,9 @@ test.describe('The chapter bar on the narrowest phone', () => {
     await onMap(page, worldId)
     const bar = page.locator('[data-chapter-bar]')
     const row = bar.locator(':scope > div').first()
-    // The row really is wider than its box here: the case the old scroll moved.
-    expect(await row.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeGreaterThan(0)
-
     await bar.getByRole('button', { name: 'Play story on the map' }).tap()
+    // Playing, with Stop beside Pause, the row really is wider than its box: the case the old scroll moved.
+    await expect.poll(() => row.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeGreaterThan(0)
     await expect.poll(async () => order.indexOf(await cursor(page)), { timeout: 90_000 }).toBeGreaterThanOrEqual(4)
     expect(await row.evaluate((el) => el.scrollLeft)).toBe(0)
     expect((await bar.getByRole('button', { name: 'Pause' }).boundingBox())!.x).toBeGreaterThanOrEqual(0)
