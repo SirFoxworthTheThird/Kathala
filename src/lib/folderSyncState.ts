@@ -93,6 +93,20 @@ export function needsAttention(state: FolderSyncState): boolean {
  * the binding and reused until the conflict is resolved.
  */
 export function conflictCopyName(fileName: string, at: Date): string {
+  return sideCopyName(fileName, 'conflict copy', at)
+}
+
+/**
+ * The name of the copy of this device's world written beside the folder's
+ * before **Replace this device’s copy** takes the folder's over it (UX-6-4). Undo cannot take
+ * a replace back — it starts a fresh history — so this file is the way back.
+ */
+export function beforeLoadCopyName(fileName: string, at: Date): string {
+  return sideCopyName(fileName, 'this device before loading', at)
+}
+
+/** `World (what it is 2026-11-30 1412).pwk`: a side file beside `fileName`, stamped to the minute. */
+function sideCopyName(fileName: string, what: string, at: Date): string {
   const stamp = [
     at.getFullYear(),
     String(at.getMonth() + 1).padStart(2, '0'),
@@ -105,7 +119,36 @@ export function conflictCopyName(fileName: string, at: Date): string {
   const dot = fileName.lastIndexOf('.')
   const base = dot > 0 ? fileName.slice(0, dot) : fileName
   const ext = dot > 0 ? fileName.slice(dot) : ''
-  return `${base} (conflict copy ${stamp})${ext}`
+  return `${base} (${what} ${stamp})${ext}`
+}
+
+/**
+ * `World (2).pwk`, `(3)` and on: the names this world is offered beside a
+ * file of its own name that holds another world, rather than written over it (D-1).
+ */
+export function numberedName(fileName: string, n: number): string {
+  const dot = fileName.lastIndexOf('.')
+  const base = dot > 0 ? fileName.slice(0, dot) : fileName
+  const ext = dot > 0 ? fileName.slice(dot) : ''
+  return `${base} (${n})${ext}`
+}
+
+/**
+ * What a binding records as the version the folder holds after a merge that
+ * kept work of this device's the file lacks. No journal reads it, so the
+ * world reads as *Unsaved changes* and auto-save writes the merge to the
+ * folder: recording the merge's own seq instead called it *Up to date* while
+ * the folder lacked half of it.
+ */
+export const MERGED_UNSAVED = 'merged here, not yet saved'
+
+/**
+ * The folder bound and the browser no longer letting Kathala at it: the panel's
+ * name for it is the chip's, so the two say one thing (UX-6-7).
+ */
+export const NO_PERMISSION_LABEL = {
+  label: 'Backup paused',
+  detail: 'Kathala has lost access to the folder, so nothing is saved there. Grant access to carry on.',
 }
 
 export const FOLDER_SYNC_LABELS: Record<FolderSyncState, { label: string; detail: string }> = {

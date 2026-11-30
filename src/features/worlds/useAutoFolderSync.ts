@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db, bibleOf } from '@/db/database'
 import { autoSaveToFolder } from './folderSyncRunner'
+import { announceFolderSync } from './useFolderStanding'
 
 const DEBOUNCE_MS = 30_000 // save 30 s after the last change
 
@@ -64,7 +65,8 @@ export function useAutoFolderSync(worldId: string | undefined) {
     const timer = setTimeout(async () => {
       if (!worldId) return
       try {
-        await autoSaveToFolder(worldId)
+        // Said at once to the chip and the panel, rather than at their next look (UX-6-7).
+        if (['saved', 'conflict-copy'].includes(await autoSaveToFolder(worldId))) announceFolderSync()
       } catch {
         // A failed auto-save is not silent data loss: the world is already
         // committed locally, and the panel shows the folder is behind.

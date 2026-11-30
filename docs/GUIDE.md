@@ -33,7 +33,9 @@ choose the folder — or, in a browser without the folder picker, export a copy
 instead. The chip needs room: on a laptop narrower than about 1280 pixels it is
 an icon whose name says the same words, and on a phone the top bar gives its
 space to the time cursor, so there the standing is in **Settings → Cloud Sync**. Once a world has its first scene, the dashboard offers the same thing
-once, and you can dismiss it for good if you keep your own backups.
+once, and you can dismiss it for good if you keep your own backups. In a browser
+without the folder picker, where it offers to export a copy, it goes once you
+have.
 
 **The app itself loads nothing from anywhere but itself.** No fonts, no scripts,
 no stylesheets — so opening it offline behaves exactly as opening it online
@@ -4603,8 +4605,10 @@ says *Attached to nothing*. Deleting a research item deletes its file with
 it. Undo brings back either.
 
 **Backups.** A [.pwk copy](#cloud-sync) carries research and its files.
-**Include research files** says how much the files come to, and can be
-unticked to take the research without them. Above 200 MB of files it starts
+**Include research files**, above **Export a .pwk copy…** in World Settings →
+Cloud Sync, says how much the files come to, and can be unticked to take the
+research without them. It is the one place to choose: the world card's exports
+and the sync folder's own file always carry the files. Above 200 MB of files it starts
 unticked, with a warning, because a copy that large may not open again in a
 browser. Loading a copy made without them keeps the files already here, and
 an item whose file is in neither says *File not in this copy*.
@@ -5839,10 +5843,11 @@ only the records whose parent no longer exists.
 
 ### Cloud Sync
 
-Choose a **sync folder** to bind the world to a `.pwk` file in any local
+Choose a **sync folder** to keep the world in a `.pwk` file in any local
 folder—including one managed by Google Drive, OneDrive, Dropbox, or another
-file-sync service. **Save** writes the current world; **Load** previews the file
-before applying it.
+file-sync service. Once a folder is chosen, Kathala saves to it on its own, half
+a minute after you stop. **Save** writes the world now; **Load** shows you what
+the folder's copy holds before anything is applied.
 
 This depends on one browser feature, the folder picker, and not every browser
 has it. Chrome, Edge, Opera, Vivaldi and the desktop app do; Firefox and Safari
@@ -5852,6 +5857,25 @@ on its own. Where it is missing, the panel says so and offers a **.pwk export**
 instead — that works everywhere, and it is the same file the folder copy would
 have held, pictures included. You just choose where it goes each time rather
 than Kathala keeping it up to date for you.
+
+**Choosing a folder reads it first.** Setting up a second machine usually means
+choosing the folder the first one already saves to, so Kathala looks before it
+writes anything:
+
+- **No copy there:** the panel says **Not saved yet**, and the first save writes it.
+- **This world's copy, the same as here:** **Up to date**.
+- **This world's copy, different from this one:** **Newer copy in folder**, with
+  **Save over** in place of Save. Nothing is written over it until you **Load**
+  it or save over it; anything you write here meanwhile goes to a conflict copy
+  beside it (below).
+- **A file of the same name holding another world**, or one Kathala cannot read:
+  nothing is chosen yet. The panel says what is there and offers to **save
+  beside it** under another name, `My_World (2).pwk`.
+
+![A folder holding another world's file of this name: nothing is written over it](images/155-sync-beside.png)
+
+**Load** opens the folder's copy against this device's: how many characters,
+scenes, chapters, places and items it adds or changes. Its two choices:
 
 - **Smart merge** combines the two copies field by field, which is useful when
   the same world was edited on two devices. Lists are combined rather than
@@ -5863,19 +5887,39 @@ than Kathala keeping it up to date for you.
   two people rearranging different scenes both get their way, and both devices
   end up with the same sequence.
 
-  Single values — a name, a description, a status — cannot be combined, because
-  the file records what each copy *says*, not what each person *changed*. Where
-  both copies changed one, Kathala shows you the two versions side by side
-  before anything is applied, and you choose: **Most recent**, **Keep mine**, or
-  **Use theirs**.
+  Once this device has saved to the folder, Kathala knows when the two copies
+  last matched, so a record only one of them has changed since is taken as that
+  copy has it — a description rewritten on your laptop simply arrives, whatever
+  you choose below. Only a single value — a name, a description, a status —
+  that **both** copies changed is listed, under **Changed in both copies**, with
+  the two versions side by side, and you choose which wins: **Most recent**,
+  **Keep mine**, or **Use theirs**. The line under **Smart merge** says which
+  your choice takes. Where this device has never saved to the folder, it
+  cannot tell who changed what, and the list is headed **Different in the two
+  copies** instead. The world's own settings — its name, description,
+  calendar and targets — are merged the same way.
 
   Anything you deleted stays deleted — deletions travel with the file rather
   than reappearing because the other copy still had them. If you deleted
   something on one device and then edited it on the other, the edit wins and the
-  record is kept.
-- **Replace all** overwrites the local world with the selected file.
-- **Change folder** moves the binding. **Disconnect** removes the binding without
-  deleting the file already stored in that folder.
+  record is kept. Where the merge kept anything of this device's that the folder
+  lacked, it is saved to the folder next.
+- **Replace this device's copy…** takes the folder's copy whole. It asks first,
+  saying how many chapters and scenes go, and since Undo cannot take it back, it
+  writes this device's copy to the folder beside the other first —
+  `My_World (this device before loading 2026-11-30 1412).pwk` — so you can
+  import that file to return to it.
+
+The preview scrolls if it is long; **Cancel** and Escape leave without changing
+anything.
+
+![The Load preview: three descriptions changed on both devices](images/154-sync-load-preview.png)
+
+![Replacing this device's copy asks first, and keeps it in the folder](images/156-sync-replace.png)
+
+- **Change folder** moves the binding, reading the new folder first as above.
+  **Disconnect** removes the binding without deleting the file already stored in
+  that folder, and its confirm button says **Disconnect**.
 - **Export a .pwk copy…** takes a copy by hand, on any browser, whether or not a
   folder is bound. It is the whole world in one file, pictures included, and
   unlike *Export as HTML* it can be imported again. A bound folder is still the
@@ -5885,27 +5929,36 @@ than Kathala keeping it up to date for you.
   copy instead.
   Where the book has [drafts](#drafts-of-the-book), **Include the book's
   drafts** above it carries them too. It starts off: a copy is often for a
-  reader, who need not see the book's earlier drafts.
+  reader, who need not see the book's earlier drafts. Where it has
+  [research](#research) files, **Include research files** says how much they
+  come to. This is the one place to leave them out: the world card's exports,
+  and the folder's own file, always carry them.
 
-The panel shows where the folder stands relative to this device:
+The panel shows where the folder stands relative to this device, in the same
+words as the top bar:
 
-| State | Meaning |
-| --- | --- |
-| **Up to date** | The folder holds the same version as this device. |
-| **Unsaved changes** | You have edits the folder hasn't received yet. |
-| **Newer copy in folder** | Another device saved to this folder — **Load** to catch up. |
-| **Both changed** | You edited here *and* another device saved — see below. |
+| Panel | Top bar | Meaning |
+| --- | --- | --- |
+| **Not saved yet** | *Not saved yet* | Nothing of this world's is in the folder yet; the first save writes it. |
+| **Up to date** | *Backed up* and when | The folder holds the same version as this device. |
+| **Unsaved changes** | *Saving — last* and when | You have edits the folder hasn't received yet; auto-save sends them. |
+| **Newer copy in folder** | *Newer copy in folder* | Another device saved to this folder — **Load** to catch up. |
+| **Saved to a conflict copy** | *Conflict copy saved* | You edited here *and* another device saved — see below. |
+| **Backup paused** | *Backup paused* | The browser no longer lets Kathala at the folder — see below. |
 
-The same status appears **next to the world name in the top bar**, so you can
-tell at a glance whether your work is reaching the folder without opening
-Settings. It carries the time of the last successful write — *Backed up 4m ago*,
-*Saving — last 1m ago* — because "saved" on its own is a claim with no date on
-it, and a backup that quietly stopped three days ago would say the same word as
-one written a minute ago. A world with no folder at all says **Not backed up**,
-in grey rather than amber: it is the ordinary state, not an emergency, but it is
-not something the app will let you believe you have solved when you haven't.
-Once you have exported a `.pwk` copy on this device it says **Copy exported**
-and when, still in grey: there is a copy, and it is as old as it says.
+The status **next to the world name in the top bar** lets you tell at a glance
+whether your work is reaching the folder without opening Settings, and the panel
+and the top bar change together: a save, a load or a disconnect shows in both at
+once, and another device saving to the folder shows in both within twenty
+seconds, the panel included while it is open. The top bar carries the time of the
+last successful write — *Backed up 4m ago*, *Saving — last 1m ago* — because
+"saved" on its own is a claim with no date on it, and a backup that quietly
+stopped three days ago would say the same word as one written a minute ago. A
+world with no folder at all says **Not backed up**, in grey rather than amber: it
+is the ordinary state, not an emergency, but it is not something the app will let
+you believe you have solved when you haven't. Once you have exported a `.pwk`
+copy on this device it says **Copy exported** and when, still in grey: there is a
+copy, and it is as old as it says.
 
 Because the bound folder is usually shared between your machines, Kathala
 never overwrites the folder's copy behind your back. When another device has
@@ -5931,10 +5984,12 @@ loaded or kept apart as usual, never written over.
 ![A book of a series, kept with its series](images/43b-series-sync.png)
 
 If Kathala has lost permission to the folder (browsers drop it between
-sessions), the indicator says **Reconnect folder** — auto-save does nothing
-until you re-grant access from World Settings.
+sessions), both the panel and the top bar say **Backup paused**, and auto-save
+does nothing until access is given back. The panel's **Grant access** asks the
+browser for it again. If you refuse, the panel says so, and **Save** and **Load**
+stay where they are, to ask again when you use them.
 
-![DB Health and Cloud Sync](images/43-settings-sync.png)
+![Cloud Sync, bound to a folder and up to date](images/43-settings-sync.png)
 
 ---
 

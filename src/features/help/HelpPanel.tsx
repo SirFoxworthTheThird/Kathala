@@ -331,8 +331,8 @@ export function HelpPanel() {
           </Section>
 
           <Section title="Folder sync & export" writerOnly>
-            <P><B>Folder sync</B> (in World Settings → Folder Sync) links your world to a folder on your computer. Use <B>Save</B> to write a <code>.pwk</code> backup and <B>Load</B> to restore or merge from one.</P>
-            <P>Load offers two modes: <B>Smart merge</B> (newer record wins per entity — safe for sharing edits) and <B>Replace all</B> (full overwrite).</P>
+            <P><B>Cloud Sync</B> (in World Settings) keeps your world in a folder on your computer, as a <code>.pwk</code> file, and saves to it on its own as you write. A folder that already holds the world is read first, never written over.</P>
+            <P><B>Load</B> brings in the folder’s copy: <B>Smart merge</B> combines the two value by value, and <B>Replace this device’s copy</B> takes the folder’s whole, after writing this device’s beside it.</P>
             <P><B>Export as HTML</B> generates a self-contained, shareable snapshot of your world — characters, timeline, locations, items, and relationships — readable in any browser with no app required.</P>
             <P>The world-card menu exports a complete <code>.pwk</code>, or split data and images into <code>.pwk</code> + <code>.pwb</code> files. Import both files together when restoring a split backup.</P>
           </Section>

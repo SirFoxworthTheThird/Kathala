@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import {
-  resolveFolderSyncState, canAutoPush, needsAttention, conflictCopyName, MODIFIED_TOLERANCE_MS,
+  resolveFolderSyncState, canAutoPush, needsAttention, conflictCopyName, beforeLoadCopyName, numberedName, MERGED_UNSAVED, MODIFIED_TOLERANCE_MS,
 } from '@/lib/folderSyncState'
 
 // A world that has been pushed once: 10 operations, file written at t=1000.
@@ -103,6 +103,30 @@ describe('conflictCopyName', () => {
   it('never returns the original name — the bound file must not be touched', () => {
     for (const name of ['a.pwk', 'World', 'x.y.z']) {
       expect(conflictCopyName(name, at)).not.toBe(name)
+    }
+  })
+})
+
+describe('the other names a world is written under beside the bound file', () => {
+  const at = new Date(2026, 10, 30, 14, 12)
+
+  it('the copy kept before a replace says whose it is and when (UX-6-4)', () => {
+    expect(beforeLoadCopyName('Dracula.pwk', at)).toBe('Dracula (this device before loading 2026-11-30 1412).pwk')
+  })
+
+  it('a name beside another world’s file of this one’s name (D-1)', () => {
+    expect(numberedName('Thaw.pwk', 2)).toBe('Thaw (2).pwk')
+    expect(numberedName('Book 2.draft.pwk', 3)).toBe('Book 2.draft (3).pwk')
+    expect(numberedName('World', 2)).toBe('World (2)')
+  })
+})
+
+describe('a merge that kept work the folder lacks', () => {
+  it('reads as unsaved changes, so auto-save writes it, for a world and for a series', () => {
+    for (const localSeq of [12, 'series:3|book:9'] as const) {
+      const state = resolveFolderSyncState({ localSeq, lastSyncedSeq: MERGED_UNSAVED, fileModified: 50_000, lastPushedFileModified: 50_000 })
+      expect(state).toBe('local-ahead')
+      expect(canAutoPush(state)).toBe(true)
     }
   })
 })
