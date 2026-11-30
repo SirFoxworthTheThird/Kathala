@@ -121,4 +121,6 @@ None failed to build, and none survived.
 
 ## Checks at the commit shipped
 
-To be filled in.
+- **Unit:** 391 files, 4,312 passed, 1 skipped, at `d0a6d8b`. `tsc -b` and `npm run lint` are clean.
+- **Browser, full suite,** on a production build with the Library staged, at `d0a6d8b`: **1,215 passed, none failed**,
+  in 22.5 minutes.
