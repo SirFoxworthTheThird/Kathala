@@ -146,4 +146,6 @@ title and **Cancel** are both on it. Rerun against the stronger test, the mutant
 
 ## Checks at the commit shipped
 
-To be filled in.
+- **Unit:** 389 files: 4,298 passed, 1 skipped, at `252ab82`. `tsc -b` and `npm run lint` are clean.
+- **Browser, full suite:** run on a production build with the Library staged, at `252ab82`: **1,196 passed, none
+  failed**, in 22.0 minutes.
