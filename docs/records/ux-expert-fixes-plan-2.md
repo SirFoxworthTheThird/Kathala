@@ -129,7 +129,8 @@ Each finding is in exactly one part.
 - *Disable calendar* confirms and undoes.
 - The scene panel says what a pin does in a book that keeps its own dates (UX-4-6).
 - The date picker's Day and Year can be emptied while typing, and write on blur or Enter, not on each keystroke
-  (UX-4-7).
+  (UX-4-7). Part 0 measured the cost: typing *1893* wrote the pin five times, through year 0, 1, 18 and 189, each an undo
+  step, and in a *Sets the clock* book every scene after it moved with it.
 
 ### Part 2: folder sync (D-1)
 
@@ -216,7 +217,9 @@ Each finding is in exactly one part.
 
 ### Part 7: maps, family and research behaviours
 
-**Findings:** UX-5-5, UX-5-6, UX-5-12, UX-5-16, UX-5-17, UX-4-10, UX-4-14, UX-4-19.
+**Findings:** UX-5-5, UX-5-6, UX-5-12, UX-5-16, UX-5-17, UX-4-10, UX-4-14, UX-4-19. And two found by Part 0 (`ux-fix-2-part0.md`):
+UX-P0-1, the desktop app cannot open a research PDF; UX-P0-2, the Page ignores a chapter address it did not make
+(Back, Forward, a link).
 - **The route panel** keeps what was typed when it closes (UX-5-5).
 - **A place can be put on another floor** from **On the map** (UX-5-6).
 - **Measure's result** goes with Escape and does not cover the route HUD (UX-5-12).
