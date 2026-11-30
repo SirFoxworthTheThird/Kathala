@@ -249,12 +249,12 @@ export function ExportManuscriptDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-md">
-        <DialogHeader>
+      <DialogContent className="flex max-w-lg flex-col overflow-hidden">
+        <DialogHeader className="shrink-0">
           <DialogTitle>Export manuscript</DialogTitle>
         </DialogHeader>
 
-        <div className="space-y-4">
+        <div className="min-h-0 flex-1 space-y-4 overflow-y-auto pr-1">
           <div>
             <p className="mb-1.5 text-xs font-medium text-[hsl(var(--muted-foreground))]">Format</p>
             {/*
@@ -263,14 +263,14 @@ export function ExportManuscriptDialog({
               too, with no way to swipe to them (UX-2-2). Three across on a
               phone, all six in a row from `sm` up, as before.
             */}
-            <div className="grid grid-cols-3 gap-px overflow-hidden rounded-md border border-[hsl(var(--border))] bg-[hsl(var(--border))] text-sm sm:grid-cols-6">
+            <div className="grid grid-cols-3 gap-px overflow-hidden rounded-md border border-[hsl(var(--border))] bg-[hsl(var(--border))] text-xs sm:grid-cols-6">
               {FORMATS.map((f) => (
                 <button
                   key={f.id}
                   onClick={() => setFormat(f.id)}
                   aria-pressed={format === f.id}
                   className={cn(
-                    'min-w-0 px-2 py-1.5 transition-colors pointer-coarse:min-h-11',
+                    'min-w-0 px-1 py-1.5 transition-colors pointer-coarse:min-h-11',
                     format === f.id ? 'bg-[hsl(var(--accent))] text-[hsl(var(--foreground))]' : 'bg-[hsl(var(--card))] text-[hsl(var(--muted-foreground))] hover:bg-[hsl(var(--accent)/0.4)]'
                   )}
                 >
@@ -533,7 +533,9 @@ export function ExportManuscriptDialog({
               </p>
             </div>
           )}
+        </div>
 
+        <div className="mt-4 shrink-0 space-y-2 border-t border-[hsl(var(--border))] pt-3">
           {/*
             What this export contains, not what the book contains.
 

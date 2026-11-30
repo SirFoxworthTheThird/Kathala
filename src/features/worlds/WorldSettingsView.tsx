@@ -154,14 +154,19 @@ function WorldSettingsBody() {
     const started = Date.now()
     const timer = setInterval(() => {
       const target = document.getElementById(jumpTo)
+      const nav = rootRef.current?.querySelector<HTMLElement>('nav[aria-label="Settings sections"]')
+      const navRect = nav?.getBoundingClientRect()
+      const navHeight = navRect?.height ?? 0
+      const navBottom = navRect?.bottom ?? 0
+      if (target) target.style.scrollMarginTop = `${navHeight + 8}px`
       /*
-        "On screen", not "at the top" — Cloud Sync is the last section, so the
-        container runs out of scroll before its heading reaches the top and an
-        at-the-top test would retry for the whole two seconds, dragging back a
-        writer who had started scrolling.
+        "On screen below the sticky index", not "at the top" — Cloud Sync is the
+        last section, so the container runs out of scroll before its heading
+        reaches the top, while mid-page sections like Prose checks would land
+        underneath the sticky section bar if `scrollMarginTop` stayed at 64px.
       */
       const top = target?.getBoundingClientRect().top
-      const settled = top != null && top >= 0 && top < window.innerHeight
+      const settled = top != null && top >= navBottom && top < window.innerHeight
       if (settled || Date.now() - started > 2_000) { clearInterval(timer); return }
       target?.scrollIntoView({ block: 'start' })
     }, 100)
