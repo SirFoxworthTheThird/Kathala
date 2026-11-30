@@ -94,7 +94,55 @@ The screenshots:
 
 ## Mutants
 
-To be filled in from the run.
+34 mutants, run in a worktree, each gated and run against its own tests. All 34 were killed: 21 unit and 13 browser.
+
+**Unit (21):**
+- binding:
+  - the folder not read;
+  - another world's file taken as this one's;
+  - a different copy taken as the same;
+  - an adopted file recorded as pushed;
+  - a taken name offered beside;
+- bookkeeping:
+  - the base not recorded on a push;
+  - a kept merge recorded as level;
+  - the file compared raw;
+- merge:
+  - `changedBy` not consulted;
+  - the world taken whole;
+  - the world left out of the preview;
+  - a one-sided incoming change merged as a conflict;
+  - `===` in place of a deep comparison;
+  - `version` offered as a conflict;
+  - a local-only change called both;
+- file comparison: `updatedAt` and `version` not ignored, and tables compared in their order;
+- words: ids left in, and a single fact given its label;
+- `numberedName` off by one;
+- the export nudge ignoring an exported copy.
+
+**Browser (13):**
+- **Disconnect:** it says Delete again.
+- **The chip:** it is not told of an act.
+- **Focus:** it is not moved after choosing a folder.
+- **The open panel:** it does not poll.
+- **The base:** it is not passed to Load.
+- **The dialog:** its list does not scroll, Escape is ignored, and the note is fixed to *more recent*.
+- **Replace:** it no longer asks, and it no longer keeps this device's copy first.
+- **Lost access:** Grant access is hidden, a refusal locks Save and Load, and lost access reads *Up to date*.
+
+**Five did not build at first, and were rewritten:**
+- a narrowed type (`held === null`);
+- a `let` lint wants `const` once its loop goes;
+- an id filter left unused;
+- a function tested as a condition;
+- an unused import.
+
+Each was rewritten so it compiles, and each was then killed.
+
+**One survived, and the test was wrong.** The Load preview's laptop test survived letting the whole dialog grow,
+because four conflict rows fit in 800 pixels either way. So the test proved nothing about scrolling. It now gives
+each of eight characters two differing values, asserts that the list is taller than the screen, and then that the
+title and **Cancel** are both on it. Rerun against the stronger test, the mutant was killed.
 
 ## Checks at the commit shipped
 
