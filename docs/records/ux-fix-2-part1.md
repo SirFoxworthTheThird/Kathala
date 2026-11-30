@@ -66,4 +66,26 @@ the line under it means.
 
 ## Mutants
 
+17, in a worktree, each gated and run against its own tests. All 17 were killed.
+
+- **Unit (10):**
+  - `calendar` or `theme` made quiet, and the quiet set emptied of *earlier books*;
+  - every world write coalesced;
+  - the coalesce key not stored, and ignored;
+  - the version not bumped;
+  - the prose checks written around the journal;
+  - `calendarSummary` without the week;
+  - `typedNumber` reading an empty field.
+- **Browser (7):**
+  - **Disable calendar** without its confirm;
+  - the pin's line unconditional, and the rule not passed from the card or from the Page;
+  - the date written on every keystroke;
+  - Escape not putting it back;
+  - the theme kept off the journal.
+- **Two did not build at first:**
+  - `db` used without its import;
+  - `pinsSetClock || true`, which lint refuses as a constant condition.
+
+  Both were rewritten to compile and were killed.
+
 ## Checks at the commit shipped
