@@ -94,6 +94,24 @@ test.describe('The world on the journal', () => {
     await expect(page.getByText(/Sets this scene’s day only: the scenes after it count on from where the clock was before it\./).first()).toBeVisible({ timeout: 30_000 })
     await expect(page.getByText('Sets this scene’s day, and the scenes after it count on from it.')).toHaveCount(0)
 
+    // And on the Page's scene panel, which is given the rule separately.
+    await page.goto(`/#/worlds/${worldId}/manuscript/${pinned.chapterId}?view=page`, { waitUntil: 'load' })
+    await settle(page)
+    const lineOf = await page.evaluate(async (id) => {
+      const db = (window as { __pwdb?: never }).__pwdb as unknown as { sceneTexts: { where: (k: string) => { equals: (v: string) => { first: () => Promise<{ text: string } | undefined> } } } }
+      return ((await db.sceneTexts.where('eventId').equals(id).first())?.text ?? '').split('\n').find((l) => l.trim().length > 20)!.trim().slice(0, 30)
+    }, pinned.id)
+    await page.locator('.cm-line', { hasText: lineOf }).first().click({ timeout: 60_000 })
+    const scene = page.getByRole('complementary', { name: 'The open chapter' }).getByRole('region', { name: 'This scene' })
+    await scene.getByRole('button', { name: 'More about this scene' }).click()
+    await expect(scene.getByText(/Sets this scene’s day only/)).toBeVisible()
+    await page.goto(`/#/worlds/${worldId}/manuscript/${pinned.chapterId}?view=cards`, { waitUntil: 'load' })
+    await settle(page)
+    await main.getByRole('button', { name: pinned.title, exact: true }).click({ timeout: 60_000 })
+    if (!(await page.getByRole('group', { name: 'Pinned date' }).first().isVisible().catch(() => false))) {
+      await page.getByRole('button', { name: 'More about this scene' }).first().click()
+    }
+
     // The Year: emptied, typed afresh, and written once, on Enter.
     const year = page.getByRole('group', { name: 'Pinned date' }).first().getByLabel('Year', { exact: true })
     const pinOf = () => page.evaluate(async (id) => {
