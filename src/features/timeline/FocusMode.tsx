@@ -92,10 +92,12 @@ export function FocusMode({ worldId, eventId, title, header, initialText, onExit
   const saveTimer = useRef<number | null>(null)
   const latest = useRef(initialText)
   latest.current = text
+  // Hold `onExit` in a ref: hosts pass inline arrows, so an effect depending on
+  // `onExit` re-ran on every autosave or mention pick and jumped the caret to the end.
+  const onExitRef = useRef(onExit)
+  onExitRef.current = onExit
 
   const [mention, setMention] = useState<MentionToken | null>(null)
-  const mentionRef = useRef<MentionToken | null>(null)
-  mentionRef.current = mention
   const [highlight, setHighlight] = useState(0)
   const pendingCaret = useRef<number | null>(null)
   const spaceAfterPick = useRef<number | null>(null)
@@ -178,7 +180,20 @@ export function FocusMode({ worldId, eventId, title, header, initialText, onExit
       scheduleSave(punctuated.text)
       return
     }
-    if (mention && mentions) {
+    const shortcut = keys ? sceneShortcut(e) : null
+    if (shortcut && keys) {
+      if (shortcut === 'next' || shortcut === 'previous') {
+        if (keys.step(shortcut)) { e.preventDefault(); setMention(null) }
+        return
+      }
+      if (!keys.make) return
+      e.preventDefault()
+      setMention(null)
+      setPromptTitle('')
+      setPrompt({ kind: shortcut, at: e.currentTarget.selectionStart ?? 0 })
+      return
+    }
+    if (mention && mentions && !e.ctrlKey && !e.metaKey && !e.altKey) {
       const action = mentionKey(e.key, matches, highlight)
       if (action) {
         if (action.kind === 'highlight') { e.preventDefault(); setHighlight(action.index) }
@@ -191,17 +206,6 @@ export function FocusMode({ worldId, eventId, title, header, initialText, onExit
         return
       }
     }
-    const shortcut = keys ? sceneShortcut(e) : null
-    if (!shortcut || !keys) return
-    setMention(null)
-    if (shortcut === 'next' || shortcut === 'previous') {
-      if (keys.step(shortcut)) e.preventDefault()
-      return
-    }
-    if (!keys.make) return
-    e.preventDefault()
-    setPromptTitle('')
-    setPrompt({ kind: shortcut, at: e.currentTarget.selectionStart ?? 0 })
   }
   async function commitPrompt() {
     const p = prompt
@@ -220,13 +224,9 @@ export function FocusMode({ worldId, eventId, title, header, initialText, onExit
     if (ta) { ta.focus(); ta.setSelectionRange(at, at) }
   }
 
-  // Esc exits (unless the mention menu is open, which takes the first Esc); lock body scroll while open.
+  // Esc exits (an open mention menu stops propagation on its first Esc); lock body scroll while open.
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape') return
-      if (mentionRef.current) { setMention(null); return }
-      onExit()
-    }
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onExitRef.current() }
     window.addEventListener('keydown', onKey)
     const prev = document.body.style.overflow
     document.body.style.overflow = 'hidden'
@@ -244,7 +244,7 @@ export function FocusMode({ worldId, eventId, title, header, initialText, onExit
       ta.setSelectionRange(end, end)
     }
     return () => { window.removeEventListener('keydown', onKey); document.body.style.overflow = prev }
-  }, [onExit])
+  }, [])
 
   // Typewriter scroll: keep the caret line centred in the scroller.
   function centreCaret() {
