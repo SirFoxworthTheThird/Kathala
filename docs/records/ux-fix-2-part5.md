@@ -166,7 +166,35 @@ The plan has Part 8 refresh the screenshots this part changes the look of, such 
 
 ## Mutants
 
-MUTANTS-PENDING
+32 mutants were run in a worktree, each gated on `tsc -b`, eslint and a grep for the mutation. All 32 were killed
+and none failed to build.
+
+**Unit (6), against `inkTokens.test.ts`**
+- amber-400 remapped to 700;
+- lime left out of the remap;
+- the daily goal field outlined in `--border`;
+- the Family refusal in `--destructive`;
+- the succession refusal in `text-red-600`;
+- the `dark:` variant removed.
+
+**Browser (26)**
+- **Paper's palette:** amber left out of the remap; remapped to 700, not 800. The second was caught by the Checker's
+  titles on their tint, which is the case *800, not 700* is about.
+- **Ink tokens:** the refusal in `--destructive`; the `dark:` variant removed.
+- **Opacity put back:** the chapter bar's 0.42; the roster's 0.6; Lore's counts at 0.6; the Checker's count at 0.7 of
+  the muted ink.
+- **Field outlines:** `--input` set back to `--border`; one raw field in `--border`.
+- **Black or white:** the tension level white; the ink chosen by OKLCH lightness, which drew white at 3.81:1 on
+  level 1.
+- **The Show chips:** *Journeys* without `aria-pressed`; off drawn at half strength.
+- **Not born yet:** faded; outlined solid.
+- **The Arc:** carried cells faded; every living cell in the full ink.
+- **Colour as ink:** Structure's acts in the act colour; a pin's initials in the ring colour; the active calendar chip
+  white; Leaflet's credit unstyled; *Want* as `#60a5fa`; the Brief's faction name in its own colour.
+- **Read aloud:** the mark at 0.45; no mark at all.
+
+Four were re-run with their output kept, to see that each failed on its own assertion and not on a timeout:
+`e-remap-700`, `e-ink-on-oklch`, `e-arc-all-stated` and `e-attribution`. Each did.
 
 ## Checks at the commit shipped
 
