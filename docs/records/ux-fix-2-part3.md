@@ -29,6 +29,13 @@ All measured on *Dracula* at 1280×800 on a production build, then at phone widt
 | UX-6-11 | On a narrow screen on Maps, the player takes Compare's place; Compare is in the bar on every other screen. The scene panel gives up width down to its steppers before the row overflows. The strip's arrows show only where the strip is at least one arrow wide, so they never lie over the steppers. | `playbackLeave.spec.ts`, at 390 and 320 |
 | UX-5-18 | The map has two polite live regions. One says the scene playback reaches (*Playing Ch. 3: …*) and where it stopped; the other says a measured distance. | `playbackLeave.spec.ts` |
 
+### Where the row could still be scrolled
+
+With the phone fix, the map's bar fits at 320 and up, so the row has nothing to scroll there. At 280, with Stop
+showing, it is still about 25 pixels wider than its box, and that is where showing the tick through its strip is
+what keeps Pause on screen. The steppers there sit partly past the right edge while playing; a phone that narrow
+is the one case this part leaves.
+
 ### Measured after
 
 On the same build:
@@ -77,7 +84,40 @@ The threshold is now one arrow, 44 pixels.
 
 ## Mutants
 
-To be filled in from the run.
+16 mutants were run in a worktree, each gated and run against its own tests. All 16 were killed.
+
+**Unit (7):**
+- the reader's limit ignored;
+- a reader's play started at their place;
+- a pause not resumed;
+- a step past the place;
+- the strip scrolled the wrong way;
+- leaving the map without putting the place back;
+- leaving it without pausing.
+
+**Browser (9):**
+- the map not pausing as it closes;
+- the hook's step, and its start, blind to reading mode;
+- `scrollIntoView` back in place of `revealInStrip`;
+- Compare kept on a phone's map;
+- the scene panel fixed at its width;
+- the strip's arrows always drawn;
+- playback not announced;
+- a measured distance not announced.
+
+**One did not build at first.** The no-resume mutant left `limit` unread. It was rewritten so it compiles, then
+killed.
+
+**One survived, and it showed the layout fix had outgrown its test.** `scrollIntoView` restored survived the 320
+and 390 tests. With the player taking Compare's place and the panel able to shrink, the map's bar now fits at 320
+and up, so there is no overflowing row for `scrollIntoView` to scroll.
+
+The row still overflows on a narrower screen. At 280 (a folded Galaxy Fold), once Stop shows beside Pause, the row
+is wider than its box. A test there now checks two things:
+- that the row really does overflow;
+- that playing several scenes leaves its `scrollLeft` at 0, with Pause on screen.
+
+Rerun against that test, the mutant was killed.
 
 ## Checks at the commit shipped
 
