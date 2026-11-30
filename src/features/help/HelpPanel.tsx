@@ -124,7 +124,8 @@ export function HelpPanel() {
           <button
             onClick={() => setHelpOpen(false)}
             aria-label="Close help"
-            className="text-[hsl(var(--muted-foreground))] hover:text-[hsl(var(--foreground))] transition-colors"
+            // On a phone, with no Escape key, this is how you leave Help: a 44px target, as every dialog's ✕ is (UX-6-18).
+            className="pw-tap rounded-sm p-1 text-[hsl(var(--muted-foreground))] hover:text-[hsl(var(--foreground))] transition-colors"
           >
             <X className="h-4 w-4" />
           </button>

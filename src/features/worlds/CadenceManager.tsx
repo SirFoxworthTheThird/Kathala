@@ -162,7 +162,7 @@ export function CadenceManager<T extends Entity>({
                 <button
                   onClick={() => setAttaching(r.entity)}
                   aria-label={`Attach scenes to ${noun} ${r.entity.name}`}
-                  className="shrink-0 text-[hsl(var(--muted-foreground))] transition-colors hover:text-[hsl(var(--foreground))]"
+                  className="inline-flex shrink-0 items-center justify-center text-[hsl(var(--muted-foreground))] transition-colors hover:text-[hsl(var(--foreground))] pointer-coarse:min-h-11 pointer-coarse:min-w-11"
                   title={`Attach scenes to this ${noun}`}
                 >
                   <Link2 className="h-3.5 w-3.5" aria-hidden="true" />
@@ -170,7 +170,7 @@ export function CadenceManager<T extends Entity>({
                 <button
                   onClick={() => setConfirming(r.entity)}
                   aria-label={`Delete ${noun} ${r.entity.name}`}
-                  className="shrink-0 text-[hsl(var(--muted-foreground))] opacity-0 pointer-events-none transition-opacity hover:text-red-400 group-hover:opacity-100 group-hover:pointer-events-auto focus-visible:opacity-100 focus-visible:pointer-events-auto"
+                  className="inline-flex shrink-0 items-center justify-center text-[hsl(var(--muted-foreground))] opacity-0 pointer-events-none transition-opacity hover:text-red-400 pointer-coarse:min-h-11 pointer-coarse:min-w-11 group-hover:opacity-100 group-hover:pointer-events-auto focus-visible:opacity-100 focus-visible:pointer-events-auto"
                   title={`Delete ${noun}`}
                 >
                   <Trash2 className="h-3.5 w-3.5" />

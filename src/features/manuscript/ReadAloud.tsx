@@ -264,27 +264,28 @@ export function ReadAloudBar({ chapters, scrollRef, onClose }: {
     : ''
 
   return (
+    // A finger's size on touch, as the reader row's own Read aloud button is (UX-5-14): these were 28px tall.
     <div role="toolbar" aria-label="Read aloud" className="sticky top-0 z-20 flex flex-wrap items-center gap-2 border-b border-[hsl(var(--border))] bg-[hsl(var(--card))] px-4 py-2 text-xs">
       <Volume2 className="h-4 w-4 text-[hsl(var(--muted-foreground))]" aria-hidden="true" />
       {reason ? <span role="status">{reason}</span> : (
         <>
-          <Button size="sm" variant="ghost" className="h-7 px-2" aria-label="Previous sentence" onClick={() => step(previousSpoken(queue, index))}>
+          <Button size="sm" variant="ghost" className="h-7 px-2 pointer-coarse:h-11 pointer-coarse:min-w-11" aria-label="Previous sentence" onClick={() => step(previousSpoken(queue, index))}>
             <SkipBack className="h-4 w-4" aria-hidden="true" />
           </Button>
           {status === 'speaking' ? (
-            <Button size="sm" variant="ghost" className="h-7 gap-1 px-2" onClick={pause}><Pause className="h-4 w-4" aria-hidden="true" /> Pause</Button>
+            <Button size="sm" variant="ghost" className="h-7 gap-1 px-2 pointer-coarse:h-11" onClick={pause}><Pause className="h-4 w-4" aria-hidden="true" /> Pause</Button>
           ) : (
-            <Button size="sm" variant="ghost" className="h-7 gap-1 px-2" onClick={resume} disabled={index < 0}><Play className="h-4 w-4" aria-hidden="true" /> Resume</Button>
+            <Button size="sm" variant="ghost" className="h-7 gap-1 px-2 pointer-coarse:h-11" onClick={resume} disabled={index < 0}><Play className="h-4 w-4" aria-hidden="true" /> Resume</Button>
           )}
-          <Button size="sm" variant="ghost" className="h-7 px-2" aria-label="Next sentence" onClick={() => step(nextSpoken(queue, index))}>
+          <Button size="sm" variant="ghost" className="h-7 px-2 pointer-coarse:h-11 pointer-coarse:min-w-11" aria-label="Next sentence" onClick={() => step(nextSpoken(queue, index))}>
             <SkipForward className="h-4 w-4" aria-hidden="true" />
           </Button>
-          <Button size="sm" variant="ghost" className="h-7 gap-1 px-2" onClick={stop}><Square className="h-3.5 w-3.5" aria-hidden="true" /> Stop</Button>
+          <Button size="sm" variant="ghost" className="h-7 gap-1 px-2 pointer-coarse:h-11" onClick={stop}><Square className="h-3.5 w-3.5" aria-hidden="true" /> Stop</Button>
           <span className="tabular-nums text-[hsl(var(--muted-foreground))]">{where}</span>
           <label className="ml-auto flex items-center gap-1">
             Voice
             <select
-              className="h-7 max-w-[14rem] rounded-md border border-[hsl(var(--border))] bg-[hsl(var(--background))] px-1"
+              className="h-7 max-w-[14rem] pointer-coarse:h-11 rounded-md border border-[hsl(var(--border))] bg-[hsl(var(--background))] px-1"
               value={voice?.voiceURI ?? ''}
               onChange={(e) => { setVoiceURI(e.target.value); store(VOICE_KEY, e.target.value) }}
             >
@@ -294,7 +295,7 @@ export function ReadAloudBar({ chapters, scrollRef, onClose }: {
           <label className="flex items-center gap-1">
             Speed
             <select
-              className="h-7 rounded-md border border-[hsl(var(--border))] bg-[hsl(var(--background))] px-1"
+              className="h-7 pointer-coarse:h-11 rounded-md border border-[hsl(var(--border))] bg-[hsl(var(--background))] px-1"
               value={String(rate)}
               onChange={(e) => { const r = Number(e.target.value); setRate(r); store(RATE_KEY, String(r)) }}
             >

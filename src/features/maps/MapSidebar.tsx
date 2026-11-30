@@ -1,3 +1,4 @@
+import { useMediaQuery } from '@/lib/useMediaQuery'
 import { useState, useMemo, useRef, useEffect } from 'react'
 import { useHoldings } from '@/db/hooks/useCustody'
 import {
@@ -1056,6 +1057,8 @@ export function RoutesSection({
   onCancelDraw: () => void
 }) {
   const routes = useMapRoutes(mapLayerId)
+  // A phone has no right-click (UX-5-15): there the sentence offers what it has.
+  const touch = useMediaQuery('(pointer: coarse)')
   const gate = useGate()
   const [confirmId, setConfirmId] = useState<string | null>(null)
   const confirmRoute = confirmId ? routes.find((r) => r.id === confirmId) : null
@@ -1084,7 +1087,7 @@ export function RoutesSection({
         ) : (
           <button
             onClick={onStartDraw}
-            className="flex w-full items-center justify-center gap-1.5 rounded border border-[hsl(var(--border))] px-2 py-1 text-[10px] font-medium text-[hsl(var(--muted-foreground))] transition-colors hover:border-[hsl(var(--ring))] hover:text-[hsl(var(--foreground))]"
+            className="flex w-full items-center justify-center gap-1.5 rounded border border-[hsl(var(--border))] px-2 py-1 text-[10px] font-medium text-[hsl(var(--muted-foreground))] transition-colors hover:border-[hsl(var(--ring))] hover:text-[hsl(var(--foreground))] pointer-coarse:min-h-11"
           >
             <Plus className="h-3 w-3" /> New route
           </button>
@@ -1092,7 +1095,7 @@ export function RoutesSection({
       </div>}
       <div className="flex flex-col py-1">
         {routes.length === 0 ? (
-          <p className="px-3 py-2 text-xs italic text-[hsl(var(--muted-foreground))]">No routes yet. Click 'New route' above, or right-click the map to start drawing.</p>
+          <p className="px-3 py-2 text-xs italic text-[hsl(var(--muted-foreground))]">{touch ? 'No routes yet. Tap ‘New route’ above to start drawing.' : 'No routes yet. Click ‘New route’ above, or right-click the map to start drawing.'}</p>
         ) : (
           routes.map((route) => (
             <div
@@ -1181,6 +1184,8 @@ export function RegionsSection({
   onCancelDraw: () => void
 }) {
   const regions = useMapRegions(mapLayerId)
+  // A phone has no right-click (UX-5-15): there the sentence offers what it has.
+  const touch = useMediaQuery('(pointer: coarse)')
   const gate = useGate()
   const regionSnaps = useBestRegionSnapshots(worldId, activeEventId)
   const snapByRegionId = useMemo(() => new Map(regionSnaps.map((s) => [s.regionId, s])), [regionSnaps])
@@ -1212,7 +1217,7 @@ export function RegionsSection({
         ) : (
           <button
             onClick={onStartDraw}
-            className="flex w-full items-center justify-center gap-1.5 rounded border border-[hsl(var(--border))] px-2 py-1 text-[10px] font-medium text-[hsl(var(--muted-foreground))] transition-colors hover:border-[hsl(var(--ring))] hover:text-[hsl(var(--foreground))]"
+            className="flex w-full items-center justify-center gap-1.5 rounded border border-[hsl(var(--border))] px-2 py-1 text-[10px] font-medium text-[hsl(var(--muted-foreground))] transition-colors hover:border-[hsl(var(--ring))] hover:text-[hsl(var(--foreground))] pointer-coarse:min-h-11"
           >
             <Plus className="h-3 w-3" /> New region
           </button>
@@ -1220,7 +1225,7 @@ export function RegionsSection({
       </div>}
       <div className="flex flex-col py-1">
         {regions.length === 0 ? (
-          <p className="px-3 py-2 text-xs italic text-[hsl(var(--muted-foreground))]">No regions yet. Click 'New region' above, or right-click the map to start drawing.</p>
+          <p className="px-3 py-2 text-xs italic text-[hsl(var(--muted-foreground))]">{touch ? 'No regions yet. Tap ‘New region’ above to start drawing.' : 'No regions yet. Click ‘New region’ above, or right-click the map to start drawing.'}</p>
         ) : (
           regions.map((region) => {
             const snap = snapByRegionId.get(region.id)

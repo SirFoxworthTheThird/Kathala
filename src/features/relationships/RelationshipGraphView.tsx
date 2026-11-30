@@ -715,10 +715,15 @@ export default function RelationshipGraphView() {
         >
           <FitWhenNodesArrive count={nodes.length} minZoom={gate.active ? LABEL_MIN_ZOOM : undefined} top={toolbarFoot} refitKey={focusId ? `${focusId}:${focusDepth}:${nodes.length}` : ''} />
           <Background color="hsl(var(--border))" gap={20} />
-          <Panel position="top-left">
+          {/*
+            Kept clear of the Factions toggle across the top (UX-6-16): on a
+            320 or 360 phone the toolbar ran under it, and the toggle covered
+            the right of Generate with AI. Its buttons wrap instead.
+          */}
+          <Panel position="top-left" style={allFactions.length > 0 ? { maxWidth: 'calc(100% - 9rem)' } : undefined}>
             <div ref={toolbarRef} className="flex flex-col items-start gap-2">
               {!gate.active && (
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <Button size="sm" className="gap-1.5 shadow-md" onClick={() => { setPendingConn(null); setCreating(true) }} disabled={characters.length < 2}>
                     <Plus className="h-4 w-4" /> New Relationship
                   </Button>

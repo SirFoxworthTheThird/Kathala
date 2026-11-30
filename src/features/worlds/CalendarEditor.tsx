@@ -190,14 +190,24 @@ export function CalendarEditor({ world }: CalendarEditorProps) {
             {monthsOpen && (<>
             <div className="space-y-1.5">
               {cal.months.map((m, i) => (
-                <div key={i} className="flex items-center gap-2">
-                  <span className="w-6 shrink-0 text-right text-[10px] text-[hsl(var(--muted-foreground))]">{i + 1}.</span>
-                  <Input
-                    className="h-7 flex-1 text-xs"
-                    value={m.name}
-                    aria-label={`Month ${i + 1} name`}
-                    onChange={(e) => updateMonth(i, 'name', e.target.value)}
-                  />
+                /*
+                  The name, and the rest of the entry after it on the same line
+                  where both fit, below it where not (UX-4-4). One line that
+                  never wrapped left the name field 26px wide on a phone, and
+                  squeezed its two buttons to 12. The row's own width decides,
+                  not the screen's, so a narrow settings column wraps too.
+                */
+                <div key={i} className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                  <div className="flex min-w-0 flex-[1_1_12rem] items-center gap-2">
+                    <span className="w-6 shrink-0 text-right text-[10px] text-[hsl(var(--muted-foreground))]">{i + 1}.</span>
+                    <Input
+                      className="h-7 min-w-0 flex-1 text-xs pointer-coarse:h-11"
+                      value={m.name}
+                      aria-label={`Month ${i + 1} name`}
+                      onChange={(e) => updateMonth(i, 'name', e.target.value)}
+                    />
+                  </div>
+                  <div className="flex shrink-0 items-center gap-2 pl-8">
                   <Input
                     className="h-7 w-20 text-xs"
                     type="number"
@@ -221,7 +231,7 @@ export function CalendarEditor({ world }: CalendarEditorProps) {
                   <Button
                     size="icon"
                     variant="ghost"
-                    className="h-7 w-7"
+                    className="h-7 w-7 pointer-coarse:h-11 pointer-coarse:w-11"
                     aria-label={`Insert a named day after entry ${i + 1}`}
                     onClick={() => insertAfter(i)}
                   >
@@ -230,13 +240,14 @@ export function CalendarEditor({ world }: CalendarEditorProps) {
                   <Button
                     size="icon"
                     variant="ghost"
-                    className="h-7 w-7 text-destructive hover:text-destructive disabled:opacity-30"
+                    className="h-7 w-7 text-destructive hover:text-destructive disabled:opacity-30 pointer-coarse:h-11 pointer-coarse:w-11"
                     disabled={cal.months.length <= 1}
                     aria-label={`Remove month ${i + 1}`}
                     onClick={() => removeMonth(i)}
                   >
                     <Trash2 className="h-3 w-3" />
                   </Button>
+                  </div>
                 </div>
               ))}
             </div>

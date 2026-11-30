@@ -827,7 +827,8 @@ function MapView({ worldId, layerId }: { worldId: string; layerId: string }) {
             if (id) focusOnRoute(id)
           }}
           drawingRoute={drawingRoute}
-          onStartDraw={() => { setDrawingRoute(true); setRouteWaypoints([]) }}
+          // The drawer is put away: on a phone it covered the map the points go on (UX-5-15).
+          onStartDraw={() => { setDrawingRoute(true); setRouteWaypoints([]); setSidebarOpen(false) }}
           onCancelDraw={() => { setDrawingRoute(false); setRouteWaypoints([]) }}
         />
         <RegionsSection
@@ -840,7 +841,7 @@ function MapView({ worldId, layerId }: { worldId: string; layerId: string }) {
             if (id) focusOnRegion(id)
           }}
           drawingRegion={drawingRegion}
-          onStartDraw={() => { setDrawingRegion(true); setRegionVertices([]) }}
+          onStartDraw={() => { setDrawingRegion(true); setRegionVertices([]); setSidebarOpen(false) }}
           onCancelDraw={() => { setDrawingRegion(false); setRegionVertices([]) }}
         />
       </div>

@@ -808,7 +808,8 @@ export default function TimelineView() {
           <Button size="sm" variant="outline" className={cn(touch, prosePass && 'border-[hsl(var(--ring))] bg-[hsl(var(--accent))]')} aria-pressed={prosePass} onClick={() => { setProsePass((on) => !on); setSpoilerPass(false) }}>
             <SpellCheck className="h-4 w-4" /> Prose pass
           </Button>
-          <ReadAloudButton className={touch} on={readAloud} onToggle={() => setReadAloud((on) => !on)} />
+          {/* On a phone this is under *Book tools*: starting it folds them away, so the sentence being read is on screen (UX-5-19). Left open, they pushed it below the fold. */}
+          <ReadAloudButton className={touch} on={readAloud} onToggle={() => { if (!readAloud) setToolsOpen(false); setReadAloud((on) => !on) }} />
         </>
       )}
       {!gate.active && timelines.length >= 2 && (

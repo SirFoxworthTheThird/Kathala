@@ -20,7 +20,7 @@ export function SceneResearchPanel({ bookId, sceneId, onClose }: {
         <span className="min-w-0 flex-1 truncate text-xs text-[hsl(var(--muted-foreground))]">
           {here ? targets.label(here) ?? 'This scene' : 'No scene'}
         </span>
-        <Button size="sm" variant="ghost" className="h-6 w-6 p-0" aria-label="Close research" onClick={onClose}>
+        <Button size="sm" variant="ghost" className="h-6 w-6 p-0 pointer-coarse:h-11 pointer-coarse:w-11" aria-label="Close research" onClick={onClose}>
           <X className="h-3.5 w-3.5" aria-hidden="true" />
         </Button>
       </div>
