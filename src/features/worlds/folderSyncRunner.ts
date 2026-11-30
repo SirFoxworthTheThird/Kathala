@@ -1,7 +1,8 @@
 import { saveFolderBinding, loadFolderBinding, clearFolderBinding, checkPermission, type FolderBinding } from '@/lib/folderSync'
 import { db, bibleOf } from '@/db/database'
 import { latestSeq } from '@/db/hooks/useOperations'
-import { resolveFolderSyncState, conflictCopyName, type FolderSyncState } from '@/lib/folderSyncState'
+import { resolveFolderSyncState, conflictCopyName, numberedName, MERGED_UNSAVED, type FolderSyncState } from '@/lib/folderSyncState'
+import { fileWorld, sameWorldFile } from '@/lib/syncFile'
 import { exportSyncData } from './cloudSyncHelpers'
 
 /**
@@ -119,6 +120,9 @@ export async function pushWorldToFolder(
   worldId: string,
   binding: FolderBinding,
 ): Promise<FolderBinding> {
+  // Taken before the world is read: a record written while the file is being
+  // made may or may not be in it, so it counts as changed since.
+  const baseAt = Date.now()
   const json = await exportSyncData(worldId)
   const fileHandle = await binding.handle.getFileHandle(binding.fileName, { create: true })
   const writable = await fileHandle.createWritable()
@@ -135,6 +139,7 @@ export async function pushWorldToFolder(
     lastSyncedAt: Date.now(),
     lastSyncedSeq: seq,
     lastPushedFileModified: written,
+    baseAt,
   }
   // Writing the bound file ends the divergence; the side copy stays on disk as
   // a record but is no longer where auto-save goes.
@@ -157,11 +162,7 @@ export async function pushConflictCopy(
   binding: FolderBinding,
 ): Promise<FolderBinding> {
   const name = binding.conflictFileName ?? conflictCopyName(binding.fileName, new Date())
-  const json = await exportSyncData(worldId)
-  const fileHandle = await binding.handle.getFileHandle(name, { create: true })
-  const writable = await fileHandle.createWritable()
-  await writable.write(json)
-  await writable.close()
+  await writeSideCopy(worldId, binding, name)
 
   const next: FolderBinding = {
     ...binding,
@@ -170,6 +171,19 @@ export async function pushConflictCopy(
   }
   await saveFolderBinding(next)
   return next
+}
+
+/**
+ * Write this device's world to `name` beside the bound file, touching neither
+ * that file nor the binding's bookkeeping: a conflict copy, or the copy kept
+ * before **Replace this device’s copy** (UX-6-4).
+ */
+export async function writeSideCopy(worldId: string, binding: FolderBinding, name: string): Promise<void> {
+  const json = await exportSyncData(worldId)
+  const fileHandle = await binding.handle.getFileHandle(name, { create: true })
+  const writable = await fileHandle.createWritable()
+  await writable.write(json)
+  await writable.close()
 }
 
 /** Forget the conflict copy — the divergence has been resolved either way. */
@@ -186,23 +200,118 @@ export async function clearConflictCopy(binding: FolderBinding): Promise<FolderB
  * Record that the folder's copy is now what this device holds — used after a
  * successful load, so the next auto-save doesn't immediately think the folder
  * is ahead of us.
+ *
+ * `kept`: the load was a merge that kept work of this device's the folder's
+ * file lacks (`mergeKept`). Then the folder is behind, not level: the version
+ * recorded is one no journal has (`MERGED_UNSAVED`), so the world reads as
+ * *Unsaved changes* and auto-save writes the merge out, and when the copies
+ * last agreed is not known until it has.
  */
 export async function markPulled(
   worldId: string,
   binding: FolderBinding,
+  options: { kept?: boolean } = {},
 ): Promise<FolderBinding> {
   const seq = await syncVersion(worldId)
   const fileModified = await readFileModified(binding)
   const next: FolderBinding = {
     ...binding,
     lastSyncedAt: Date.now(),
-    lastSyncedSeq: seq,
+    lastSyncedSeq: options.kept ? MERGED_UNSAVED : seq,
     lastPushedFileModified: fileModified,
+    baseAt: Date.now(),
   }
+  if (options.kept) delete next.baseAt
   delete next.conflictFileName
   delete next.conflictSince
   await saveFolderBinding(next)
   return next
+}
+
+/**
+ * Whether this device now holds something the folder's file does not: after a
+ * merge, whether it kept work of its own. `json` is the file as the merge read
+ * it (\`previewSyncFile\`'s \`read\`), with the defaults an import fills in, which
+ * this device's own copy then has too.
+ */
+export async function mergeKept(worldId: string, json: string): Promise<boolean> {
+  return !sameWorldFile(json, await exportSyncData(worldId))
+}
+
+/** When this device and the folder last held the same, for a merge to tell whose a change is (`changedBy`). */
+export const syncBase = (binding: FolderBinding): number | undefined => binding.baseAt
+
+/**
+ * What choosing a folder found there (D-1, UX-6-1):
+ * - `empty`: no file of this world's name; bound, and the first save writes it.
+ * - `same`: this world's copy, holding what this device holds; bound as up to date.
+ * - `differs`: this world's copy, holding something else. Bound as a copy this
+ *   device did not write — *Newer copy in folder*, and *Saved to a conflict
+ *   copy* once there are edits here — so auto-save never writes over it: Load
+ *   or Save over settles it.
+ * - `other`: a file of this world's name holding another world, or one Kathala
+ *   cannot read. Nothing is bound; `beside` is a free name to write this world
+ *   under instead, for the panel to offer.
+ */
+export type FolderFound =
+  | { found: 'empty' | 'same' | 'differs'; binding: FolderBinding }
+  | { found: 'other'; otherName: string | null; beside: string }
+
+export async function bindFolder(
+  key: string,
+  handle: FileSystemDirectoryHandle,
+  fileName: string,
+): Promise<FolderFound> {
+  const fresh: FolderBinding = { worldId: key, handle, fileName, lastSyncedAt: 0 }
+  const file = await readFolderFile(handle, fileName)
+  if (!file) {
+    await saveFolderBinding(fresh)
+    return { found: 'empty', binding: fresh }
+  }
+  const held = fileWorld(file.text)
+  if (held?.id !== key) {
+    let n = 2
+    while (await readFolderFile(handle, numberedName(fileName, n))) n++
+    return { found: 'other', otherName: held?.name ?? null, beside: numberedName(fileName, n) }
+  }
+  const seq = await syncVersion(key)
+  if (sameWorldFile(file.text, await exportSyncData(key))) {
+    const now = Date.now()
+    const binding: FolderBinding = { ...fresh, lastSyncedAt: now, lastSyncedSeq: seq, lastPushedFileModified: file.lastModified, baseAt: now }
+    await saveFolderBinding(binding)
+    return { found: 'same', binding }
+  }
+  // As `loadSyncBinding` adopts a folder: recorded as if the file were written
+  // by another device after the last save from here, which it may have been.
+  const binding: FolderBinding = { ...fresh, lastSyncedSeq: seq, lastPushedFileModified: 0 }
+  await saveFolderBinding(binding)
+  return { found: 'differs', binding }
+}
+
+/** Bind `fileName`, beside another world's file in the folder: a new file, so nothing is there to read. */
+export async function bindBeside(key: string, handle: FileSystemDirectoryHandle, fileName: string): Promise<FolderBinding> {
+  const binding: FolderBinding = { worldId: key, handle, fileName, lastSyncedAt: 0 }
+  await saveFolderBinding(binding)
+  return binding
+}
+
+async function readFolderFile(handle: FileSystemDirectoryHandle, name: string): Promise<{ text: string; lastModified: number } | null> {
+  try {
+    const file = await (await handle.getFileHandle(name)).getFile()
+    return { text: await file.text(), lastModified: file.lastModified }
+  } catch {
+    return null
+  }
+}
+
+/** How much of the book this device holds, for the confirm before **Replace this device’s copy** says what goes (UX-6-4). */
+export async function worldCounts(key: string): Promise<{ chapters: number; scenes: number }> {
+  const parts = [key, ...(await db.worlds.where('seriesId').equals(key).primaryKeys()).map(String)]
+  const [chapters, scenes] = await Promise.all([
+    db.chapters.where('worldId').anyOf(parts).count(),
+    db.events.where('worldId').anyOf(parts).count(),
+  ])
+  return { chapters, scenes }
 }
 
 /** What auto-save did with one look at the folder. */

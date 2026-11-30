@@ -30,6 +30,15 @@ export interface FolderBinding {
    */
   conflictFileName?: string
   conflictSince?: number
+  /**
+   * When this device and the folder's file last held the same: the start of
+   * our last write, or a load that left this device holding exactly the
+   * folder's copy. A merge's preview reads it to tell a change one copy made
+   * from one both made (`changedBy`, src/lib/mergeFields.ts). Absent where it is
+   * not known — a folder never saved to from here, or a merge that kept work
+   * the file lacks — and then a difference is offered as one, undivided.
+   */
+  baseAt?: number
 }
 
 const DB_NAME    = 'pw-folder-sync'

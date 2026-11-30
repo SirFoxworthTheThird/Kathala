@@ -1,8 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Check, CloudOff, RefreshCw, AlertTriangle, FolderSync } from 'lucide-react'
-import { checkPermission, isFolderSyncSupported, type FolderBinding } from '@/lib/folderSync'
-import { readFolderSyncState, loadSyncBinding } from '@/features/worlds/folderSyncRunner'
+import { useFolderStanding } from '@/features/worlds/useFolderStanding'
 import { backupSummary, EXPORTED_EVENT, lastExported, type BackupState } from '@/lib/backupStanding'
 import { cn } from '@/lib/utils'
 
@@ -31,8 +30,6 @@ import { cn } from '@/lib/utils'
  * different remedy.
  */
 
-const POLL_MS = 20_000
-
 type Display = BackupState
 
 const ICONS: Record<Display, typeof Check> = {
@@ -48,49 +45,27 @@ const ICONS: Record<Display, typeof Check> = {
 
 export function FolderSyncIndicator({ worldId }: { worldId: string }) {
   const navigate = useNavigate()
-  const [binding, setBinding] = useState<FolderBinding | null>(null)
-  const [display, setDisplay] = useState<Display | null>(null)
+  // Read as the Cloud Sync panel reads it, and told at once of a save, a load or a disconnect (UX-6-7).
+  const { binding, standing: display, now: lookedAt } = useFolderStanding(worldId)
   /*
-    Ticked with the poll so "Backed up 4m ago" ages on screen rather than
+    Ticked with each look so "Backed up 4m ago" ages on screen rather than
     freezing at whatever it said when the check last ran.
   */
   const [now, setNow] = useState(() => Date.now())
+  useEffect(() => { setNow(lookedAt) }, [lookedAt])
   // A copy exported by hand on this device, which the chip speaks of where there is no folder.
   const [exportedAt, setExportedAt] = useState(() => lastExported(worldId))
 
   useEffect(() => {
-    let cancelled = false
+    // Read again with each look: another world's, after a switch, or a copy saved in another tab.
+    setExportedAt(lastExported(worldId))
+  }, [worldId, lookedAt])
 
-    async function check() {
-      // Read again with each look: another world's, after a switch, or a copy saved in another tab.
-      setExportedAt(lastExported(worldId))
-      // A book of a series stands as its series' folder does (#698).
-      const b = await loadSyncBinding(worldId)
-      if (cancelled) return
-      setBinding(b)
-      // No folder yet — and whether one can be chosen at all changes only the
-      // advice, not the standing.
-      if (!b) { setDisplay(isFolderSyncSupported() ? 'unbacked' : 'unsupported'); return }
-      // Permission can lapse between sessions; auto-save is silently a no-op
-      // until it is re-granted, so that has to be visible too.
-      if (!(await checkPermission(b.handle))) {
-        if (!cancelled) setDisplay('no-permission')
-        return
-      }
-      try {
-        const { state } = await readFolderSyncState(b.worldId, b)
-        if (!cancelled) setDisplay(state)
-      } catch {
-        if (!cancelled) setDisplay(null)
-      }
-    }
-
-    check()
-    const timer = setInterval(() => { setNow(Date.now()); void check() }, POLL_MS)
+  useEffect(() => {
     // A copy exported: said at once, not at the next look (T13, S3).
     const exported = (e: Event) => { if ((e as CustomEvent).detail === worldId) { setNow(Date.now()); setExportedAt(lastExported(worldId)) } }
     window.addEventListener(EXPORTED_EVENT, exported)
-    return () => { cancelled = true; clearInterval(timer); window.removeEventListener(EXPORTED_EVENT, exported) }
+    return () => { window.removeEventListener(EXPORTED_EVENT, exported) }
   }, [worldId])
 
   if (!display) return null

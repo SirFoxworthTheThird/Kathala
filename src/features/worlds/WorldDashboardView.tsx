@@ -31,6 +31,7 @@ import { useAppStore, useActiveEventId } from '@/store'
 import { castAliveSplit, firstRecordOf } from '@/lib/castAtCursor'
 import { recentlyEdited } from '@/lib/recentlyEdited'
 import { cn } from '@/lib/utils'
+import { EXPORTED_EVENT, lastExported } from '@/lib/backupStanding'
 import { OnboardingWizard } from '@/features/onboarding'
 import { guideKey, readGuide, shouldShowGuide } from '@/lib/guideProgress'
 import { DashboardSuggestion } from './DashboardSuggestion'
@@ -261,6 +262,16 @@ export default function WorldDashboardView() {
     return () => { cancelled = true }
   }, [worldId])
 
+  // A copy exported by hand answers the export nudge, here or in another tab (UX-6-19).
+  const [exportedAt, setExportedAt] = useState(() => (worldId ? lastExported(worldId) : 0))
+  useEffect(() => {
+    if (!worldId) return
+    setExportedAt(lastExported(worldId))
+    const exported = (e: Event) => { if ((e as CustomEvent).detail === worldId) setExportedAt(lastExported(worldId)) }
+    window.addEventListener(EXPORTED_EVENT, exported)
+    return () => window.removeEventListener(EXPORTED_EVENT, exported)
+  }, [worldId])
+
   // ── Suggestion evaluation ─────────────────────────────────────────────────
   const summaryData: WorldSummaryData = {
     characterCount:        characters.length,
@@ -276,6 +287,7 @@ export default function WorldDashboardView() {
       cannot flash on screen for a world that already has a folder.
     */
     hasBackupFolder:       backupFolder !== 'none',
+    hasExportedCopy:       exportedAt > 0,
   }
   const activeSuggestions = evaluateSuggestions(summaryData, dismissedIds)
 
