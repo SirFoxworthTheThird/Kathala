@@ -2980,7 +2980,9 @@ in Focus mode. **Ctrl+Enter** makes a new scene after this one and
 **Ctrl+Shift+Enter** splits this one at the caret: the title is asked for at
 the top of the page, and the new scene opens in Focus mode. Escape from the
 title goes back to where you were, still in Focus mode. The keys are named in
-the header.
+the header. **@** and **@@** autocomplete work here as they do on the Page
+(Escape closes an open suggestion menu before a second Escape leaves Focus
+mode).
 
 ### Notes on the prose
 

@@ -155,6 +155,23 @@ export function toProse(state: EditorState, index: number): TransactionSpec {
   return { changes: { from: end, insert: '\n\n' }, selection: EditorSelection.cursor(end + 2), annotations: Transaction.addToHistory.of(false) }
 }
 
+/**
+ * Where to scroll the Page when jumping to heading `index`.
+ *
+ * The first scene of a chapter sits right beneath its chapter heading;
+ * scrolling to the scene's own `pos` leaves the chapter heading half-clipped
+ * at the top of the editor. Scrolling to the chapter heading frames both
+ * `# Chapter` and `## First Scene` cleanly while the caret still lands in the
+ * scene's prose.
+ */
+export function headingScrollPos(headings: readonly DraftHeading[], index: number): number {
+  const h = headings[index]
+  if (h.kind === 'scene' && index > 0 && headings[index - 1].kind === 'chapter') {
+    return headings[index - 1].pos
+  }
+  return h.pos
+}
+
 /** The last heading at or before `pos`, or -1 before the first. */
 function headingAt(headings: readonly DraftHeading[], pos: number): number {
   let lo = 0

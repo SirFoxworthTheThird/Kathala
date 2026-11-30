@@ -810,6 +810,24 @@ describe('a character alive again after dying', () => {
     expect(found).toHaveLength(1)
     expect(found[0].eventId).toBe('e7')
   })
+
+  it('names both scenes when death and return happen in the same chapter', () => {
+    const input = emptyInput()
+    input.chapters = [chapter('c2', 2)]
+    input.characters = [character('tomas', 'Tomas Hale')]
+    input.allEvents = [
+      event('e1', 'c2', 0, { title: 'The Bell Falls' }),
+      event('e2', 'c2', 1, { title: 'Morning Tide' }),
+    ]
+    input.snapshots = [
+      snapshot('s1', 'tomas', 'e1', false),
+      snapshot('s2', 'tomas', 'e2', true),
+    ]
+    const [issue] = computeContinuityIssues(input).filter((i) => i.kind === 'dead-then-alive')
+    expect(issue).toBeDefined()
+    expect(issue.message).toBe('Tomas Hale is alive again in Ch. 2 (“Morning Tide”) after dying in “The Bell Falls”')
+    expect(issue.detail).toContain('Death recorded in Ch. 2 — The Bell Falls.')
+  })
 })
 
 describe('an item whole again after being destroyed', () => {
@@ -1220,10 +1238,13 @@ describe('an item carried by a dead character', () => {
   }
 
   it('is reported when he was already dead walking in', () => {
-    const [issue] = computeContinuityIssues(carried(false)).filter((i) => i.kind === 'item-dead-holder')
+    const input = carried(false)
+    input.allEvents[1] = event('e2', 'c2', 0, { title: 'Morning Tide' })
+    const [issue] = computeContinuityIssues(input).filter((i) => i.kind === 'item-dead-holder')
     expect(issue).toBeDefined()
     expect(issue.message).toContain('The Horn of Gondor')
     expect(issue.message).toContain('Boromir')
+    expect(issue.detail).toContain('Ch. 2 · Morning Tide')
   })
 
   it('says nothing about the scene where the death is recorded', () => {
