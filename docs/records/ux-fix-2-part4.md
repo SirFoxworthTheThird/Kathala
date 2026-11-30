@@ -69,7 +69,55 @@ The probe that found it measured the root at 16px, so rem was not what had shrun
 
 ## Mutants
 
-To be filled in from the run.
+29 mutants were run in a worktree, each gated and run against `phoneFit.spec.ts`. All 29 were killed. All are
+browser mutants, since every change here is a layout or a size.
+
+**Family tree**
+- always laid out as on a laptop;
+- the editor not scrolled into view;
+- *later* back to 24.
+
+**Calendar**
+- the month row not wrapping;
+- its insert button back to 28.
+
+**Page Research**
+- not in Book tools;
+- its close button back to 24.
+
+**Read aloud**
+- Book tools left open;
+- *Previous sentence* back to 28.
+
+**Research**
+- the chip ✕ back to 12;
+- Edit back to 28;
+- the dialog's kinds back to 24.
+
+**Routes**
+- the drawer left open;
+- the HUD never compact;
+- the HUD saying *click*;
+- its ✕ allowed to shrink;
+- the sidebar saying *right-click* on touch.
+
+**Help and the Checker:** each ✕ without its overlay.
+
+**Narrow phones:** Arc's buttons not wrapping; Relationships' toolbar not kept clear.
+
+**Floors**
+- the named-group touch rule removed;
+- no focus reveal;
+- the rename button back to 16;
+- the row back to 25.
+
+**Dashboard, calendar and settings**
+- the thread attach button;
+- the suggestion's dismiss;
+- the calendar chip;
+- the prose-check field.
+
+None failed to build, and none survived.
 
 ## Checks at the commit shipped
 
