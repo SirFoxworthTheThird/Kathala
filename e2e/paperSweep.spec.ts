@@ -89,10 +89,15 @@ for (const [label, theme] of [['Paper', 'theme-paper'], ['Dark Slate', null]] as
       a sweep that read the bar at all read them; this makes sure it did.
     */
     /*
-      A goal not held at the cursor, named: Arthur's want starts at scene 13, and
-      the world opens at its first. It was the row at 0.6, its words under AA.
+      A goal not held at the cursor, named: Arthur's want starts at scene 13. The
+      cursor is put at the first scene here rather than trusted to be there: the
+      screens above can move it, and a run once found the goal held. It was the
+      row at 0.6, its words under AA.
     */
     await at(page, worldId, `characters/${ids.character}?tab=goals`, theme)
+    await parkCursor(page, 'dracula-event-1')
+    await expect(page.getByRole('tabpanel').getByText('inactive here')).toBeVisible({ timeout: 30_000 })
+    await settle(page, { floor: 600, ceiling: 8000 })
     const goals = await inkUnder(page, '[role="tabpanel"]')
     expect(goals.map((n) => n.text), 'an inactive goal is on the tab').toContain('inactive here')
     expect(belowAA(goals)).toEqual([])
