@@ -128,7 +128,17 @@ async function playAndWait(page: Page) {
 test.describe('Playback in a merged bar', () => {
   test.describe.configure({ timeout: 300_000 })
 
-  test('carries the reader past their own position', async ({ page }) => {
+  test('plays a reader the merged book up to their place, and no further (D-4)', async ({ page }) => {
+    /*
+      It used to carry the reader past their own position, into the chapter the
+      gate was holding, and this test asserted that it did. Decision D-4 of the
+      second UX plan turned that round: playback never moves a reader's place.
+      It plays the map from the first scene up to the place and stops there.
+
+      The fault this file was written for still shows here: on the gated list
+      the sequence ended at the cursor and playback never moved. Walking from
+      Alpha one, the first scene, needs the ungated merged sequence.
+    */
     const worldId = await twoTimelineWorld(page)
     await startReading(page, worldId)
 
@@ -137,16 +147,17 @@ test.describe('Playback in a merged bar', () => {
     await expect(cursorPill(page)).toBeVisible()
     await expect(bar(page).locator('[title*="Ch. 3"]')).toHaveCount(0)
 
-    await playAndWait(page)
-
-    // The cursor moved into the chapter the gate was holding, and the bar has
-    // caught up — chapter 3 is drawn, by its name.
-    await expect(bar(page).locator('[title="Ch. 3 — Two"]')).toHaveCount(1)
+    await bar(page).getByTitle('Play all timelines on the map').click()
+    const seen: string[] = []
+    await expect.poll(async () => { seen.push(await cursorTitle(page)); return seen.some((t) => /^Playing… Ch\.1 · Alpha one/.test(t)) }, { timeout: 40_000 }).toBe(true)
+    // Up to the place, and stopped there: never into chapter 3.
+    await expect.poll(async () => { const t = await cursorTitle(page); seen.push(t); return t }, { timeout: 60_000 }).toMatch(/^Ch\.2 · Three — Beta one/)
+    expect(seen.filter((t) => /Alpha two/.test(t))).toEqual([])
+    await expect(bar(page).locator('[title*="Ch. 3"]')).toHaveCount(0)
   })
 
-  test('and does the same with reading mode off', async ({ page }) => {
-    // The control. Without it, the test above is satisfied by playback being
-    // broken everywhere rather than fixed in reading mode.
+  test('and with reading mode off, a writer’s playback goes on past it', async ({ page }) => {
+    // The control: a writer's cursor is no place to hold, so playback carries on into chapter 3.
     const worldId = await twoTimelineWorld(page)
     await goToMap(page, worldId)
     await expect(bar(page).locator('[title="Ch. 3 — Two"]')).toHaveCount(1)

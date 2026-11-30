@@ -106,6 +106,27 @@ function MapView({ worldId, layerId }: { worldId: string; layerId: string }) {
   const [scaleDialog, setScaleDialog] = useState<{ pixelDist: number } | null>(null)
   const [measureMode, setMeasureMode] = useState(false)
   const [measureResult, setMeasureResult] = useState<{ distPx: number; p1: ScaleCalibrationPoint; p2: ScaleCalibrationPoint } | null>(null)
+
+  /*
+    Leaving the map pauses playback where it reached (D-4, UX-5-1). It used to
+    keep walking the cursor on every other screen, where nothing showed it or
+    could stop it and the top bar's steppers were off; for a reader it walked
+    their place through the book.
+  */
+  useEffect(() => () => useAppStore.getState().leaveMapPlayback(), [])
+
+  /*
+    Said as it happens (UX-5-18). The scene playback reaches is the moment the
+    whole app is now set to, and nothing announced it.
+  */
+  const [playbackSaid, setPlaybackSaid] = useState('')
+  const wasPlaying = useRef(false)
+  useEffect(() => {
+    const scene = activeEvent && activeChapter ? `Ch. ${activeChapter.number}: ${activeEvent.title}` : null
+    if (isPlayingStory && scene) setPlaybackSaid(`Playing ${scene}`)
+    else if (wasPlaying.current && !isPlayingStory) setPlaybackSaid(scene ? `Playback stopped at ${scene}` : 'Playback stopped')
+    wasPlaying.current = isPlayingStory
+  }, [isPlayingStory, activeEvent?.id, activeChapter?.number]) // eslint-disable-line react-hooks/exhaustive-deps -- said once per scene, not per render of the records
   const [mapFilters, setMapFilters] = useState<MapFilters>(DEFAULT_MAP_FILTERS)
   const [selectedRouteId, setSelectedRouteId] = useState<string | null>(null)
   const [selectedRegionId, setSelectedRegionId] = useState<string | null>(null)
@@ -701,6 +722,13 @@ function MapView({ worldId, layerId }: { worldId: string; layerId: string }) {
 
   return (
     <div className="relative flex h-full overflow-hidden">
+      {/* Read out, not shown: the scene playback reaches, and a distance measured (UX-5-18). */}
+      <div role="status" aria-live="polite" className="sr-only" data-map-said="playback">{playbackSaid}</div>
+      <div role="status" aria-live="polite" className="sr-only" data-map-said="measure">
+        {measureResult && layer?.scalePixelsPerUnit && layer.scaleUnit
+          ? `Distance ${formatDistance(measureResult.distPx, layer.scalePixelsPerUnit, layer.scaleUnit)}`
+          : ''}
+      </div>
       {/* Backdrop for the mobile sidebar drawer */}
       {sidebarOpen && (
         <div

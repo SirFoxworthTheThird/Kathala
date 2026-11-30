@@ -231,6 +231,9 @@ export interface ScrubberProps {
   linkedEventIds?: ReadonlySet<string>
 }
 
+/** The narrowest strip that keeps its arrows: one arrow's width, 44px on a touch screen. Each sits inside the strip, so narrower, it would lie over what is beside it. */
+const STRIP_ROOM = 44
+
 /** Horizontal scroller shell shared by both scrubbers: edge fade-arrows,
  *  wheel-to-scroll, and hidden native scrollbar. `depKey` re-measures the
  *  arrows when the content changes. */
@@ -244,12 +247,20 @@ function ScrubberShell({
 }) {
   const [canScrollLeft,  setCanScrollLeft]  = useState(false)
   const [canScrollRight, setCanScrollRight] = useState(false)
+  /*
+    Arrows only where the strip has room for them and a chapter between. On a
+    phone on the map the strip was squeezed to nothing, and its "Later
+    chapters" arrow, drawn at the strip's right edge, landed on top of the
+    scene steppers beside it (UX-6-11): a tap on Next scene hit the arrow.
+  */
+  const [roomy, setRoomy] = useState(true)
 
   const updateArrows = useCallback(() => {
     const el = scrollerRef.current
     if (!el) return
     setCanScrollLeft(el.scrollLeft > 2)
     setCanScrollRight(el.scrollLeft + el.clientWidth < el.scrollWidth - 2)
+    setRoomy(el.clientWidth >= STRIP_ROOM)
   }, [scrollerRef])
 
   useEffect(() => {
@@ -280,7 +291,7 @@ function ScrubberShell({
 
   return (
     <div data-chapter-strip style={{ position: 'relative', flex: 1, height: '100%', minWidth: 0 }}>
-      {!compact && canScrollLeft && (
+      {!compact && roomy && canScrollLeft && (
         <button onClick={() => scrollBy(-200)} aria-label="Earlier chapters" title="Earlier chapters" className="tl-edge" style={{
           position: 'absolute', left: 0, top: 0, bottom: 0, zIndex: 5,
           display: 'flex', alignItems: 'center', paddingInline: '0.2rem',
@@ -290,7 +301,7 @@ function ScrubberShell({
           <ChevronLeft size={12} />
         </button>
       )}
-      {!compact && canScrollRight && (
+      {!compact && roomy && canScrollRight && (
         <button onClick={() => scrollBy(200)} aria-label="Later chapters" title="Later chapters" className="tl-edge" style={{
           position: 'absolute', right: 0, top: 0, bottom: 0, zIndex: 5,
           display: 'flex', alignItems: 'center', paddingInline: '0.2rem',

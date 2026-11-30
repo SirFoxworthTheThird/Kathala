@@ -1549,7 +1549,7 @@
    a phone they left a sliver of. There, the scene's name gives up the room —
    it truncates already — and the strip keeps room for a few chapters. */
 @media (pointer: coarse) and (max-width: 480px) {
-  .tl-panel { width: 10rem !important; }
+  .tl-panel { flex-basis: 10rem !important; }
 }
 
 /* The sentence being read aloud (issue #704, D-6): the browser's highlight, so the page's own marks stay as they are. */
