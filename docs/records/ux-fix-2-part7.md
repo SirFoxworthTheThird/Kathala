@@ -113,7 +113,7 @@ page opened to the system, including the PDF's `blob:` address, which only the a
 
 ## Mutants
 
-48 mutants were run in a worktree, each gated on `tsc -b`, eslint and a grep for the mutation. **47 were killed.**
+50 mutants were run in a worktree, each gated on `tsc -b`, eslint and a grep for the mutation. **49 were killed.**
 The two that survived the first run each showed something wrong, and both were dealt with.
 
 **What survived, and what was done.**
@@ -128,6 +128,12 @@ The two that survived the first run each showed something wrong, and both were d
 
 **A second run** took the strengthened search test, and a test added after the first run (with a panel open, the
 first Escape takes only the measurement). Both mutants were killed.
+
+**A third run**, after Whole family went back to fitted (*Things found on the way*), ran three mutants against the
+changed test, and all three were killed:
+- the tree fitted to specks;
+- the readable zoom applied to Whole family as well;
+- no refit when the view changes but the same people are drawn.
 
 **Unit and store (15), all killed**
 - `useStagedEdits`:
@@ -167,12 +173,14 @@ first Escape takes only the measurement). Both mutants were killed.
 - The crumb without the floor.
 - The row not current on an upper floor.
 
-**Family, research and the calendar (13)**
+**Family, research and the calendar (15)**
 - *Chosen by hand* empty.
 - The founder not saved.
 - Focus lost after editing.
 - The four filters gone: child, *Born in*, the line, attach.
-- The tree fitted to specks.
+- The tree fitted to specks, rerun against the changed test.
+- The readable zoom applied to Whole family as well.
+- No refit when the view changes with the same people.
 - A chosen file written nowhere.
 - The dialog focusing *File*.
 - The leap entry's 0 snapping to 1.
