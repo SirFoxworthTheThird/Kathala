@@ -3009,7 +3009,7 @@ is about, on the **Page** or on **Read**.
   beside the formatted book. Pressing **Go to it** scrolls back to the
   annotated paragraph.
 
-  ![Margin notes beside Read: selected prose, editor-signed notes, and the Notes panel](images/160-read-notes.png)
+  ![Margin notes beside Read: selected prose, editor-signed notes, and the Notes panel](images/162-read-notes.png)
 - **See them on the page.** An open note's words are marked, and the mark keeps
   to them while you write around them. Click a mark to open its note in the
   panel. **Notes · 2** above the page (or beside **Prose pass** on Read) says

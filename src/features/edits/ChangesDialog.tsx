@@ -123,7 +123,22 @@ export function ChangesDialog({ worldId, open, onOpenChange, focusedId, onGoToSc
     const undone = await undoLast(worldId)
     if (undone.length > 0) {
       setModalUndos((n) => Math.max(0, n - 1))
-      setRefused(new Map())
+      const restoredIds = new Set(
+        undone
+          .flatMap((op) => op.rows ?? [])
+          .filter((r) => r.table === 'editSuggestions')
+          .flatMap((r) => [...r.before, ...r.after].map((x) => x.id)),
+      )
+      const touchedScenes = new Set(undone.flatMap((op) => op.prose ?? []).map((p) => p.eventId))
+      setRefused((prev) => {
+        if (prev.size === 0) return prev
+        const next = new Map(prev)
+        for (const id of prev.keys()) {
+          const s = suggestions.find((x) => x.id === id)
+          if (restoredIds.has(id) || (s?.eventId && touchedScenes.has(s.eventId))) next.delete(id)
+        }
+        return next
+      })
     }
   }
   const sceneOf = (id: string) => scenes.find((s) => s.id === id)
@@ -135,7 +150,7 @@ export function ChangesDialog({ worldId, open, onOpenChange, focusedId, onGoToSc
           <div className="flex items-center justify-between gap-2 pr-6">
             <DialogTitle>Changes from the editor</DialogTitle>
             {modalUndos > 0 && undoHead && (
-              <Button size="sm" variant="outline" className="h-7 gap-1 text-xs" onClick={() => { void undo() }}>
+              <Button size="sm" variant="outline" className="h-7 gap-1 text-xs" aria-label="Undo last change" onClick={() => { void undo() }}>
                 <Undo2 className="h-3.5 w-3.5" aria-hidden="true" /> Undo
               </Button>
             )}
@@ -205,7 +220,13 @@ export function ChangesDialog({ worldId, open, onOpenChange, focusedId, onGoToSc
                   <div className="flex flex-wrap items-center gap-2">
                     <h3 className="min-w-0 flex-1 text-xs font-semibold">{scene ? `Ch. ${scene.chapter} · ${scene.title || 'Untitled scene'}` : 'A scene no longer in the book'}</h3>
                     {onGoToScene && scene && (
-                      <Button size="sm" variant="ghost" className="h-7 gap-1 px-2 text-xs" onClick={() => { onOpenChange(false); onGoToScene(eventId) }}>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        className="h-7 gap-1 px-2 text-xs"
+                        aria-label={`Go to ${scene.title || 'Untitled scene'}`}
+                        onClick={() => { onOpenChange(false); onGoToScene(eventId) }}
+                      >
                         <MapPin className="h-3 w-3" aria-hidden="true" /> Go to scene
                       </Button>
                     )}

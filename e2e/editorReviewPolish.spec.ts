@@ -41,9 +41,11 @@ const BOOK_WITH_H3_SCENES = [
   '',
   '### The Pier',
   '',
-  'Mira left before dawn.',
+  '*Mira* *left* *before* *dawn* *carrying* *her* *brass* *lantern* *two* *iron* *keys* *and* *the* *old* *salt* *ledger*.',
   '',
-  'The road belonged to her now.',
+  'The road was hers.',
+  '',
+  Array.from({ length: 16 }, () => 'Across the harbour, timber barges shifted slowly against the tarred pilings while salt mist rolled past the iron arch and into the customs yard.').join(' '),
   '',
   '### The Customs House',
   '',
@@ -95,7 +97,9 @@ test('Export dialog renders all six format labels unclipped and keeps Download .
 })
 
 test('Prose pass reports findings in other scenes, jumps to them, and Change what is checked lands below the sticky Settings index', async ({ page }) => {
-  await page.setViewportSize({ width: 1440, height: 900 })
+  // 1440x560 keeps SceneXRay mounted (xl >= 1280) while giving Settings enough
+  // scroll slack below Prose checks so a fixed 64px scroll-mt-16 would land under the wrapped index bar.
+  await page.setViewportSize({ width: 1440, height: 560 })
   const worldId = await importManuscript(page)
   await page.goto(`/#/worlds/${worldId}/manuscript?view=read`, { waitUntil: 'load' })
 
@@ -108,13 +112,17 @@ test('Prose pass reports findings in other scenes, jumps to them, and Change wha
   await card.getByRole('button', { name: 'Next scene with findings' }).click()
   await expect(card.getByRole('listitem', { name: /Dialogue tag:.*said softly/ })).toBeVisible({ timeout: 10_000 })
 
-  // Following "Change what is checked" opens Prose checks cleanly below the sticky Settings index bar.
+  // Following "Change what is checked" opens Prose checks cleanly below the wrapped sticky Settings index bar.
   await card.getByRole('link', { name: 'Change what is checked' }).click()
   const nav = page.getByRole('navigation', { name: 'Settings sections' })
   const section = page.locator('#settings-prose-checks')
   await expect(nav).toBeVisible()
   await expect(section).toBeVisible()
   await expect(section.getByRole('button', { name: 'Prose checks' })).toHaveAttribute('aria-expanded', 'true')
+
+  const navBoxNow = await nav.boundingBox()
+  expect(navBoxNow).not.toBeNull()
+  expect(navBoxNow!.height, 'Settings index must wrap taller than scroll-mt-16 (64px) to exercise dynamic scrollMarginTop').toBeGreaterThan(64)
 
   await expect.poll(async () => {
     const [navBox, secBox] = await Promise.all([nav.boundingBox(), section.boundingBox()])
@@ -143,7 +151,7 @@ test('Notes panel filters fit Show, "Every chapter", and "Anyone" without ellips
 })
 
 test('Read view supports margin notes on selected prose, signing as an editor, and H3 scene splits under H2 chapters', async ({ page }) => {
-  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.setViewportSize({ width: 1440, height: 600 })
   const worldId = await importManuscript(page, BOOK_WITH_H3_SCENES)
   await page.goto(`/#/worlds/${worldId}/manuscript?view=read`, { waitUntil: 'load' })
 
@@ -152,22 +160,22 @@ test('Read view supports margin notes on selected prose, signing as an editor, a
   await expect(page.locator('[data-chapter-number="1"]')).not.toContainText('### The Pier')
 
   // Clicking a paragraph without selecting text must NOT open the sticky Add note bar.
-  const para = page.locator('[data-book-scroller] p[data-p]', { hasText: 'The road belonged to her now.' })
+  const para = page.locator('[data-book-scroller] p[data-p]', { hasText: 'The road was hers.' })
   await para.click()
   await expect(page.locator('[data-read-note-bar]')).toHaveCount(0)
 
-  // Selecting words inside the paragraph reveals the sticky Add note bar.
+  // Selecting words via keyboard (Shift+Arrow / keyup) reveals the sticky Add note bar too.
   await para.evaluate((el) => {
     const range = document.createRange()
     range.selectNodeContents(el)
     const sel = window.getSelection()
     sel?.removeAllRanges()
     sel?.addRange(range)
-    el.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }))
+    document.dispatchEvent(new KeyboardEvent('keyup', { key: 'ArrowRight', shiftKey: true, bubbles: true }))
   })
   const bar = page.locator('[data-read-note-bar]')
   await expect(bar).toBeVisible()
-  await expect(bar).toContainText('The road belonged to her now.')
+  await expect(bar).toContainText('The road was hers.')
   await bar.getByRole('button', { name: 'Add note' }).click()
 
   // Notes panel opens beside Read view; signing as an editor attributes both the note and replies to that editor.
@@ -195,7 +203,8 @@ test('Read view supports margin notes on selected prose, signing as an editor, a
   await page.getByRole('option', { name: 'Editor', exact: true }).click()
   await expect(card).toBeVisible()
 
-  // Scroll to the bottom of the book, then click "Go to it" to jump back up to the annotated paragraph.
+  // Scroll to the bottom of the book, then click "Go to it": even with heavy italics in the
+  // preceding paragraph, plain-text offset matching lands squarely on `para` (not the tall paragraph below it).
   await page.locator('[data-book-scroller]').evaluate((el) => { el.scrollTop = el.scrollHeight })
   await card.getByRole('button', { name: 'Go to it' }).click()
   await expect(para).toBeInViewport()
@@ -206,7 +215,7 @@ test('Changes from the editor supports in-modal Undo after Reject and Go to scen
   await page.setViewportSize({ width: 1440, height: 900 })
   const worldId = await importManuscript(page, BOOK_WITH_H3_SCENES)
   await page.goto(`/#/worlds/${worldId}/manuscript?view=page`, { waitUntil: 'load' })
-  await expect(page.locator('.cm-content')).toContainText('Mira left before dawn.')
+  await expect(page.locator('.cm-content')).toContainText('The road was hers.')
 
   // Export for an editor and add a single tracked edit in Chapter 2.
   const main = page.getByRole('main')
@@ -247,14 +256,14 @@ test('Changes from the editor supports in-modal Undo after Reject and Go to scen
   // Rejecting the only change clears the list; in-modal Undo restores it right inside the dialog.
   await dialog.getByRole('button', { name: 'Reject', exact: true }).click()
   await expect(dialog).toContainText('No changes waiting.')
-  const undoBtn = dialog.getByRole('button', { name: 'Undo', exact: true })
+  const undoBtn = dialog.getByRole('button', { name: 'Undo last change', exact: true })
   await expect(undoBtn).toBeVisible()
   await undoBtn.click()
   await expect(dialog).toContainText('1 change waiting.')
   await expect(undoBtn).toHaveCount(0)
 
   // Clicking "Go to scene" closes the modal and switches to Page view on Chapter 2's scene.
-  await dialog.getByRole('button', { name: 'Go to scene' }).click()
+  await dialog.getByRole('button', { name: 'Go to The Bell Tower', exact: true }).click()
   await expect(dialog).toHaveCount(0)
   await expect(page.locator('.cm-content')).toBeVisible()
   await expect(page.locator('.cm-line', { hasText: 'She did not look back.' })).toBeInViewport()

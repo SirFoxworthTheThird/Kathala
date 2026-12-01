@@ -30,7 +30,7 @@ import { useKnowledgeFacts } from '@/db/hooks/useKnowledge'
 import { useStory } from '@/db/hooks/useStory'
 import { useAllWorldEvents, useTimelines, useWorldChapters } from '@/db/hooks/useTimeline'
 import { passFacts, spoilerMarker, type MarkedRun } from '@/lib/spoilerPass'
-import { placeNotes, type NoteAnchor } from '@/lib/noteAnchor'
+import { placeNote, placeNotes, type NoteAnchor } from '@/lib/noteAnchor'
 import { type NoteRow } from '@/lib/noteList'
 import { positionLookup } from '@/lib/bookOrder'
 import { plainScene } from '@/lib/proseChecks/text'
@@ -667,14 +667,20 @@ function ReadNotesSide({ worldId, manuscript, scrollRef, focusedId, onFocus, dra
     const raw = help.proseOf(place.eventId)
     if (raw !== null) {
       const plain = plainScene(raw)
-      let paraIdx = 0
-      for (let i = 0; i < plain.paragraphs.length; i++) {
-        if (plain.paragraphs[i].start <= place.from) paraIdx = i
-      }
-      const pEl = sceneEl.querySelector<HTMLElement>(`p[data-p="${paraIdx}"]`)
-      if (pEl) {
-        pEl.scrollIntoView({ block: 'center', behavior: 'auto' })
-        return
+      // `place.from` is a raw-Markdown offset, while `plain.paragraphs` indexes
+      // markup-free text: locate the note in `plain.text` so earlier italics/marks
+      // cannot shift the target onto the next paragraph.
+      const plainAt = placeNote({ ...row.note, eventId: place.eventId }, [{ eventId: place.eventId, text: plain.text }])
+      if (plainAt) {
+        let paraIdx = 0
+        for (let i = 0; i < plain.paragraphs.length; i++) {
+          if (plain.paragraphs[i].start <= plainAt.from) paraIdx = i
+        }
+        const pEl = sceneEl.querySelector<HTMLElement>(`p[data-p="${paraIdx}"]`)
+        if (pEl) {
+          pEl.scrollIntoView({ block: 'center', behavior: 'auto' })
+          return
+        }
       }
     }
     sceneEl.scrollIntoView({ block: 'start', behavior: 'auto' })

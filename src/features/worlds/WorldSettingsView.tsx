@@ -21,7 +21,7 @@ import { CalendarEditor } from './CalendarEditor'
 import { InWorldDatePicker } from '@/components/InWorldDatePicker'
 import { dateToDayNumber, dayNumberToDate } from '@/lib/calendar'
 import { ProseCheckSettingsForm } from './ProseCheckSettings'
-import { SettingsIndex, useSettingsSections } from './SettingsIndex'
+import { SettingsIndex, applySettingsScrollMargin, useSettingsSections } from './SettingsIndex'
 import { APP_THEMES, themeClass } from '@/lib/themes'
 import { useAppStore, type AppTheme } from '@/store'
 import { SpellingLanguagesChooser } from './SpellingLanguages'
@@ -154,11 +154,8 @@ function WorldSettingsBody() {
     const started = Date.now()
     const timer = setInterval(() => {
       const target = document.getElementById(jumpTo)
-      const nav = rootRef.current?.querySelector<HTMLElement>('nav[aria-label="Settings sections"]')
-      const navRect = nav?.getBoundingClientRect()
-      const navHeight = navRect?.height ?? 0
-      const navBottom = navRect?.bottom ?? 0
-      if (target) target.style.scrollMarginTop = `${navHeight + 8}px`
+      const nav = rootRef.current?.querySelector<HTMLElement>('nav[aria-label="Settings sections"]') ?? null
+      const navBottom = target ? applySettingsScrollMargin(target, nav) : (nav?.getBoundingClientRect().bottom ?? 0)
       /*
         "On screen below the sticky index", not "at the top" — Cloud Sync is the
         last section, so the container runs out of scroll before its heading

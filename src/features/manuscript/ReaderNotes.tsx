@@ -48,39 +48,15 @@ export function useReactionTarget(
     if (!on) { setChosen(null); return }
     const root = scrollRef.current
     if (!root) return
-    const pick = (e: MouseEvent) => {
-      const target = e.target as HTMLElement | null
-      // A click on the bar itself chooses nothing.
-      if (!target || target.closest('[data-reaction-bar], [data-read-note-bar]')) return
-      const sel = window.getSelection()
-      const para = (n: Node | null) => (n instanceof Element ? n : n?.parentElement)?.closest<HTMLElement>('p[data-p]') ?? null
-      const scene = (p: HTMLElement) => p.closest<HTMLElement>('[data-scene-event-id]')?.dataset.sceneEventId ?? null
-      const offsetIn = (p: HTMLElement, node: Node, offset: number) => {
-        const r = document.createRange()
-        r.setStart(p, 0)
-        r.setEnd(node, offset)
-        return r.toString().length
-      }
-      let p: HTMLElement | null = null
-      let from = 0
-      let to = 0
-      if (sel && !sel.isCollapsed && sel.rangeCount > 0) {
-        const range = sel.getRangeAt(0)
-        p = para(range.startContainer)
-        if (!p || p !== para(range.endContainer)) {
-          if (selectionOnly) setChosen(null)
-          return
-        }
-        from = offsetIn(p, range.startContainer, range.startOffset)
-        to = offsetIn(p, range.endContainer, range.endOffset)
-      } else if (selectionOnly) {
-        setChosen(null)
-        return
-      } else {
-        p = para(target)
-        if (!p) return
-        to = (p.textContent ?? '').length
-      }
+    const para = (n: Node | null) => (n instanceof Element ? n : n?.parentElement)?.closest<HTMLElement>('p[data-p]') ?? null
+    const scene = (p: HTMLElement) => p.closest<HTMLElement>('[data-scene-event-id]')?.dataset.sceneEventId ?? null
+    const offsetIn = (p: HTMLElement, node: Node, offset: number) => {
+      const r = document.createRange()
+      r.setStart(p, 0)
+      r.setEnd(node, offset)
+      return r.toString().length
+    }
+    const anchorInParagraph = (p: HTMLElement, from: number, to: number) => {
       const eventId = scene(p)
       if (!eventId) return
       const plain = plainScene(textOf(eventId))
@@ -89,8 +65,44 @@ export function useReactionTarget(
       const anchor = anchorFrom(eventId, plain.text, start + from, start + to)
       if (anchor) setChosen({ anchor })
     }
+    const pickSelection = (): boolean => {
+      const sel = window.getSelection()
+      if (!sel || sel.isCollapsed || sel.rangeCount === 0) return false
+      const range = sel.getRangeAt(0)
+      if (!root.contains(range.commonAncestorContainer)) return false
+      const p = para(range.startContainer)
+      if (!p || p !== para(range.endContainer)) {
+        if (selectionOnly) setChosen(null)
+        return true
+      }
+      anchorInParagraph(p, offsetIn(p, range.startContainer, range.startOffset), offsetIn(p, range.endContainer, range.endOffset))
+      return true
+    }
+    const pick = (e: MouseEvent) => {
+      const target = e.target as HTMLElement | null
+      // A click on the bar itself chooses nothing.
+      if (!target || target.closest('[data-reaction-bar], [data-read-note-bar]')) return
+      if (pickSelection()) return
+      if (selectionOnly) { setChosen(null); return }
+      const p = para(target)
+      if (!p) return
+      anchorInParagraph(p, 0, (p.textContent ?? '').length)
+    }
+    const onKeyUp = (e: KeyboardEvent) => {
+      const target = e.target instanceof HTMLElement ? e.target : null
+      if (target && (target.closest('[data-reaction-bar], [data-read-note-bar]') || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName) || target.isContentEditable)) return
+      if (pickSelection()) return
+      if (selectionOnly) {
+        const sel = window.getSelection()
+        if (!sel || sel.isCollapsed) setChosen(null)
+      }
+    }
     root.addEventListener('mouseup', pick)
-    return () => root.removeEventListener('mouseup', pick)
+    document.addEventListener('keyup', onKeyUp)
+    return () => {
+      root.removeEventListener('mouseup', pick)
+      document.removeEventListener('keyup', onKeyUp)
+    }
   }, [on, scrollRef, textOf, selectionOnly])
   return [chosen, () => setChosen(null)]
 }
