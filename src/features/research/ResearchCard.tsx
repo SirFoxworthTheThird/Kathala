@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { FileText, Image as ImageIcon, Link2, Quote, Trash2, Pencil, X, Globe } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -8,7 +8,7 @@ import { Field } from '@/components/ui/field'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { ConfirmDialog } from '@/components/ConfirmDialog'
 import { useBlobUrlState } from '@/db/hooks/useBlobs'
-import { attachResearch, deleteResearchItem, detachResearch, updateResearchItem } from '@/db/hooks/useResearch'
+import { attachResearch, deleteResearchItem, detachResearch, giveResearchFile, updateResearchItem } from '@/db/hooks/useResearch'
 import { formatBytes, isAttached, isImage, isLoose, isPdf } from '@/lib/research'
 import type { ResearchItem, ResearchLink } from '@/types'
 import { useAppStore } from '@/store'
@@ -34,11 +34,28 @@ function KindIcon({ item }: { item: ResearchItem }) {
   return isImage(item.mimeType) ? <ImageIcon className={cls} aria-hidden="true" /> : <FileText className={cls} aria-hidden="true" />
 }
 
-/** A file's thumbnail, or why there is none. */
+/**
+ * A file's thumbnail, or why there is none. A file this copy does not have can
+ * be given back from here (UX-4-19), keeping the item's note and attachments.
+ */
 function Thumb({ item }: { item: ResearchItem }) {
   const { url, missing } = useBlobUrlState(item.kind === 'file' ? item.blobId ?? null : null)
+  const input = useRef<HTMLInputElement>(null)
+  const pushToast = useAppStore((s) => s.pushToast)
   if (item.kind !== 'file') return null
-  if (missing) return <span className="text-[11px] italic text-[hsl(var(--muted-foreground))]">File not in this copy</span>
+  if (missing) return (
+    <span className="flex flex-wrap items-center gap-2 text-[11px] italic text-[hsl(var(--muted-foreground))]">
+      File not in this copy
+      <Button size="sm" variant="outline" className="h-6 text-[11px] not-italic pointer-coarse:h-11"
+        aria-label={`Choose the file for “${item.title}”…`} onClick={() => input.current?.click()}>Choose the file…</Button>
+      <input ref={input} type="file" accept="image/*,application/pdf" className="hidden" tabIndex={-1} aria-hidden="true"
+        onChange={(e) => {
+          const file = e.target.files?.[0]
+          e.target.value = ''
+          if (file) giveResearchFile(item.id, file).catch((err) => pushToast({ message: err instanceof Error ? err.message : String(err) }))
+        }} />
+    </span>
+  )
   if (!isImage(item.mimeType) || !url) return null
   return <img src={url} alt="" className="h-16 w-24 shrink-0 rounded border border-[hsl(var(--border))] object-cover" />
 }

@@ -1,4 +1,3 @@
-import { defaultCalendar } from '@/lib/calendar'
 import type { WorldCalendar } from '@/types'
 
 /**
@@ -27,15 +26,12 @@ export interface CalendarPreset {
   build: () => WorldCalendar
 }
 
+/*
+  Earth's is not among them: it is what *Enable calendar* gives, and offering it
+  here too made two buttons for one act (UX-4-19), the second named as if it
+  were a different shape.
+*/
 export const CALENDAR_PRESETS: CalendarPreset[] = [
-  {
-    id: 'earth',
-    label: 'Earth',
-    description: 'The Gregorian year — twelve named months, 365 days.',
-    // The same value the plain "Enable calendar" button uses, so there is one
-    // definition of Earth rather than two that can drift.
-    build: defaultCalendar,
-  },
   {
     id: 'seasons',
     label: 'Four seasons',

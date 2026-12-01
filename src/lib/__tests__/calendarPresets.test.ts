@@ -16,15 +16,13 @@ describe('CALENDAR_PRESETS', () => {
 
   it('builds a year of the length each one advertises', () => {
     const byId = Object.fromEntries(CALENDAR_PRESETS.map((p) => [p.id, p.build()]))
-    expect(daysPerYear(byId.earth)).toBe(365)
     expect(daysPerYear(byId.seasons)).toBe(364)
     expect(daysPerYear(byId['twelve-thirty'])).toBe(365)
   })
 
-  it('keeps one definition of Earth rather than two that can drift', () => {
-    const earth = CALENDAR_PRESETS.find((p) => p.id === 'earth')!
-    // The plain "Enable calendar" button uses `defaultCalendar` directly.
-    expect(earth.build()).toEqual(defaultCalendar())
+  it('does not offer Earth again: that is what Enable calendar gives (UX-4-19)', () => {
+    expect(CALENDAR_PRESETS.map((p) => p.build())).not.toContainEqual(defaultCalendar())
+    expect(CALENDAR_PRESETS.map((p) => p.label)).not.toContain('Earth')
   })
 
   it('puts the festival days outside the months, which is the fiddly part', () => {
@@ -42,7 +40,7 @@ describe('CALENDAR_PRESETS', () => {
    * months, so `intercalary` is not something every preset simply sets.
    */
   it('leaves the other presets with no days outside the months', () => {
-    for (const id of ['earth', 'seasons']) {
+    for (const id of ['seasons']) {
       const cal = CALENDAR_PRESETS.find((p) => p.id === id)!.build()
       expect(cal.months.some((m) => m.intercalary)).toBe(false)
     }

@@ -112,6 +112,38 @@ export async function updateResearchItem(id: string, patch: Partial<Pick<Researc
   await journalUpdate('researchItem', db.researchItems, id, { ...patch, updatedAt: Date.now() })
 }
 
+/**
+ * Give a file item its file again (UX-4-19). An item can arrive without its
+ * bytes, from a copy that left them out, and read *File not in this copy* with
+ * no way back short of deleting it and adding it again, which loses what it is
+ * attached to and its note. The file is stored under a new id, so nothing else
+ * that pointed at the missing one changes with it; journalled, so Undo puts the
+ * item back as it was.
+ */
+export async function giveResearchFile(id: string, file: File): Promise<void> {
+  const problem = fileProblem(file)
+  if (problem) throw new Error(problem)
+  const existing = await db.researchItems.get(id)
+  if (!existing || existing.kind !== 'file') return
+  const base = existing.version ?? 1
+  const blobId = generateId()
+  const now = Date.now()
+  const patch = { blobId, mimeType: file.type, size: file.size, fileName: file.name, updatedAt: now, version: base + 1 }
+  await withJournal([db.researchItems, db.blobs], {
+    worldId: existing.worldId,
+    entityType: 'researchItem',
+    entityId: id,
+    type: 'update',
+    baseVersion: base,
+    payload: patch,
+    previous: existing as unknown as Record<string, unknown>,
+    apply: async () => {
+      await db.blobs.add({ id: blobId, worldId: bibleOf(existing.worldId), mimeType: file.type, data: file, createdAt: now })
+      await db.researchItems.update(id, patch)
+    },
+  })
+}
+
 /** Attach an item to a scene, place, character or item. */
 export async function attachResearch(id: string, link: ResearchLink): Promise<void> {
   const item = await db.researchItems.get(id)

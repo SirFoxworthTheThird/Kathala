@@ -185,6 +185,8 @@ function MapView({ worldId, layerId }: { worldId: string; layerId: string }) {
     if (!panelOpen || canvasClickMode) return
     function onKey(e: KeyboardEvent) {
       if (!escapeCloses(e) || somethingAbove()) return
+      // A measurement's result goes first (below): one Escape, one thing.
+      if (measureResult) return
       setSelectedLocationMarkerId(null)
       setSelectedRouteId(null)
       setSelectedRegionId(null)
@@ -192,7 +194,26 @@ function MapView({ worldId, layerId }: { worldId: string; layerId: string }) {
     }
     window.addEventListener('keydown', onKey, true)
     return () => window.removeEventListener('keydown', onKey, true)
-  }, [panelOpen, canvasClickMode]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [panelOpen, canvasClickMode, measureResult]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  /*
+    A finished measurement's result goes with Escape too (UX-5-12). It has left
+    Measure's mode by then, so the mode's Escape above was not listening, and
+    only its ✕ took it away. Starting a route or a region takes it away as well:
+    both sit bottom-centre, and the result covered the drawing's Undo and Save.
+  */
+  useEffect(() => {
+    if (!measureResult || canvasClickMode) return
+    function onKey(e: KeyboardEvent) {
+      if (!escapeCloses(e) || somethingAbove()) return
+      setMeasureResult(null)
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [measureResult, canvasClickMode])
+  useEffect(() => {
+    if (drawingRoute || drawingRegion) setMeasureResult(null)
+  }, [drawingRoute, drawingRegion])
 
   // ── Layer-switch transition (zoom-out → switch → zoom-in) ──────────────────
   type TransitionPhase = 'idle' | 'zooming-out' | 'zoomed-out' | 'zooming-in'
@@ -1318,9 +1339,10 @@ function MapView({ worldId, layerId }: { worldId: string; layerId: string }) {
                 <button
                   onClick={() => setMeasureResult(null)}
                   className="ml-1 text-[hsl(var(--muted-foreground))] hover:text-[hsl(var(--foreground))] transition-colors"
-                  title="Dismiss"
+                  title="Clear the measurement (Escape)"
+                  aria-label="Clear the measurement"
                 >
-                  <X className="h-3.5 w-3.5" />
+                  <X className="h-3.5 w-3.5" aria-hidden="true" />
                 </button>
               </div>
             </div>
