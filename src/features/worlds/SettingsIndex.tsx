@@ -58,6 +58,13 @@ export function useSettingsSections(containerRef: RefObject<HTMLElement | null>)
   return sections
 }
 
+/** Set `scrollMarginTop` on a settings section so scrolling it into view clears the sticky index bar. */
+export function applySettingsScrollMargin(target: HTMLElement, nav: HTMLElement | null): number {
+  const rect = nav?.getBoundingClientRect()
+  target.style.scrollMarginTop = `${(rect?.height ?? 0) + 8}px`
+  return rect?.bottom ?? 0
+}
+
 export function SettingsIndex({ sections }: { sections: SettingsSectionRef[] }) {
   const { collapsed, setCollapsed, reveal } = useSettingsFold()
   const ids = sections.map((s) => s.id)
@@ -97,7 +104,7 @@ export function SettingsIndex({ sections }: { sections: SettingsSectionRef[] }) 
                 // Below the bar, by its height as it is: a fixed margin of 64px left the heading under a bar of 105.
                 const target = document.getElementById(s.id)
                 if (!target) return
-                target.style.scrollMarginTop = `${(navRef.current?.getBoundingClientRect().height ?? 0) + 8}px`
+                applySettingsScrollMargin(target, navRef.current)
                 target.scrollIntoView({ behavior: 'smooth', block: 'start' })
               }}
               className="inline-flex whitespace-nowrap rounded-full border border-[hsl(var(--border))] px-2.5 py-1 text-xs text-[hsl(var(--muted-foreground))] transition-colors hover:border-[hsl(var(--ring)/0.5)] hover:text-[hsl(var(--foreground))] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[hsl(var(--ring))]"

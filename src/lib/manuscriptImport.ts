@@ -118,6 +118,7 @@ function classify(line: string): ClassifiedLine {
   if (md) {
     const level = md[1].length
     if (level <= 2) return { kind: 'chapter', line, title: headingTitle(md[2]), level, heading: md[2].trim() }
+    if (level === 3) return { kind: 'text', line, level, heading: md[2].trim() }
     return { kind: 'text', line } // deeper headings stay in the prose
   }
 
@@ -185,11 +186,19 @@ export function parseManuscript(raw: string): ParsedManuscript {
     }
   }
 
-  // ── `##` under `#` chapters is a scene ────────────────────────────────────
-  if (classified.some((c, i) => i >= start && c.kind === 'chapter' && c.level === 1)) {
+  // ── `##` under `#` chapters, or `###` under `##` chapters, is a scene ──────
+  const hasH1Chapters = classified.some((c, i) => i >= start && c.kind === 'chapter' && c.level === 1)
+  if (hasH1Chapters) {
     for (let i = start; i < classified.length; i++) {
       const c = classified[i]
       if (c.kind === 'chapter' && c.level === 2 && !KEYWORD_HEADING.test(c.heading ?? '')) {
+        classified[i] = { kind: 'scene', line: c.line, title: c.heading }
+      }
+    }
+  } else if (classified.some((c, i) => i >= start && c.kind === 'chapter' && c.level === 2)) {
+    for (let i = start; i < classified.length; i++) {
+      const c = classified[i]
+      if (c.kind === 'text' && c.level === 3 && !KEYWORD_HEADING.test(c.heading ?? '')) {
         classified[i] = { kind: 'scene', line: c.line, title: c.heading }
       }
     }

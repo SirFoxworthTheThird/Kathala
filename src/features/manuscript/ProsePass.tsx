@@ -1,11 +1,13 @@
 import { Fragment, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
-import { SpellCheck, StickyNote, X } from 'lucide-react'
+import { ArrowRight, SpellCheck, StickyNote, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { useWorld } from '@/db/hooks/useWorlds'
 import { setProseFindingDismissed } from '@/db/hooks/useProseChecks'
 import { addProseNote } from '@/db/hooks/useProseNotes'
 import { anchorFrom } from '@/lib/noteAnchor'
+import { plural } from '@/lib/plural'
+import { prosePassRollup, type ProsePassRollup } from '@/lib/prosePassNav'
 import { checkBook, proseSettings, type ProseCheck, type ProseFinding, type ProseReport } from '@/lib/proseChecks'
 import { loadBaseline } from '@/lib/proseChecks/baseline'
 import type { ManuscriptChapter } from '@/lib/manuscriptCompile'
@@ -38,6 +40,10 @@ export function useProsePass(worldId: string | null, chapters: readonly Manuscri
   const settings = useMemo(() => proseSettings(world?.proseChecks), [world?.proseChecks])
   const dismissed = useMemo(() => new Set(world?.proseDismissed ?? []), [world?.proseDismissed])
   const [report, setReport] = useState<ProseReport | null>(null)
+  const sceneOrder = useMemo(
+    () => chapters.flatMap((c) => c.scenes.filter((s) => s.written).map((s) => s.eventId)),
+    [chapters],
+  )
 
   useEffect(() => {
     if (!worldId) { setReport(null); return }
@@ -95,17 +101,27 @@ export function useProsePass(worldId: string | null, chapters: readonly Manuscri
       side: {
         name: 'Prose pass',
         icon: SpellCheck,
-        list: (eventId: string | null) => <ProsePassList worldId={worldId} report={report} eventId={eventId} findings={eventId ? findingsOf(eventId) : []} chapterNote={eventId ? report?.chapterLengths.get(chapterOf(eventId) ?? '') : undefined} />,
+        list: (eventId: string | null) => (
+          <ProsePassList
+            worldId={worldId}
+            report={report}
+            eventId={eventId}
+            findings={eventId ? findingsOf(eventId) : []}
+            rollup={report ? prosePassRollup(sceneOrder, (id) => findingsOf(id).length, eventId) : null}
+            chapterNote={eventId ? report?.chapterLengths.get(chapterOf(eventId) ?? '') : undefined}
+          />
+        ),
       },
     }
-  }, [worldId, report, dismissed, chapterOf])
+  }, [worldId, report, dismissed, chapterOf, sceneOrder])
 }
 
-function ProsePassList({ worldId, report, eventId, findings, chapterNote }: {
+function ProsePassList({ worldId, report, eventId, findings, rollup, chapterNote }: {
   worldId: string
   report: ProseReport | null
   eventId: string | null
   findings: ProseFinding[]
+  rollup: ProsePassRollup | null
   chapterNote?: string
 }) {
   const quiet = 'px-1.5 py-1 text-xs text-[hsl(var(--muted-foreground))]'
@@ -114,6 +130,10 @@ function ProsePassList({ worldId, report, eventId, findings, chapterNote }: {
     const text = report.plain.get(f.eventId)?.text ?? ''
     const anchor = anchorFrom(f.eventId, text, f.start, f.end)
     if (anchor) await addProseNote({ worldId, anchor, body: `${CHECK_LABEL[f.check]}: ${f.message}`, author: { kind: 'check' } })
+  }
+  const jumpToScene = (targetId: string) => {
+    const el = document.querySelector<HTMLElement>(`[data-scene-event-id="${CSS.escape(targetId)}"]`)
+    el?.scrollIntoView({ behavior: 'smooth', block: 'start' })
   }
   return (
     <div className="flex flex-col gap-2">
@@ -145,6 +165,20 @@ function ProsePassList({ worldId, report, eventId, findings, chapterNote }: {
             </li>
           ))}
         </ul>
+      )}
+      {rollup && rollup.otherFindings > 0 && rollup.nextSceneId && (
+        <div className="flex flex-col gap-1 border-t border-[hsl(var(--border))] px-1.5 pt-2 text-[11px] text-[hsl(var(--muted-foreground))]">
+          <span>{plural(rollup.otherFindings, 'finding')} in {plural(rollup.otherScenes, 'other scene')}.</span>
+          <Button
+            type="button"
+            size="sm"
+            variant="ghost"
+            className="h-6 w-fit gap-1 px-1.5 text-[11px] text-[hsl(var(--foreground))]"
+            onClick={() => jumpToScene(rollup.nextSceneId!)}
+          >
+            Next scene with findings <ArrowRight className="h-3 w-3" aria-hidden="true" />
+          </Button>
+        </div>
       )}
       <Link to={`/worlds/${worldId}/settings`} state={{ section: 'settings-prose-checks' }} className="px-1.5 text-[11px] text-[hsl(var(--muted-foreground))] underline underline-offset-2">
         Change what is checked
