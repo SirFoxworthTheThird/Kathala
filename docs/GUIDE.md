@@ -773,7 +773,9 @@ parsed with a few predictable rules:
   Markdown export does with **Scene titles as ## headings**. So a book exported
   and imported again comes back as the same chapters and scenes. A `##` that
   reads as a chapter (*Chapter 3*, *Part Two*) is still a chapter; and in a file
-  with no `#` chapters, `##` headings are chapters, as many manuscripts have them.
+  with no `#` chapters, `##` headings are chapters, as many manuscripts have them,
+  with `###` headings starting titled scenes beneath them (deeper headings, `####`
+  and below, stay in the prose).
 - **Book title** — if the file opens with a single `#` heading (your title) followed
   by a chapter, that heading becomes the world's name rather than a chapter.
 - **Scenes** — a line of only symbols — `* * *`, `***`, `---`, a lone `#` — splits a
@@ -787,8 +789,8 @@ straight into the new world.
 
 ![Import a manuscript](images/22-import-manuscript.png)
 
-Each parsed scene becomes a scene with its prose attached — named by its `##`
-title where it had one, *Scene 1*, *Scene 2* where it did not — so the imported draft
+Each parsed scene becomes a scene with its prose attached — named by its `##` or
+`###` title where it had one, *Scene 1*, *Scene 2* where it did not — so the imported draft
 flows straight onto the Manuscript's Page and Read, and reads back as one continuous document.
 
 ### From a Word draft
@@ -2988,7 +2990,7 @@ mode).
 
 A note is something said about a passage: a question for later, a line to cut,
 a fact to check, praise for something that works. It is pinned to the words it
-is about, on the **Page**.
+is about, on the **Page** or on **Read**.
 
 ![Two notes on the Page: their words marked, and the Notes panel beside the page](images/115-prose-notes.png)
 
@@ -2996,12 +2998,22 @@ is about, on the **Page**.
   above the page, or **Ctrl+Alt+M** (⌘⌥M on a Mac). The **Notes** panel opens
   beside the page with the words you chose. Say what kind of note it is —
   *Note*, *Query*, *Cut*, *Check a fact* or *Praise* — write it, and press
-  **Save note**. A note is on a scene's prose only: not its title, and not its
-  header.
+  **Save note**. Leave **Sign as (optional)** blank to sign as *Me*, or enter a
+  name if you are an editor working directly in Kathala: your notes and replies
+  are then attributed to you as an editor (*Maren Hollis (editor)*), remembered
+  on this device, and filterable under **From → Editor**. A note is on a
+  scene's prose only: not its title, and not its header.
+- **On Read.** Select words inside any paragraph on **Read** to bring up the
+  **Add note** bar at the bottom of the book (an ordinary click leaves reading
+  uninterrupted), or press **Notes** beside **Prose pass** to open the panel
+  beside the formatted book. Pressing **Go to it** scrolls back to the
+  annotated paragraph.
+
+  ![Margin notes beside Read: selected prose, editor-signed notes, and the Notes panel](images/160-read-notes.png)
 - **See them on the page.** An open note's words are marked, and the mark keeps
   to them while you write around them. Click a mark to open its note in the
-  panel. **Notes · 2** above the page says how many are open, and opens or
-  closes the panel.
+  panel. **Notes · 2** above the page (or beside **Prose pass** on Read) says
+  how many are open, and opens or closes the panel.
 - **On a phone**, **Notes** is under **Book tools** (the **⋯** in the header),
   there being no room above the page. Choose some words, open Notes, and press
   **Add a note on the chosen words**.
@@ -3012,7 +3024,8 @@ is about, on the **Page**.
 - **The panel** lists every note in the book in reading order. **Show** picks
   open, resolved or all; **Chapter** narrows it to one; **From** to who wrote
   them. Each note says its chapter and scene, quotes its words, and has:
-  - **Go to it**, which puts you on its words, chosen;
+  - **Go to it**, which puts you on its words, chosen (or scrolls to its
+    paragraph on Read);
   - **Reply**, for an answer kept under the note. Each reply says who made
     it and the day it was made;
   - **Edit** and **Delete**;
@@ -3081,9 +3094,14 @@ or reject, and their comments as notes, on the Page.
   Click one to open it.
 - **Changes · 5**, above the book, lists them scene by scene, and within a scene
   in the order you read them, each with a little of the text around it. **Accept** writes it into the scene;
-  **Reject** drops it. **Accept all** and **Reject all** do a scene at once.
-  What a scene said before a change is kept in its History. Each is one step
-  of **Undo**, which puts the scene back and the change back in the list. A
+  **Reject** drops it. **Accept all** and **Reject all** do a scene at once, and
+  **Go to scene** closes the dialog and puts you on that scene on the Page (useful
+  when checking context or making a refused change by hand).
+  What a scene said before a change is kept in its History. Each decision is one step
+  of **Undo**, which puts the scene back and the change back in the list; an
+  **Undo** button also appears in the dialog's header after any Accept or Reject
+  so an accidental click can be taken back without leaving the dialog (even after
+  clearing the last change). A
   change that only puts italics on or takes them off says *Italics changed*;
   words in italics, in a change or around it, are shown in italics, as the
   Page shows them, not with their `*` marks.
@@ -3425,12 +3443,15 @@ turns: turning one on turns the other off.
   book's usual.
 
 Each finding beside the page can be **dismissed**, and stays dismissed, or made
-into a [note](#notes-on-the-prose) on its words, for the Page. The Continuity
+into a [note](#notes-on-the-prose) on its words, for the Page. When the scene in
+view is clean — or while other scenes still have findings — the card says how
+many wait elsewhere in the book and offers **Next scene with findings** to jump
+straight to them. The Continuity
 Checker counts each chapter's findings, as a quiet note, never a warning: none
 of it is wrong, and much of it is a style.
 
 **What is checked, and how strictly**, is in World settings, under **Prose
-checks**: each check can be turned off, and every number changed. **Back to the
+checks** (the card's **Change what is checked** link opens it directly): each check can be turned off, and every number changed. **Back to the
 defaults** puts them back, and **Bring back N dismissed findings** undoes
 every dismissal. The defaults were set by running the checks over the Library's
 published novels: they find about four things in a 2,500-word scene of one.

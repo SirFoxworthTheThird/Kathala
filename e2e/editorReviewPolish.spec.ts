@@ -123,7 +123,7 @@ test('Prose pass reports findings in other scenes, jumps to them, and Change wha
   }, { timeout: 5_000 }).toBeGreaterThanOrEqual(0)
 })
 
-test('Notes panel Chapter filter fits "Every chapter" without ellipsis truncation', async ({ page }) => {
+test('Notes panel filters fit Show, "Every chapter", and "Anyone" without ellipsis truncation', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   const worldId = await importManuscript(page)
   await page.goto(`/#/worlds/${worldId}/manuscript?view=page`, { waitUntil: 'load' })
@@ -131,14 +131,15 @@ test('Notes panel Chapter filter fits "Every chapter" without ellipsis truncatio
 
   const panel = page.getByRole('complementary', { name: 'Notes' })
   await expect(panel).toBeVisible()
-  const chapterTrigger = panel.getByRole('button', { name: /Chapter Every chapter/ })
-  await expect(chapterTrigger).toBeVisible()
-
-  const clipped = await chapterTrigger.evaluate((btn) => {
-    const span = btn.querySelector('span')
-    return span ? span.scrollWidth - span.clientWidth : 0
-  })
-  expect(clipped).toBeLessThanOrEqual(0)
+  for (const pattern of [/Show Open/, /Chapter Every chapter/, /From Anyone/]) {
+    const trigger = panel.getByRole('button', { name: pattern })
+    await expect(trigger).toBeVisible()
+    const clipped = await trigger.evaluate((btn) => {
+      const span = btn.querySelector('span')
+      return span ? span.scrollWidth - span.clientWidth : 0
+    })
+    expect(clipped, `${pattern} must not clip`).toBeLessThanOrEqual(0)
+  }
 })
 
 test('Read view supports margin notes on selected prose, signing as an editor, and H3 scene splits under H2 chapters', async ({ page }) => {

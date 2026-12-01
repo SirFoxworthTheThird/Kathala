@@ -122,10 +122,10 @@ export function NotesPanel(p: NotesPanelProps) {
 
       {p.draft && <NewNote key={`${p.draft.anchor.eventId}:${p.draft.anchor.quote}`} {...p} draft={p.draft} signer={signer} onSignerChange={updateSigner} />}
 
-      <div className="grid grid-cols-[minmax(0,0.8fr)_minmax(0,1.45fr)_minmax(0,0.85fr)] gap-1.5 border-b border-[hsl(var(--border))] px-3 py-2 text-xs">
+      <div className="grid grid-cols-[minmax(0,0.74fr)_minmax(0,1.26fr)_minmax(0,1fr)] gap-1 border-b border-[hsl(var(--border))] px-3 py-2 text-xs">
         <Field label="Show">
           <Select value={filter.status} onValueChange={(v) => setFilter({ ...filter, status: v as NoteFilter['status'], fromFile: undefined })}>
-            <SelectTrigger className="h-8 px-2 text-xs"><SelectValue /></SelectTrigger>
+            <SelectTrigger className="h-8 px-1.5 text-xs"><SelectValue /></SelectTrigger>
             <SelectContent>
               <SelectItem value="open">Open</SelectItem>
               <SelectItem value="resolved">Resolved</SelectItem>
@@ -135,7 +135,7 @@ export function NotesPanel(p: NotesPanelProps) {
         </Field>
         <Field label="Chapter">
           <Select value={filter.chapterId} onValueChange={(v) => setFilter({ ...filter, chapterId: v })}>
-            <SelectTrigger className="h-8 px-2 text-xs"><SelectValue /></SelectTrigger>
+            <SelectTrigger className="h-8 px-1.5 text-xs"><SelectValue /></SelectTrigger>
             <SelectContent>
               <SelectItem value="all">Every chapter</SelectItem>
               {p.chapters.map((c) => <SelectItem key={c.id} value={c.id}>{`Ch. ${c.number}${c.title ? ` · ${c.title}` : ''}`}</SelectItem>)}
@@ -144,7 +144,7 @@ export function NotesPanel(p: NotesPanelProps) {
         </Field>
         <Field label="From">
           <Select value={filter.author} onValueChange={(v) => setFilter({ ...filter, author: v as NoteFilter['author'] })}>
-            <SelectTrigger className="h-8 px-2 text-xs"><SelectValue /></SelectTrigger>
+            <SelectTrigger className="h-8 px-1.5 text-xs"><SelectValue /></SelectTrigger>
             <SelectContent>
               <SelectItem value="all">Anyone</SelectItem>
               {(Object.keys(NOTE_AUTHOR_LABEL) as NoteAuthorKind[]).filter((k) => authors.includes(k) || k === filter.author).map((k) => (
