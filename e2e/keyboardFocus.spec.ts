@@ -341,8 +341,14 @@ test.describe('The map by keyboard (UX-5-7, UX-5-8, UX-5-11, UX-5-13)', () => {
     await expect(dialog).toBeVisible()
     const upload = dialog.getByRole('button', { name: /Click to upload map image/ })
     await expect(upload).toBeVisible()
-    let stops = 0
-    while (stops < 10 && !(await upload.evaluate((el) => el === document.activeElement))) { await page.keyboard.press('Tab'); stops++ }
+    /*
+      Reached by Tab, not only by the dialog's own first focus: a dialog puts
+      focus on its first button as it opens, which a button taken out of the
+      Tab order still gets — a mutant that did that passed a Tab loop from
+      there. So from the field after it, Shift+Tab must land on it.
+    */
+    await dialog.getByPlaceholder('https://…/map.jpg').focus()
+    await page.keyboard.press('Shift+Tab')
     await expect(upload).toBeFocused()
     /*
       Enter on it reaches the file input. Read from the click the input gets,
