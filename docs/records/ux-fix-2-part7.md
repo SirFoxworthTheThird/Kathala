@@ -193,4 +193,9 @@ changed test, and all three were killed:
 
 ## Checks at the commit shipped
 
-CHECKS
+- **Unit:** 397 files; 4,357 passed, 1 skipped, at `1c6665e`. `tsc -b` and `npm run lint` are clean.
+- **Desktop app:** `npm run test:e2e:desktop`, 2 passed.
+- **Browser, full suite,** on a production build with the Library staged:
+  - **The first run**, at `6a1e47a`, had 1,258 passed and 2 failed. Both failures were this part's: *Whole family*, and
+    the ambiguous locator (*Things found on the way*).
+  - **The second run**, at `1c6665e`, with both fixed: **1,260 passed**, in 22.0 minutes.
