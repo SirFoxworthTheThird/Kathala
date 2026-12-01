@@ -4077,6 +4077,8 @@ building is offered, each by its building and floor — *Castle · Ground floor*
 *Castle · First floor* — so a place pinned on the wrong floor, or made before its
 floor existed, moves up or down the same way.
 
+![On the map, from a place on a castle's ground floor: each of the castle's four floors offered by name, and the top bar saying which floor is open](images/162-place-on-a-floor.png)
+
 **Two places of one name on one map.** While you name a place, in **Add
 Location**, **Add a place** or a place's **Edit**, a line under the name says
 so if another place on the same map already has it. It is a warning, not a

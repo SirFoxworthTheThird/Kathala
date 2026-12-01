@@ -83,7 +83,7 @@ page opened to the system, including the PDF's `blob:` address, which only the a
 ## The guide
 
 - **Maps:**
-  - **On the map** offers floors;
+  - **On the map** offers floors, with `162-place-on-a-floor.png`;
   - route and region deletes say Undo brings them back;
   - a finished measurement goes with Escape and when drawing starts;
   - routes and regions have nothing to save;
@@ -104,7 +104,75 @@ page opened to the system, including the PDF's `blob:` address, which only the a
 
 ## Mutants
 
-RESULTS
+48 mutants were run in a worktree, each gated on `tsc -b`, eslint and a grep for the mutation. **47 were killed.**
+The two that survived the first run each showed something wrong, and both were dealt with.
+
+**What survived, and what was done.**
+- **`preload: undefined` taken out of the PDF window** survived the desktop spec. That spec reads `electronAPI` from
+  inside the PDF window, and it was absent either way: a window opened like this is not given the page's preload.
+  The line changed nothing, so it was taken out. The window's lack of a bridge is still held, by the spec, from the
+  window itself.
+- **The search result showing the clipping's whole text again** survived `familyResearchGaps.spec.ts`. The test
+  searched *Esk*, a word after the first line. The snippet is cut around where the search matched, which dropped
+  the first line with or without the fix, so the test passed on the bug. It now searches *Whitby*, a word of the
+  title. It passed on the fixed code, and then killed the mutant.
+
+**A second run** took the strengthened search test, and a test added after the first run (with a panel open, the
+first Escape takes only the measurement). Both mutants were killed.
+
+**Unit and store (15), all killed**
+- `useStagedEdits`:
+  - nothing written on close;
+  - edits not merged;
+  - a choice held rather than written.
+- Floors:
+  - `layerTitle` without the floor;
+  - `placeTargets` with the tree's floors only;
+  - `isSameBuilding` matching the id only.
+- Succession:
+  - `handLineFrom` empty;
+  - `handLineFrom` not keeping a line.
+- Research:
+  - `researchDetail` repeating the first line;
+  - `giveResearchFile` storing no file;
+  - `giveResearchFile` checking nothing.
+- The desktop window: a `blob:` address sent to the system.
+- The calendar: Earth offered again.
+- The delete confirms: the route's, and the timeline relationship's, back to *cannot be undone*.
+
+**The desktop app (3)**
+- A `blob:` address sent to the system: killed.
+- Every address opened in the app: killed.
+- The `preload` line: survived, and taken out (above).
+
+**Maps (15), all killed**
+- The route panel writing nowhere, and the region panel the same.
+- A kind held rather than written.
+- An emptied name written.
+- The four confirms back to *cannot be undone*: panel and row, route and region.
+- Escape not clearing a measurement.
+- Drawing not clearing it.
+- With a panel open, the first Escape closing the panel as well.
+- The picker without floors.
+- The picker without the floor's label.
+- The crumb without the floor.
+- The row not current on an upper floor.
+
+**Family, research and the calendar (13)**
+- *Chosen by hand* empty.
+- The founder not saved.
+- Focus lost after editing.
+- The four filters gone: child, *Born in*, the line, attach.
+- The tree fitted to specks.
+- A chosen file written nowhere.
+- The dialog focusing *File*.
+- The leap entry's 0 snapping to 1.
+- The note under a 0 not shown.
+- The search repeat: survived the first run, killed after the test was fixed (above).
+
+**The Page (2), both killed**
+- The arrival keyed on `location.key` alone.
+- `fromPage` honoured on Back and Forward.
 
 ## Checks at the commit shipped
 
