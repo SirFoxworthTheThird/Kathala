@@ -87,7 +87,69 @@ The route HUD's **✕** already had a name, *Stop drawing the route*, from Part 
 
 ## Mutants
 
-MUTANTS-PENDING
+42 mutants were run in a worktree, each gated on `tsc -b`, eslint and a grep for the mutation. **All 42 were
+killed**, the last six on a second run.
+
+**The second run.**
+- **One survived the first run:** the upload area taken out of the Tab order (`tabIndex={-1}`). The test had reached
+  it by pressing Tab from wherever the dialog put focus, and a dialog puts focus on its first button as it opens,
+  which a button out of the Tab order still gets. The test was vacuous on the one thing it was for. It now focuses
+  the URL field and presses Shift+Tab, which lands on the upload area only if Tab can reach it. It passed on the
+  fixed code, then killed the mutant.
+- **Five failed to build:** four left `keepFocus` imported and unused, and one left an empty block. Each was
+  rewritten to keep the call and send focus nowhere, and each was then killed.
+
+**Unit (3), against `keepFocus.test.ts`**
+- focus never moved;
+- moved even when something else had taken it;
+- the next row only, never the previous.
+
+**Overlays (7)**
+- each of the Brief, Recent changes, Compare chapters and the lightbox without its focus;
+- Search and the Checker back to a trap only;
+- the lightbox's ✕ without its ring.
+
+**Research (7)**
+- the mood board's move doing nothing;
+- the move losing focus;
+- the tile's ring drawn outside the clip;
+- **Take off** unnamed;
+- **Take off** silent;
+- **Take off** losing focus;
+- a delete losing focus.
+
+**Family, succession, calendar (9)**
+- *adoptive parent parent of*;
+- an Add form not taking focus;
+- an Add form not giving it back;
+- a child's arrow losing focus;
+- a child's ✕ losing focus;
+- a line's arrow losing focus;
+- a line's take-out losing focus;
+- the succession form not taking focus;
+- **Enable calendar** losing focus.
+
+**The map (11)**
+- no skip to main content;
+- no skip to the map's controls;
+- the skip never shown;
+- the sidebar no landmark;
+- the upload area out of the Tab order;
+- the HUD's kinds without their state;
+- the panel's kinds without their state;
+- the HUD's undo unnamed;
+- the HUD's swatches unnamed;
+- the panel's swatches named by hex;
+- Stop losing focus.
+
+**Read aloud (3)**
+- not starting on Pause;
+- Space on the toggle pressing it;
+- Stop losing focus.
+
+**Levels (2)**
+- the rename not giving focus back;
+- the buttons back to *Rename this level*.
 
 ## Checks at the commit shipped
 
