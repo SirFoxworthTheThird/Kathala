@@ -6,6 +6,7 @@ import { useAppStore, type PlaybackSpeed } from '@/store'
 import { SPEED_LABEL } from '@/features/timeline/useTimelinePlayback'
 import { useMediaQuery } from '@/lib/useMediaQuery'
 import type { Chapter, WorldEvent } from '@/types'
+import { keepFocus } from '@/lib/keepFocus'
 
 // ── Controls bar ──────────────────────────────────────────────────────────────
 
@@ -92,12 +93,15 @@ export function Controls({ isPlaying, speed, showStop, showDiff, showClear, colo
       borderRight: '1px solid var(--tl-border)',
     }}>
       {showPlay && player && (
-      <button onClick={onPlayPause} title={isPlaying ? 'Pause' : playLabel} className="tl-hit" style={btn(color)}>
+      <button data-tl-play onClick={onPlayPause} title={isPlaying ? 'Pause' : playLabel} className="tl-hit" style={btn(color)}>
         {isPlaying ? <Pause size={12} /> : <Play size={12} />}
       </button>
       )}
       {showStop && player && (
-        <button onClick={onStop} title="Stop" className="tl-hit" style={btn('var(--tl-text-muted)')}>
+        <button
+          // Stop goes when playing does: focus goes to Play beside it, not to <body> (UX-5-11).
+          onClick={(e) => { const from = e.currentTarget; const play = from.parentElement?.querySelector('[data-tl-play]'); onStop(); keepFocus(from, () => play) }}
+          title="Stop" className="tl-hit" style={btn('var(--tl-text-muted)')}>
           <Square size={9} />
         </button>
       )}

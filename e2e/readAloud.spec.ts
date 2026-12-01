@@ -343,3 +343,37 @@ test('the sentence being read reads at AA under its mark, in every theme (UX-5-9
     expect(r, `the marked sentence on ${theme || 'the default theme'}: ${seen.join(', ')}`).toBeGreaterThanOrEqual(4.5)
   }
 })
+
+test('Space pauses and resumes from the moment reading starts, by click or by keyboard; Stop gives focus back (UX-5-3, UX-5-11)', async ({ page }) => {
+  test.setTimeout(120_000)
+  await recorder(page)
+  const worldId = await imported(page)
+  for (const how of ['click', 'Enter'] as const) {
+    await openRead(page, worldId)
+    const toggle = page.getByRole('button', { name: 'Read aloud', exact: true })
+    const bar = page.getByRole('toolbar', { name: 'Read aloud' })
+    if (how === 'click') await toggle.click()
+    else { await toggle.focus(); await page.keyboard.press('Enter') }
+    await expect(bar).toBeVisible()
+    await expect.poll(() => said(page)).toContain('Chapter 1. Departure.')
+    // It starts on Pause, in the bar, rather than on the toggle behind it.
+    await expect(bar.getByRole('button', { name: 'Pause' })).toBeFocused()
+    // Space pauses — the bar stays, and says Resume — and Space resumes.
+    await page.keyboard.press('Space')
+    await expect(bar).toBeVisible()
+    await expect(bar.getByRole('button', { name: 'Resume' })).toBeVisible()
+    await page.keyboard.press('Space')
+    await expect(bar.getByRole('button', { name: 'Pause' })).toBeVisible()
+    // On the toggle itself, where Space used to stop it all: it pauses.
+    await toggle.focus()
+    await page.keyboard.press('Space')
+    await expect(bar).toBeVisible()
+    await expect(bar.getByRole('button', { name: 'Resume' })).toBeVisible()
+    await expect(toggle).toHaveAttribute('aria-pressed', 'true')
+    // Stop: the bar goes, and focus to Read aloud, not to <body>.
+    await bar.getByRole('button', { name: 'Stop' }).focus()
+    await page.keyboard.press('Enter')
+    await expect(bar).toHaveCount(0)
+    await expect(toggle).toBeFocused()
+  }
+})

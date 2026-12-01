@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef, useMemo } from 'react'
-import { useFocusTrap } from '@/lib/useFocusTrap'
+import { useOverlayFocus } from '@/lib/useOverlayFocus'
 import { useLocation, useNavigate, useParams } from 'react-router-dom'
 import { Search, Users, Map, Package, BookOpen, Network, Scroll, X, Route, Hexagon, BookMarked, Shield, KeyRound, Library } from 'lucide-react'
 import { useLiveQuery } from 'dexie-react-hooks'
@@ -81,7 +81,8 @@ export function SearchPalette() {
   const paletteRef = useRef<HTMLDivElement>(null)
   const [expandedGroups, setExpandedGroups] = useState<Set<ResultType>>(new Set())
 
-  useFocusTrap(paletteRef, searchOpen)
+  // And gives focus back to what opened it: Escape left it on <body> (UX-6-12).
+  useOverlayFocus(paletteRef, searchOpen, inputRef)
 
   /**
    * Close on navigation.

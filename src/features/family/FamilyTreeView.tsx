@@ -188,7 +188,8 @@ export default function FamilyTreeView() {
   const drawnEdges: Edge[] = layout.edges.map((e) => e.kind === 'parent'
     ? {
         id: e.id, source: e.from, sourceHandle: 'b', target: e.to, targetHandle: 't', type: 'smoothstep',
-        ariaLabel: `${said(e.from)}, ${e.parent !== 'birth' ? `${PARENT_WORDS[e.parent!].toLowerCase()} ` : ''}parent of ${said(e.to)}`,
+        // PARENT_WORDS already says "parent": "adoptive parent parent of" was read out twice over (UX-4-16).
+        ariaLabel: `${said(e.from)}, ${PARENT_WORDS[e.parent ?? 'birth'].toLowerCase()} of ${said(e.to)}`,
         label: e.parent !== 'birth' ? PARENT_WORDS[e.parent!].toLowerCase() : undefined,
         style: { stroke: 'hsl(var(--muted-foreground))', strokeDasharray: e.parent !== 'birth' ? '5 4' : undefined },
         labelStyle: { fontSize: 10, fill: 'hsl(var(--muted-foreground))' },

@@ -53,7 +53,7 @@ export default function ResearchView() {
     <div className="flex h-full flex-col">
       <PageHeader icon={Library} title="Research" count={items.length}
         description="Your sources: pictures, PDFs, links and clippings, kept with what they inform."
-        actions={<Button size="sm" onClick={() => setAdding(true)}><Plus className="h-4 w-4" /> Add research</Button>}>
+        actions={<Button data-add-research size="sm" onClick={() => setAdding(true)}><Plus className="h-4 w-4" /> Add research</Button>}>
         <Input aria-label="Search research" placeholder="Search research…" value={query} onChange={(e) => setQuery(e.target.value)} className="h-8 max-w-xs text-sm" />
         <div className="w-36">
           <Select value={kind} onValueChange={setKind}>

@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useParams } from 'react-router-dom'
 import { FileText, Image as ImageIcon, Link2, Quote, Trash2, Pencil, X, Globe } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -10,6 +11,9 @@ import { useBlobUrlState } from '@/db/hooks/useBlobs'
 import { attachResearch, deleteResearchItem, detachResearch, updateResearchItem } from '@/db/hooks/useResearch'
 import { formatBytes, isAttached, isImage, isLoose, isPdf } from '@/lib/research'
 import type { ResearchItem, ResearchLink } from '@/types'
+import { useAppStore } from '@/store'
+import { useUndoAction } from '@/features/history'
+import { keepFocus, rowSuccessor } from '@/lib/keepFocus'
 import { TARGET_WORDS, type ResearchTargetOption } from './useResearchNames'
 
 /*
@@ -59,6 +63,35 @@ export function ResearchCard({ item, targets, label, onOpen, here }: {
   const [title, setTitle] = useState(item.title)
   const [note, setNote] = useState(item.note)
   const [confirm, setConfirm] = useState(false)
+  const pushToast = useAppStore((s) => s.pushToast)
+  // The book open's undo, as the top bar's and Ctrl+Z are: in a series the item's own world is the series'.
+  const { worldId: bookId } = useParams<{ worldId: string }>()
+  const undo = useUndoAction(bookId ?? null)
+  const hereName = here ? label(here) : undefined
+
+  /*
+    UX-4-18: *Take off* was a bare button, three of them in a panel, none saying
+    which; and it said nothing when it had. Its name says what it takes off, and
+    where from, keeping its visible words first, and it says it did with an Undo,
+    as a delete does. UX-4-11: the card goes from this panel, and focus with it;
+    it goes to the next card's Take off, else to Add research.
+  */
+  function takeOff(from: HTMLElement) {
+    if (!here) return
+    const next = rowSuccessor(from, 'article', '[data-take-off]')
+    void detachResearch(item.id, here).then(() => {
+      pushToast({ message: `Took “${item.title}” off ${hereName ?? 'this'}`, actionLabel: 'Undo', onAction: () => { void undo() } })
+    })
+    keepFocus(from, () => next ?? document.querySelector('[data-add-research]'))
+  }
+
+  /** After a delete, focus goes to the next card's delete, else to Add research, not to <body> (UX-4-11). */
+  function afterDelete() {
+    const trash = document.querySelector(`[data-research-delete="${CSS.escape(item.id)}"]`)
+    const next = trash ? rowSuccessor(trash, 'article', '[data-research-delete]') : null
+    // Once the confirm has closed and handed focus back to the trash button, which then goes.
+    setTimeout(() => keepFocus(trash, () => next ?? document.querySelector('[data-add-research]')), 0)
+  }
   const [error, setError] = useState<string | null>(null)
   const shownOn = item.attachedTo.filter((l) => !(here && l.kind === here.kind && l.id === here.id)).map((l) => ({ l, name: label(l) })).filter((x) => !!x.name)
   const attachable = targets.filter((t) => !isAttached(item, t))
@@ -135,12 +168,13 @@ export function ResearchCard({ item, targets, label, onOpen, here }: {
           </div>
           <div className="flex">
             {here && (
-              <Button size="sm" variant="ghost" className="h-7 text-xs pointer-coarse:h-11" onClick={() => void detachResearch(item.id, here)}>Take off</Button>
+              <Button size="sm" variant="ghost" className="h-7 text-xs pointer-coarse:h-11" data-take-off
+                aria-label={`Take off “${item.title}” from ${hereName ?? 'here'}`} onClick={(e) => takeOff(e.currentTarget)}>Take off</Button>
             )}
             <Button size="sm" variant="ghost" className="h-7 w-7 p-0 pointer-coarse:h-11 pointer-coarse:w-11" aria-label={`Edit research ${item.title}`} onClick={() => setEditing(true)}>
               <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
             </Button>
-            <Button size="sm" variant="ghost" className="h-7 w-7 p-0 pointer-coarse:h-11 pointer-coarse:w-11" aria-label={`Delete research ${item.title}`} onClick={() => setConfirm(true)}>
+            <Button size="sm" variant="ghost" className="h-7 w-7 p-0 pointer-coarse:h-11 pointer-coarse:w-11" data-research-delete={item.id} aria-label={`Delete research ${item.title}`} onClick={() => setConfirm(true)}>
               <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
             </Button>
           </div>
@@ -148,7 +182,7 @@ export function ResearchCard({ item, targets, label, onOpen, here }: {
       </div>
       <ConfirmDialog open={confirm} onOpenChange={setConfirm} title={`Delete “${item.title}”?`}
         description={item.kind === 'file' ? 'Its file goes with it. Undo brings both back.' : 'Undo brings it back.'}
-        confirmLabel="Delete research" onConfirm={() => { void deleteResearchItem(item.id) }} />
+        confirmLabel="Delete research" onConfirm={() => { void deleteResearchItem(item.id); afterDelete() }} />
     </article>
   )
 }
