@@ -60,7 +60,10 @@ export function CalendarEditor({ world }: CalendarEditorProps) {
       months: c.months.map((m, i) =>
         i === index
           // The entry a leap rule adds to may have no days outside leap years, as the Shire's Overlithe has none.
-          ? { ...m, [field]: field === 'days' ? Math.max(c.leap?.month === i ? 0 : 1, Math.floor(Number(value)) || 0) : value }
+          // An entry outside the months keeps a 0 typed before it is chosen for the rule: it snapped to 1
+          // without a word, and choosing it afterwards kept the 1 (UX-4-19). Until then it counts as a day,
+          // and says so.
+          ? { ...m, [field]: field === 'days' ? Math.max(c.leap?.month === i || m.intercalary ? 0 : 1, Math.floor(Number(value)) || 0) : value }
           : m
       ),
     }))
@@ -220,7 +223,8 @@ export function CalendarEditor({ world }: CalendarEditorProps) {
                   <Input
                     className="h-7 w-20 text-xs"
                     type="number"
-                    min={cal.leap?.month === i ? 0 : 1}
+                    min={cal.leap?.month === i || m.intercalary ? 0 : 1}
+                    aria-describedby={m.days === 0 && cal.leap?.month !== i ? `month-${i}-zero` : undefined}
                     step="1"
                     value={m.days}
                     aria-label={`Month ${i + 1} length in days`}
@@ -257,6 +261,11 @@ export function CalendarEditor({ world }: CalendarEditorProps) {
                     <Trash2 className="h-3 w-3" />
                   </Button>
                   </div>
+                  {m.days === 0 && cal.leap?.month !== i && (
+                    <p id={`month-${i}-zero`} className="basis-full pl-8 text-[10px] text-[hsl(var(--muted-foreground))]">
+                      Counts as 1 day until the leap rule adds to it.
+                    </p>
+                  )}
                 </div>
               ))}
             </div>

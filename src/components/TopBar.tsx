@@ -4,7 +4,8 @@ import { Search, ScrollText, ShieldAlert, HelpCircle, Menu, X, Undo2, Redo2, His
 import faviconUrl from '/logo-128.png'
 import { useActiveWorldId, useActiveMapLayerId, useAppStore } from '@/store'
 import { useWorld } from '@/db/hooks/useWorlds'
-import { useMapLayer } from '@/db/hooks/useMapLayers'
+import { useMapLayer, useMapLayers } from '@/db/hooks/useMapLayers'
+import { layerTitle } from '@/lib/mapLevels'
 import { useNavigate, NavLink, useMatch } from 'react-router-dom'
 import { cn } from '@/lib/utils'
 import { TimeCursor } from './TimeCursor'
@@ -127,6 +128,9 @@ export function TopBar() {
   const onMaps = !!useMatch('/worlds/:worldId/maps')
   const activeMapLayerId = useActiveMapLayerId()
   const mapLayer = useMapLayer(onMaps ? activeMapLayerId : null)
+  // With its floor: floors share their building's name, so the name alone did not say which (UX-5-16).
+  const mapLayers = useMapLayers(onMaps ? worldId ?? null : null)
+  const mapName = mapLayer ? layerTitle(mapLayers, mapLayer) : ''
   const mapScale = mapLayer?.scalePixelsPerUnit && mapLayer.scaleUnit
     ? scaleLabel(mapLayer.scalePixelsPerUnit, mapLayer.scaleUnit)
     : null
@@ -178,9 +182,10 @@ export function TopBar() {
             <span aria-hidden="true" className="hidden text-[hsl(var(--muted-foreground))] lg:inline">/</span>
             <span
               className="hidden max-w-[160px] truncate text-sm text-[hsl(var(--foreground))] lg:inline xl:max-w-[280px]"
-              title={mapScale ? `${mapLayer.name} — ${mapScale}` : mapLayer.name}
+              data-map-crumb
+              title={mapScale ? `${mapName} — ${mapScale}` : mapName}
             >
-              {mapLayer.name}
+              {mapName}
             </span>
             {mapScale && (
               <span className="hidden shrink-0 text-[11px] text-[hsl(var(--muted-foreground))] xl:inline">

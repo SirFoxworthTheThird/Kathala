@@ -59,3 +59,32 @@ export function nextLevelIndexAbove<T extends LevelLayer>(layers: T[], groupId: 
   if (members.length === 0) return 0
   return Math.max(...members.map((l) => l.levelIndex)) + 1
 }
+
+interface NamedLevel extends LevelLayer { name: string; levelLabel: string }
+
+/**
+ * A map's name, with its floor where it is one of several: *The White Rabbit's
+ * House · Upper floor*. Floors share their building's name, so the name alone
+ * says the building and not which floor of it (UX-5-6, UX-5-16).
+ */
+export function layerTitle<T extends NamedLevel>(layers: T[], layer: T): string {
+  if (!layer.levelGroupId || levelsInGroup(layers, layer.levelGroupId).length < 2) return layer.name
+  return `${layer.name} · ${layer.levelLabel || 'Level'}`
+}
+
+/**
+ * Every map a place can be put on: each standalone map, and every floor of a
+ * building, bottom to top, where the tree shows only the building (UX-5-6).
+ */
+export function placeTargets<T extends LevelLayer>(layers: T[]): T[] {
+  return treeVisibleLayers(layers).flatMap((l) => (l.levelGroupId ? levelsInGroup(layers, l.levelGroupId) : [l]))
+}
+
+/** Whether `layerId` is `rowId`'s map, or one of its floors: the row Map Layers marks current (UX-5-16). */
+export function isSameBuilding<T extends LevelLayer>(layers: T[], rowId: string, layerId: string | null): boolean {
+  if (!layerId) return false
+  if (rowId === layerId) return true
+  const row = layers.find((l) => l.id === rowId)
+  const active = layers.find((l) => l.id === layerId)
+  return !!row?.levelGroupId && row.levelGroupId === active?.levelGroupId
+}

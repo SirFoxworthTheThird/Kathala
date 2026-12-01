@@ -342,6 +342,18 @@ export function successionLine(s: Pick<Succession, 'founderId' | 'rule' | 'line'
   return out
 }
 
+/**
+ * The line a succession starts with when it turns to *Chosen by hand* (UX-4-10,
+ * D-7): as *Eldest first* had it, for the writer to reorder, rather than empty,
+ * which read *Held by no one living* until every heir was added back one by
+ * one. A hand line already made is kept: it is the writer's work, and turning
+ * the rule away and back must not lose it.
+ */
+export function handLineFrom(s: Pick<Succession, 'founderId' | 'line'>, relationships: Parameters<typeof parentLinks>[0]): string[] {
+  if (s.line.length > 0) return s.line
+  return successionLine({ ...s, rule: 'eldest' }, relationships).slice(1)
+}
+
 /** Each person as of the cursor, for a succession: null for someone not to be shown (D-6). */
 export type PersonStatus = (id: string) => { born: boolean; alive: boolean } | null
 

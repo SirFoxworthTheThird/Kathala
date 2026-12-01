@@ -10,7 +10,7 @@ import { useAppStore, useMapLayerHistory } from '@/store'
 import { Button } from '@/components/ui/button'
 import { useMapLayers, deleteMapLayer, updateMapLayer } from '@/db/hooks/useMapLayers'
 import { canReparentLayer } from '@/lib/mapTree'
-import { isTreeVisible, treeVisibleLayers } from '@/lib/mapLevels'
+import { isSameBuilding, isTreeVisible, treeVisibleLayers } from '@/lib/mapLevels'
 import { useEventMovements, clearMovement, removeLastWaypoint } from '@/db/hooks/useMovements'
 import { useItems } from '@/db/hooks/useItems'
 import { useEventItemPlacements } from '@/db/hooks/useItemPlacements'
@@ -152,7 +152,8 @@ function LayerTreeNode({
   // pointer-gesture handler in the section above uses.
   const resetMapHistory = useAppStore((st) => st.resetMapHistory)
   const [confirmOpen, setConfirmOpen] = useState(false)
-  const isActive = layer.id === activeLayerId
+  // A building's row is current on any of its floors (UX-5-16).
+  const isActive = isSameBuilding(allLayers, layer.id, activeLayerId)
   const childCount = children.length
   const isDropTarget =
     hoverId === layer.id && !!draggingId && canReparentLayer(allLayers, draggingId, layer.id)
@@ -1147,7 +1148,7 @@ export function RoutesSection({
         open={!!confirmId}
         onOpenChange={(v) => { if (!v) setConfirmId(null) }}
         title="Delete route"
-        description={`Delete "${confirmRoute?.name ?? ''}"? This cannot be undone.`}
+        description={`Delete "${confirmRoute?.name ?? ''}"? Undo brings it back.`}
         onConfirm={() => { if (confirmId) deleteMapRoute(confirmId); setConfirmId(null) }}
       />
     </SidebarSection>
@@ -1290,7 +1291,7 @@ export function RegionsSection({
         open={!!confirmId}
         onOpenChange={(v) => { if (!v) setConfirmId(null) }}
         title="Delete region"
-        description={`Delete "${confirmRegion?.name ?? ''}"? This cannot be undone.`}
+        description={`Delete "${confirmRegion?.name ?? ''}"? Undo brings it back.`}
         onConfirm={() => { if (confirmId) deleteMapRegion(confirmId); setConfirmId(null) }}
       />
     </SidebarSection>

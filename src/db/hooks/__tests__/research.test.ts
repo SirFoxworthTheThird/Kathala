@@ -9,7 +9,7 @@ import { createTimeline, createChapter, createEvent, deleteChapter, deleteEvent,
 import { undoLast } from '@/db/hooks/useOperations'
 import { makeSeries } from '@/db/hooks/useSeries'
 import {
-  addResearchClip, addResearchFile, addResearchLink, attachResearch, deleteResearchItem, detachResearch, reorderResearch, updateResearchItem,
+  addResearchClip, addResearchFile, addResearchLink, attachResearch, deleteResearchItem, detachResearch, giveResearchFile, reorderResearch, updateResearchItem,
 } from '@/db/hooks/useResearch'
 import { applyWorldImport, importWorldFromJson, previewWorldMerge, serializeWorldForSync } from '@/lib/exportImport'
 import { MAX_FILE_BYTES } from '@/lib/research'
@@ -222,5 +222,37 @@ describe('research in a backup (D-3)', () => {
     await deleteResearchItem(gone.id)
     await applyWorldImport((await previewWorldMerge(JSON.stringify(theirs))).parsed, 'merge')
     expect((await all()).map((i) => i.title).sort()).toEqual(['Made there', 'kept.example.org'])
+  })
+})
+
+describe('a file not in this copy, given back (UX-4-19)', () => {
+  it('stores the file under a new id, keeping the note and attachments; Undo puts the item back as it was', async () => {
+    const { world, anna } = await book()
+    const item = await addResearchFile(world.id, png(8), { note: 'Where they cross.', attachedTo: [{ kind: 'character', id: anna.id }] })
+    // As a backup without its files leaves it: the record, and no bytes.
+    await db.blobs.delete(item.blobId!)
+    await giveResearchFile(item.id, new File([new Uint8Array(12)], 'ford.png', { type: 'image/png' }))
+    const given = (await db.researchItems.get(item.id))!
+    expect(given.blobId).not.toBe(item.blobId)
+    expect(given).toMatchObject({ note: 'Where they cross.', attachedTo: [{ kind: 'character', id: anna.id }], fileName: 'ford.png', size: 12, mimeType: 'image/png' })
+    expect(await db.blobs.get(given.blobId!)).toMatchObject({ id: given.blobId, worldId: world.id, mimeType: 'image/png' })
+    expect(given.version).toBe((item.version ?? 1) + 1)
+
+    await undoLast(world.id)
+    expect((await db.researchItems.get(item.id))!.blobId).toBe(item.blobId)
+  })
+
+  it('refuses a file research cannot hold, and changes nothing', async () => {
+    const { world } = await book()
+    const item = await addResearchFile(world.id, png(8))
+    await expect(giveResearchFile(item.id, new File(['x'], 'a.txt', { type: 'text/plain' }))).rejects.toThrow('is not an image or a PDF')
+    expect((await db.researchItems.get(item.id))!.blobId).toBe(item.blobId)
+  })
+
+  it('gives nothing to a link or a clipping', async () => {
+    const { world } = await book()
+    const link = await addResearchLink(world.id, 'https://example.org/tides')
+    await giveResearchFile(link.id, png(8))
+    expect((await db.researchItems.get(link.id))!.blobId).toBeUndefined()
   })
 })

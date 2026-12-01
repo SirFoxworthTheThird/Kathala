@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import {
-  attached, byOrder, detached, fileProblem, filesTotal, formatBytes, isLoose, linkProblem, MAX_FILE_BYTES, moved, researchMatches,
+  attached, byOrder, detached, fileProblem, filesTotal, formatBytes, isLoose, linkProblem, MAX_FILE_BYTES, moved, researchDetail, researchMatches,
 } from '@/lib/research'
 import type { ResearchItem } from '@/types'
 
@@ -103,5 +103,23 @@ describe('the Research list', () => {
     expect(moved(list, 'a', 0).map((i) => i.id)).toEqual(['a', 'b', 'c'])
     expect(moved(list, 'b', 9).map((i) => i.id)).toEqual(['c', 'a', 'b'])
     expect(moved(list, 'nope', 0).map((i) => i.id)).toEqual(['b', 'c', 'a'])
+  })
+})
+
+describe('researchDetail: what a search result says under the title (UX-4-19)', () => {
+  const text = 'The harbour of Whitby lies in a gorge\nwhere the river Esk runs into the sea.'
+  it('for a clipping titled by its first line, the words after it, not the first line again', () => {
+    expect(researchDetail(item({ kind: 'clip', title: 'The harbour of Whitby lies in a gorge', text }))).toBe('where the river Esk runs into the sea.')
+  })
+  it('the same for a first line cut short to make the title', () => {
+    expect(researchDetail(item({ kind: 'clip', title: 'The harbour of…', text }))).toBe('Whitby lies in a gorge\nwhere the river Esk runs into the sea.')
+  })
+  it('where it came from, for a clipping that is only its title', () => {
+    expect(researchDetail(item({ kind: 'clip', title: 'Jet is fossil wood.', text: 'Jet is fossil wood.', source: 'A guide' }))).toBe('A guide')
+  })
+  it('a clipping named otherwise, its words; a note before anything; a link, its address', () => {
+    expect(researchDetail(item({ kind: 'clip', title: 'Whitby', text }))).toBe(text)
+    expect(researchDetail(item({ kind: 'clip', title: 'Whitby', text, note: 'For chapter 6' }))).toBe('For chapter 6')
+    expect(researchDetail(item({ kind: 'link', title: 'example.org', url: 'https://example.org/tides' }))).toBe('https://example.org/tides')
   })
 })

@@ -14,7 +14,7 @@ import { useCustomFieldDefs, useFieldsAt } from '@/db/hooks/useCustomFields'
 import { useWorld } from '@/db/hooks/useWorlds'
 import { fieldMatches } from '@/lib/customFields'
 import { useResearchItems } from '@/db/hooks/useResearch'
-import { researchMatches } from '@/lib/research'
+import { researchDetail, researchMatches } from '@/lib/research'
 import { snippet, snippetAround } from '@/lib/snippet'
 import { searchMatches, searchIndex } from '@/lib/searchMatch'
 import { regionRevealed, routeRevealed } from '@/lib/mapGating'
@@ -292,7 +292,7 @@ export function SearchPalette() {
     if (!gate.active) {
       for (const r of research) {
         if (researchMatches(r, { query: q, wholeWord })) {
-          out.push({ id: r.id, type: 'research', label: r.title, sublabel: snippetAround(r.note || r.text || r.url || '', q, undefined, wholeWord), path: `/worlds/${worldId}/research` })
+          out.push({ id: r.id, type: 'research', label: r.title, sublabel: snippetAround(researchDetail(r), q, undefined, wholeWord), path: `/worlds/${worldId}/research` })
         }
       }
     }

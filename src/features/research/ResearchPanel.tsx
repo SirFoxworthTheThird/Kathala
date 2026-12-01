@@ -105,7 +105,7 @@ export function ResearchPanel({ bookId, here, hereLabel }: {
             <div className="w-44">
               <Select value="" onValueChange={(id) => void attachResearch(id, here)}>
                 <SelectTrigger className="h-7 text-xs" aria-label="Attach research you have…"><SelectValue placeholder="Attach research you have…" /></SelectTrigger>
-                <SelectContent>{others.map((i) => <SelectItem key={i.id} value={i.id} className="text-xs">{i.title}</SelectItem>)}</SelectContent>
+                <SelectContent filterPlaceholder="Filter research…" emptyLabel="Nothing matches">{others.map((i) => <SelectItem key={i.id} value={i.id} className="text-xs">{i.title}</SelectItem>)}</SelectContent>
               </Select>
             </div>
           )}

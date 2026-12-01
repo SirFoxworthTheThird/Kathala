@@ -111,8 +111,17 @@ const nodeTypes: NodeTypes = { person: PersonNode }
  * the fold as fitted — leaving the two people after it in a view zoomed out
  * to a speck, off the side of the screen.
  */
-function Fit() {
-  const { fitView } = useReactFlow()
+/**
+ * The least zoom the tree opens at: a name, 14px on its card, is 8px here. The
+ * whole of a large family fitted at 0.053, a field of specks, and three
+ * generations around someone at about 40 cards none of which could be read
+ * (UX-4-19). Below it the tree opens on the person it is around, at this zoom,
+ * and the rest is a scroll or a zoom out away, as the Relationships graph opens.
+ */
+const READABLE_ZOOM = 0.6
+
+function Fit({ focusId }: { focusId: string | null }) {
+  const { fitView, getZoom, getNode, setCenter } = useReactFlow()
   const held = useStore((s) => Array.from(s.nodeInternals.keys()).join(','))
   /*
     Every one of them measured: \`fitView\` refuses while any is not, and
@@ -124,8 +133,14 @@ function Fit() {
   const fitted = useRef<string | null>(null)
   useEffect(() => {
     if (!measured || !held || fitted.current === held) return
-    if (fitView({ padding: 0.2, maxZoom: 1.2 })) fitted.current = held
-  }, [measured, held, fitView])
+    if (!fitView({ padding: 0.2, maxZoom: 1.2 })) return
+    fitted.current = held
+    const focus = focusId ? getNode(focusId) : undefined
+    if (getZoom() < READABLE_ZOOM && focus?.width && focus.height) {
+      const at = focus.positionAbsolute ?? focus.position
+      setCenter(at.x + focus.width / 2, at.y + focus.height / 2, { zoom: READABLE_ZOOM })
+    }
+  }, [measured, held, fitView, focusId, getZoom, getNode, setCenter])
   return null
 }
 
@@ -292,7 +307,7 @@ export default function FamilyTreeView() {
             elementsSelectable={false} minZoom={0.02} proOptions={{ hideAttribution: true }}>
             <Background gap={24} size={1} />
             <Controls showInteractive={false} />
-            <Fit />
+            <Fit focusId={focusId} />
           </ReactFlow>
         </div>
         <aside ref={asideRef} aria-label="Beside the tree" className={wide

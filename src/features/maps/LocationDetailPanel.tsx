@@ -14,7 +14,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { useLocationMarker, useAllLocationMarkers, updateLocationMarker, deleteLocationMarker, putMarkerOnMap } from '@/db/hooks/useLocationMarkers'
 import { SameNameWarning } from './SameNameWarning'
 import { useMapLayers } from '@/db/hooks/useMapLayers'
-import { isTreeVisible } from '@/lib/mapLevels'
+import { isTreeVisible, layerTitle, placeTargets } from '@/lib/mapLevels'
 import { useCharacters } from '@/db/hooks/useCharacters'
 import { useBestSnapshots, sayPerson } from '@/db/hooks/useSnapshots'
 import { useTimelines, useChapters, useWorldChapters, createTimeline, createChapterAt } from '@/db/hooks/useTimeline'
@@ -682,8 +682,9 @@ export function LocationDetailPanel({ markerId, worldId, activeMomentLabel, onCl
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="none">Not on a map yet</SelectItem>
-                {allLayers.filter((l) => isTreeVisible(allLayers, l)).map((l) => (
-                  <SelectItem key={l.id} value={l.id}>{l.name}</SelectItem>
+                {/* Every floor, not only the building's ground floor (UX-5-6). */}
+                {placeTargets(allLayers).map((l) => (
+                  <SelectItem key={l.id} value={l.id}>{layerTitle(allLayers, l)}</SelectItem>
                 ))}
               </SelectContent>
             </Select>

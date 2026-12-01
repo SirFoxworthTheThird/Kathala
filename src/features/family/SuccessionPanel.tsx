@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { ArrowDown, ArrowUp, Crown, Plus, Trash2, X } from 'lucide-react'
+import { ArrowDown, ArrowUp, Crown, Pencil, Plus, Trash2, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Field } from '@/components/ui/field'
@@ -7,7 +7,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { ConfirmDialog } from '@/components/ConfirmDialog'
 import { useGate } from '@/db/hooks/ReadingGateContext'
 import { createSuccession, deleteSuccession, updateSuccession, useSuccessions } from '@/db/hooks/useSuccessions'
-import { successionAt, successionLine, type PersonStatus } from '@/lib/family'
+import { handLineFrom, successionAt, successionLine, type PersonStatus } from '@/lib/family'
 import type { Relationship, Succession, SuccessionRule } from '@/types'
 import { keepFocus, rowSuccessor } from '@/lib/keepFocus'
 
@@ -33,6 +33,30 @@ function SuccessionCard({ s, relationships, status, nameOf, people }: {
   const { holder, heirs } = successionAt(line, status)
   const handLine = s.line
   const cardRef = useRef<HTMLElement>(null)
+  /*
+    Renaming it, and changing its founder (UX-4-19): the card had only Delete,
+    so a misspelt title or the wrong founder meant deleting it and building the
+    line again. Focus goes into the form, and back to Edit when it closes.
+  */
+  const [editing, setEditing] = useState(false)
+  const [draftTitle, setDraftTitle] = useState(s.title)
+  const [draftFounder, setDraftFounder] = useState(s.founderId)
+  const [editError, setEditError] = useState<string | null>(null)
+  const wasEditing = useRef(false)
+  useEffect(() => {
+    if (editing) cardRef.current?.querySelector<HTMLElement>('[data-edit-succession-form] input')?.focus()
+    else if (wasEditing.current) cardRef.current?.querySelector<HTMLElement>('[data-edit-succession]')?.focus()
+    wasEditing.current = editing
+  }, [editing])
+  function startEditing() { setDraftTitle(s.title); setDraftFounder(s.founderId); setEditError(null); setEditing(true) }
+  async function saveEdit() {
+    try {
+      await updateSuccession(s.id, { title: draftTitle, founderId: draftFounder })
+      setEditing(false)
+    } catch (e) {
+      setEditError(e instanceof Error ? e.message : String(e))
+    }
+  }
   function move(i: number, by: number, from: HTMLElement) {
     const ids = [...handLine]
     const [it] = ids.splice(i, 1)
@@ -57,11 +81,35 @@ function SuccessionCard({ s, relationships, status, nameOf, people }: {
         <h3 className="text-sm font-medium">{s.title}</h3>
         <span className="text-[11px] text-[hsl(var(--muted-foreground))]">{RULES[s.rule]}, from {nameOf(s.founderId)}</span>
         {!gate.active && (
-          <Button size="sm" variant="ghost" className="ml-auto h-6 w-6 p-0" aria-label={`Delete succession ${s.title}`} onClick={() => setConfirm(true)}>
-            <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-          </Button>
+          <span className="ml-auto flex">
+            <Button data-edit-succession size="sm" variant="ghost" className="h-6 w-6 p-0" aria-label={`Edit succession ${s.title}`} aria-expanded={editing} onClick={() => (editing ? setEditing(false) : startEditing())}>
+              <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+            </Button>
+            <Button size="sm" variant="ghost" className="h-6 w-6 p-0" aria-label={`Delete succession ${s.title}`} onClick={() => setConfirm(true)}>
+              <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+            </Button>
+          </span>
         )}
       </div>
+      {editing && (
+        <div data-edit-succession-form role="group" aria-label={`Edit ${s.title}`} className="flex flex-col gap-2 rounded-md border border-[hsl(var(--border))] p-2">
+          <Field label="What is inherited">
+            <Input className="h-8 text-xs" value={draftTitle} onChange={(e) => setDraftTitle(e.target.value)}
+              onKeyDown={(e) => { if (e.key === 'Enter') void saveEdit() }} />
+          </Field>
+          <Field label="Founder" className="flex flex-col gap-1">
+            <Select value={draftFounder} onValueChange={setDraftFounder}>
+              <SelectTrigger className="h-8 text-xs"><SelectValue placeholder="Choose…" /></SelectTrigger>
+              <SelectContent filterPlaceholder="Filter people…" emptyLabel="No one matches">{people.map((p) => <SelectItem key={p.id} value={p.id} className="text-xs">{p.name}</SelectItem>)}</SelectContent>
+            </Select>
+          </Field>
+          {editError && <p role="alert" className="text-xs text-[hsl(var(--error-ink))]">{editError}</p>}
+          <div className="flex gap-2">
+            <Button size="sm" className="h-7 text-xs" onClick={() => void saveEdit()}>Save</Button>
+            <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => setEditing(false)}>Cancel</Button>
+          </div>
+        </div>
+      )}
       <p className="text-sm">
         <span className="text-[hsl(var(--muted-foreground))]">Held by </span>
         <span data-holder>{holder ? nameOf(holder) : 'no one living'}</span>
@@ -74,7 +122,7 @@ function SuccessionCard({ s, relationships, status, nameOf, people }: {
       {!gate.active && (
         <div className="flex flex-wrap items-center gap-2">
           <div className="w-40">
-            <Select value={s.rule} onValueChange={(v) => void updateSuccession(s.id, { rule: v as SuccessionRule })}>
+            <Select value={s.rule} onValueChange={(v) => void updateSuccession(s.id, v === 'byHand' ? { rule: 'byHand', line: handLineFrom(s, relationships) } : { rule: v as SuccessionRule })}>
               <SelectTrigger className="h-7 text-xs" aria-label={`Rule for ${s.title}`}><SelectValue /></SelectTrigger>
               <SelectContent>{(Object.keys(RULES) as SuccessionRule[]).map((r) => <SelectItem key={r} value={r} className="text-xs">{RULES[r]}</SelectItem>)}</SelectContent>
             </Select>
@@ -99,7 +147,7 @@ function SuccessionCard({ s, relationships, status, nameOf, people }: {
           <div className="w-52">
             <Select value="" onValueChange={(id) => void updateSuccession(s.id, { line: [...handLine, id] })}>
               <SelectTrigger className="h-7 text-xs" aria-label={`Add to the line of ${s.title}…`}><SelectValue placeholder="Add to the line…" /></SelectTrigger>
-              <SelectContent>
+              <SelectContent filterPlaceholder="Filter people…" emptyLabel="No one matches">
                 {people.filter((p) => p.id !== s.founderId && !handLine.includes(p.id)).map((p) => <SelectItem key={p.id} value={p.id} className="text-xs">{p.name}</SelectItem>)}
               </SelectContent>
             </Select>
@@ -174,7 +222,7 @@ export function SuccessionPanel({ bookId, relationships, status, people }: {
           <Field label="Founder" className="flex flex-col gap-1">
             <Select value={founderId} onValueChange={setFounderId}>
               <SelectTrigger className="h-8 text-xs"><SelectValue placeholder="Choose…" /></SelectTrigger>
-              <SelectContent>{people.map((p) => <SelectItem key={p.id} value={p.id} className="text-xs">{p.name}</SelectItem>)}</SelectContent>
+              <SelectContent filterPlaceholder="Filter people…" emptyLabel="No one matches">{people.map((p) => <SelectItem key={p.id} value={p.id} className="text-xs">{p.name}</SelectItem>)}</SelectContent>
             </Select>
           </Field>
           {error && <p role="alert" className="text-xs text-[hsl(var(--error-ink))]">{error}</p>}

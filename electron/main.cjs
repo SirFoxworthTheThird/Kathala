@@ -3,6 +3,7 @@ const path = require('path')
 const fs = require('fs')
 const { makeSecrets } = require('./secrets.cjs')
 const { attachSpelling } = require('./spellMenu.cjs')
+const { attachWindowOpen } = require('./windowOpen.cjs')
 
 // Spelling (issue #705): set up once the app is ready, and given to each window as it is made.
 let spelling = null
@@ -43,11 +44,8 @@ function createWindow() {
   // A right-click menu that can act on the spell checker's underline (issue #705, D-5).
   spelling?.menuFor(win)
 
-  // Open external links in the system browser, not inside the app
-  win.webContents.setWindowOpenHandler(({ url }) => {
-    shell.openExternal(url)
-    return { action: 'deny' }
-  })
+  // Web links open in the system browser; a research PDF, which only this app can open, in a window of its own (UX-P0-1).
+  attachWindowOpen(win, (url) => shell.openExternal(url))
 
   if (isDev) {
     win.loadURL('http://localhost:5173')

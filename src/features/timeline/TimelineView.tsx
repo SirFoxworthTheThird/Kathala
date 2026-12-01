@@ -2,7 +2,7 @@ import { useState, useRef, useMemo, useEffect, useCallback, lazy, Suspense } fro
 import { Menu, MenuItem } from '@/components/ui/menu'
 import { timelineDeleteSays } from '@/lib/timelineDelete'
 import { BlockingReason } from '@/components/BlockingReason'
-import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import { useLocation, useNavigate, useNavigationType, useParams, useSearchParams } from 'react-router-dom'
 import { Plus, BookOpen, Layers, Sparkles, Link2, AlignLeft, Clock, History, ListOrdered, Filter, LayoutList, FileText, BookOpenText, Replace, Download, MoreHorizontal, ChevronRight, BookKey, Archive, GitPullRequestArrow, SpellCheck, Pencil, Trash2, MessagesSquare } from 'lucide-react'
 import { useTimelines, useChapter, useEvents, useWorldChapters, useWorldEvents, createTimeline, updateTimeline, deleteTimeline, moveTimeline } from '@/db/hooks/useTimeline'
 import { NewTimelineDialog } from './NewTimelineDialog'
@@ -204,6 +204,7 @@ export default function TimelineView() {
   const { worldId, chapterId } = useParams<{ worldId: string; chapterId?: string }>()
   const navigate = useNavigate()
   const location = useLocation()
+  const navigationType = useNavigationType()
   const wide = useMediaQuery(WIDE)
   const timelines = useTimelines(worldId ?? null)
   /*
@@ -383,8 +384,12 @@ export default function TimelineView() {
     revealCount.current += 1
     const first = !arrived.current
     arrived.current = true
-    // The page's own caret moved the chapter (`followPage`): the writer is already there, and nothing is to be gone to.
-    if (state?.fromPage) { setReveal(null); pendingScroll.current = null; return }
+    /*
+      The page's own caret moved the chapter (`followPage`): the writer is already there, and nothing is to be gone to.
+      Only as it happens, though. That entry is still marked when Back or Forward returns to it, and it was taken
+      then for the page's own move, so the Page stayed where it was while the address changed (UX-P0-2).
+    */
+    if (state?.fromPage && navigationType !== 'POP') { setReveal(null); pendingScroll.current = null; return }
     if (want) {
       setReveal({ id: want, nonce: revealCount.current, caret: state?.caret, focus: state?.focus })
       setPageTarget({ id: want, nonce: revealCount.current, focus: true })
@@ -407,7 +412,12 @@ export default function TimelineView() {
       else if (first) setPageTarget(resume ? { id: resume, nonce: revealCount.current } : null)
       pendingScroll.current = chapterId ?? null
     }
-  }, [location.key])  // eslint-disable-line react-hooks/exhaustive-deps
+    /*
+      And on the path, not the key alone. An address typed, or a link followed from outside the app, makes an entry
+      with no history state, and React Router keys every such entry \`default\`: the same as the page first loaded. So
+      typing chapter 11's address, or Back to the first entry, changed nothing the effect listened to (UX-P0-2).
+    */
+  }, [location.key, location.pathname])  // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     const id = pendingScroll.current
     if (!id) return

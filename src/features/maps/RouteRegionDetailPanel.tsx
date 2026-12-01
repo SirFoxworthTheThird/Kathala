@@ -19,6 +19,7 @@ import { useFactions } from '@/db/hooks/useFactions'
 import { ROUTE_TYPE_COLORS, REGION_STATUS_COLORS, ALL_REGION_STATUSES } from './MapSidebar'
 import type { RouteType, MapRegionStatus } from '@/types'
 import { colorName } from '@/lib/colorName'
+import { useStagedEdits } from '@/lib/useStagedEdits'
 
 // ─── Shared constants ─────────────────────────────────────────────────────────
 
@@ -47,7 +48,9 @@ export function RouteDetailPanel({
   const [routeType, setRouteType] = useState<RouteType>('road')
   const [notes, setNotes] = useState('')
   const [confirmDelete, setConfirmDelete] = useState(false)
-  const [dirty, setDirty] = useState(false)
+  // Each field writes as it loses focus, and a choice at once; what is still
+  // held when the panel closes is written then (UX-5-5).
+  const edits = useStagedEdits(routeId, updateMapRoute)
 
   // Sync local state when route loads
   useEffect(() => {
@@ -55,24 +58,13 @@ export function RouteDetailPanel({
     setName(route.name)
     setRouteType(route.routeType)
     setNotes(route.notes ?? '')
-    setDirty(false)
   }, [route?.id]) // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!route) return null
 
-  async function handleSave() {
-    if (!name.trim()) return
-    await updateMapRoute(routeId, { name: name.trim(), routeType, notes: notes.trim() })
-    setDirty(false)
-  }
-
   async function handleDelete() {
     await deleteMapRoute(routeId)
     onClose()
-  }
-
-  function change<T>(setter: (v: T) => void) {
-    return (v: T) => { setter(v); setDirty(true) }
   }
 
   const waypointCount = route.waypoints.length
@@ -100,7 +92,12 @@ export function RouteDetailPanel({
           <Input
             id="route-name"
             value={name}
-            onChange={(e) => change(setName)(e.target.value)}
+            onChange={(e) => {
+              setName(e.target.value)
+              // An emptied name is not written: the route keeps the one it had.
+              if (e.target.value.trim()) edits.stage({ name: e.target.value.trim() })
+            }}
+            onBlur={() => { edits.flush(); if (!name.trim()) setName(route.name) }}
             placeholder="Route name"
           />
         </div>
@@ -114,7 +111,7 @@ export function RouteDetailPanel({
               <button
                 key={t}
                 aria-pressed={routeType === t}
-                onClick={() => change(setRouteType)(t)}
+                onClick={() => { setRouteType(t); edits.save({ routeType: t }) }}
                 className={`flex items-center gap-1 rounded px-2 py-1 text-xs transition-colors ${
                   routeType === t
                     ? 'bg-[hsl(var(--ring))] text-[hsl(var(--background))]'
@@ -137,7 +134,8 @@ export function RouteDetailPanel({
           <Textarea
             id="route-notes"
             value={notes}
-            onChange={(e) => change(setNotes)(e.target.value)}
+            onChange={(e) => { setNotes(e.target.value); edits.stage({ notes: e.target.value.trim() }) }}
+            onBlur={edits.flush}
             placeholder="Add notes about this route…"
             rows={3}
           />
@@ -151,12 +149,6 @@ export function RouteDetailPanel({
           </span>
         </div>
 
-        {/* Save */}
-        {dirty && (
-          <Button size="sm" onClick={handleSave} disabled={!name.trim()}>
-            Save changes
-          </Button>
-        )}
       </div>
 
       <PanelDangerFooter label="Delete route" onClick={() => setConfirmDelete(true)} />
@@ -165,7 +157,7 @@ export function RouteDetailPanel({
         open={confirmDelete}
         onOpenChange={(v) => { if (!v) setConfirmDelete(false) }}
         title="Delete route"
-        description={`Delete "${route.name}"? This cannot be undone.`}
+        description={`Delete "${route.name}"? Undo brings it back.`}
         onConfirm={handleDelete}
       />
     </div>
@@ -216,7 +208,8 @@ export function RegionDetailPanel({
   const [opacity, setOpacity] = useState(0.35)
   const [notes, setNotes] = useState('')
   const [confirmDelete, setConfirmDelete] = useState(false)
-  const [dirty, setDirty] = useState(false)
+  // As the route panel: written on blur or choice, and on close (UX-5-5).
+  const edits = useStagedEdits(regionId, updateMapRegion)
 
   useEffect(() => {
     if (!region) return
@@ -224,19 +217,12 @@ export function RegionDetailPanel({
     setFillColor(region.fillColor)
     setOpacity(region.opacity)
     setNotes(region.notes ?? '')
-    setDirty(false)
   }, [region?.id]) // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!region) return null
 
   // Only standalone maps and each building's representative floor — not floors.
   const otherLayers = allLayers.filter((l) => l.id !== region.mapLayerId && isTreeVisible(allLayers, l))
-
-  async function handleSave() {
-    if (!name.trim()) return
-    await updateMapRegion(regionId, { name: name.trim(), fillColor, opacity, notes: notes.trim() })
-    setDirty(false)
-  }
 
   async function handleLinkSubMap(layerId: string) {
     await updateMapRegion(regionId, { linkedMapLayerId: layerId === 'none' ? null : layerId })
@@ -245,10 +231,6 @@ export function RegionDetailPanel({
   async function handleDelete() {
     await deleteMapRegion(regionId)
     onClose()
-  }
-
-  function change<T>(setter: (v: T) => void) {
-    return (v: T) => { setter(v); setDirty(true) }
   }
 
   return (
@@ -271,7 +253,11 @@ export function RegionDetailPanel({
           <Input
             id="region-name"
             value={name}
-            onChange={(e) => change(setName)(e.target.value)}
+            onChange={(e) => {
+              setName(e.target.value)
+              if (e.target.value.trim()) edits.stage({ name: e.target.value.trim() })
+            }}
+            onBlur={() => { edits.flush(); if (!name.trim()) setName(region.name) }}
             placeholder="Region name"
           />
         </div>
@@ -282,7 +268,7 @@ export function RegionDetailPanel({
             {PRESET_COLORS.map((c) => (
               <button
                 key={c}
-                onClick={() => change(setFillColor)(c)}
+                onClick={() => { setFillColor(c); edits.save({ fillColor: c }) }}
                 className={`h-6 w-6 rounded-full transition-all ${
                   fillColor === c ? 'ring-2 ring-offset-2 ring-[hsl(var(--ring))]' : 'opacity-75 hover:opacity-100'
                 }`}
@@ -298,7 +284,8 @@ export function RegionDetailPanel({
               <input
                 type="color"
                 value={fillColor}
-                onChange={(e) => change(setFillColor)(e.target.value)}
+                onChange={(e) => { setFillColor(e.target.value); edits.stage({ fillColor: e.target.value }) }}
+                onBlur={edits.flush}
                 className="absolute inset-0 h-full w-full cursor-pointer rounded-full opacity-0"
                 title="Custom color"
                 aria-label="Custom colour"
@@ -327,7 +314,11 @@ export function RegionDetailPanel({
             type="range"
             min={0.05} max={0.8} step={0.05}
             value={opacity}
-            onChange={(e) => change(setOpacity)(Number(e.target.value))}
+            onChange={(e) => { setOpacity(Number(e.target.value)); edits.stage({ opacity: Number(e.target.value) }) }}
+            // A slider keeps focus when let go, so it writes then rather than on blur.
+            onPointerUp={edits.flush}
+            onKeyUp={edits.flush}
+            onBlur={edits.flush}
             className="h-1.5 w-full"
           />
         </Field>
@@ -338,7 +329,8 @@ export function RegionDetailPanel({
           <Textarea
             id="region-notes"
             value={notes}
-            onChange={(e) => change(setNotes)(e.target.value)}
+            onChange={(e) => { setNotes(e.target.value); edits.stage({ notes: e.target.value.trim() }) }}
+            onBlur={edits.flush}
             placeholder="Add notes about this region…"
             rows={3}
           />
@@ -471,12 +463,6 @@ export function RegionDetailPanel({
           </p>
         </div>
 
-        {/* Save */}
-        {dirty && (
-          <Button size="sm" onClick={handleSave} disabled={!name.trim()}>
-            Save changes
-          </Button>
-        )}
       </div>
 
       <PanelDangerFooter label="Delete region" onClick={() => setConfirmDelete(true)} />
@@ -485,7 +471,7 @@ export function RegionDetailPanel({
         open={confirmDelete}
         onOpenChange={(v) => { if (!v) setConfirmDelete(false) }}
         title="Delete region"
-        description={`Delete "${region.name}"? This cannot be undone.`}
+        description={`Delete "${region.name}"? Undo brings it back.`}
         onConfirm={handleDelete}
       />
     </div>

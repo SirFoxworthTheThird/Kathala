@@ -59,7 +59,8 @@ function AddKin({ bookId, character, role, onDone }: { bookId: string; character
         <Field label={who} className="flex min-w-40 flex-1 flex-col gap-1">
           <Select value={personId} onValueChange={setPersonId}>
             <SelectTrigger className="h-8 text-xs"><SelectValue placeholder="Choose…" /></SelectTrigger>
-            <SelectContent>{others.map((p) => <SelectItem key={p.id} value={p.id} className="text-xs">{p.name}</SelectItem>)}</SelectContent>
+            {/* Filtered, as every scene picker is: a large cast cannot be typed into otherwise (UX-4-14). */}
+            <SelectContent filterPlaceholder="Filter people…" emptyLabel="No one matches">{others.map((p) => <SelectItem key={p.id} value={p.id} className="text-xs">{p.name}</SelectItem>)}</SelectContent>
           </Select>
         </Field>
         <Field label="Kind" className="flex min-w-32 flex-col gap-1">
@@ -75,7 +76,8 @@ function AddKin({ bookId, character, role, onDone }: { bookId: string; character
         <Field label={isBirth ? 'Born in' : 'From'} className="flex min-w-48 flex-1 flex-col gap-1">
           <Select value={from} onValueChange={setFrom}>
             <SelectTrigger className="h-8 text-xs"><SelectValue /></SelectTrigger>
-            <SelectContent>
+            {/* Every option starts "Ch.", so typeahead cannot reach a title (UX-4-14). */}
+            <SelectContent filterPlaceholder="Filter scenes…" emptyLabel="No scene matches">
               <SelectItem value={BEFORE} className="text-xs">Before the story</SelectItem>
               {scenes.events.map((e) => <SelectItem key={e.id} value={e.id} className="text-xs">{scenes.label(e)}</SelectItem>)}
             </SelectContent>
