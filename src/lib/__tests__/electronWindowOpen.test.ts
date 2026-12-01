@@ -16,11 +16,11 @@ const { windowOpenFor, attachWindowOpen } = require('../../../electron/windowOpe
 }
 
 describe('windowOpenFor', () => {
-  it('opens a blob: address in a window of the app, with no bridge to the main process', () => {
+  it('opens a blob: address in a window of the app, sandboxed', () => {
     const a = windowOpenFor('blob:http://localhost:5173/08db499a')
     expect(a.action).toBe('allow')
     expect(a.external).toBeFalsy()
-    expect(a.overrideBrowserWindowOptions?.webPreferences).toMatchObject({ nodeIntegration: false, contextIsolation: true, sandbox: true, preload: undefined })
+    expect(a.overrideBrowserWindowOptions?.webPreferences).toMatchObject({ nodeIntegration: false, contextIsolation: true, sandbox: true })
     expect(windowOpenFor('blob:file:///4f1c').action).toBe('allow')
   })
 

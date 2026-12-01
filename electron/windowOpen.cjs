@@ -8,8 +8,11 @@
   `blob:` address is opened here, in a window of the app's own, where the
   bytes are; everything else goes to the system as before.
 
-  The window has no preload: it shows a file, and has no use for the page's
-  bridge to the main process.
+  The window shows a file, and has no bridge to the main process: a window
+  opened this way is not given the page's preload, which
+  `e2e/desktop/researchPdf.desktop.ts` reads from the window itself. Saying
+  `preload: undefined` here changed nothing, and was taken out when a mutant
+  that removed it survived.
 */
 
 const FILE_WINDOW = {
@@ -21,7 +24,6 @@ const FILE_WINDOW = {
     nodeIntegration: false,
     contextIsolation: true,
     sandbox: true,
-    preload: undefined,
   },
 }
 

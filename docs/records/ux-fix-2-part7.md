@@ -56,7 +56,7 @@ page opened to the system, including the PDF's `blob:` address, which only the a
 | UX-4-10, D-7 | Turning a succession to *Chosen by hand* starts the line as *Eldest first* had it (`handLineFrom`). A hand line already made is kept when the rule is turned away and back. | `familyResearchGaps.spec.ts`, `family.test.ts` |
 | UX-4-14 | The Family pickers for who and when, **Add to the line…**, the succession's founder, and **Attach research you have…** filter. *Kind*, with three entries, does not. | `familyResearchGaps.spec.ts` |
 | UX-P0-2 | The Page's arrival listens for the path as well as the key, and a `fromPage` entry is passed over only as the Page makes it, not on Back or Forward. | `pageFollowsAddress.spec.ts`: typed, Back, Forward; and Back into a chapter the page moved to |
-| UX-P0-1 | The desktop app opens a `blob:` address in a window of its own, with no preload. Anything else still goes to the system (`electron/windowOpen.cjs`). | `e2e/desktop/researchPdf.desktop.ts`: the PDF window's document is `application/pdf`, nothing goes to the system, and the window has no `electronAPI`; a link goes to the system and opens no window. `electronWindowOpen.test.ts` |
+| UX-P0-1 | The desktop app opens a `blob:` address in a window of its own, sandboxed, which gets no bridge to the main process. Anything else still goes to the system (`electron/windowOpen.cjs`). | `e2e/desktop/researchPdf.desktop.ts`: the PDF window's document is `application/pdf`, nothing goes to the system, and the window has no `electronAPI`; a link goes to the system and opens no window. `electronWindowOpen.test.ts` |
 
 ### UX-4-19, each placed
 
