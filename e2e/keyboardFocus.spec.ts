@@ -140,7 +140,8 @@ test.describe('Research by keyboard (UX-4-11, UX-4-12, UX-4-18)', () => {
     const open = board.getByRole('button', { name: 'Open the-ford' })
     for (let i = 0; i < 6 && !(await open.evaluate((el) => el === document.activeElement)); i++) await page.keyboard.press('Tab')
     await expect(open).toBeFocused()
-    expect(await open.evaluate((el) => el.matches(':focus-visible') && getComputedStyle(el).boxShadow !== 'none')).toBe(true)
+    // Drawn inside the button: the tile clips what is outside it, which is how the ring went unseen.
+    expect(await open.evaluate((el) => el.matches(':focus-visible') && getComputedStyle(el).boxShadow.includes('inset'))).toBe(true)
 
     // Later, by its own button: the first tile's earlier is not offered, its later is.
     await expect(board.getByRole('button', { name: 'Move the-ford earlier' })).toBeHidden()
@@ -250,6 +251,27 @@ test.describe('Family, succession and the calendar keep focus (UX-4-11, UX-4-16)
     await page.keyboard.press('Enter')
     await expect(family.getByText('No family recorded.')).toBeVisible()
     await expect(family.getByRole('button', { name: 'Add a parent' })).toBeFocused()
+  })
+
+  test('a line chosen by hand keeps focus on its arrows, and Take out moves it on', async ({ page }) => {
+    const worldId = await earnshaws(page)
+    await page.evaluate(async (id) => {
+      const db = (window as { __pwdb?: never }).__pwdb as unknown as Record<string, { add: (v: unknown) => Promise<unknown> }>
+      const now = Date.now()
+      await db.successions.add({ id: 's1', worldId: id, title: 'The Heights', founderId: 'earnshaw', rule: 'byHand', line: ['hindley', 'cathy', 'heathcliff'], createdAt: now, updatedAt: now })
+    }, worldId)
+    await page.goto(`/#/worlds/${worldId}/family`, { waitUntil: 'load' })
+    const line = page.getByRole('list', { name: 'Line of The Heights' })
+    await expect(line.getByRole('listitem')).toHaveCount(3, { timeout: 30_000 })
+    const names = () => line.getByRole('listitem').evaluateAll((els) => els.map((e) => (e.textContent ?? '').replace(/^\d+\.\s*/, '').trim()))
+    await page.getByRole('button', { name: 'Catherine: later in The Heights' }).focus()
+    await page.keyboard.press('Enter')
+    await expect.poll(names).toEqual(['Hindley', 'Heathcliff', 'Catherine'])
+    await expect.poll(() => focused(page)).toBe('BUTTON:Catherine: earlier in The Heights')
+    await page.getByRole('button', { name: 'Catherine out of The Heights', exact: false }).first().focus()
+    await page.keyboard.press('Enter')
+    await expect.poll(names).toEqual(['Hindley', 'Heathcliff'])
+    await expect.poll(() => focused(page)).toBe('BUTTON:Take Heathcliff out of The Heights')
   })
 
   test('Add a succession puts focus in its form and back; Enable calendar puts it in the calendar', async ({ page }) => {
@@ -363,6 +385,54 @@ test.describe('The map by keyboard (UX-5-7, UX-5-8, UX-5-11, UX-5-13)', () => {
     await expect(colours.getByRole('button', { name: /^Colour: / })).toHaveCount(8)
     await expect(colours.locator('button[aria-pressed="true"]')).toHaveCount(1)
     await page.getByRole('button', { name: 'Stop drawing the region' }).click()
+
+    // A route's own panel: its kind, said the same way.
+    // Open since New route: a second press would fold it.
+    const routesHead = page.getByRole('button', { name: /^Routes/i }).first()
+    if ((await routesHead.getAttribute('aria-expanded')) !== 'true') await routesHead.click()
+    // Whichever of Dracula's routes is on the map shown.
+    const names = ['Jonathan’s Eastward Journey', 'The Demeter’s Voyage', 'The Hunters to Varna', 'Final Pursuit']
+    let routeName = ''
+    for (const n of names) if (await page.getByText(n, { exact: true }).first().isVisible()) { routeName = n; break }
+    expect(routeName, 'a route is listed for the map shown').not.toBe('')
+    await page.getByText(routeName, { exact: true }).first().click()
+    const type = page.getByRole('group', { name: 'Type' })
+    await expect(type.getByRole('button')).toHaveCount(6)
+    // Each says whether it is the one: at most one as it opens (a kind of the book's own matches none), one once chosen.
+    expect(await type.locator('button[aria-pressed="true"]').count()).toBeLessThanOrEqual(1)
+    await expect(type.locator('button[aria-pressed]')).toHaveCount(6)
+    const river = type.getByRole('button', { name: 'River' })
+    await river.click()
+    await expect(river).toHaveAttribute('aria-pressed', 'true')
+    await expect(type.locator('button[aria-pressed="true"]')).toHaveCount(1)
+    await page.getByRole('button', { name: 'Close route panel' }).click()
+
+    // A region's panel: its colours named by colour, not by hex, and the chosen one said.
+    await page.evaluate(async ({ id, routeName }) => {
+      const db = (window as { __pwdb?: never }).__pwdb as unknown as Record<string, {
+        add: (v: unknown) => Promise<unknown>
+        where: (f: string) => { equals: (v: string) => { toArray: () => Promise<Array<Record<string, unknown>>> } }
+      }>
+      const route = (await db.mapRoutes.where('worldId').equals(id).toArray()).find((r) => r.name === routeName)!
+      const now = Date.now()
+      await db.mapRegions.add({
+        id: 'rgn-k', worldId: id, mapLayerId: route.mapLayerId, name: 'The Borgo Pass', notes: '',
+        vertices: [{ x: 10, y: 10 }, { x: 60, y: 10 }, { x: 60, y: 60 }],
+        fillColor: '#22c55e', opacity: 0.5, factionId: null, linkedMapLayerId: null, createdAt: now, updatedAt: now,
+      })
+    }, { id: worldId, routeName })
+    const regionsHead = page.getByRole('button', { name: /^Regions/i }).first()
+    if ((await regionsHead.getAttribute('aria-expanded')) !== 'true') await regionsHead.click()
+    await page.getByText('The Borgo Pass').first().click()
+    const swatches = page.getByRole('button', { name: /^Colour: / })
+    await expect(swatches.first()).toBeVisible()
+    expect(await swatches.count()).toBeGreaterThan(4)
+    expect(await swatches.evaluateAll((els) => els.filter((e) => /#[0-9a-f]{3,6}/i.test(e.getAttribute('aria-label') ?? '')).length)).toBe(0)
+    // Chosen, it says so; the rest say they are not.
+    await swatches.first().click()
+    await expect(swatches.first()).toHaveAttribute('aria-pressed', 'true')
+    await expect(page.locator('button[aria-label^="Colour: "][aria-pressed="true"]')).toHaveCount(1)
+    await page.getByRole('button', { name: 'Close region panel' }).click()
 
     // Play, then Stop: Stop goes, and focus to Play beside it.
     const play = page.locator('[data-tl-play]').first()
