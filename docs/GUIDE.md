@@ -1689,9 +1689,11 @@ being read is on the screen.
   else at the scene on screen, from its chapter's heading where it is the first.
   It never starts by itself.
 - **The bar above the book** has **Previous** and **Next** sentence, **Pause**
-  and **Resume**, **Stop**, and which sentence it is on. **Space** pauses and
-  resumes, and does not scroll the page; typing in a field is left alone.
-  Resuming starts the sentence again, so you hear it whole.
+  and **Resume**, **Stop**, and which sentence it is on. Starting puts the
+  keyboard on **Pause**. **Space** pauses and resumes, also with the keyboard on
+  **Read aloud**, and does not scroll the page; typing in a field is left alone.
+  Resuming starts the sentence again, so you hear it whole. **Stop** gives the
+  keyboard back to **Read aloud**.
 - **The page follows.** The sentence being spoken stays in view. The prose
   pass's underlines stay where they are, so you can listen with them on.
 - **What it says is what you would read.** Each chapter is announced, *Chapter
@@ -4637,11 +4639,19 @@ with **Add research** to add straight onto it and **Attach research you
 have…** for something already kept. On the [Page](#writing-on-one-page),
 **Research** beside **Notes** opens the scene the caret is in, in the same
 column; on a tablet or a phone both are under **Book tools**. Its pictures make a **mood board** at the top; drag one onto another
-to change their order, which is the same order the Research screen shows. An
+to change their order, which is the same order the Research screen shows. From
+the keyboard, or without dragging, each picture has an **←** and a **→** in its
+corner, shown when you hover it or Tab to it, and always on a touch screen.
+
+![The mood board from the keyboard: the first picture's → in focus, its ← left out as it is already first](images/161-mood-board-keyboard.png) An
 image opens full size, a PDF in the browser's own viewer in a new tab, and a
 link in a new tab.
 
 ![Research beside the Page: the scene's mood board and sources](images/144-research-page.png)
+
+**Taking off.** **Take off** on a card takes it off the scene, place,
+character or item you are looking at, and says so — *Took “Tide tables” off
+Mira* — with an **Undo**. The research stays, kept on whatever else it is on.
 
 **Deleting.** Deleting a scene, chapter, character, place or item takes it off
 the research attached to it; the research stays, and one left on nothing
@@ -6098,8 +6108,11 @@ tick and its delete — by its first few words rather than the whole paragraph
 three times over. The binder counts in words: *1 scene*, *4 scenes*.
 
 **Colours and pictures are named too.** A colour swatch — a faction's, a lore
-category's, a map label's — says its colour, *Colour: teal*, and which one is
-chosen. A map's markers are named by their place (or the people standing
+category's, a map label's, a region's — says its colour, *Colour: teal*, and
+which one is chosen. So does a route's kind, *Road* or *River*, in the drawing
+bar and in its panel. A level's pencil and bin say which level, *Rename Ground
+floor*, and the drawing bar's undo is *Undo the last point*, not the top bar's
+**Undo**. A map's markers are named by their place (or the people standing
 there), the map's picture by its layer, and the chevrons beside the map's
 filters say what they open. On the relationship graph and the family tree each
 line is named by the people it joins — *Mina and Jonathan: Married* — never by
@@ -6125,10 +6138,29 @@ item's edit. In a box you are typing in, Escape belongs to the box, so a
 panel never closes on words you have not finished.
 
 **Whatever covers the screen holds the keyboard.** The Library, Help, Focus
-mode and, on a narrow screen, the navigation menu each take focus when they
-open, keep Tab inside themselves, and give focus back when they close — to the
-button that opened them, or, leaving Focus mode, to the prose where you
-stopped. A menu — a world card's **▾**, the map's **⋯** — opens on its first
+mode, the Writer's Brief, Recent changes, Compare chapters, Search, the
+Continuity Checker, a picture opened full size and, on a narrow screen, the
+navigation menu each take focus when they open, keep Tab inside themselves, and
+give focus back when they close — to the button that opened them, or, leaving
+Focus mode, to the prose where you stopped.
+
+**What you act on keeps your place.** When the button you pressed goes away
+with what it did, the keyboard moves on rather than back to the top of the
+page. After **Take off** it goes to the next one along, or to **Add** where
+there is none. After an arrow that moves a child, a line of succession or a
+mood board picture to the end, it goes to the arrow pointing back. Opening an
+**Add a child**, **Add a parent** or **Add a succession** puts it in the form,
+and **Cancel** or **Add** gives it back to the button. **Enable calendar** puts
+it in the calendar it makes, **Stop** in the chapter bar on **Play**, and
+finishing a level's rename on the level.
+
+**Skip ahead.** The first press of **Tab** on any screen offers **Skip to main
+content**, past the top bar, the rail and the chapter bar. On the Map, the next
+press offers **Skip to the map's controls**: the Show chips, **Map tools** and
+the levels, which otherwise come after every row of the sidebar. A screen
+reader finds the sidebar as *Map panels* and the controls as *Map controls*.
+The picture area in **Upload Map**, **Add Level** and **Replace image** is a
+button, so Enter opens the file picker as a click does. A menu — a world card's **▾**, the map's **⋯** — opens on its first
 item with ↓, moves with the arrows, and closes with Escape.
 
 A dialog's **✕** is in its top-right corner on every device, and shows a ring
