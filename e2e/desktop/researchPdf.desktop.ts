@@ -68,6 +68,9 @@ test('a research PDF opens in a window of the app, and is not handed to the syst
   // A PDF, loaded: the document the viewer is showing is the file's, not an error page.
   await expect.poll(() => pdf.evaluate(() => document.contentType).catch(() => null), { timeout: 15_000 }).toBe('application/pdf')
   expect(app.windows()).toHaveLength(2)
+  // It shows a file, and has no bridge to the main process: the app's own window has one, this one does not.
+  expect(await win.evaluate(() => typeof (window as { electronAPI?: unknown }).electronAPI)).toBe('object')
+  expect(await pdf.evaluate(() => typeof (window as { electronAPI?: unknown }).electronAPI)).toBe('undefined')
   expect(await external()).toEqual([])
 })
 
