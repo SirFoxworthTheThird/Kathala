@@ -127,6 +127,8 @@ test('Prose pass reports findings in other scenes, jumps to them, and Change wha
   await expect.poll(async () => {
     const [navBox, secBox] = await Promise.all([nav.boundingBox(), section.boundingBox()])
     if (!navBox || !secBox) return -1
+    // Ignore the initial pre-scroll frame where Prose checks is still far below the viewport.
+    if (secBox.y >= 560) return -1
     return secBox.y - (navBox.y + navBox.height)
   }, { timeout: 5_000 }).toBeGreaterThanOrEqual(0)
 })
@@ -263,7 +265,7 @@ test('Changes from the editor supports in-modal Undo after Reject and Go to scen
   await expect(undoBtn).toHaveCount(0)
 
   // Clicking "Go to scene" closes the modal and switches to Page view on Chapter 2's scene.
-  await dialog.getByRole('button', { name: 'Go to The Bell Tower', exact: true }).click()
+  await dialog.getByRole('button', { name: 'Go to scene: The Bell Tower', exact: true }).click()
   await expect(dialog).toHaveCount(0)
   await expect(page.locator('.cm-content')).toBeVisible()
   await expect(page.locator('.cm-line', { hasText: 'She did not look back.' })).toBeInViewport()
