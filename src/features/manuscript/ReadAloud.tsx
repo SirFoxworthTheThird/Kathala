@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } fro
 import { Pause, Play, SkipBack, SkipForward, Square, Volume2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
+import { keepFocus } from '@/lib/keepFocus'
 import { aloudQueue, nextSpoken, previousSpoken, startAt, type AloudChapter, type AloudItem } from '@/lib/readAloud'
 
 /*
@@ -67,6 +68,7 @@ export function ReadAloudButton({ on, onToggle, className }: { on: boolean; onTo
         variant="outline"
         className={cn(className, on && 'border-[hsl(var(--ring))] bg-[hsl(var(--accent))]')}
         aria-pressed={on}
+        data-read-aloud-toggle
         disabled={!!reason && !on}
         aria-describedby={reason ? 'read-aloud-reason' : undefined}
         title={reason ?? undefined}
@@ -244,12 +246,35 @@ export function ReadAloudBar({ chapters, scrollRef, onClose }: {
   }, [status, speakFrom])
   const stop = useCallback(() => { halt(); onClose() }, [halt, onClose])
 
+  /*
+    Starting puts focus on Pause, in the bar that has just opened, rather than
+    leaving it on Read aloud, where a press of Space stopped what it had started
+    (UX-5-3). Only from the toggle or from nowhere: a writer who has gone on
+    working somewhere else keeps their place.
+  */
+  const barRef = useRef<HTMLDivElement>(null)
+  const focused = useRef(false)
+  useEffect(() => {
+    if (focused.current || status !== 'speaking') return
+    focused.current = true
+    const active = document.activeElement
+    if (!active || active === document.body || active.closest('[data-read-aloud-toggle]')) {
+      barRef.current?.querySelector<HTMLElement>('[data-read-aloud-play]')?.focus()
+    }
+  }, [status])
+
   // Space pauses and resumes, and does not scroll the page — unless it is typing somewhere (D-7).
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== ' ' || e.ctrlKey || e.metaKey || e.altKey) return
       const t = e.target as HTMLElement | null
-      if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT|BUTTON)$/.test(t.tagName))) return
+      /*
+        A button's own Space presses it, and is left to it — except *Read aloud*
+        itself, whose press turns reading off: Space on it stopped the reading
+        the shortcut is there to pause (UX-5-3).
+      */
+      const toggle = !!t?.closest('[data-read-aloud-toggle]')
+      if (t && !toggle && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT|BUTTON)$/.test(t.tagName))) return
       e.preventDefault()
       if (status === 'speaking') pause()
       else resume()
@@ -265,7 +290,7 @@ export function ReadAloudBar({ chapters, scrollRef, onClose }: {
 
   return (
     // A finger's size on touch, as the reader row's own Read aloud button is (UX-5-14): these were 28px tall.
-    <div role="toolbar" aria-label="Read aloud" className="sticky top-0 z-20 flex flex-wrap items-center gap-2 border-b border-[hsl(var(--border))] bg-[hsl(var(--card))] px-4 py-2 text-xs">
+    <div ref={barRef} role="toolbar" aria-label="Read aloud" className="sticky top-0 z-20 flex flex-wrap items-center gap-2 border-b border-[hsl(var(--border))] bg-[hsl(var(--card))] px-4 py-2 text-xs">
       <Volume2 className="h-4 w-4 text-[hsl(var(--muted-foreground))]" aria-hidden="true" />
       {reason ? <span role="status">{reason}</span> : (
         <>
@@ -273,14 +298,16 @@ export function ReadAloudBar({ chapters, scrollRef, onClose }: {
             <SkipBack className="h-4 w-4" aria-hidden="true" />
           </Button>
           {status === 'speaking' ? (
-            <Button size="sm" variant="ghost" className="h-7 gap-1 px-2 pointer-coarse:h-11" onClick={pause}><Pause className="h-4 w-4" aria-hidden="true" /> Pause</Button>
+            <Button size="sm" variant="ghost" className="h-7 gap-1 px-2 pointer-coarse:h-11" data-read-aloud-play onClick={pause}><Pause className="h-4 w-4" aria-hidden="true" /> Pause</Button>
           ) : (
-            <Button size="sm" variant="ghost" className="h-7 gap-1 px-2 pointer-coarse:h-11" onClick={resume} disabled={index < 0}><Play className="h-4 w-4" aria-hidden="true" /> Resume</Button>
+            <Button size="sm" variant="ghost" className="h-7 gap-1 px-2 pointer-coarse:h-11" data-read-aloud-play onClick={resume} disabled={index < 0}><Play className="h-4 w-4" aria-hidden="true" /> Resume</Button>
           )}
           <Button size="sm" variant="ghost" className="h-7 px-2 pointer-coarse:h-11 pointer-coarse:min-w-11" aria-label="Next sentence" onClick={() => step(nextSpoken(queue, index))}>
             <SkipForward className="h-4 w-4" aria-hidden="true" />
           </Button>
-          <Button size="sm" variant="ghost" className="h-7 gap-1 px-2 pointer-coarse:h-11" onClick={stop}><Square className="h-3.5 w-3.5" aria-hidden="true" /> Stop</Button>
+          <Button size="sm" variant="ghost" className="h-7 gap-1 px-2 pointer-coarse:h-11"
+            // The bar goes, and focus to Read aloud, not to <body> (UX-5-11).
+            onClick={(e) => { const from = e.currentTarget; stop(); keepFocus(from, () => document.querySelector('[data-read-aloud-toggle]')) }}><Square className="h-3.5 w-3.5" aria-hidden="true" /> Stop</Button>
           <span className="tabular-nums text-[hsl(var(--muted-foreground))]">{where}</span>
           <label className="ml-auto flex items-center gap-1">
             Voice

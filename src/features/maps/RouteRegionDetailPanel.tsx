@@ -18,6 +18,7 @@ import { updateMapRegion, deleteMapRegion, useMapRegionSnapshot, useBestRegionSn
 import { useFactions } from '@/db/hooks/useFactions'
 import { ROUTE_TYPE_COLORS, REGION_STATUS_COLORS, ALL_REGION_STATUSES } from './MapSidebar'
 import type { RouteType, MapRegionStatus } from '@/types'
+import { colorName } from '@/lib/colorName'
 
 // ─── Shared constants ─────────────────────────────────────────────────────────
 
@@ -112,6 +113,7 @@ export function RouteDetailPanel({
             {ROUTE_TYPES.map((t) => (
               <button
                 key={t}
+                aria-pressed={routeType === t}
                 onClick={() => change(setRouteType)(t)}
                 className={`flex items-center gap-1 rounded px-2 py-1 text-xs transition-colors ${
                   routeType === t
@@ -285,7 +287,10 @@ export function RegionDetailPanel({
                   fillColor === c ? 'ring-2 ring-offset-2 ring-[hsl(var(--ring))]' : 'opacity-75 hover:opacity-100'
                 }`}
                 style={{ background: c }}
-                title={c}
+                // Named by its colour, not its hex, and saying which is chosen (UX-5-13).
+                title={colorName(c)}
+                aria-label={`Colour: ${colorName(c)}`}
+                aria-pressed={fillColor === c}
               />
             ))}
             {/* Custom color input */}
@@ -296,6 +301,7 @@ export function RegionDetailPanel({
                 onChange={(e) => change(setFillColor)(e.target.value)}
                 className="absolute inset-0 h-full w-full cursor-pointer rounded-full opacity-0"
                 title="Custom color"
+                aria-label="Custom colour"
               />
               <div
                 className={`h-6 w-6 rounded-full border border-dashed border-[hsl(var(--border))] flex items-center justify-center text-[8px] text-[hsl(var(--muted-foreground))] ${

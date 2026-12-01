@@ -1,6 +1,6 @@
 import { useMemo, useState, useRef, useEffect } from 'react'
 import { groupIssuesByKind, FIX_ALL_LABELS } from '@/lib/continuity/issueKinds'
-import { useFocusTrap } from '@/lib/useFocusTrap'
+import { useOverlayFocus } from '@/lib/useOverlayFocus'
 import { X, ShieldCheck, ShieldAlert, AlertTriangle, Lightbulb, Users, Package, Network, Shield, ChevronRight, EyeOff, Eye, Check, PenLine, Spline, MapPin, Sparkles } from 'lucide-react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { useAppStore } from '@/store'
@@ -347,7 +347,8 @@ function OpenChecker() {
   const [focusedId, setFocusedId] = useState<string | null>(null)
   const containerRef = useRef<HTMLDivElement>(null)
 
-  useFocusTrap(containerRef, checkerOpen)
+  // And gives focus back to what opened it: Escape left it on <body> (UX-6-12).
+  useOverlayFocus(containerRef, checkerOpen)
 
   const chapters    = useWorldChapters(worldId ?? null)
   const allEvents   = useWorldEvents(worldId ?? null)

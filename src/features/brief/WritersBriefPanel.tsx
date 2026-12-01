@@ -8,7 +8,7 @@ import { EmptyState } from '@/components/EmptyState'
 import { MODAL_BACKDROP } from '@/components/ui/dialog'
 import { buildCombinedSequence, groupChapterRuns } from '@/lib/combinedTimeline'
 import type { Chapter, Timeline, WorldEvent } from '@/types'
-import { useFocusTrap } from '@/lib/useFocusTrap'
+import { useOverlayFocus } from '@/lib/useOverlayFocus'
 import { useChapter, useEvent, useEvents, useWorldEvents, useWorldChapters, useTimelines } from '@/db/hooks/useTimeline'
 import { eventsInReadingOrder } from '@/lib/readingOrder'
 import { neighbouringMoments } from '@/lib/momentStep'
@@ -130,7 +130,8 @@ export function WritersBriefPanel() {
   const { briefOpen, setBriefOpen, activeEventId, setActiveEventId } = useAppStore()
   const panelRef = useRef<HTMLDivElement>(null)
 
-  useFocusTrap(panelRef, briefOpen)
+  // Modal in fact as well as in name (UX-6-12): it said aria-modal while focus stayed on the button behind it.
+  useOverlayFocus(panelRef, briefOpen)
 
   useEffect(() => {
     if (!briefOpen) return

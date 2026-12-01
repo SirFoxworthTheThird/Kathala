@@ -722,6 +722,22 @@ function MapView({ worldId, layerId }: { worldId: string; layerId: string }) {
 
   return (
     <div className="relative flex h-full overflow-hidden">
+      {/*
+        UX-5-7: the map's own controls — the Show chips, Map tools, the levels —
+        were about 220 Tab presses in on Dracula, after every row of the sidebar.
+        The first stop in the screen, after *Skip to main content*, skips there.
+        A button, not a link: the app's address is its hash, and a #fragment
+        would be a route.
+      */}
+      {drawable && (
+        <button
+          type="button"
+          onClick={() => document.getElementById('map-controls')?.focus()}
+          className="sr-only z-[1300] rounded-md bg-[hsl(var(--card))] px-3 py-1.5 text-xs font-medium text-[hsl(var(--foreground))] shadow-lg ring-2 ring-[hsl(var(--ring))] focus:not-sr-only focus:absolute focus:left-2 focus:top-2"
+        >
+          Skip to the map’s controls
+        </button>
+      )}
       {/* Read out, not shown: the scene playback reaches, and a distance measured (UX-5-18). */}
       <div role="status" aria-live="polite" className="sr-only" data-map-said="playback">{playbackSaid}</div>
       <div role="status" aria-live="polite" className="sr-only" data-map-said="measure">
@@ -739,6 +755,8 @@ function MapView({ worldId, layerId }: { worldId: string; layerId: string }) {
       )}
       {/* ── Left sidebar (static column on lg+, slide-in drawer on mobile) ── */}
       <div
+        role="complementary"
+        aria-label="Map panels"
         className={cn(
           // No outer scroll: each section scrolls inside itself, so every
           // section header stays reachable however much is open (SB-1).
@@ -1064,6 +1082,10 @@ function MapView({ worldId, layerId }: { worldId: string; layerId: string }) {
                a constant — the band wraps, and its height depends on the filter
                bar and the info chip inside it. */
             data-map-overlay="top"
+            id="map-controls"
+            role="region"
+            aria-label="Map controls"
+            tabIndex={-1}
             className={cn(
               'pointer-events-none absolute inset-x-0 top-0 z-[1100] flex flex-wrap items-start justify-between gap-2 p-2',
               rightPanelOpen && 'max-sm:hidden sm:pr-[19rem]',

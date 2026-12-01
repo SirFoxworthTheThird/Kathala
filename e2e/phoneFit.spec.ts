@@ -302,7 +302,7 @@ test.describe('A floor’s rename and delete', () => {
     await page.getByRole('button', { name: 'Add locations' }).click()
     await waitForMapReady(page)
     await page.locator('[data-layer-drop]').filter({ hasText: 'Castle' }).first().click()
-    await expect(page.getByRole('button', { name: 'First floor' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'First floor', exact: true })).toBeVisible()
   }
   const opacity = (l: Locator) => l.evaluate((el) => {
     let o = 1
@@ -316,17 +316,17 @@ test.describe('A floor’s rename and delete', () => {
 
     test('are drawn, a finger’s size, and a tap on the floor’s name switches floor rather than deleting it (UX-5-4)', async ({ page }) => {
       await castle(page)
-      const rename = page.getByRole('button', { name: 'Rename this level' }).first()
-      const remove = page.getByRole('button', { name: 'Delete this level' }).first()
+      const rename = page.getByRole('group', { name: 'Levels' }).getByRole('button', { name: /^Rename / }).first()
+      const remove = page.getByRole('group', { name: 'Levels' }).getByRole('button', { name: /^Delete / }).first()
       // Drawn at 0 and still tappable, before.
       expect(await opacity(rename)).toBe(1)
       expect(await opacity(remove)).toBe(1)
       expect(await side(rename)).toBeGreaterThanOrEqual(32)
       expect(await side(remove)).toBeGreaterThanOrEqual(32)
-      expect((await boxOf(page.getByRole('button', { name: 'First floor' }))).height).toBeGreaterThanOrEqual(44)
+      expect((await boxOf(page.getByRole('button', { name: 'First floor', exact: true }))).height).toBeGreaterThanOrEqual(44)
       expect((await boxOf(page.getByRole('button', { name: 'Add a level above' }))).height).toBeGreaterThanOrEqual(44)
       // A tap on the name, well left of the buttons.
-      const ground = page.getByRole('button', { name: 'Ground floor' })
+      const ground = page.getByRole('button', { name: 'Ground floor', exact: true })
       const g = await boxOf(ground)
       await page.touchscreen.tap(g.x + 12, g.y + g.height / 2)
       await expect(page.getByRole('dialog', { name: /^Delete / })).toHaveCount(0)
@@ -344,7 +344,7 @@ test.describe('A floor’s rename and delete', () => {
     test('are hidden until hovered, and shown when Tab reaches them (UX-5-4)', async ({ page }) => {
       await castle(page)
       await page.mouse.move(5, 5)
-      const rename = page.getByRole('button', { name: 'Rename this level' }).first()
+      const rename = page.getByRole('group', { name: 'Levels' }).getByRole('button', { name: /^Rename / }).first()
       expect(await opacity(rename)).toBe(0)
       await rename.focus()
       await expect.poll(() => opacity(rename)).toBe(1)

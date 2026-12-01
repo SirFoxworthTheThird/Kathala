@@ -72,10 +72,11 @@ export function AddResearchDialog({ open, onOpenChange, worldId, attachTo, attac
           </DialogDescription>
         </DialogHeader>
         <div className="flex flex-col gap-3">
+          {/* The group rounds its corners by clipping, so each kind draws its focus ring inside itself (UX-4-12). */}
           <div role="group" aria-label="Kind of research" className="flex w-fit overflow-hidden rounded-md border border-[hsl(var(--border))] text-xs">
             {KINDS.map((k) => (
               <button key={k.kind} type="button" aria-pressed={kind === k.kind} onClick={() => { setKind(k.kind); setError(null) }}
-                className={`px-3 py-1 pointer-coarse:min-h-11 ${kind === k.kind ? 'bg-[hsl(var(--accent))] text-[hsl(var(--foreground))]' : 'text-[hsl(var(--muted-foreground))]'}`}>
+                className={`px-3 py-1 pointer-coarse:min-h-11 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[hsl(var(--ring))] ${kind === k.kind ? 'bg-[hsl(var(--accent))] text-[hsl(var(--foreground))]' : 'text-[hsl(var(--muted-foreground))]'}`}>
                 {k.label}
               </button>
             ))}

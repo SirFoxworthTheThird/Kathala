@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { useOverlayFocus } from '@/lib/useOverlayFocus'
 import { Undo2, X, History } from 'lucide-react'
 import { describeOperation } from '@/lib/operations'
 import { useAppStore } from '@/store'
@@ -43,6 +44,10 @@ export function RecentChangesPanel({ worldId }: { worldId: string | null }) {
     return () => document.removeEventListener('keydown', onKeyDown)
   }, [open, setOpen])
 
+  // Modal in fact as well as in name (UX-6-12): it said aria-modal while focus stayed on the button behind it.
+  const panelRef = useRef<HTMLDivElement>(null)
+  useOverlayFocus(panelRef, open)
+
   if (!open) return null
 
   return (
@@ -53,6 +58,7 @@ export function RecentChangesPanel({ worldId }: { worldId: string | null }) {
         aria-hidden="true"
       />
       <div
+        ref={panelRef}
         className="fixed inset-y-0 right-0 z-[2500] flex w-full max-w-sm flex-col border-l border-[hsl(var(--border))] bg-[hsl(var(--card))] shadow-xl"
         role="dialog"
         aria-modal="true"

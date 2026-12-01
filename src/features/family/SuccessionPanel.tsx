@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { ArrowDown, ArrowUp, Crown, Plus, Trash2, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -9,6 +9,7 @@ import { useGate } from '@/db/hooks/ReadingGateContext'
 import { createSuccession, deleteSuccession, updateSuccession, useSuccessions } from '@/db/hooks/useSuccessions'
 import { successionAt, successionLine, type PersonStatus } from '@/lib/family'
 import type { Relationship, Succession, SuccessionRule } from '@/types'
+import { keepFocus, rowSuccessor } from '@/lib/keepFocus'
 
 /*
   Successions (issue #702, D-3): what is inherited, by which rule, and who
@@ -31,14 +32,26 @@ function SuccessionCard({ s, relationships, status, nameOf, people }: {
   const line = successionLine(s, relationships)
   const { holder, heirs } = successionAt(line, status)
   const handLine = s.line
-  function move(i: number, by: number) {
+  const cardRef = useRef<HTMLElement>(null)
+  function move(i: number, by: number, from: HTMLElement) {
     const ids = [...handLine]
     const [it] = ids.splice(i, 1)
     ids.splice(i + by, 0, it)
     void updateSuccession(s.id, { line: ids })
+    // At the end of the line the arrow pressed is disabled: focus goes to the other one rather than to <body> (UX-4-11).
+    const arrow = (dir: string) => cardRef.current?.querySelector<HTMLButtonElement>(`[aria-label="${CSS.escape(`${nameOf(it)}: ${dir} in ${s.title}`)}"]`)
+    keepFocus(from, () => {
+      const same = arrow(by < 0 ? 'earlier' : 'later')
+      return same && !same.disabled ? same : arrow(by < 0 ? 'later' : 'earlier')
+    })
+  }
+  function takeOut(from: HTMLElement, id: string) {
+    const next = rowSuccessor(from, 'li', '[data-take-off]')
+    void updateSuccession(s.id, { line: handLine.filter((x) => x !== id) })
+    keepFocus(from, () => next ?? cardRef.current?.querySelector(`[aria-label="${CSS.escape(`Add to the line of ${s.title}…`)}"]`))
   }
   return (
-    <article aria-label={`Succession: ${s.title}`} className="flex flex-col gap-2 rounded-md border border-[hsl(var(--border))] p-3">
+    <article ref={cardRef} aria-label={`Succession: ${s.title}`} className="flex flex-col gap-2 rounded-md border border-[hsl(var(--border))] p-3">
       <div className="flex items-center gap-2">
         <Crown className="h-4 w-4 text-[hsl(var(--muted-foreground))]" aria-hidden="true" />
         <h3 className="text-sm font-medium">{s.title}</h3>
@@ -76,9 +89,9 @@ function SuccessionCard({ s, relationships, status, nameOf, people }: {
               <li key={id} className="flex items-center gap-1 text-sm">
                 <span className="w-5 text-right text-xs text-[hsl(var(--muted-foreground))]">{i + 1}.</span> {nameOf(id)}
                 <span className="ml-auto flex">
-                  <Button size="sm" variant="ghost" className="h-6 w-6 p-0" disabled={i === 0} aria-label={`${nameOf(id)}: earlier in ${s.title}`} onClick={() => move(i, -1)}><ArrowUp className="h-3 w-3" aria-hidden="true" /></Button>
-                  <Button size="sm" variant="ghost" className="h-6 w-6 p-0" disabled={i === handLine.length - 1} aria-label={`${nameOf(id)}: later in ${s.title}`} onClick={() => move(i, 1)}><ArrowDown className="h-3 w-3" aria-hidden="true" /></Button>
-                  <Button size="sm" variant="ghost" className="h-6 w-6 p-0" aria-label={`Take ${nameOf(id)} out of ${s.title}`} onClick={() => void updateSuccession(s.id, { line: handLine.filter((x) => x !== id) })}><X className="h-3 w-3" aria-hidden="true" /></Button>
+                  <Button size="sm" variant="ghost" className="h-6 w-6 p-0" disabled={i === 0} aria-label={`${nameOf(id)}: earlier in ${s.title}`} onClick={(e) => move(i, -1, e.currentTarget)}><ArrowUp className="h-3 w-3" aria-hidden="true" /></Button>
+                  <Button size="sm" variant="ghost" className="h-6 w-6 p-0" disabled={i === handLine.length - 1} aria-label={`${nameOf(id)}: later in ${s.title}`} onClick={(e) => move(i, 1, e.currentTarget)}><ArrowDown className="h-3 w-3" aria-hidden="true" /></Button>
+                  <Button size="sm" variant="ghost" className="h-6 w-6 p-0" data-take-off aria-label={`Take ${nameOf(id)} out of ${s.title}`} onClick={(e) => takeOut(e.currentTarget, id)}><X className="h-3 w-3" aria-hidden="true" /></Button>
                 </span>
               </li>
             ))}
@@ -109,6 +122,18 @@ export function SuccessionPanel({ bookId, relationships, status, people }: {
   const gate = useGate()
   const all = useSuccessions(bookId)
   const [adding, setAdding] = useState(false)
+  /*
+    Opening the form puts focus in its first field, and closing it, by Add or
+    Cancel, gives focus back to *Add a succession*: both left it on <body>, the
+    button pressed having gone (UX-4-11).
+  */
+  const sectionRef = useRef<HTMLElement>(null)
+  const wasAdding = useRef(false)
+  useEffect(() => {
+    if (adding) sectionRef.current?.querySelector<HTMLElement>('[role="group"][aria-label="New succession"] input')?.focus()
+    else if (wasAdding.current) sectionRef.current?.querySelector<HTMLElement>('[data-add-succession]')?.focus()
+    wasAdding.current = adding
+  }, [adding])
   const [title, setTitle] = useState('')
   const [founderId, setFounderId] = useState('')
   const [error, setError] = useState<string | null>(null)
@@ -131,11 +156,11 @@ export function SuccessionPanel({ bookId, relationships, status, people }: {
   }
 
   return (
-    <section aria-label="Succession" className="flex flex-col gap-2">
+    <section ref={sectionRef} aria-label="Succession" className="flex flex-col gap-2">
       <div className="flex items-center gap-2">
         <h2 className="text-xs font-semibold uppercase tracking-wider text-[hsl(var(--muted-foreground))]">Succession</h2>
         {!gate.active && !adding && (
-          <Button size="sm" variant="outline" className="ml-auto h-7 gap-1 text-xs" onClick={() => setAdding(true)}>
+          <Button data-add-succession size="sm" variant="outline" className="ml-auto h-7 gap-1 text-xs" onClick={() => setAdding(true)}>
             <Plus className="h-3 w-3" aria-hidden="true" /> Add a succession
           </Button>
         )}

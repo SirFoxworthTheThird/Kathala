@@ -12,6 +12,7 @@ import { plural } from '@/lib/plural'
 import { CALENDAR_PRESETS } from '@/lib/calendarPresets'
 import { SettingsSection } from './SettingsSection'
 import { YearField } from '@/components/YearField'
+import { keepFocus } from '@/lib/keepFocus'
 import { CalendarEras } from './CalendarEras'
 import { CalendarLeapYears } from './CalendarLeapYears'
 
@@ -95,7 +96,15 @@ export function CalendarEditor({ world }: CalendarEditorProps) {
     >
       {!cal ? (
         <div className="space-y-3">
-          <Button size="sm" variant="outline" className="gap-2" onClick={() => updateWorld(world.id, { calendar: defaultCalendar() })}>
+          <Button
+            size="sm" variant="outline" className="gap-2"
+            onClick={(e) => {
+              const from = e.currentTarget
+              void updateWorld(world.id, { calendar: defaultCalendar() })
+              // The button goes as the editor comes: focus goes to the editor's first field, not to <body> (UX-4-11).
+              keepFocus(from, () => document.querySelector('#settings-calendar input'))
+            }}
+          >
             <CalendarDays className="h-3.5 w-3.5" />
             Enable calendar
           </Button>

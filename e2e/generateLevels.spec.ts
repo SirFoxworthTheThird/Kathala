@@ -69,9 +69,9 @@ test('AI location generation can create a leveled place with per-floor locations
 
   // Open the castle (its ground floor is the tree representative) and check the switcher.
   await page.locator('[data-layer-drop]').filter({ hasText: 'Hogwarts Castle' }).first().click()
-  await expect(page.getByRole('button', { name: 'Ground floor' })).toBeVisible()
-  await expect(page.getByRole('button', { name: 'First floor' })).toBeVisible()
-  await page.getByRole('button', { name: 'First floor' }).click()
+  await expect(page.getByRole('button', { name: 'Ground floor', exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'First floor', exact: true })).toBeVisible()
+  await page.getByRole('button', { name: 'First floor', exact: true }).click()
   await expect(page.locator('[aria-current="true"]')).toHaveText('First floor')
 })
 

@@ -43,7 +43,7 @@ test('rename a floor from the switcher', async ({ page }) => {
 
   // Open the castle so the floor switcher appears.
   await page.locator('[data-layer-drop]').filter({ hasText: 'Castle' }).first().click()
-  const firstFloorBtn = page.getByRole('button', { name: 'First floor' })
+  const firstFloorBtn = page.getByRole('button', { name: 'First floor', exact: true })
   await expect(firstFloorBtn).toBeVisible()
 
   // Double-click to rename it to "Attic".
@@ -53,7 +53,24 @@ test('rename a floor from the switcher', async ({ page }) => {
   await input.fill('Attic')
   await input.press('Enter')
 
-  await expect(page.getByRole('button', { name: 'Attic' })).toBeVisible()
-  await expect(page.getByRole('button', { name: 'First floor' })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Attic', exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'First floor', exact: true })).toHaveCount(0)
   await expect.poll(async () => (await labels(page)).sort()).toEqual(['Attic', 'Ground floor'])
+
+  /*
+    UX-5-11: Enter left focus on <body>, the field it was in having gone. It
+    goes back to the level's own button. UX-5-13: the switcher is a named
+    group, and each pencil and trash names its level.
+  */
+  const levels = page.getByRole('group', { name: 'Levels' })
+  await expect(levels.getByRole('button', { name: 'Attic', exact: true })).toBeFocused()
+  await expect(levels.getByRole('button', { name: 'Rename Attic' })).toHaveCount(1)
+  await expect(levels.getByRole('button', { name: 'Rename Ground floor' })).toHaveCount(1)
+  await expect(levels.getByRole('button', { name: 'Delete Attic' })).toHaveCount(1)
+  // By keyboard, and Escape, which also gave focus to <body>.
+  await levels.getByRole('button', { name: 'Rename Ground floor' }).focus()
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('textbox', { name: 'Rename level' })).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(levels.getByRole('button', { name: 'Ground floor', exact: true })).toBeFocused()
 })

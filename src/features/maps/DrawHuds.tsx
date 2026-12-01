@@ -5,6 +5,7 @@ import { Check, Undo2, X } from 'lucide-react'
 import { createMapRoute } from '@/db/hooks/useMapRoutes'
 import { createMapRegion } from '@/db/hooks/useMapRegions'
 import type { LocationMarker, RouteType } from '@/types'
+import { colorName } from '@/lib/colorName'
 
 // ─── Route draw HUD ───────────────────────────────────────────────────────────
 
@@ -96,10 +97,12 @@ export function RouteDrawHud({
             </select>
           )}
           </div>
-          {!compact && <div className="flex flex-wrap gap-1">
+          {/* Named as a group, and each says whether it is the one chosen (UX-5-13). */}
+          {!compact && <div role="group" aria-label="Kind of route" className="flex flex-wrap gap-1">
             {ROUTE_TYPES.map((t) => (
               <button
                 key={t}
+                aria-pressed={routeType === t}
                 onClick={() => setRouteType(t)}
                 className={`rounded px-2 py-0.5 text-[10px] transition-colors ${
                   routeType === t
@@ -132,6 +135,8 @@ export function RouteDrawHud({
             <button
               onClick={onUndo}
               disabled={waypoints.length === 0}
+              // Not the top bar's Undo: this takes back the last point drawn (UX-5-13).
+              aria-label="Undo the last point"
               className={UNDO}
             >
               <Undo2 className="h-3 w-3" /> Undo
@@ -213,11 +218,15 @@ export function RegionDrawHud({
             onChange={(e) => setName(e.target.value)}
             className="w-full rounded border border-[hsl(var(--input))] bg-[hsl(var(--background))] px-2 py-1 text-xs text-[hsl(var(--foreground))] focus:outline-none focus:border-[hsl(var(--ring))]"
           />
-          <div className="flex items-center gap-1.5">
-            <span className="text-[10px] text-[hsl(var(--muted-foreground))]">Color:</span>
+          <div role="group" aria-labelledby="region-hud-colour" className="flex items-center gap-1.5">
+            <span id="region-hud-colour" className="text-[10px] text-[hsl(var(--muted-foreground))]">Color:</span>
             {PRESET_COLORS.map((c) => (
               <button
                 key={c}
+                // The eight swatches had no names (UX-5-13).
+                aria-label={`Colour: ${colorName(c)}`}
+                title={colorName(c)}
+                aria-pressed={fillColor === c}
                 onClick={() => setFillColor(c)}
                 className={`h-4 w-4 rounded-full transition-all ${fillColor === c ? 'ring-2 ring-offset-1 ring-[hsl(var(--ring))]' : ''}`}
                 style={{ background: c }}
@@ -240,6 +249,7 @@ export function RegionDrawHud({
             <button
               onClick={onUndo}
               disabled={vertices.length === 0}
+              aria-label="Undo the last point"
               className={UNDO}
             >
               <Undo2 className="h-3 w-3" /> Undo
