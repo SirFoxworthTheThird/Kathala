@@ -153,4 +153,10 @@ killed**, the last six on a second run.
 
 ## Checks at the commit shipped
 
-CHECKS-PENDING
+- **Unit:** 393 files, 4,329 passed, 1 skipped, at `c5dbaf8`. `tsc -b` and `npm run lint` are clean.
+- **Browser, full suite,** on a production build with the Library staged, at `c5dbaf8`: **1,239 passed and 1 failed**,
+  in 23.3 minutes.
+  - The failure was `readingFollows.spec.ts`'s first test, waiting 15 seconds for a scroll to move the reader's place.
+  - Nothing in this part touches scrolling or the reading cursor.
+  - It passed in every earlier full run, and 28 of 28 run alone under load (`--repeat-each=4 --workers=4`).
+  - It is left as found.
