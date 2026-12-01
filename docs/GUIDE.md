@@ -1712,7 +1712,10 @@ being read is on the screen.
 - **Nothing leaves your device.** Only voices that speak on your computer are
   offered. A browser's online voices would send the prose to a service to be
   spoken, so they are left out. Where there is no voice to read with, or the
-  browser cannot read aloud at all, the button is greyed out and says why.
+  browser cannot read aloud at all, the button is greyed out and says why: in
+  words beside it, and as its tooltip. On a phone's reader row, where the buttons
+  are icons alone to leave the prose the screen, the reason is not shown beside
+  it; a screen reader still reads it out as the button's description.
 - **It stops** when you press Stop, at the end of the book, or when you go to
   Page or another screen. Nothing goes on talking in the background.
 - **It is easy alongside a screen reader**: the bar's buttons are named, and the
@@ -4096,7 +4099,8 @@ a map with no scale set.
 The map's own controls **float over the canvas** rather than sitting in header
 rows above it, so the map itself runs from the top of the view to the chapter
 bar. Which layer is open — and its scale — reads from the breadcrumb at the top
-of the window (*Kathala / your world / Middle Earth · 1 km = 2 px*), leaving
+of the window (*Kathala / your world / Middle Earth · 1 km = 2 px*), and on a
+building with floors, which floor (*The White Rabbit's House · Upper floor*), leaving
 the canvas corners free. That needs a wide window: the scale is shown from about
 1280 pixels and the layer's name from about 1024. Narrower, hover the layer's
 name for its scale, or find it in the map's **⋯** menu as *Recalibrate (…)*; on a
@@ -4329,7 +4333,7 @@ At a scene, the panel edits their state there. Its first line says whether they
 are alive and what a press does — **Alive — mark as dead**, or **Deceased —
 mark as alive** — and a press says what it recorded, with **Undo** beside it.
 
-![Map editing tools](images/40-map-tools.png)
+![The map's ⋯ menu: its scale, Add level, Replace image and Export as PNG, and the AI tools](images/40-map-tools.png)
 
 **Replace image** (in the **⋯** menu) swaps the picture behind the current map without losing any
 of its content — handy for upgrading a sketch to a finished map or dropping in a
@@ -4367,7 +4371,7 @@ on **any** floor shows at the building's pin, and during **playback** the map
 follows them: as the story reaches a chapter where a character has crossed to
 another floor, it switches to that floor and lands their pin at the right spot.
 
-![Map levels](images/29-map-levels.png)
+![A building with floors: the White Rabbit's House on its Upper floor, with the floor switcher at the right, its row current in Map Layers, and the top bar saying which floor](images/29-map-levels.png)
 
 Press **play** in the chapter bar and the map becomes a playback stage: as the
 story advances scene by scene, character pins glide between locations along their
@@ -4652,8 +4656,10 @@ The sources behind the book — reference pictures, PDFs, web links and
 clippings — kept with the scenes, places, characters and items they inform.
 Research is the writer's: it is not shown in [reading mode](#what-reading-mode-puts-away).
 
-**The Research screen.** **Research** in the rail lists everything kept, in
-your own order. **Add research** takes one of three kinds, and opens on the
+**The Research screen.** **Research** in the rail lists everything kept, in the
+order it was kept, newest last. Moving a picture on a mood board (below) is
+the one way to change it, and the list follows; there is no other ordering by
+hand. **Add research** takes one of three kinds, and opens on the
 kind you used last, with the keyboard there:
 
 - **File** — an image or a PDF, up to 20 MB. It is kept exactly as it came,
@@ -4840,7 +4846,7 @@ line up in rows, an adoptive or step-parent's line is dashed, and a partnership 
 line between the two, dashed once it has ended. Everything is as of the scene under
 the [time cursor](#core-concept-the-time-cursor): the dead are marked †, and someone
 not born yet has a dashed outline, their name in the lighter ink. The arrow on a person folds their descendants away and says
-how many, **Open** goes to their page, and the pencil opens their **Family** beside
+how many, a person's **name** goes to their page, and the pencil opens their **Family** beside
 the tree, to change it there. On a phone the tree takes most of the screen and
 the panel is below it, with the succession; the pencil scrolls down to it.
 
@@ -5345,8 +5351,9 @@ already written.
   boxes is a lot of settings page to scroll past when you only came to check
   the year. Open it to rename them, set each month's length in days, and add or
   remove months; a fantasy calendar can have any number of months of any
-  length. The line beside the heading tells you how long the year is and how
-  many months make it without opening anything. On a phone each month's name has
+  length. The top right of the editor tells you how long the year is — and a
+  leap year, once there is a rule — and how many months make it, without opening
+  anything; the line beside **Months** counts its entries. On a phone each month's name has
   a line of its own, with its length and buttons below it.
 
 - **Days outside the months** — tick *outside the months* on an entry and it
@@ -5418,7 +5425,7 @@ it; Undo brings it back whole.
 
 ![Disable the calendar? The confirm says what goes and that Undo brings it back](images/153-calendar-disable.png)
 
-![Calendar editor](images/30-calendar.png)
+![The calendar editor in World settings: the start year and suffix, the year's length at the top right, and the months opened](images/30-calendar.png)
 
 With a calendar set, in-world dates appear wherever the day clock is shown: the
 active scene's date in the Writer's Brief, and the chip on each scene card in a
@@ -5426,8 +5433,8 @@ chapter, which reads *5 Thawmonth, 998 AC* instead of *Day 4*. Without a
 calendar that chip stays a day count, and hovering it says what it counts
 from — days since the story's first scene.
 
-**Character ages.** Give a character an optional **birth date** on the Overview
-tab of their profile (the month/day/year pickers use your calendar's months).
+**Character ages.** Give a character an optional **birth date** behind **Edit** on
+the Overview tab of their profile (the month/day/year pickers use your calendar's months).
 Kathala then computes and shows the character's **age** at the scene under the
 time cursor in the Writer's Brief — counting birthdays passed, so it stays
 correct even with irregular month lengths. A character born after the current
