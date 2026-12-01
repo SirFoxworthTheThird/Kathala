@@ -67,7 +67,7 @@ page opened to the system, including the PDF's `blob:` address, which only the a
 | Add research shows the last kind pressed, with focus on *File* | Focus opens on the kind pressed. | `familyResearchGaps.spec.ts`: *File* the first time, *Clipping* after one |
 | A leap entry's 0 snaps to 1 when typed before it is chosen | An entry outside the months keeps a 0. Until the rule adds to it, it counts as a day (as `commonLength` reads it) and says so. A month proper still has at least 1. | `familyResearchGaps.spec.ts` |
 | The *Earth* preset is *Enable calendar* again | Taken out of the presets. The guide never listed it. | `calendarPresets.test.ts`, `familyResearchGaps.spec.ts` |
-| A large family is a field of specks | Where fitting would go below 0.6, the tree opens at 0.6 on the person it is around. At that zoom a name, 14px on its card, is 8.4px. A family that fits above it is fitted as before. | `familyResearchGaps.spec.ts`: 101 people at ≥ 0.6 with the focus in view, and the Earnshaws all in view |
+| A large family is a field of specks | In **Around them**, where fitting would go below 0.6, the tree opens at 0.6 on the person it is around. At that zoom a name, 14px on its card, is 8.4px. **Whole family** is still fitted, however small: it is the overview someone asks for (below). A family that fits above 0.6 is fitted as before. | `familyResearchGaps.spec.ts`: 101 people around their founder at ≥ 0.6 with him in view; Whole family then fitted, with all 101 inside the tree; the Earnshaws all in view |
 | A clipping's search result repeats its title | Under a clipping titled by its own first line, the result shows the words after that line (`researchDetail`). | `familyResearchGaps.spec.ts`, `research.test.ts` |
 
 ### Things found on the way
@@ -76,6 +76,15 @@ page opened to the system, including the PDF's `blob:` address, which only the a
   unused component was left as it was.
 - **The arrival offset.** A chapter arrived at puts its heading 23px above the scroller's top edge, in *Dracula* and
   in the spec's book alike. `pageFollowsAddress.spec.ts` allows −40 to 80.
+- **Whole family stays fitted.** The first version opened every large tree readable. The full suite then failed
+  `familyTree.spec.ts`'s *200 people are drawn*, which holds an earlier fix: Whole family puts everyone inside the
+  tree's area. The two rules are about different requests. Whole family is the view of everyone at once, and Around
+  them is about one person, so the readable zoom is Around them's alone. Switching between them now refits even when
+  the same people are drawn (three generations around a founder can be the whole family). Before, it refitted only
+  when who was drawn changed.
+- **An upper floor's row being current made a locator ambiguous.** `generateLevels.spec.ts` looked for the one
+  `[aria-current="true"]` on the page, and the Castle row in Map Layers is now current on the First floor too. Scoped
+  to the floor switcher.
 - **The desktop app's specs** need Electron and a display, which the browser suite has neither of. They have their own
   config, `playwright.desktop.config.ts`, and script, `npm run test:e2e:desktop`, run under `xvfb-run`. The app runs
   unpackaged, which loads the dev address, so the config serves the built bundle there.

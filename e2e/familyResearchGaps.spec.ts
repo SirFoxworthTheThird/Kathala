@@ -161,7 +161,7 @@ test('Family’s long pickers, the line’s and research’s attach filter as th
   await expect(page.getByRole('listbox').getByRole('option')).toHaveText(['Catherine'])
 })
 
-test('a large family opens readable, on the person it is around (UX-4-19)', async ({ page }) => {
+test('a large family opens readable around its person, and Whole family is fitted (UX-4-19)', async ({ page }) => {
   const worldId = await blank(page, 'The House of Usher')
   // A founder, ten children, nine grandchildren each: 101 people.
   await page.evaluate(async (id) => {
@@ -185,12 +185,24 @@ test('a large family opens readable, on the person it is around (UX-4-19)', asyn
   }, worldId)
   const zoom = () => page.locator('.react-flow__viewport').evaluate((el) => new DOMMatrix(getComputedStyle(el).transform).a)
 
-  await page.goto(`/#/worlds/${worldId}/family?focus=c4`, { waitUntil: 'load' })
-  await page.getByRole('group', { name: 'Show' }).getByRole('button', { name: 'Whole family' }).click()
-  // Fitted, it would be a field of specks; it opens at a zoom a name can be read at, on Child 5.
+  // Around Old Usher, three generations each way: all 101. Fitted, it would be a field of specks;
+  // it opens at a zoom a name can be read at, on him.
+  await page.goto(`/#/worlds/${worldId}/family?focus=usher`, { waitUntil: 'load' })
+  const tree = page.getByRole('region', { name: 'Family tree' })
+  await expect(tree.locator('[data-person]')).toHaveCount(101, { timeout: 30_000 })
   await expect.poll(zoom, { timeout: 30_000 }).toBeGreaterThanOrEqual(0.6)
-  const focus = page.getByRole('button', { name: 'Open Child 5', exact: true })
-  await expect(focus).toBeInViewport()
+  await expect(page.getByRole('button', { name: 'Open Old Usher', exact: true })).toBeInViewport()
+
+  // Whole family is the overview asked for, and is fitted whatever its size: everyone inside the tree's area.
+  await page.getByRole('group', { name: 'Show' }).getByRole('button', { name: 'Whole family' }).click()
+  await expect.poll(zoom, { timeout: 30_000 }).toBeLessThan(0.6)
+  await expect.poll(() => tree.evaluate((el) => {
+    const box = el.getBoundingClientRect()
+    return [...el.querySelectorAll('[data-person]')].filter((p) => {
+      const r = p.getBoundingClientRect()
+      return r.left < box.left - 1 || r.right > box.right + 1 || r.top < box.top - 1 || r.bottom > box.bottom + 1
+    }).length
+  }), { timeout: 10_000 }).toBe(0)
 
   // A family that fits at a readable zoom is fitted as before: all of it on screen.
   const small = await earnshaws(page)

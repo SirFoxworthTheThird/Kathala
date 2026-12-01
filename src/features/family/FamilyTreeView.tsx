@@ -112,15 +112,16 @@ const nodeTypes: NodeTypes = { person: PersonNode }
  * to a speck, off the side of the screen.
  */
 /**
- * The least zoom the tree opens at: a name, 14px on its card, is 8px here. The
- * whole of a large family fitted at 0.053, a field of specks, and three
- * generations around someone at about 40 cards none of which could be read
- * (UX-4-19). Below it the tree opens on the person it is around, at this zoom,
- * and the rest is a scroll or a zoom out away, as the Relationships graph opens.
+ * The least zoom *Around them* opens at: a name, 14px on its card, is 8px here.
+ * Three generations around someone came to about 40 cards none of which could be
+ * read (UX-4-19). Below it the tree opens on the person it is around, at this
+ * zoom, and the rest is a scroll or a zoom out away, as the Relationships graph
+ * opens. *Whole family* is the overview asked for, and is fitted whatever its
+ * size, as `familyTree.spec.ts` holds: it is the one view of everyone at once.
  */
 const READABLE_ZOOM = 0.6
 
-function Fit({ focusId }: { focusId: string | null }) {
+function Fit({ focusId, readable }: { focusId: string | null; readable: boolean }) {
   const { fitView, getZoom, getNode, setCenter } = useReactFlow()
   const held = useStore((s) => Array.from(s.nodeInternals.keys()).join(','))
   /*
@@ -132,15 +133,18 @@ function Fit({ focusId }: { focusId: string | null }) {
   const measured = useStore((s) => s.nodeInternals.size > 0 && Array.from(s.nodeInternals.values()).every((n) => !!n.width && !!n.height))
   const fitted = useRef<string | null>(null)
   useEffect(() => {
-    if (!measured || !held || fitted.current === held) return
+    // And again when the view changes, though the same people are drawn: three generations around the founder can be
+    // the whole family, and Whole family is then fitted where Around them was opened readable.
+    const key = `${readable ? 'around' : 'whole'}|${held}`
+    if (!measured || !held || fitted.current === key) return
     if (!fitView({ padding: 0.2, maxZoom: 1.2 })) return
-    fitted.current = held
+    fitted.current = key
     const focus = focusId ? getNode(focusId) : undefined
-    if (getZoom() < READABLE_ZOOM && focus?.width && focus.height) {
+    if (readable && getZoom() < READABLE_ZOOM && focus?.width && focus.height) {
       const at = focus.positionAbsolute ?? focus.position
       setCenter(at.x + focus.width / 2, at.y + focus.height / 2, { zoom: READABLE_ZOOM })
     }
-  }, [measured, held, fitView, focusId, getZoom, getNode, setCenter])
+  }, [measured, held, fitView, focusId, readable, getZoom, getNode, setCenter])
   return null
 }
 
@@ -307,7 +311,7 @@ export default function FamilyTreeView() {
             elementsSelectable={false} minZoom={0.02} proOptions={{ hideAttribution: true }}>
             <Background gap={24} size={1} />
             <Controls showInteractive={false} />
-            <Fit focusId={focusId} />
+            <Fit focusId={focusId} readable={scope === 'around'} />
           </ReactFlow>
         </div>
         <aside ref={asideRef} aria-label="Beside the tree" className={wide

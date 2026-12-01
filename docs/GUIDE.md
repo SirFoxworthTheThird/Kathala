@@ -4832,10 +4832,10 @@ under *Never on stage*.
 
 **The tree.** **Family** in the rail draws it. **Around them** shows a chosen person
 with their ancestors above, descendants below and partners beside, up to six
-generations each way. **Whole family** shows everyone joined to them. The tree opens
-fitted to the screen where everyone can be read; a family too large for that opens
-at a size a name can be read at, on the person it is around, with the rest a scroll
-or a zoom out away. Generations
+generations each way. **Whole family** shows everyone joined to them, fitted to the
+screen however many they are. **Around them** is fitted too where everyone can be
+read; where they are too many for that, it opens at a size a name can be read at, on
+the person it is around, with the rest a scroll or a zoom out away. Generations
 line up in rows, an adoptive or step-parent's line is dashed, and a partnership is a
 line between the two, dashed once it has ended. Everything is as of the scene under
 the [time cursor](#core-concept-the-time-cursor): the dead are marked †, and someone

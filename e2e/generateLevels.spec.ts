@@ -72,7 +72,8 @@ test('AI location generation can create a leveled place with per-floor locations
   await expect(page.getByRole('button', { name: 'Ground floor', exact: true })).toBeVisible()
   await expect(page.getByRole('button', { name: 'First floor', exact: true })).toBeVisible()
   await page.getByRole('button', { name: 'First floor', exact: true }).click()
-  await expect(page.locator('[aria-current="true"]')).toHaveText('First floor')
+  // In the switcher: the building's row in Map Layers is current on its upper floors too (UX-5-16).
+  await expect(page.getByRole('group', { name: 'Levels' }).locator('[aria-current="true"]')).toHaveText('First floor')
 })
 
 test('a drifted key is named in the preview rather than dropped in silence', async ({ page }) => {
