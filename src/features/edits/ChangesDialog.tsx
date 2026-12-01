@@ -1,6 +1,6 @@
 import { inReadingOrder } from '@/lib/changeOrder'
-import { useMemo, useState } from 'react'
-import { Check, X } from 'lucide-react'
+import { useEffect, useMemo, useState } from 'react'
+import { Check, MapPin, Undo2, X } from 'lucide-react'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Button } from '@/components/ui/button'
 import { Field } from '@/components/ui/field'
@@ -12,6 +12,7 @@ import { breakChange, italicsOnly, showBreaks, shownChange, withEmphasis, type R
 import { plural } from '@/lib/plural'
 import { acceptScene, acceptSuggestion, changeCount, placePassage, rejectScene, rejectSuggestion, useEditSuggestions, type AcceptResult } from '@/db/hooks/useEditImport'
 import { useWorldSceneTextsOnceRead } from '@/db/hooks/useManuscript'
+import { undoLast, useUndoHead } from '@/db/hooks/useOperations'
 import { MOVE_ORDER, tryChange } from '@/lib/docxImport'
 import { useAllWorldEvents, useWorldChapters } from '@/db/hooks/useTimeline'
 import type { EditSuggestion } from '@/types'
@@ -25,14 +26,17 @@ import type { EditSuggestion } from '@/types'
   here first.
 */
 
-export function ChangesDialog({ worldId, open, onOpenChange, focusedId }: {
+export function ChangesDialog({ worldId, open, onOpenChange, focusedId, onGoToScene }: {
   worldId: string
   open: boolean
   onOpenChange: (open: boolean) => void
   /** A change clicked on the page. */
   focusedId?: string | null
+  /** Close the dialog and jump to this scene on the Page. */
+  onGoToScene?: (eventId: string) => void
 }) {
   const suggestions = useEditSuggestions(open ? worldId : null)
+  const undoHead = useUndoHead(open ? worldId : null)
   const events = useAllWorldEvents(worldId)
   const chapters = useWorldChapters(worldId)
   // The book's scenes in its order, every timeline: for their titles, and to place a passage in one.
@@ -45,6 +49,14 @@ export function ChangesDialog({ worldId, open, onOpenChange, focusedId }: {
   // Changes that could not be made when accepted, each with why.
   const [refused, setRefused] = useState<ReadonlyMap<string, Refusal>>(new Map())
   const refuse = (more: ReadonlyMap<string, Refusal>) => setRefused((prev) => new Map([...prev, ...more]))
+  // Decisions made while this dialog has been open, so an accidental Reject or Accept can be undone right here.
+  const [modalUndos, setModalUndos] = useState(0)
+  useEffect(() => {
+    if (!open) {
+      setModalUndos(0)
+      setRefused(new Map())
+    }
+  }, [open])
   /*
     And what each would do, tried against its scene's prose as it is, before
     any click (round-trip-plan-3.md, T11.1): one that cannot be made says why
@@ -91,7 +103,29 @@ export function ChangesDialog({ worldId, open, onOpenChange, focusedId }: {
 
   const accept = async (s: EditSuggestion) => {
     const r = await acceptSuggestion(s.id)
-    if (r !== 'accepted' && r !== 'cleared') refuse(new Map([[s.id, r]]))
+    if (r === 'accepted' || r === 'cleared') setModalUndos((n) => n + 1)
+    else refuse(new Map([[s.id, r]]))
+  }
+  const reject = async (id: string) => {
+    await rejectSuggestion(id)
+    setModalUndos((n) => n + 1)
+  }
+  const acceptAllInScene = async (eventId: string) => {
+    const r = await acceptScene(worldId, eventId)
+    if (r.accepted > 0) setModalUndos((n) => n + 1)
+    refuse(r.refused)
+  }
+  const rejectAllInScene = async (eventId: string) => {
+    await rejectScene(worldId, eventId)
+    setModalUndos((n) => n + 1)
+  }
+  const undo = async () => {
+    const undone = await undoLast(worldId)
+    if (undone.length > 0) {
+      setModalUndos((n) => Math.max(0, n - 1))
+      // Clear click-time refusal cache; live `states` (computed from current prose via tryChange) still shows any refusal that remains.
+      setRefused(new Map())
+    }
   }
   const sceneOf = (id: string) => scenes.find((s) => s.id === id)
 
@@ -99,7 +133,14 @@ export function ChangesDialog({ worldId, open, onOpenChange, focusedId }: {
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-3xl">
         <DialogHeader>
-          <DialogTitle>Changes from the editor</DialogTitle>
+          <div className="flex items-center justify-between gap-2 pr-6">
+            <DialogTitle>Changes from the editor</DialogTitle>
+            {modalUndos > 0 && undoHead && (
+              <Button size="sm" variant="outline" className="h-7 gap-1 text-xs" aria-label="Undo last change" onClick={() => { void undo() }}>
+                <Undo2 className="h-3.5 w-3.5" aria-hidden="true" /> Undo
+              </Button>
+            )}
+          </div>
         </DialogHeader>
         {suggestions.length === 0 ? (
           <p className="py-6 text-center text-sm text-[hsl(var(--muted-foreground))]">No changes waiting. Bring in an editor&rsquo;s Word file to see theirs here.</p>
@@ -120,7 +161,7 @@ export function ChangesDialog({ worldId, open, onOpenChange, focusedId }: {
                           <p><span className="mr-1 text-xs font-medium text-[hsl(var(--muted-foreground))]">{s.outside === 'heading' ? 'On a chapter heading:' : 'On the title page:'}</span>{s.before.trim() || '…'}</p>
                           <p className="whitespace-pre-wrap border-l-2 border-yellow-500/70 pl-2 text-xs"><span className="font-medium">{s.comment.author ?? 'The editor'}:</span> {s.comment.text}</p>
                         </div>
-                        <Button size="sm" variant="ghost" className="h-7 text-xs pointer-coarse:h-11" onClick={() => { void rejectSuggestion(s.id) }}>Dismiss</Button>
+                        <Button size="sm" variant="ghost" className="h-7 text-xs pointer-coarse:h-11" onClick={() => { void reject(s.id) }}>Dismiss</Button>
                       </li>
                     )
                     const shown = shownChange(s.before, s.after)
@@ -132,7 +173,7 @@ export function ChangesDialog({ worldId, open, onOpenChange, focusedId }: {
                           <ProseDiff tokens={[{ op: 'remove', text: shown.out }, { op: 'add', text: shown.in }]} />
                           <span className="text-[hsl(var(--muted-foreground))]">{shown.tail}</span>
                         </p>
-                        <Button size="sm" variant="ghost" className="h-7 text-xs pointer-coarse:h-11" onClick={() => { void rejectSuggestion(s.id) }}>Dismiss</Button>
+                        <Button size="sm" variant="ghost" className="h-7 text-xs pointer-coarse:h-11" onClick={() => { void reject(s.id) }}>Dismiss</Button>
                       </li>
                     )
                   })}
@@ -150,7 +191,7 @@ export function ChangesDialog({ worldId, open, onOpenChange, focusedId }: {
                     <SelectContent>{scenes.map((s) => <SelectItem key={s.id} value={s.id}>{`Ch. ${s.chapter} · ${s.title || 'Untitled scene'}`}</SelectItem>)}</SelectContent>
                   </Select>
                 </Field>
-                <Button size="sm" variant="ghost" onClick={() => { for (const r of p.rows) void rejectSuggestion(r.id) }}>Drop this passage&rsquo;s changes</Button>
+                <Button size="sm" variant="ghost" onClick={() => { for (const r of p.rows) void reject(r.id) }}>Drop this passage&rsquo;s changes</Button>
               </section>
             ))}
 
@@ -162,10 +203,21 @@ export function ChangesDialog({ worldId, open, onOpenChange, focusedId }: {
               const cannot = changeCount(rows) - makeable
               return (
                 <section key={eventId} aria-label={`Changes to ${scene?.title || 'Untitled scene'}`} className="space-y-2">
-                  <div className="flex items-center gap-2">
-                    <h3 className="flex-1 text-xs font-semibold">{scene ? `Ch. ${scene.chapter} · ${scene.title || 'Untitled scene'}` : 'A scene no longer in the book'}</h3>
-                    <Button size="sm" variant="outline" className="h-7 text-xs" disabled={makeable === 0} onClick={() => { void acceptScene(worldId, eventId).then((r) => refuse(r.refused)) }}>Accept all {makeable}</Button>
-                    <Button size="sm" variant="ghost" className="h-7 text-xs" onClick={() => { void rejectScene(worldId, eventId) }}>Reject all</Button>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h3 className="min-w-0 flex-1 text-xs font-semibold">{scene ? `Ch. ${scene.chapter} · ${scene.title || 'Untitled scene'}` : 'A scene no longer in the book'}</h3>
+                    {onGoToScene && scene && (
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        className="h-7 gap-1 px-2 text-xs"
+                        aria-label={`Go to scene: ${scene.title || 'Untitled scene'}`}
+                        onClick={() => { onOpenChange(false); onGoToScene(eventId) }}
+                      >
+                        <MapPin className="h-3 w-3" aria-hidden="true" /> Go to scene
+                      </Button>
+                    )}
+                    <Button size="sm" variant="outline" className="h-7 text-xs" disabled={makeable === 0} onClick={() => { void acceptAllInScene(eventId) }}>Accept all {makeable}</Button>
+                    <Button size="sm" variant="ghost" className="h-7 text-xs" onClick={() => { void rejectAllInScene(eventId) }}>Reject all</Button>
                   </div>
                   {made > 0 && (
                     <p role="status" className="text-[11px] text-[hsl(var(--muted-foreground))]">
@@ -181,7 +233,7 @@ export function ChangesDialog({ worldId, open, onOpenChange, focusedId }: {
                   )}
                   <ol className="space-y-1.5">
                     {rows.map((s) => {
-                      if (!s.move) return <Change key={s.id} s={s} state={stateOf(s)} focused={s.id === focusedId} onAccept={() => accept(s)} onReject={() => rejectSuggestion(s.id)} />
+                      if (!s.move) return <Change key={s.id} s={s} state={stateOf(s)} focused={s.id === focusedId} onAccept={() => accept(s)} onReject={() => reject(s.id)} />
                       // A move is one change: shown once in a scene that has both its halves, and in each scene where it spans two.
                       const halves = suggestions.filter((x) => x.move?.id === s.move!.id)
                       const from = halves.find((x) => x.move!.part === 'from')
@@ -190,7 +242,7 @@ export function ChangesDialog({ worldId, open, onOpenChange, focusedId }: {
                       if (!from || !to || s.move.part === 'with' || (s.move.part === 'to' && from.eventId === eventId)) return null
                       const other = (s.move.part === 'from' ? to : from).eventId
                       const elsewhere = other && other !== eventId ? sceneOf(other) : undefined
-                      return <Move key={s.id} from={from} to={to} elsewhere={elsewhere && `Ch. ${elsewhere.chapter} · ${elsewhere.title || 'Untitled scene'}`} goingThere={s.move.part === 'from'} state={refused.get(from.id) ?? refused.get(to.id) ?? stateOf(from)} focused={halves.some((x) => x.id === focusedId)} onAccept={() => accept(s)} onReject={() => rejectSuggestion(s.id)} />
+                      return <Move key={s.id} from={from} to={to} elsewhere={elsewhere && `Ch. ${elsewhere.chapter} · ${elsewhere.title || 'Untitled scene'}`} goingThere={s.move.part === 'from'} state={refused.get(from.id) ?? refused.get(to.id) ?? stateOf(from)} focused={halves.some((x) => x.id === focusedId)} onAccept={() => accept(s)} onReject={() => reject(s.id)} />
                     })}
                   </ol>
                 </section>

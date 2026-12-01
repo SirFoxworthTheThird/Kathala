@@ -21,7 +21,7 @@ import { CalendarEditor } from './CalendarEditor'
 import { InWorldDatePicker } from '@/components/InWorldDatePicker'
 import { dateToDayNumber, dayNumberToDate } from '@/lib/calendar'
 import { ProseCheckSettingsForm } from './ProseCheckSettings'
-import { SettingsIndex, useSettingsSections } from './SettingsIndex'
+import { SettingsIndex, applySettingsScrollMargin, useSettingsSections } from './SettingsIndex'
 import { APP_THEMES, themeClass } from '@/lib/themes'
 import { useAppStore, type AppTheme } from '@/store'
 import { SpellingLanguagesChooser } from './SpellingLanguages'
@@ -154,14 +154,16 @@ function WorldSettingsBody() {
     const started = Date.now()
     const timer = setInterval(() => {
       const target = document.getElementById(jumpTo)
+      const nav = rootRef.current?.querySelector<HTMLElement>('nav[aria-label="Settings sections"]') ?? null
+      const navBottom = target ? applySettingsScrollMargin(target, nav) : (nav?.getBoundingClientRect().bottom ?? 0)
       /*
-        "On screen", not "at the top" — Cloud Sync is the last section, so the
-        container runs out of scroll before its heading reaches the top and an
-        at-the-top test would retry for the whole two seconds, dragging back a
-        writer who had started scrolling.
+        "On screen below the sticky index", not "at the top" — Cloud Sync is the
+        last section, so the container runs out of scroll before its heading
+        reaches the top, while mid-page sections like Prose checks would land
+        underneath the sticky section bar if `scrollMarginTop` stayed at 64px.
       */
       const top = target?.getBoundingClientRect().top
-      const settled = top != null && top >= 0 && top < window.innerHeight
+      const settled = top != null && top >= navBottom && top < window.innerHeight
       if (settled || Date.now() - started > 2_000) { clearInterval(timer); return }
       target?.scrollIntoView({ block: 'start' })
     }, 100)

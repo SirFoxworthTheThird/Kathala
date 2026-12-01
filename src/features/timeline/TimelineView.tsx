@@ -3,11 +3,12 @@ import { Menu, MenuItem } from '@/components/ui/menu'
 import { timelineDeleteSays } from '@/lib/timelineDelete'
 import { BlockingReason } from '@/components/BlockingReason'
 import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { Plus, BookOpen, Layers, Sparkles, Link2, AlignLeft, Clock, History, ListOrdered, Filter, LayoutList, FileText, BookOpenText, Replace, Download, MoreHorizontal, ChevronRight, BookKey, Archive, GitPullRequestArrow, SpellCheck, Pencil, Trash2 } from 'lucide-react'
+import { Plus, BookOpen, Layers, Sparkles, Link2, AlignLeft, Clock, History, ListOrdered, Filter, LayoutList, FileText, BookOpenText, Replace, Download, MoreHorizontal, ChevronRight, BookKey, Archive, GitPullRequestArrow, SpellCheck, Pencil, Trash2, MessagesSquare } from 'lucide-react'
 import { useTimelines, useChapter, useEvents, useWorldChapters, useWorldEvents, createTimeline, updateTimeline, deleteTimeline, moveTimeline } from '@/db/hooks/useTimeline'
 import { NewTimelineDialog } from './NewTimelineDialog'
 import { usePlotThreads } from '@/db/hooks/usePlotThreads'
 import { useWorldSceneTexts, useHasProse } from '@/db/hooks/useManuscript'
+import { useProseNotes } from '@/db/hooks/useProseNotes'
 import { useReadingMode } from '@/db/hooks/useReading'
 import { useBlobUrl } from '@/db/hooks/useBlobs'
 import { useManuscriptBook, useBookScope, ManuscriptBook, ReaderRow, BookGoal, ExportManuscriptDialog, FindReplaceDialog, ReaderNotesControls, ReadAloudButton } from '@/features/manuscript'
@@ -15,6 +16,7 @@ import { DraftsDialog } from '@/features/drafts'
 import { BringInReaderNotes, ReadersButton } from '@/features/notes'
 import { BringInEdits, ChangesDialog } from '@/features/edits'
 import { changeCount, useEditSuggestions } from '@/db/hooks/useEditImport'
+import { openCount } from '@/lib/noteList'
 import { buildCombinedSequence, type CombinedOrder, type CombinedRow } from '@/lib/combinedTimeline'
 import { chaptersWithThread } from '@/lib/plotThreads'
 import { threadStrip } from '@/lib/threadStrip'
@@ -464,10 +466,13 @@ export default function TimelineView() {
   const [spoilerPass, setSpoilerPass] = useState(false)
   // One pass at a time: both underline the prose, and two kinds of marks on the same words say neither clearly.
   const [prosePass, setProsePass] = useState(false)
+  // Margin notes beside Read view (for authors and editors reviewing the formatted book).
+  const [readNotesOpen, setReadNotesOpen] = useState(false)
+  const readOpenNotes = openCount(useProseNotes(showRead && !gate.active ? worldId ?? null : null))
   // Reading the prose aloud (issue #704): on from the press until stopped, done, or Read left.
   const [readAloud, setReadAloud] = useState(false)
   // Off the Read layout there is no book to read from: coming back to it does not start speaking again.
-  useEffect(() => { if (!showRead) setReadAloud(false) }, [showRead])
+  useEffect(() => { if (!showRead) { setReadAloud(false); setReadNotesOpen(false) } }, [showRead])
   // A beta reader reacting as they read (R7).
   const [reacting, setReacting] = useState(false)
   const [newTimelineOpen, setNewTimelineOpen] = useState(false)
@@ -802,11 +807,14 @@ export default function TimelineView() {
       )}
       {showRead && !gate.active && book.manuscript.writtenScenes > 0 && (
         <>
-          <Button size="sm" variant="outline" className={cn(touch, spoilerPass && 'border-[hsl(var(--ring))] bg-[hsl(var(--accent))]')} aria-pressed={spoilerPass} onClick={() => { setSpoilerPass((on) => !on); setProsePass(false) }}>
+          <Button size="sm" variant="outline" className={cn(touch, spoilerPass && 'border-[hsl(var(--ring))] bg-[hsl(var(--accent))]')} aria-pressed={spoilerPass} onClick={() => { setSpoilerPass((on) => !on); setProsePass(false); setReadNotesOpen(false) }}>
             <BookKey className="h-4 w-4" /> Spoiler pass
           </Button>
-          <Button size="sm" variant="outline" className={cn(touch, prosePass && 'border-[hsl(var(--ring))] bg-[hsl(var(--accent))]')} aria-pressed={prosePass} onClick={() => { setProsePass((on) => !on); setSpoilerPass(false) }}>
+          <Button size="sm" variant="outline" className={cn(touch, prosePass && 'border-[hsl(var(--ring))] bg-[hsl(var(--accent))]')} aria-pressed={prosePass} onClick={() => { setProsePass((on) => !on); setSpoilerPass(false); setReadNotesOpen(false) }}>
             <SpellCheck className="h-4 w-4" /> Prose pass
+          </Button>
+          <Button size="sm" variant="outline" className={cn(touch, readNotesOpen && 'border-[hsl(var(--ring))] bg-[hsl(var(--accent))]')} aria-pressed={readNotesOpen} onClick={() => { const next = !readNotesOpen; setReadNotesOpen(next); if (next) { setSpoilerPass(false); setProsePass(false) } }}>
+            <MessagesSquare className="h-4 w-4" aria-hidden="true" /> Notes{readOpenNotes > 0 ? ` · ${readOpenNotes}` : ''}
           </Button>
           {/* On a phone this is under *Book tools*: starting it folds them away, so the sentence being read is on screen (UX-5-19). Left open, they pushed it below the fold. */}
           <ReadAloudButton className={touch} on={readAloud} onToggle={() => { if (!readAloud) setToolsOpen(false); setReadAloud((on) => !on) }} />
@@ -1044,6 +1052,8 @@ export default function TimelineView() {
             target={pageTarget}
             spoilerPass={spoilerPass && !gate.active}
             prosePass={prosePass && !gate.active}
+            notesOpen={readNotesOpen && !gate.active}
+            onNotesOpenChange={(o) => { setReadNotesOpen(o); if (o) { setSpoilerPass(false); setProsePass(false) } }}
             reacting={reacting && readingMode}
             readAloud={readAloud}
             onReadAloudEnd={() => setReadAloud(false)}
@@ -1321,7 +1331,26 @@ export default function TimelineView() {
       )}
       {worldId && toolsOffered && <FindReplaceDialog open={findOpen} onOpenChange={setFindOpen} worldId={worldId} />}
       {worldId && toolsOffered && draftsOpen && <DraftsDialog open={draftsOpen} onOpenChange={setDraftsOpen} worldId={worldId} />}
-      {worldId && changesOpen && <ChangesDialog open={changesOpen} onOpenChange={setChangesOpen} worldId={worldId} />}
+      {worldId && changesOpen && (
+        <ChangesDialog
+          open={changesOpen}
+          onOpenChange={setChangesOpen}
+          worldId={worldId}
+          onGoToScene={(eventId) => {
+            const scene = worldEvents.find((e) => e.id === eventId)
+            if (scene && !gate.active) {
+              activateEvent(scene.id, scene.locationMarkerId, setCursor)
+              if (!isAll && scene.timelineId !== currentTimelineId) setActiveTimelineId(scene.timelineId)
+            }
+            if (pageOffered) {
+              setLayout('page')
+              setPageTarget({ id: eventId, nonce: ++revealCount.current, focus: true })
+            } else if (scene) {
+              goToScene(scene, 'start')
+            }
+          }}
+        />
+      )}
       <ConfirmDialog
         open={!!deleteTarget}
         onOpenChange={(v) => { if (!v) setDeleteTarget(null) }}

@@ -2490,7 +2490,26 @@ export default function DraftBook({ worldId, timelineId, target, open = null, on
       Beside the page where there is room for both; over it where there is
       not. Rendered only where it is shown (see CLAUDE.md on hidden copies).
     */}
-    {changeOpen && <ChangesDialog worldId={worldId} open onOpenChange={(o) => { if (!o) setChangeOpen(null) }} focusedId={changeOpen} />}
+    {changeOpen && (
+      <ChangesDialog
+        worldId={worldId}
+        open
+        onOpenChange={(o) => { if (!o) setChangeOpen(null) }}
+        focusedId={changeOpen}
+        onGoToScene={(eventId) => {
+          const view = viewRef.current
+          if (!view) return
+          const headings = view.state.field(headingsField)
+          const i = headings.findIndex((h) => h.id === eventId)
+          if (i < 0) return
+          view.dispatch({
+            ...(headings[i].kind === 'scene' ? toProse(view.state, i) : { selection: { anchor: headings[i].pos } }),
+            effects: EditorView.scrollIntoView(headingScrollPos(headings, i), { y: 'start', yMargin: 16 }),
+          })
+          view.focus()
+        }}
+      />
+    )}
     {notesPanel && (notesWide
       ? <div className="flex w-80 shrink-0">{notesPanel}</div>
       : <div className="absolute inset-y-0 right-0 z-20 flex w-full max-w-sm shadow-xl">{notesPanel}</div>)}
