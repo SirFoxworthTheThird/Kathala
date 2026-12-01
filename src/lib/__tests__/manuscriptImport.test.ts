@@ -142,6 +142,57 @@ describe('parseManuscript', () => {
     ])
   })
 
+  it('reads ### as a titled scene under ## chapters (with or without a # book title), while leaving #### in prose', () => {
+    const src = [
+      '# The Salt-Glass Archive',
+      '',
+      '## Chapter 1: Low Water',
+      '',
+      '### The Quay Ledger',
+      '',
+      'Lantern light on stone.',
+      '',
+      '#### A marginal note',
+      '',
+      'Still inside the first scene.',
+      '',
+      '### The Cellar Stair',
+      '',
+      'A loose step cracked.',
+      '',
+      '## Chapter 2: High Tide',
+      '',
+      '### Morning at the Bell Tower',
+      '',
+      'Sunlight through tall windows.',
+    ].join('\n')
+    const m = parseManuscript(src)
+    expect(m.title).toBe('The Salt-Glass Archive')
+    expect(m.chapters).toEqual([
+      {
+        title: 'Low Water',
+        scenes: [
+          { title: 'The Quay Ledger', text: 'Lantern light on stone.\n\n#### A marginal note\n\nStill inside the first scene.' },
+          { title: 'The Cellar Stair', text: 'A loose step cracked.' },
+        ],
+      },
+      {
+        title: 'High Tide',
+        scenes: [
+          { title: 'Morning at the Bell Tower', text: 'Sunlight through tall windows.' },
+        ],
+      },
+    ])
+  })
+
+  it('under # chapters, ### stays inside the prose rather than splitting a scene', () => {
+    const src = '# Chapter 1\n\n## Scene One\n\nOpening.\n\n### Subheading\n\nContinuing.'
+    const m = parseManuscript(src)
+    expect(m.chapters).toEqual([
+      { title: '', scenes: [{ title: 'Scene One', text: 'Opening.\n\n### Subheading\n\nContinuing.' }] },
+    ])
+  })
+
   it('reads the export’s "Ch. N — Title" as the title, and a bare "Ch. N" as none', () => {
     const m = parseManuscript('# Ch. 3 — Low Water\n\nText.\n\n# Ch. 4\n\nMore.')
     expect(m.title).toBeNull()

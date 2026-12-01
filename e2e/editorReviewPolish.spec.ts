@@ -1,5 +1,7 @@
 import { test, expect, type Page } from '@playwright/test'
+import { readFile } from 'fs/promises'
 import { resetDB } from './helpers/reset'
+import { readStoredZip, zipStore } from '../src/lib/zip'
 
 const VARIED_PARAGRAPHS = [
   'Rain thinned.',
@@ -30,6 +32,28 @@ const BOOK_WITH_LATER_FINDING = [
   '“We leave before dark,” Tomas said softly.',
   '',
   fillerParagraphs(16),
+].join('\n')
+
+const BOOK_WITH_H3_SCENES = [
+  '# The Salt Ledger',
+  '',
+  '## Chapter 1: Low Water',
+  '',
+  '### The Pier',
+  '',
+  'Mira left before dawn.',
+  '',
+  'The road belonged to her now.',
+  '',
+  '### The Customs House',
+  '',
+  fillerParagraphs(14),
+  '',
+  '## Chapter 2: High Water',
+  '',
+  '### The Bell Tower',
+  '',
+  'She did not look back.',
 ].join('\n')
 
 async function importManuscript(page: Page, text = BOOK_WITH_LATER_FINDING): Promise<string> {
@@ -115,4 +139,122 @@ test('Notes panel Chapter filter fits "Every chapter" without ellipsis truncatio
     return span ? span.scrollWidth - span.clientWidth : 0
   })
   expect(clipped).toBeLessThanOrEqual(0)
+})
+
+test('Read view supports margin notes on selected prose, signing as an editor, and H3 scene splits under H2 chapters', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  const worldId = await importManuscript(page, BOOK_WITH_H3_SCENES)
+  await page.goto(`/#/worlds/${worldId}/manuscript?view=read`, { waitUntil: 'load' })
+
+  // ### headings under ## chapters became separate titled scenes (2 scenes in Ch. 1, 1 in Ch. 2).
+  await expect(page.locator('[data-chapter-number="1"]')).toContainText('2/2 scenes')
+  await expect(page.locator('[data-chapter-number="1"]')).not.toContainText('### The Pier')
+
+  // Clicking a paragraph without selecting text must NOT open the sticky Add note bar.
+  const para = page.locator('[data-book-scroller] p[data-p]', { hasText: 'The road belonged to her now.' })
+  await para.click()
+  await expect(page.locator('[data-read-note-bar]')).toHaveCount(0)
+
+  // Selecting words inside the paragraph reveals the sticky Add note bar.
+  await para.evaluate((el) => {
+    const range = document.createRange()
+    range.selectNodeContents(el)
+    const sel = window.getSelection()
+    sel?.removeAllRanges()
+    sel?.addRange(range)
+    el.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }))
+  })
+  const bar = page.locator('[data-read-note-bar]')
+  await expect(bar).toBeVisible()
+  await expect(bar).toContainText('The road belonged to her now.')
+  await bar.getByRole('button', { name: 'Add note' }).click()
+
+  // Notes panel opens beside Read view; signing as an editor attributes both the note and replies to that editor.
+  const panel = page.getByRole('complementary', { name: 'Notes' })
+  await expect(panel).toBeVisible()
+  const form = panel.getByRole('form', { name: 'New note' })
+  await expect(form).toContainText('The Pier')
+  await form.getByLabel('Sign as (optional)').fill('Maren Hollis')
+  await form.getByRole('textbox', { name: 'Note' }).fill('Tighten this opening beat.')
+  await form.getByRole('button', { name: 'Save note' }).click()
+  await expect(form).toHaveCount(0)
+
+  const card = panel.getByRole('listitem').filter({ hasText: 'Tighten this opening beat.' })
+  await expect(card).toContainText('Maren Hollis (editor)')
+  await expect(page.getByRole('button', { name: 'Notes · 1' })).toBeVisible()
+
+  // Reply uses the remembered editor signer as well.
+  await card.getByRole('button', { name: 'Reply' }).click()
+  await card.getByRole('textbox', { name: 'Reply' }).fill('Could cut the second clause.')
+  await card.getByRole('button', { name: 'Reply', exact: true }).last().click()
+  await expect(card.getByRole('list', { name: 'Replies' })).toContainText('Maren Hollis (editor): Could cut the second clause.')
+
+  // Filtering From: Editor keeps the signed note visible.
+  await panel.getByRole('button', { name: /^From / }).click()
+  await page.getByRole('option', { name: 'Editor', exact: true }).click()
+  await expect(card).toBeVisible()
+
+  // Scroll to the bottom of the book, then click "Go to it" to jump back up to the annotated paragraph.
+  await page.locator('[data-book-scroller]').evaluate((el) => { el.scrollTop = el.scrollHeight })
+  await card.getByRole('button', { name: 'Go to it' }).click()
+  await expect(para).toBeInViewport()
+})
+
+test('Changes from the editor supports in-modal Undo after Reject and Go to scene navigation', async ({ page }) => {
+  test.setTimeout(120_000)
+  await page.setViewportSize({ width: 1440, height: 900 })
+  const worldId = await importManuscript(page, BOOK_WITH_H3_SCENES)
+  await page.goto(`/#/worlds/${worldId}/manuscript?view=page`, { waitUntil: 'load' })
+  await expect(page.locator('.cm-content')).toContainText('Mira left before dawn.')
+
+  // Export for an editor and add a single tracked edit in Chapter 2.
+  const main = page.getByRole('main')
+  await main.getByRole('button', { name: 'Export', exact: true }).click()
+  const exportDialog = page.getByRole('dialog', { name: 'Export manuscript' })
+  await exportDialog.getByRole('button', { name: 'Word', exact: true }).click()
+  await exportDialog.getByRole('checkbox', { name: /For an editor/ }).check()
+  const pending = page.waitForEvent('download')
+  await exportDialog.getByRole('button', { name: 'Download .docx' }).click()
+  const sent = new Uint8Array(await readFile(await (await pending).path()))
+  await page.keyboard.press('Escape')
+
+  const zip = readStoredZip(sent)
+  const dec = new TextDecoder()
+  const enc = new TextEncoder()
+  const run = (t: string) => `<w:r><w:t xml:space="preserve">${t}</w:t></w:r>`
+  const doc = dec.decode(zip.get('word/document.xml')).replace(
+    run('She did not look back.'),
+    `${run('She did')}<w:del w:id="92" w:author="Maren Hollis" w:date="2026-11-08T10:00:00Z"><w:r><w:delText xml:space="preserve"> not</w:delText></w:r></w:del>${run(' look back.')}`,
+  )
+  const parts = new Map(zip)
+  parts.set('word/document.xml', enc.encode(doc))
+  const edited = zipStore([...parts].map(([name, data]) => ({ name, data })))
+
+  // Bring the edited file back in from Read view, then review changes.
+  await main.getByRole('button', { name: 'Read', exact: true }).click()
+  await page.getByLabel('An edited Word file').setInputFiles({
+    name: 'salt-ledger-maren.docx',
+    mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+    buffer: Buffer.from(edited),
+  })
+  await page.getByRole('button', { name: /Review/ }).click()
+
+  const dialog = page.getByRole('dialog', { name: 'Changes from the editor' })
+  await expect(dialog).toBeVisible()
+  await expect(dialog).toContainText('1 change waiting.')
+
+  // Rejecting the only change clears the list; in-modal Undo restores it right inside the dialog.
+  await dialog.getByRole('button', { name: 'Reject', exact: true }).click()
+  await expect(dialog).toContainText('No changes waiting.')
+  const undoBtn = dialog.getByRole('button', { name: 'Undo', exact: true })
+  await expect(undoBtn).toBeVisible()
+  await undoBtn.click()
+  await expect(dialog).toContainText('1 change waiting.')
+  await expect(undoBtn).toHaveCount(0)
+
+  // Clicking "Go to scene" closes the modal and switches to Page view on Chapter 2's scene.
+  await dialog.getByRole('button', { name: 'Go to scene' }).click()
+  await expect(dialog).toHaveCount(0)
+  await expect(page.locator('.cm-content')).toBeVisible()
+  await expect(page.locator('.cm-line', { hasText: 'She did not look back.' })).toBeInViewport()
 })

@@ -36,8 +36,14 @@ export interface Chosen { anchor: NoteAnchor }
  * are the scene's text as the page shows it (`plainScene`), which the
  * paragraphs carry as `data-p`.
  */
-export function useReactionTarget(scrollRef: RefObject<HTMLDivElement | null>, on: boolean, textOf: (eventId: string) => string): [Chosen | null, () => void] {
+export function useReactionTarget(
+  scrollRef: RefObject<HTMLDivElement | null>,
+  on: boolean,
+  textOf: (eventId: string) => string,
+  opts?: { selectionOnly?: boolean },
+): [Chosen | null, () => void] {
   const [chosen, setChosen] = useState<Chosen | null>(null)
+  const selectionOnly = !!opts?.selectionOnly
   useEffect(() => {
     if (!on) { setChosen(null); return }
     const root = scrollRef.current
@@ -45,7 +51,7 @@ export function useReactionTarget(scrollRef: RefObject<HTMLDivElement | null>, o
     const pick = (e: MouseEvent) => {
       const target = e.target as HTMLElement | null
       // A click on the bar itself chooses nothing.
-      if (!target || target.closest('[data-reaction-bar]')) return
+      if (!target || target.closest('[data-reaction-bar], [data-read-note-bar]')) return
       const sel = window.getSelection()
       const para = (n: Node | null) => (n instanceof Element ? n : n?.parentElement)?.closest<HTMLElement>('p[data-p]') ?? null
       const scene = (p: HTMLElement) => p.closest<HTMLElement>('[data-scene-event-id]')?.dataset.sceneEventId ?? null
@@ -61,9 +67,15 @@ export function useReactionTarget(scrollRef: RefObject<HTMLDivElement | null>, o
       if (sel && !sel.isCollapsed && sel.rangeCount > 0) {
         const range = sel.getRangeAt(0)
         p = para(range.startContainer)
-        if (!p || p !== para(range.endContainer)) return
+        if (!p || p !== para(range.endContainer)) {
+          if (selectionOnly) setChosen(null)
+          return
+        }
         from = offsetIn(p, range.startContainer, range.startOffset)
         to = offsetIn(p, range.endContainer, range.endOffset)
+      } else if (selectionOnly) {
+        setChosen(null)
+        return
       } else {
         p = para(target)
         if (!p) return
@@ -79,7 +91,7 @@ export function useReactionTarget(scrollRef: RefObject<HTMLDivElement | null>, o
     }
     root.addEventListener('mouseup', pick)
     return () => root.removeEventListener('mouseup', pick)
-  }, [on, scrollRef, textOf])
+  }, [on, scrollRef, textOf, selectionOnly])
   return [chosen, () => setChosen(null)]
 }
 
