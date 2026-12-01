@@ -514,3 +514,57 @@ test.describe('the same controls under a mouse', () => {
     expect((await box(rename)).height).toBeLessThan(30)
   })
 })
+
+test.describe('the top bar stays pinned on a phone', () => {
+  test.describe.configure({ timeout: 120_000 })
+  test.use({ viewport: PHONE, hasTouch: true, isMobile: true })
+
+  test('scrolling down inside a world never scrolls the top bar off-screen, even when the document exceeds the visible viewport', async ({ page }) => {
+    const worldId = await book(page)
+    await page.goto(`/#/worlds/${worldId}/manuscript?view=read`, { waitUntil: 'load' })
+    await settle(page)
+
+    const topBar = page.locator('header').first()
+    const main = page.getByRole('main')
+    const scroller = main.locator('[data-book-scroller]')
+    await expect(topBar).toBeVisible()
+    await expect(scroller).toBeVisible()
+
+    // No outer document overhang inside a world, and inner scrollers contain overscroll.
+    const layout = await page.evaluate(() => {
+      const root = document.getElementById('root')!
+      const mainEl = document.getElementById('main-content')!
+      const bookEl = document.querySelector('[data-book-scroller]')!
+      return {
+        docScrollHeight: document.documentElement.scrollHeight,
+        innerHeight: window.innerHeight,
+        rootHeight: root.getBoundingClientRect().height,
+        mainOverscroll: getComputedStyle(mainEl).overscrollBehaviorY,
+        bookOverscroll: getComputedStyle(bookEl).overscrollBehaviorY,
+      }
+    })
+    expect(layout.docScrollHeight).toBeLessThanOrEqual(layout.innerHeight)
+    expect(layout.rootHeight).toBeLessThanOrEqual(layout.innerHeight + 0.5)
+    expect(layout.mainOverscroll).toBe('contain')
+    expect(layout.bookOverscroll).toBe('contain')
+
+    // Scrolling down in Read keeps TopBar pinned at y = 0.
+    for (let i = 0; i < 6; i++) await wheel(page, scroller, 160)
+    expect((await box(topBar)).y).toBeCloseTo(0, 0)
+
+    // Even if the outer document becomes taller than the visible viewport (as on mobile
+    // Safari/Chrome when browser chrome changes height), scrolling the window cannot push TopBar off-screen.
+    await page.evaluate(() => {
+      const pad = document.createElement('div')
+      pad.id = 'pw-overhang-test'
+      pad.style.height = '240px'
+      document.body.appendChild(pad)
+      window.scrollTo(0, 120)
+    })
+    expect((await box(topBar)).y).toBeCloseTo(0, 0)
+    await page.evaluate(() => {
+      document.getElementById('pw-overhang-test')?.remove()
+      window.scrollTo(0, 0)
+    })
+  })
+})

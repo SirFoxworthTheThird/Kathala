@@ -157,7 +157,7 @@ export function AppShell() {
     <ReadingGateProvider worldId={worldId ?? null}>
     <div
       data-nav-rail={navPinned ? 'pinned' : 'collapsed'}
-      className="flex h-[100dvh] flex-col overflow-hidden"
+      className="fixed inset-0 flex flex-col overflow-hidden overscroll-y-none"
     >
       {/*
         The first stop on every screen (UX-5-7): past the top bar, the rail and
@@ -179,7 +179,7 @@ export function AppShell() {
       <main
         id="main-content"
         tabIndex={-1}
-        className="flex-1 overflow-auto focus:outline-none"
+        className="flex-1 overflow-auto overscroll-y-contain focus:outline-none"
         style={{ paddingBottom: showBar ? barHeight : undefined, paddingLeft: 'var(--pw-nav-w)' }}
       >
         <Outlet />
