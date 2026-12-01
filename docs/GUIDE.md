@@ -1389,6 +1389,10 @@ click below it starts the scene rather than lengthening its title.
   on your way *into* a scene, so a cursor you move elsewhere from the top bar
   stays there while you go on writing in the same scene. Opened at the whole
   book, the page opens no chapter until you go into one.
+- **The address takes the page there too.** A chapter's address typed or followed
+  from a link, and **Back** and **Forward**, bring that chapter's heading to the
+  top, as the binder does — including Back to a chapter the page itself had moved
+  to as you wrote.
 - **Enter on a heading** goes to the prose under it rather than breaking the
   title in two. On a chapter heading it goes to the chapter's first scene.
 - **Ctrl+F** (⌘F on a Mac) searches the whole book. Use it rather than the
@@ -4068,7 +4072,10 @@ starts. Pins land at the centre of the map they join, to be dragged where they
 belong, and the place leaves the *Not on a map* list for that map's *Locations*.
 
 This is also the only way to move a place from one map to another — useful when
-the inn went on the continent and you meant the village.
+the inn went on the continent and you meant the village. Every floor of a
+building is offered, each by its building and floor — *Castle · Ground floor*,
+*Castle · First floor* — so a place pinned on the wrong floor, or made before its
+floor existed, moves up or down the same way.
 
 **Two places of one name on one map.** While you name a place, in **Add
 Location**, **Add a place** or a place's **Edit**, a line under the name says
@@ -4153,7 +4160,8 @@ a touch screen it is always drawn. Deleting a map asks first, and says it
 cannot be undone — which is true of a map, its picture going with it. Deleting
 a place, a person, an item, a lore page, a faction or a fact says *Undo brings
 it back*, because it does: the toast after it offers **Undo**, and so does the
-top bar.
+top bar. So does deleting a route or a region, from its panel or its row: the
+top bar's **Undo** brings it back.
 
 With a moment selected, the Characters list splits into **On the map** and
 **Not placed**, so the people in the scene you're looking at read as a short
@@ -4217,7 +4225,9 @@ plate's bar is labelled in a script we could not read.
 **Measure** takes over the canvas while it is armed: clicks place the two points
 and nothing else, so a region or marker underneath will not open its panel over
 the spot you were aiming at. A screen reader announces the distance when it is
-measured.
+measured. The distance stays at the foot of the map until you press **Escape**
+or its **✕**, and goes of itself when you start drawing a route or a region,
+whose own bar sits in the same place.
 
 **Clear scale**, in the same menu once a map has a scale, takes it off. It says
 so — *"Scale cleared from Middle Earth"* — with **Undo** beside it, and the top
@@ -4243,7 +4253,11 @@ bar's **Undo** brings it back too, as it does a map's other edits.
 - Routes can be roads, rivers, trails, sea routes, borders, or custom paths. Open
   a route to edit its name, type and notes; its panel also counts the waypoints,
   separating named locations from free points. The shape itself is drawn on the
-  canvas rather than edited in the panel.
+  canvas rather than edited in the panel. There is nothing to save: a name or
+  notes are kept as you leave the field, a type as you choose it, and whatever
+  you were typing when the panel closes — by its **✕**, by its row, by
+  **Escape** — is kept too. A name emptied out is not: the route keeps the one it
+  had. A region's panel keeps its name, colour, opacity and notes the same way.
 - Regions have a fill colour, opacity, notes, and a scene-based condition. They
   can belong to a faction and can link directly to a sub-map. Open a region and
   its panel carries **At this moment** — whether the place is *active, occupied,
@@ -4332,7 +4346,10 @@ switcher** appears on the right edge — floors stacked bottom-to-top, the curre
 one highlighted. Tap a floor to jump to it; your pan and zoom are held so a
 stairwell or tower lines up between floors. Each floor is a full map with **its
 own locations**, routes and regions, so a marker on the First floor stays on the
-First floor. Add more floors with the **+** on the switcher, **rename** a floor
+First floor. Which floor is open shows in three places: the switcher's
+highlight, the building's row in **Map Layers**, which stays current on every
+floor of it, and the top bar, which reads *Castle · First floor* rather than the
+building's name alone. Add more floors with the **+** on the switcher, **rename** a floor
 (double-click it, or the pencil), or remove one with its trash icon. The pencil
 and the trash show when you point at a floor, or Tab to them; on a touch screen
 they are always shown, a finger's size, so a tap on a floor's name switches
@@ -4634,7 +4651,8 @@ clippings — kept with the scenes, places, characters and items they inform.
 Research is the writer's: it is not shown in [reading mode](#what-reading-mode-puts-away).
 
 **The Research screen.** **Research** in the rail lists everything kept, in
-your own order. **Add research** takes one of three kinds:
+your own order. **Add research** takes one of three kinds, and opens on the
+kind you used last, with the keyboard there:
 
 - **File** — an image or a PDF, up to 20 MB. It is kept exactly as it came,
   never shrunk or recompressed. Anything else, or anything larger, is refused
@@ -4657,7 +4675,8 @@ and by what it is on: one scene or character, any place, the world, or
 **Beside the work.** A character's **Overview**, an item's page and a place's
 panel on the map each have a **Research** section: what is attached there,
 with **Add research** to add straight onto it and **Attach research you
-have…** for something already kept. On the [Page](#writing-on-one-page),
+have…** for something already kept, which has a filter at the top for a long
+list. On the [Page](#writing-on-one-page),
 **Research** beside **Notes** opens the scene the caret is in, in the same
 column; on a tablet or a phone both are under **Book tools**. Its pictures make a **mood board** at the top; drag one onto another
 to change their order, which is the same order the Research screen shows. From
@@ -4666,7 +4685,8 @@ corner, shown when you hover it or Tab to it, and always on a touch screen.
 
 ![The mood board from the keyboard: the first picture's → in focus, its ← left out as it is already first](images/161-mood-board-keyboard.png) An
 image opens full size, a PDF in the browser's own viewer in a new tab, and a
-link in a new tab.
+link in a new tab. In the desktop app a PDF opens in a window of the app's own,
+and a link in your browser.
 
 ![Research beside the Page: the scene's mood board and sources](images/144-research-page.png)
 
@@ -4686,9 +4706,12 @@ research without them. It is the one place to choose: the world card's exports
 and the sync folder's own file always carry the files. Above 200 MB of files it starts
 unticked, with a warning, because a copy that large may not open again in a
 browser. Loading a copy made without them keeps the files already here, and
-an item whose file is in neither says *File not in this copy*.
+an item whose file is in neither says *File not in this copy*, with **Choose the
+file…** beside it to give it back: the item keeps its note and everything it is
+attached to, and Undo takes the file off again.
 [Search](#search) finds research by its title, note, clipping, source and
-address.
+address. A clipping titled by its own first line shows the words after that
+line under its title in a result, not the same line twice.
 
 ## Relationships
 
@@ -4779,7 +4802,9 @@ the line as people die.
 
 **Saying who is family.** A character's **Overview** has a **Family** section.
 **Add a parent**, **Add a partner** and **Add a child** each ask who, of what kind,
-and from when:
+and from when. The pickers for who and when have a filter at the top, as every
+scene picker does: type *Heath* for Heathcliff, or a word of the scene's title,
+rather than scrolling a long cast or eighty-five scenes that all begin *Ch.*:
 
 - A parent is one **by birth**, **adoptive** or a **step-parent**. A child's birth
   scene is the scene a birth parent's link starts at: before it they are *not born
@@ -4805,7 +4830,10 @@ under *Never on stage*.
 
 **The tree.** **Family** in the rail draws it. **Around them** shows a chosen person
 with their ancestors above, descendants below and partners beside, up to six
-generations each way. **Whole family** shows everyone joined to them. Generations
+generations each way. **Whole family** shows everyone joined to them. The tree opens
+fitted to the screen where everyone can be read; a family too large for that opens
+at a size a name can be read at, on the person it is around, with the rest a scroll
+or a zoom out away. Generations
 line up in rows, an adoptive or step-parent's line is dashed, and a partnership is a
 line between the two, dashed once it has ended. Everything is as of the scene under
 the [time cursor](#core-concept-the-time-cursor): the dead are marked †, and someone
@@ -4826,7 +4854,10 @@ family recorded *until you add one on a character's page.*
 founder. **Eldest first** reads the line from the founder down: each child in birth
 order, each followed by their own children before the next sibling. Adopted
 children inherit by it and stepchildren don't. **Chosen by hand** is a list you
-order. At the cursor, the first in the line who is born and alive holds it, and those
+order. Switching a succession to it starts the list as *Eldest first* had it, to
+reorder, rather than empty; and switching back and forth keeps the order you
+made. The **pencil** on a succession renames it, or gives it another founder.
+**Add to the line…** has the same filter as the family pickers. At the cursor, the first in the line who is born and alive holds it, and those
 after are the heirs, so a death moves everyone up. *Eldest son first* isn't offered,
 since a character doesn't record whether they are a son: order such a line by hand.
 
@@ -5359,7 +5390,9 @@ already written.
   many. The entry may be a day outside the months that has no days at all in
   other years — the Shire's Overlithe, after Midyear's Day, with *0* days and
   one in a leap year — and like the other days outside the months it is
-  outside the week. Years are counted as the calendar counts them inside, so
+  outside the week. A *0* typed on a day outside the months is kept, whether the
+  rule is added before or after; until the rule adds to it, it counts as a day,
+  and says so under it. Years are counted as the calendar counts them inside, so
   with [BC and AD](#calendar--character-ages) 1 BC is year 0, and a leap year.
 
   **A calendar has leap years only when you give it them.** One made before

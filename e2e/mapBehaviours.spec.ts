@@ -179,6 +179,19 @@ test('a finished measurement goes with Escape, and from under a route being draw
   await page.getByRole('button', { name: 'New route' }).click()
   await expect(page.getByRole('button', { name: 'Undo the last point' })).toBeVisible()
   await expect(result).toBeHidden()
+
+  // With a route's panel open as well, the first Escape takes the measurement, and only the second the panel.
+  await page.getByRole('button', { name: 'Stop drawing the route' }).click()
+  const route = await aRoute(page, worldId)
+  await page.getByText(route.name, { exact: true }).first().click()
+  const close = page.getByRole('button', { name: 'Close route panel' })
+  await expect(close).toBeVisible()
+  await measure()
+  await page.keyboard.press('Escape')
+  await expect(result).toBeHidden()
+  await expect(close).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(close).toBeHidden()
 })
 
 /** A castle of two floors, a place on each, under a root map: `floorRename.spec.ts`'s, by the same AI import. */
