@@ -258,12 +258,17 @@ test('a clipping’s search result says its first line once (UX-4-19)', async ({
   const worldId = await researchWorld(page)
   await page.goto(`/#/worlds/${worldId}/research`, { waitUntil: 'load' })
   await page.getByRole('button', { name: /^Search/ }).first().click()
-  await page.keyboard.type('Esk')
+  /*
+    A word of the title: the snippet is taken around where the search matched, so a
+    word further on (*Esk*) put the first line out of the snippet with or without the
+    fix, and the test passed on the bug. A mutant that brought the repeat back survived it.
+  */
+  await page.keyboard.type('Whitby')
   const result = page.getByRole('button', { name: /The harbour of Whitby/ })
   await expect(result).toHaveCount(1, { timeout: 20_000 })
   const name = (await result.textContent()) ?? ''
   expect(name.split('The harbour of Whitby').length - 1, name).toBe(1)
-  // What follows the title is the rest of the words, where the search found them.
+  // What follows the title is the rest of the words.
   expect(name).toContain('river Esk')
 })
 
