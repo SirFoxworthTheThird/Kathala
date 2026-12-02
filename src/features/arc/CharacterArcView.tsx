@@ -1,7 +1,7 @@
 import { useState, useRef, useCallback, useEffect, useLayoutEffect, type KeyboardEvent as ReactKeyboardEvent, type FocusEvent as ReactFocusEvent } from 'react'
 import { toPng } from 'html-to-image'
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom'
-import { Heart, Skull, MapPin, Minus, Search, Download, X, Shield, FileEdit, Eye, History, Spline, Target } from 'lucide-react'
+import { Heart, Skull, MapPin, Minus, Search, Download, Shield, FileEdit, Eye, History, Spline, Target } from 'lucide-react'
 import { useTimelines, useWorldChapters, useWorldEvents } from '@/db/hooks/useTimeline'
 import { useCharacters } from '@/db/hooks/useCharacters'
 import { useWorldSnapshots, resolveCharacterSnapshot } from '@/db/hooks/useSnapshots'
@@ -539,7 +539,12 @@ function TellingOrderArc() {
   function cellProps(row: number, col: number, onActivate?: () => void) {
     const isFocused = focus.row === row && focus.col === col
     return {
-      role: 'gridcell' as const,
+      /*
+        The first column says whose row it is, so arrowing down a column reads
+        "Mina Harker" with each cell, not "No state recorded" alone; the top
+        corner heads that column (UX-3-20).
+      */
+      role: (col === 0 ? (row === 0 ? 'columnheader' : 'rowheader') : 'gridcell') as 'gridcell' | 'rowheader' | 'columnheader',
       tabIndex: isFocused ? 0 : -1,
       'data-grid-cell': `${row}-${col}`,
       onFocus: () => {
@@ -623,6 +628,8 @@ function TellingOrderArc() {
 
     const location = snap.currentLocationMarkerId ? markerById.get(snap.currentLocationMarkerId) : null
     const hasNotes = !!snap.statusNotes
+    // Said in this column, of someone alive: the cell drawn in the full ink.
+    const stated = !isInherited && snap.isAlive
 
     return (
       <td
@@ -636,7 +643,6 @@ function TellingOrderArc() {
           'border-b border-r border-[hsl(var(--border))] px-2 py-1.5',
           FOCUS_RING,
           isActive && 'bg-[hsl(var(--accent)/0.15)]',
-          !snap.isAlive && 'opacity-50',
           (hasNotes || !gate.active) && 'cursor-pointer hover:bg-[hsl(var(--accent)/0.08)]'
         )}
         /* Notes keep expanding in place; a cell without them takes you to it. */
@@ -653,8 +659,13 @@ function TellingOrderArc() {
           is what makes the authored cells the ones you see first. Applied to
           the content rather than the cell so the faction stripe, the active
           highlight and the focus ring all keep their full contrast.
+
+          UX-6-17: it receded by opacity, to 2.0:1 on Paper, and a dead cell,
+          faded again, to 1.4:1, for notes a person still reads. So the authored
+          cell of a living character is drawn up instead, in the full ink, and a
+          carried or dead one keeps the muted ink, which reads at AA.
         */}
-        <div className={cn(isInherited && 'opacity-50')}>
+        <div className={stated ? 'text-[hsl(var(--foreground))]' : 'text-[hsl(var(--muted-foreground))]'}>
         <div className="flex items-center gap-1">
           {snap.isAlive
             ? <Heart className="h-2.5 w-2.5 shrink-0 text-green-400" />
@@ -662,7 +673,7 @@ function TellingOrderArc() {
           }
           <span className={cn(
             'truncate',
-            snap.isAlive ? 'text-[hsl(var(--foreground))]' : 'line-through text-[hsl(var(--muted-foreground))]'
+            !snap.isAlive && 'line-through'
           )}>
             {snap.isAlive ? 'Alive' : 'Dead'}
           </span>
@@ -682,7 +693,7 @@ function TellingOrderArc() {
           })() : null}
           {isInherited && (
             <span className="ml-auto shrink-0" title="Carried forward — no change recorded in this column">
-              <History className="h-2.5 w-2.5 text-[hsl(var(--muted-foreground)/0.6)]" aria-hidden="true" />
+              <History className="h-2.5 w-2.5 text-[hsl(var(--muted-foreground))]" aria-hidden="true" />
               {/* The glyph and the dimming are both visual; a screen reader gets
                   the same distinction from here. */}
               <span className="sr-only">Carried forward</span>
@@ -690,14 +701,14 @@ function TellingOrderArc() {
           )}
         </div>
         {location && (
-          <div className="mt-0.5 flex items-center gap-1 text-[hsl(var(--muted-foreground))]">
+          <div className="mt-0.5 flex items-center gap-1">
             <MapPin className="h-2.5 w-2.5 shrink-0" />
             <span className="truncate text-[10px]">{location.name}</span>
           </div>
         )}
         {snap.statusNotes && (
           <p className={cn(
-            'mt-0.5 text-[10px] italic text-[hsl(var(--muted-foreground))]',
+            'mt-0.5 text-[10px] italic',
             isExpanded ? 'whitespace-pre-wrap break-words' : 'truncate'
           )}>
             {snap.statusNotes}
@@ -789,7 +800,8 @@ function TellingOrderArc() {
     <div className="flex h-full flex-col overflow-hidden">
       {/* Header */}
       <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-[hsl(var(--border))] bg-[hsl(var(--card))] px-4 py-2.5">
-        <span className="text-sm font-semibold">Character Arc</span>
+        {/* The page's heading, as every other screen has one (UX-3-20). */}
+        <h1 className="text-sm font-semibold">Character Arc</h1>
         <TimeSwitch />
         <span className="text-xs text-[hsl(var(--muted-foreground))]">
           {viewType === 'factions'
@@ -920,17 +932,10 @@ function TellingOrderArc() {
             type="text"
             value={filterText}
             onChange={(e) => setFilterText(e.target.value)}
-            placeholder="Filter characters…"
-            className="h-7 rounded-md border border-[hsl(var(--border))] bg-[hsl(var(--background))] pl-6 pr-6 text-xs text-[hsl(var(--foreground))] placeholder:text-[hsl(var(--muted-foreground))] focus:outline-none focus:ring-1 focus:ring-[hsl(var(--ring))]"
+            // What the rows are: it said "characters" over threads (UX-2-25).
+            placeholder={viewType === 'threads' ? 'Filter threads…' : viewType === 'factions' ? 'Filter factions…' : viewType === 'fields' ? 'Filter fields…' : 'Filter characters…'}
+            className="h-7 rounded-md border border-[hsl(var(--input))] bg-[hsl(var(--background))] pl-6 pr-2 text-xs text-[hsl(var(--foreground))] placeholder:text-[hsl(var(--muted-foreground))] focus:outline-none focus:ring-1 focus:ring-[hsl(var(--ring))]"
           />
-          {filterText && (
-            <button
-              className="absolute right-1.5 text-[hsl(var(--muted-foreground))] hover:text-[hsl(var(--foreground))]"
-              onClick={() => setFilterText('')}
-            >
-              <X className="h-3 w-3" />
-            </button>
-          )}
         </div>
 
         {/*
@@ -988,19 +993,22 @@ function TellingOrderArc() {
         )}
 
         {revealAllDialog}
-        <div className="ml-auto flex items-center gap-2">
-          {activeEventId && (
+        {/*
+          Wraps, as the row it sits in does (UX-6-16): five buttons that could
+          not break put the last, PNG, past a 320 or 360 screen inside a row
+          that hides what overflows.
+        */}
+        <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
+          {/*
+            The filter box's, and only while it holds something (UX-3-17, D-11).
+            It was shown whenever a moment was chosen and cleared the time
+            cursor — every screen's moment — and never the box; the cursor is
+            the top bar's to clear.
+          */}
+          {filterText && (
             <button
-              className="text-xs text-[hsl(var(--muted-foreground))] hover:text-[hsl(var(--foreground))] underline"
-              /*
-                "Clear filter" is the writer's name for it. To a reader the same
-                click is the whole book — a null cursor is "all chapters" — so it
-                goes through the same guard as the ✕ and the Timeline's row
-                button, which confirms while reading and clears silently while
-                writing. Found by grep rather than by the reader run: it is the
-                third control that reached `setActiveEventId(null)` directly.
-              */
-              onClick={requestClear}
+              className="whitespace-nowrap text-xs text-[hsl(var(--muted-foreground))] hover:text-[hsl(var(--foreground))] underline"
+              onClick={() => setFilterText('')}
             >
               Clear filter
             </button>
@@ -1150,7 +1158,8 @@ function TellingOrderArc() {
                     title={`Ch. ${ch.number} — ${ch.title}`}
                   >
                     <div className="truncate font-semibold">Ch. {ch.number}</div>
-                    <div className="truncate text-[10px] opacity-75">{ch.title}</div>
+                    {/* Its own ink, not faded: 3.3:1 on Paper at 0.75 (UX-6-17). */}
+                    <div className="truncate text-[10px]">{ch.title}</div>
                   </th>
                 )
               })}
@@ -1183,8 +1192,8 @@ function TellingOrderArc() {
                     onClick={gate.active ? undefined : () => setActiveEventId(isActive ? null : ev.id)}
                     title={`Ch. ${ch?.number ?? '?'} — ${ev.title} [${eventStatusConfig(ev.status).label}]`}
                   >
-                    <div className="truncate text-[10px] opacity-60">Ch. {ch?.number ?? '?'}</div>
-                    <div className="truncate font-semibold">{ev.title || <span className="italic opacity-50">untitled</span>}</div>
+                    <div className="truncate text-[10px]">Ch. {ch?.number ?? '?'}</div>
+                    <div className="truncate font-semibold">{ev.title || <span className="italic">untitled</span>}</div>
                   </th>
                 )
               })}

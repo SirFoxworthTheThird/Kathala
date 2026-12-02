@@ -1,11 +1,14 @@
 import { useState, useRef, useMemo, useEffect, useCallback, lazy, Suspense } from 'react'
+import { Menu, MenuItem } from '@/components/ui/menu'
+import { timelineDeleteSays } from '@/lib/timelineDelete'
 import { BlockingReason } from '@/components/BlockingReason'
-import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { Plus, BookOpen, Layers, Sparkles, Link2, X, AlignLeft, Clock, History, ListOrdered, Filter, LayoutList, FileText, BookOpenText, Replace, Download, MoreHorizontal, ChevronRight, BookKey, Archive, GitPullRequestArrow, SpellCheck } from 'lucide-react'
+import { useLocation, useNavigate, useNavigationType, useParams, useSearchParams } from 'react-router-dom'
+import { Plus, BookOpen, Layers, Sparkles, Link2, AlignLeft, Clock, History, ListOrdered, Filter, LayoutList, FileText, BookOpenText, Replace, Download, MoreHorizontal, ChevronRight, BookKey, Archive, GitPullRequestArrow, SpellCheck, Pencil, Trash2, MessagesSquare } from 'lucide-react'
 import { useTimelines, useChapter, useEvents, useWorldChapters, useWorldEvents, createTimeline, updateTimeline, deleteTimeline, moveTimeline } from '@/db/hooks/useTimeline'
 import { NewTimelineDialog } from './NewTimelineDialog'
 import { usePlotThreads } from '@/db/hooks/usePlotThreads'
 import { useWorldSceneTexts, useHasProse } from '@/db/hooks/useManuscript'
+import { useProseNotes } from '@/db/hooks/useProseNotes'
 import { useReadingMode } from '@/db/hooks/useReading'
 import { useBlobUrl } from '@/db/hooks/useBlobs'
 import { useManuscriptBook, useBookScope, ManuscriptBook, ReaderRow, BookGoal, ExportManuscriptDialog, FindReplaceDialog, ReaderNotesControls, ReadAloudButton } from '@/features/manuscript'
@@ -13,6 +16,7 @@ import { DraftsDialog } from '@/features/drafts'
 import { BringInReaderNotes, ReadersButton } from '@/features/notes'
 import { BringInEdits, ChangesDialog } from '@/features/edits'
 import { changeCount, useEditSuggestions } from '@/db/hooks/useEditImport'
+import { openCount } from '@/lib/noteList'
 import { buildCombinedSequence, type CombinedOrder, type CombinedRow } from '@/lib/combinedTimeline'
 import { chaptersWithThread } from '@/lib/plotThreads'
 import { threadStrip } from '@/lib/threadStrip'
@@ -28,6 +32,7 @@ import { ChapterRow } from './ChapterRow'
 import { ChapterPanel } from './ChapterPanel'
 import { cursorForChapter } from '@/lib/chapterCursor'
 import { useMediaQuery, WIDE } from '@/lib/useMediaQuery'
+import { useChromeHidden } from '@/lib/scrollChrome'
 import { adjacentScene } from '@/lib/sceneStep'
 import { activateEvent } from '@/components/timeline/TimelineControls'
 import { BulkActionToolbar } from './BulkActionToolbar'
@@ -199,6 +204,7 @@ export default function TimelineView() {
   const { worldId, chapterId } = useParams<{ worldId: string; chapterId?: string }>()
   const navigate = useNavigate()
   const location = useLocation()
+  const navigationType = useNavigationType()
   const wide = useMediaQuery(WIDE)
   const timelines = useTimelines(worldId ?? null)
   /*
@@ -378,8 +384,12 @@ export default function TimelineView() {
     revealCount.current += 1
     const first = !arrived.current
     arrived.current = true
-    // The page's own caret moved the chapter (`followPage`): the writer is already there, and nothing is to be gone to.
-    if (state?.fromPage) { setReveal(null); pendingScroll.current = null; return }
+    /*
+      The page's own caret moved the chapter (`followPage`): the writer is already there, and nothing is to be gone to.
+      Only as it happens, though. That entry is still marked when Back or Forward returns to it, and it was taken
+      then for the page's own move, so the Page stayed where it was while the address changed (UX-P0-2).
+    */
+    if (state?.fromPage && navigationType !== 'POP') { setReveal(null); pendingScroll.current = null; return }
     if (want) {
       setReveal({ id: want, nonce: revealCount.current, caret: state?.caret, focus: state?.focus })
       setPageTarget({ id: want, nonce: revealCount.current, focus: true })
@@ -402,7 +412,12 @@ export default function TimelineView() {
       else if (first) setPageTarget(resume ? { id: resume, nonce: revealCount.current } : null)
       pendingScroll.current = chapterId ?? null
     }
-  }, [location.key])  // eslint-disable-line react-hooks/exhaustive-deps
+    /*
+      And on the path, not the key alone. An address typed, or a link followed from outside the app, makes an entry
+      with no history state, and React Router keys every such entry \`default\`: the same as the page first loaded. So
+      typing chapter 11's address, or Back to the first entry, changed nothing the effect listened to (UX-P0-2).
+    */
+  }, [location.key, location.pathname])  // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     const id = pendingScroll.current
     if (!id) return
@@ -461,10 +476,13 @@ export default function TimelineView() {
   const [spoilerPass, setSpoilerPass] = useState(false)
   // One pass at a time: both underline the prose, and two kinds of marks on the same words say neither clearly.
   const [prosePass, setProsePass] = useState(false)
+  // Margin notes beside Read view (for authors and editors reviewing the formatted book).
+  const [readNotesOpen, setReadNotesOpen] = useState(false)
+  const readOpenNotes = openCount(useProseNotes(showRead && !gate.active ? worldId ?? null : null))
   // Reading the prose aloud (issue #704): on from the press until stopped, done, or Read left.
   const [readAloud, setReadAloud] = useState(false)
   // Off the Read layout there is no book to read from: coming back to it does not start speaking again.
-  useEffect(() => { if (!showRead) setReadAloud(false) }, [showRead])
+  useEffect(() => { if (!showRead) { setReadAloud(false); setReadNotesOpen(false) } }, [showRead])
   // A beta reader reacting as they read (R7).
   const [reacting, setReacting] = useState(false)
   const [newTimelineOpen, setNewTimelineOpen] = useState(false)
@@ -555,6 +573,12 @@ export default function TimelineView() {
   /** The phone's header: *Book tools* folded open or not. */
   const [toolsOpen, setToolsOpen] = useState(false)
   /*
+    Read on a phone (D-5, UX-1-8): the rows above the book go while the reader
+    scrolls down and come back on a scroll up, so the prose has the screen.
+    Not while the book's tools are open, which were asked for.
+  */
+  const chromeHidden = useChromeHidden(readScrollRef, !wide && showRead && !toolsOpen, `${currentTimelineId}:${readingMode}`)
+  /*
     The chapter whose sheet is open, on a phone. A chapter rather than a flag,
     so a sheet left open by one chapter is not found open by the next — the
     caret moves the chapter under a closed sheet all the time.
@@ -572,6 +596,24 @@ export default function TimelineView() {
   const [renameValue, setRenameValue] = useState('')
   const renameInputRef = useRef<HTMLInputElement>(null)
   const [deleteTarget, setDeleteTarget] = useState<{ id: string; name: string } | null>(null)
+  const openTimeline = timelines.find((t) => t.id === currentTimelineId) ?? null
+  /*
+    The tablist's own keys: ← and → to the tab beside, Home and End to the ends,
+    the tab chosen as it is reached. Alt+←/→ stays the reorder, handled first.
+  */
+  function tabKey(e: React.KeyboardEvent, id: string) {
+    const ids = [...timelines.map((t) => t.id), ALL_TIMELINES]
+    const at = ids.indexOf(id)
+    const next = e.key === 'ArrowRight' ? ids[(at + 1) % ids.length]
+      : e.key === 'ArrowLeft' ? ids[(at - 1 + ids.length) % ids.length]
+        : e.key === 'Home' ? ids[0]
+          : e.key === 'End' ? ids[ids.length - 1]
+            : null
+    if (!next) return
+    e.preventDefault()
+    setActiveTimelineId(next)
+    requestAnimationFrame(() => document.querySelector<HTMLElement>(`[data-timeline-tab="${CSS.escape(next)}"]`)?.focus())
+  }
 
   function startRename(id: string, currentName: string) {
     setRenamingId(id)
@@ -628,7 +670,8 @@ export default function TimelineView() {
     Laid out in one wrapping row where there is room, and on a phone as one row
     of what gets you to the book with the rest folded under *Book tools*.
   */
-  const touch = 'pointer-coarse:min-h-11'
+  // Wide as well as tall: *Page* was 40px and *Read* 42 across on a phone, under the 44 the guide gives (G10).
+  const touch = 'pointer-coarse:min-h-11 pointer-coarse:min-w-11 pointer-coarse:justify-center'
   const titleBlock = (
     <>
       <Layers className="h-4 w-4 text-[hsl(var(--muted-foreground))]" />
@@ -774,13 +817,17 @@ export default function TimelineView() {
       )}
       {showRead && !gate.active && book.manuscript.writtenScenes > 0 && (
         <>
-          <Button size="sm" variant="outline" className={cn(touch, spoilerPass && 'border-[hsl(var(--ring))] bg-[hsl(var(--accent))]')} aria-pressed={spoilerPass} onClick={() => { setSpoilerPass((on) => !on); setProsePass(false) }}>
+          <Button size="sm" variant="outline" className={cn(touch, spoilerPass && 'border-[hsl(var(--ring))] bg-[hsl(var(--accent))]')} aria-pressed={spoilerPass} onClick={() => { setSpoilerPass((on) => !on); setProsePass(false); setReadNotesOpen(false) }}>
             <BookKey className="h-4 w-4" /> Spoiler pass
           </Button>
-          <Button size="sm" variant="outline" className={cn(touch, prosePass && 'border-[hsl(var(--ring))] bg-[hsl(var(--accent))]')} aria-pressed={prosePass} onClick={() => { setProsePass((on) => !on); setSpoilerPass(false) }}>
+          <Button size="sm" variant="outline" className={cn(touch, prosePass && 'border-[hsl(var(--ring))] bg-[hsl(var(--accent))]')} aria-pressed={prosePass} onClick={() => { setProsePass((on) => !on); setSpoilerPass(false); setReadNotesOpen(false) }}>
             <SpellCheck className="h-4 w-4" /> Prose pass
           </Button>
-          <ReadAloudButton className={touch} on={readAloud} onToggle={() => setReadAloud((on) => !on)} />
+          <Button size="sm" variant="outline" className={cn(touch, readNotesOpen && 'border-[hsl(var(--ring))] bg-[hsl(var(--accent))]')} aria-pressed={readNotesOpen} onClick={() => { const next = !readNotesOpen; setReadNotesOpen(next); if (next) { setSpoilerPass(false); setProsePass(false) } }}>
+            <MessagesSquare className="h-4 w-4" aria-hidden="true" /> Notes{readOpenNotes > 0 ? ` · ${readOpenNotes}` : ''}
+          </Button>
+          {/* On a phone this is under *Book tools*: starting it folds them away, so the sentence being read is on screen (UX-5-19). Left open, they pushed it below the fold. */}
+          <ReadAloudButton className={touch} on={readAloud} onToggle={() => { if (!readAloud) setToolsOpen(false); setReadAloud((on) => !on) }} />
         </>
       )}
       {!gate.active && timelines.length >= 2 && (
@@ -835,13 +882,11 @@ export default function TimelineView() {
     <div className="flex h-full flex-col">
       {/* Timeline tabs */}
       {timelines.length > 1 && !oneBook && (
-        <div role="tablist" aria-label="Timelines" className="flex flex-wrap items-center gap-1 border-b border-[hsl(var(--border))] bg-[hsl(var(--card))] px-4 py-1">
+        <div hidden={chromeHidden} className="flex flex-wrap items-center gap-1 border-b border-[hsl(var(--border))] bg-[hsl(var(--card))] px-4 py-1">
+        <div role="tablist" aria-label="Timelines" className="flex flex-wrap items-center gap-1">
           {timelines.map((tl, index) => (
             <div
               key={tl.id}
-              role="tab"
-              aria-selected={currentTimelineId === tl.id}
-              aria-controls="timeline-panel"
               /*
                 The tabs are in the writer's order (`Timeline.position`): drag
                 one, or Alt+←/→ on it, to move it. `useTimelines` returns this
@@ -880,27 +925,36 @@ export default function TimelineView() {
                   }}
                 />
               ) : (
+                /*
+                  The tab is this one button (UX-1-16). It was a div holding the
+                  name and a 12px hover-only "Delete", so a tab read "The
+                  Homecoming Present Delete The Homecoming Present", took two Tab
+                  stops, and the largest delete in a book sat in its row. One stop
+                  for the row now, the arrows between tabs, and the delete in the
+                  ⋯ beside them.
+                */
                 <button
+                  role="tab"
+                  aria-selected={currentTimelineId === tl.id}
+                  aria-controls="timeline-panel"
+                  tabIndex={currentTimelineId === tl.id ? 0 : -1}
+                  data-timeline-tab={tl.id}
                   onClick={() => setActiveTimelineId(tl.id)}
                   onDoubleClick={() => startRename(tl.id, tl.name)}
                   onKeyDown={(e) => {
-                    if (gate.active || !e.altKey || (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight')) return
-                    e.preventDefault()
-                    void moveTimeline(tl.id, index + (e.key === 'ArrowLeft' ? -1 : 1))
+                    if (e.altKey && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
+                      if (gate.active) return
+                      e.preventDefault()
+                      void moveTimeline(tl.id, index + (e.key === 'ArrowLeft' ? -1 : 1))
+                      return
+                    }
+                    tabKey(e, tl.id)
                   }}
                   title="Double-click to rename · drag, or Alt+←/→, to move"
                 >
                   {tl.name}
                 </button>
               )}
-              <button
-                onClick={() => setDeleteTarget({ id: tl.id, name: tl.name })}
-                aria-label={`Delete ${tl.name}`}
-                className="opacity-0 group-hover:opacity-60 hover:!opacity-100 transition-opacity text-[hsl(var(--muted-foreground))] hover:text-red-400"
-                title="Delete timeline"
-              >
-                <X className="h-3 w-3" aria-hidden="true" />
-              </button>
             </div>
           ))}
           {/* Combined view across every timeline */}
@@ -908,6 +962,9 @@ export default function TimelineView() {
             role="tab"
             aria-selected={isAll}
             aria-controls="timeline-panel"
+            tabIndex={isAll ? 0 : -1}
+            data-timeline-tab={ALL_TIMELINES}
+            onKeyDown={(e) => tabKey(e, ALL_TIMELINES)}
             onClick={() => setActiveTimelineId(ALL_TIMELINES)}
             title="Merge every timeline into one in-world sequence"
             className={`flex shrink-0 items-center gap-1 rounded px-2 py-1 text-xs transition-colors ${
@@ -919,6 +976,14 @@ export default function TimelineView() {
             <ListOrdered className="h-3 w-3 shrink-0" aria-hidden="true" />
             All timelines
           </button>
+        </div>
+          {/* The open timeline's own actions, beside the tabs rather than in them (D-8). */}
+          {!gate.active && openTimeline && (
+            <Menu label={`Actions for ${openTimeline.name}`} triggerClassName="h-7 w-7">
+              <MenuItem icon={Pencil} label="Rename timeline" onClick={() => startRename(openTimeline.id, openTimeline.name)} />
+              <MenuItem icon={Trash2} label="Delete timeline…" danger onClick={() => setDeleteTarget({ id: openTimeline.id, name: openTimeline.name })} />
+            </Menu>
+          )}
         </div>
       )}
 
@@ -940,7 +1005,7 @@ export default function TimelineView() {
           left 115px to write in. The layouts stay out, being how you get to
           the book at all; the rest is the book's tools, under one button.
         */
-        <div className="border-b border-[hsl(var(--border))] bg-[hsl(var(--card))]">
+        <div data-read-chrome hidden={chromeHidden} className="border-b border-[hsl(var(--border))] bg-[hsl(var(--card))]">
           <div className="flex flex-wrap items-center gap-1 px-2 py-1">
             <BinderToggle />
             {layoutGroup}
@@ -981,7 +1046,7 @@ export default function TimelineView() {
       {showRead ? (
         <>
           {readingMode && book.manuscript.writtenScenes > 0 && (
-            <div className="border-b border-[hsl(var(--border))] px-4 py-2">
+            <div data-read-chrome hidden={chromeHidden} className="border-b border-[hsl(var(--border))] px-4 py-2">
               <ReaderRow book={book} scrollRef={readScrollRef}>
                 <ReaderNotesControls worldId={worldId!} worldName={world?.name ?? ''} book={book} reacting={reacting} onReacting={setReacting} />
                 <ReadAloudButton on={readAloud} onToggle={() => setReadAloud((on) => !on)} />
@@ -997,6 +1062,8 @@ export default function TimelineView() {
             target={pageTarget}
             spoilerPass={spoilerPass && !gate.active}
             prosePass={prosePass && !gate.active}
+            notesOpen={readNotesOpen && !gate.active}
+            onNotesOpenChange={(o) => { setReadNotesOpen(o); if (o) { setSpoilerPass(false); setProsePass(false) } }}
             reacting={reacting && readingMode}
             readAloud={readAloud}
             onReadAloudEnd={() => setReadAloud(false)}
@@ -1260,6 +1327,7 @@ export default function TimelineView() {
           coverUrl={coverUrl}
           chapterHeading={world?.chapterHeading ?? 'ch-title'}
           onChapterHeading={(chapterHeading) => { if (worldId) void updateWorld(worldId, { chapterHeading }) }}
+          onOpenChanges={() => { setExportOpen(false); setChangesOpen(true) }}
         />
       )}
       {worldId && (
@@ -1273,12 +1341,31 @@ export default function TimelineView() {
       )}
       {worldId && toolsOffered && <FindReplaceDialog open={findOpen} onOpenChange={setFindOpen} worldId={worldId} />}
       {worldId && toolsOffered && draftsOpen && <DraftsDialog open={draftsOpen} onOpenChange={setDraftsOpen} worldId={worldId} />}
-      {worldId && changesOpen && <ChangesDialog open={changesOpen} onOpenChange={setChangesOpen} worldId={worldId} />}
+      {worldId && changesOpen && (
+        <ChangesDialog
+          open={changesOpen}
+          onOpenChange={setChangesOpen}
+          worldId={worldId}
+          onGoToScene={(eventId) => {
+            const scene = worldEvents.find((e) => e.id === eventId)
+            if (scene && !gate.active) {
+              activateEvent(scene.id, scene.locationMarkerId, setCursor)
+              if (!isAll && scene.timelineId !== currentTimelineId) setActiveTimelineId(scene.timelineId)
+            }
+            if (pageOffered) {
+              setLayout('page')
+              setPageTarget({ id: eventId, nonce: ++revealCount.current, focus: true })
+            } else if (scene) {
+              goToScene(scene, 'start')
+            }
+          }}
+        />
+      )}
       <ConfirmDialog
         open={!!deleteTarget}
         onOpenChange={(v) => { if (!v) setDeleteTarget(null) }}
         title={`Delete "${deleteTarget?.name ?? ''}"?`}
-        description="All chapters and scenes in this timeline will be permanently deleted."
+        description={deleteTarget ? timelineDeleteSays(worldChapters.filter((c) => c.timelineId === deleteTarget.id).length, worldEvents.filter((e) => e.timelineId === deleteTarget.id).length) : ''}
         onConfirm={doDeleteTimeline}
       />
     </div>

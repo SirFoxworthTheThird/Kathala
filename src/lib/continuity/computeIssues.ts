@@ -548,17 +548,23 @@ function computeIssuesNow(input: ContinuityInput): Issue[] {
         const ev = eventById.get(sn.eventId)
         const ch = ev ? chapById.get(ev.chapterId) : undefined
         const before = wasDead.order === -Infinity ? input.opening?.book : undefined
-        const deathCh = chapById.get(eventById.get(wasDead.eventId)?.chapterId ?? '')
+        const deathEv = before ? undefined : eventById.get(wasDead.eventId)
+        const deathCh = chapById.get(deathEv?.chapterId ?? '')
+        const sameChapter = !before && !!ch && !!deathCh && ch.id === deathCh.id
         const where = before ? `at the end of ${before}` : `in Ch. ${deathCh?.number ?? '?'}`
         out.push({
           id: `dead-then-alive-${charId}-${sn.eventId}`,
           kind: 'dead-then-alive',
           severity: 'warning',
           category: 'character',
-          message: `${char.name} is alive again in Ch. ${ch?.number ?? '?'} after dying ${where}`,
+          message: sameChapter
+            ? `${char.name} is alive again in Ch. ${ch.number} (“${ev?.title || 'Untitled'}”) after dying in “${deathEv?.title || 'Untitled'}”`
+            : `${char.name} is alive again in Ch. ${ch?.number ?? '?'} after dying ${where}`,
           detail: before
             ? `${before}, the book before this one in the series, ends with ${char.name} dead. Tick "They came back in this scene" if they were revived, or correct one of the two records.`
-            : `Death recorded in Ch. ${deathCh?.number ?? '?'} — ${deathCh?.title ?? ''}. Tick "They came back in this scene" if they were revived, or correct one of the two records.`,
+            : sameChapter && deathEv?.title
+              ? `Death recorded in Ch. ${deathCh.number} — ${deathEv.title}. Tick "They came back in this scene" if they were revived, or correct one of the two records.`
+              : `Death recorded in Ch. ${deathCh?.number ?? '?'} — ${deathCh?.title ?? ''}. Tick "They came back in this scene" if they were revived, or correct one of the two records.`,
           navigatePath: `/worlds/${worldId}/manuscript/${ev?.chapterId ?? sn.eventId}`,
           eventId: sn.eventId,
         })
@@ -2276,7 +2282,7 @@ function computeIssuesNow(input: ContinuityInput): Issue[] {
           severity: 'warning',
           category: 'item',
           message: `"${item?.name ?? itemId}" is carried by ${char?.name ?? '?'}, who is dead`,
-          detail: `Ch. ${ch?.number ?? '?'} — move it to whoever takes it, or to the place it was left.`,
+          detail: `Ch. ${ch?.number ?? '?'}${ev?.title ? ` · ${ev.title}` : ''} — move it to whoever takes it, or to the place it was left.`,
           navigatePath: ev ? `/worlds/${worldId}/manuscript/${ev.chapterId}` : undefined,
           eventId: snap.eventId,
         })

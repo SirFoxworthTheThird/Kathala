@@ -23,7 +23,7 @@ export function DashboardSuggestion({
         </span>
         <button
           onClick={onNavigate}
-          className="flex shrink-0 items-center gap-1 text-xs text-[hsl(var(--muted-foreground))] hover:text-[hsl(var(--foreground))] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--ring))] rounded"
+          className="flex shrink-0 items-center gap-1 text-xs text-[hsl(var(--muted-foreground))] hover:text-[hsl(var(--foreground))] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--ring))] rounded pointer-coarse:min-h-11"
           aria-label={`${title} — ${navLabel}`}
         >
           {navLabel}
@@ -35,7 +35,7 @@ export function DashboardSuggestion({
         <button
           onClick={onDismiss}
           aria-label={`Dismiss: ${title}`}
-          className="flex h-6 w-6 shrink-0 items-center justify-center rounded text-[hsl(var(--muted-foreground)/0.5)] hover:text-[hsl(var(--muted-foreground))] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--ring))]"
+          className="flex h-6 w-6 shrink-0 items-center justify-center rounded pointer-coarse:h-11 pointer-coarse:w-11 text-[hsl(var(--muted-foreground))] hover:text-[hsl(var(--muted-foreground))] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--ring))]"
         >
           <X className="h-3.5 w-3.5" />
         </button>

@@ -157,14 +157,29 @@ export function AppShell() {
     <ReadingGateProvider worldId={worldId ?? null}>
     <div
       data-nav-rail={navPinned ? 'pinned' : 'collapsed'}
-      className="flex h-[100dvh] flex-col overflow-hidden"
+      className="fixed inset-0 flex flex-col overflow-hidden overscroll-y-none"
     >
+      {/*
+        The first stop on every screen (UX-5-7): past the top bar, the rail and
+        the chapter bar, whose scenes are a button each — on the Map, some 220
+        presses before its own controls. A button, not a link: the app's
+        address is its hash, and a #fragment would be a route.
+      */}
+      <button
+        type="button"
+        onClick={() => document.getElementById('main-content')?.focus()}
+        className="sr-only z-[3000] rounded-md bg-[hsl(var(--card))] px-3 py-1.5 text-xs font-medium text-[hsl(var(--foreground))] shadow-lg ring-2 ring-[hsl(var(--ring))] focus:not-sr-only focus:fixed focus:left-2 focus:top-2"
+      >
+        Skip to main content
+      </button>
       <TopBar />
       <ReaderMomentNotice reading={readingMode} retrospective={activeEvent?.worldId===worldId && !!activeEvent?.isFlashback} />
       {world && <NavRail />}
       {showBar && <ChapterTimelineBar />}
       <main
-        className="flex-1 overflow-auto"
+        id="main-content"
+        tabIndex={-1}
+        className="flex-1 overflow-auto overscroll-y-contain focus:outline-none"
         style={{ paddingBottom: showBar ? barHeight : undefined, paddingLeft: 'var(--pw-nav-w)' }}
       >
         <Outlet />

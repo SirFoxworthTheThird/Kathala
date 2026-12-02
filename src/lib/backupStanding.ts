@@ -116,8 +116,8 @@ export function backupSummary(input: {
       return {
         short: 'Backup paused',
         detail: when
-          ? `Kathala has lost access to the backup folder — nothing has been saved since ${when}. Open World Settings to reconnect it.`
-          : 'Kathala has lost access to the backup folder. Open World Settings to reconnect it.',
+          ? `Kathala has lost access to the backup folder — nothing has been saved since ${when}. Grant access again in Cloud Sync.`
+          : 'Kathala has lost access to the backup folder. Grant access again in Cloud Sync.',
         tone: 'warn',
       }
     case 'in-sync':

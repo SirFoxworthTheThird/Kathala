@@ -53,11 +53,11 @@ export default function ResearchView() {
     <div className="flex h-full flex-col">
       <PageHeader icon={Library} title="Research" count={items.length}
         description="Your sources: pictures, PDFs, links and clippings, kept with what they inform."
-        actions={<Button size="sm" onClick={() => setAdding(true)}><Plus className="h-4 w-4" /> Add research</Button>}>
+        actions={<Button data-add-research size="sm" onClick={() => setAdding(true)}><Plus className="h-4 w-4" /> Add research</Button>}>
         <Input aria-label="Search research" placeholder="Search research…" value={query} onChange={(e) => setQuery(e.target.value)} className="h-8 max-w-xs text-sm" />
         <div className="w-36">
           <Select value={kind} onValueChange={setKind}>
-            <SelectTrigger className="h-8 text-xs" aria-label={`Kind: ${KINDS.find((k) => k.value === kind)!.label}`}><SelectValue /></SelectTrigger>
+            <SelectTrigger className="h-8 text-xs" aria-label="Kind"><SelectValue /></SelectTrigger>
             <SelectContent>{KINDS.map((k) => <SelectItem key={k.value} value={k.value} className="text-xs">{k.label}</SelectItem>)}</SelectContent>
           </Select>
         </div>
@@ -77,7 +77,7 @@ export default function ResearchView() {
         </div>
       </PageHeader>
       <div className="flex-1 overflow-auto p-4">
-        {problem && <p role="alert" className="mb-3 text-xs text-[hsl(var(--destructive))]">{problem}</p>}
+        {problem && <p role="alert" className="mb-3 text-xs text-[hsl(var(--error-ink))]">{problem}</p>}
         {shown.length === 0 ? (
           <EmptyState icon={Library} title={items.length === 0 ? 'No research yet' : 'No matches'}
             description={items.length === 0

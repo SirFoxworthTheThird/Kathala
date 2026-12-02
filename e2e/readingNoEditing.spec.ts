@@ -143,8 +143,8 @@ test('a chapter offers a reader no empty section addressed to somebody else', as
   // The presence half, on the same chapter of the same book: both come back for
   // the person they are addressed to.
   await page.goto(`/#/worlds/${worldId}/settings`, { waitUntil: 'load' })
-  await page.getByRole('button', { name: 'Turn off reading mode' }).click()
-  await expect(page.getByRole('button', { name: 'Turn on reading mode' })).toBeVisible()
+  await page.getByRole('button', { name: 'Use reading mode', exact: true, pressed: true }).click()
+  await expect(page.getByRole('button', { name: 'Use reading mode', exact: true, pressed: false })).toBeVisible()
   await settle(page)
 
   await openChapter()

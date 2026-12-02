@@ -1,8 +1,10 @@
-import { useEffect, useRef, useState } from 'react'
+import { daySaid } from '@/lib/when'
+import { useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Trash2, Globe, Download, Loader2, ChevronDown, Files, BookCopy, BookMarked, Users, Library } from 'lucide-react'
 import type { World } from '@/types'
 import { Button } from '@/components/ui/button'
+import { useMenuKeyboard } from '@/components/ui/useMenuKeyboard'
 import { PortraitImage } from '@/components/PortraitImage'
 import { ConfirmDialog } from '@/components/ConfirmDialog'
 import { StartSequelDialog } from './StartSequelDialog'
@@ -16,12 +18,8 @@ import { worldActivity } from '@/lib/worldActivity'
 import { shelfCounts, hasShelfCounts } from '@/lib/shelfCounts'
 import { exportWorld, exportWorldSplit } from '@/lib/exportImport'
 
-/** A date a reader cannot misread: the month is named, not numbered (X-6). */
-function formatDate(ts: number): string {
-  return new Date(ts).toLocaleDateString(undefined, {
-    day: 'numeric', month: 'short', year: 'numeric',
-  })
-}
+/** A date a reader cannot misread: the month is named, not numbered (X-6), and written as everywhere else (UX-2-27). */
+const formatDate = daySaid
 
 interface WorldCardProps {
   world: World
@@ -47,17 +45,10 @@ export function WorldCard({ world }: WorldCardProps) {
     characters: summary.characters,
   })
 
-  // Close the export dropdown when clicking outside
-  useEffect(() => {
-    if (!menuOpen) return
-    function onPointerDown(e: PointerEvent) {
-      if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
-        setMenuOpen(false)
-      }
-    }
-    document.addEventListener('pointerdown', onPointerDown)
-    return () => document.removeEventListener('pointerdown', onPointerDown)
-  }, [menuOpen])
+  // A menu to the keyboard as well as the mouse (UX-1-10): arrows, Escape, focus handed back, and a click outside.
+  const menuTriggerRef = useRef<HTMLButtonElement>(null)
+  const menuPopupRef = useRef<HTMLDivElement>(null)
+  const menuKeys = useMenuKeyboard({ open: menuOpen, setOpen: setMenuOpen, rootRef: menuRef, triggerRef: menuTriggerRef, popupRef: menuPopupRef })
 
   function handleDelete(e: React.MouseEvent) {
     e.stopPropagation()
@@ -86,7 +77,7 @@ export function WorldCard({ world }: WorldCardProps) {
       className="group relative flex cursor-pointer flex-col gap-3 rounded-lg border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-5 transition-colors hover:border-[hsl(var(--ring))] hover:bg-[hsl(var(--accent))]"
     >
       <div className="flex items-start justify-between gap-2">
-        <div className="flex items-center gap-3">
+        <div className="flex min-w-0 items-center gap-3">
           <PortraitImage
             imageId={world.coverImageId}
             alt=""
@@ -116,7 +107,14 @@ export function WorldCard({ world }: WorldCardProps) {
           </div>
         </div>
 
-        <div className="flex items-center gap-1 opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100">
+        {/*
+          Over the card's corner rather than beside the title: kept in the row,
+          invisible, they still took their width, and *Strange Case of Dr Jekyll
+          and Mr Hyde* wrapped to three lines around nothing (UX-1-20). They sit
+          on the hover's own ground, so a long title runs under them only while
+          they are shown.
+        */}
+        <div className="absolute right-3 top-3 flex items-center gap-1 rounded-md bg-[hsl(var(--accent))] opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100">
           {/* Export split-button */}
           <div ref={menuRef} className="relative" onClick={(e) => e.stopPropagation()}>
             <div className="flex">
@@ -127,6 +125,7 @@ export function WorldCard({ world }: WorldCardProps) {
                 onClick={() => handleExport(exportWorld)}
                 disabled={exporting}
                 title="Export world (single file)"
+                aria-label={`Export ${world.name} (single file)`}
               >
                 {exporting && exportProgress
                   ? <span className="text-[10px] tabular-nums">{exportProgress.done}/{exportProgress.total}</span>
@@ -139,7 +138,11 @@ export function WorldCard({ world }: WorldCardProps) {
                 variant="ghost"
                 size="icon"
                 className="h-7 w-4 rounded-l-none border-l border-[hsl(var(--border))] px-0 hover:text-blue-400"
+                ref={menuTriggerRef}
                 onClick={() => setMenuOpen((v) => !v)}
+                onKeyDown={menuKeys.onTriggerKeyDown}
+                aria-haspopup="menu"
+                aria-expanded={menuOpen}
                 disabled={exporting}
                 // Not "More export options": this menu also starts a sequel,
                 // and a name that advertises only exports is a menu a writer
@@ -154,16 +157,24 @@ export function WorldCard({ world }: WorldCardProps) {
             </div>
 
             {menuOpen && (
-              <div className="absolute right-0 top-full z-50 mt-1 w-48 overflow-hidden rounded-md border border-[hsl(var(--border))] bg-[hsl(var(--card))] shadow-lg">
+              <div
+                ref={menuPopupRef}
+                role="menu"
+                aria-label={`More actions for ${world.name}`}
+                onKeyDown={menuKeys.onPopupKeyDown}
+                className="absolute right-0 top-full z-50 mt-1 w-48 overflow-hidden rounded-md border border-[hsl(var(--border))] bg-[hsl(var(--card))] shadow-lg"
+              >
                 <button
-                  className="flex w-full items-center gap-2 px-3 py-2 text-left text-xs hover:bg-[hsl(var(--accent))] transition-colors"
+                  role="menuitem"
+                  className="flex w-full items-center gap-2 px-3 py-2 text-left text-xs hover:bg-[hsl(var(--accent))] focus-visible:bg-[hsl(var(--accent))] focus-visible:outline-none transition-colors"
                   onClick={() => handleExport(exportWorld)}
                 >
                   <Download className="h-3.5 w-3.5 shrink-0" />
                   <span>Single file</span>
                 </button>
                 <button
-                  className="flex w-full items-center gap-2 px-3 py-2 text-left text-xs hover:bg-[hsl(var(--accent))] transition-colors"
+                  role="menuitem"
+                  className="flex w-full items-center gap-2 px-3 py-2 text-left text-xs hover:bg-[hsl(var(--accent))] focus-visible:bg-[hsl(var(--accent))] focus-visible:outline-none transition-colors"
                   onClick={() => handleExport(exportWorldSplit)}
                 >
                   <Files className="h-3.5 w-3.5 shrink-0" />
@@ -174,8 +185,9 @@ export function WorldCard({ world }: WorldCardProps) {
                 </button>
                 <div className="border-t border-[hsl(var(--border))]" />
                 <button
-                  className="flex w-full items-center gap-2 px-3 py-2 text-left text-xs hover:bg-[hsl(var(--accent))] transition-colors"
-                  onClick={() => { setMenuOpen(false); setSequelOpen(true) }}
+                  role="menuitem"
+                  className="flex w-full items-center gap-2 px-3 py-2 text-left text-xs hover:bg-[hsl(var(--accent))] focus-visible:bg-[hsl(var(--accent))] focus-visible:outline-none transition-colors"
+                  onClick={() => { menuKeys.close(); setSequelOpen(true) }}
                 >
                   <BookCopy className="h-3.5 w-3.5 shrink-0" />
                   <div>
@@ -185,8 +197,9 @@ export function WorldCard({ world }: WorldCardProps) {
                 </button>
                 {!world.seriesId && (
                   <button
-                    className="flex w-full items-center gap-2 px-3 py-2 text-left text-xs hover:bg-[hsl(var(--accent))] transition-colors"
-                    onClick={() => { setMenuOpen(false); setSeriesOpen(true) }}
+                    role="menuitem"
+                    className="flex w-full items-center gap-2 px-3 py-2 text-left text-xs hover:bg-[hsl(var(--accent))] focus-visible:bg-[hsl(var(--accent))] focus-visible:outline-none transition-colors"
+                    onClick={() => { menuKeys.close(); setSeriesOpen(true) }}
                   >
                     <Library className="h-3.5 w-3.5 shrink-0" />
                     <div>
@@ -197,8 +210,9 @@ export function WorldCard({ world }: WorldCardProps) {
                 )}
                 {!world.seriesId && anySeries && (
                   <button
-                    className="flex w-full items-center gap-2 px-3 py-2 text-left text-xs hover:bg-[hsl(var(--accent))] transition-colors"
-                    onClick={() => { setMenuOpen(false); setJoinOpen(true) }}
+                    role="menuitem"
+                    className="flex w-full items-center gap-2 px-3 py-2 text-left text-xs hover:bg-[hsl(var(--accent))] focus-visible:bg-[hsl(var(--accent))] focus-visible:outline-none transition-colors"
+                    onClick={() => { menuKeys.close(); setJoinOpen(true) }}
                   >
                     <Library className="h-3.5 w-3.5 shrink-0" />
                     <div>
@@ -229,6 +243,7 @@ export function WorldCard({ world }: WorldCardProps) {
             className="h-7 w-7 pointer-events-none hover:text-red-400 group-hover:pointer-events-auto focus-visible:pointer-events-auto"
             onClick={handleDelete}
             title="Delete world"
+            aria-label={`Delete ${world.name}`}
           >
             <Trash2 className="h-3.5 w-3.5" />
           </Button>

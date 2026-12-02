@@ -28,10 +28,14 @@ you have chosen somewhere to keep a copy, and *Backed up 4m ago* once you have.
 Export a `.pwk` copy by hand and, with no folder chosen, it says when: *Copy
 exported 2h ago*, since that is a copy as the world was then, and what you
 write after it is only in this browser.
-Clicking it opens [Folder and cloud sync](#folder-and-cloud-sync), where you
+Clicking it opens [Cloud Sync](#cloud-sync), where you
 choose the folder — or, in a browser without the folder picker, export a copy
-instead. Once a world has its first scene, the dashboard offers the same thing
-once, and you can dismiss it for good if you keep your own backups.
+instead. The chip needs room: on a laptop narrower than about 1280 pixels it is
+an icon whose name says the same words, and on a phone the top bar gives its
+space to the time cursor, so there the standing is in **Settings → Cloud Sync**. Once a world has its first scene, the dashboard offers the same thing
+once, and you can dismiss it for good if you keep your own backups. In a browser
+without the folder picker, where it offers to export a copy, it goes once you
+have.
 
 **The app itself loads nothing from anywhere but itself.** No fonts, no scripts,
 no stylesheets — so opening it offline behaves exactly as opening it online
@@ -195,6 +199,12 @@ The bar is there wherever the cursor means something — the Manuscript, the
 Structure board, the Arc grid, the Calendar, the Lore roster and the Maps. It's left off the world dashboard and Settings, which
 have no single moment in them, and off the lore page editor, which is a
 full-height writing surface.
+
+Each chapter on the bar is a rail with a tick for each scene. The chapters the
+cursor has passed are filled along their rail, and the one it is in is filled up
+to its scene; those still to come have an empty rail and grey ticks. Their titles
+are in the same ink as the rest, so the chapters ahead stay as readable as the
+ones behind. An empty chapter, which cannot be chosen, is faded.
 
 When you want the height back — on a map, or while writing — the **chevron at
 the end of the bar's controls** rolls it up into a thin strip. The strip still
@@ -363,23 +373,22 @@ many books it found on the other one and offer to take you there — so a book i
 never simply missing. **Escape** closes the Library, and closes the replace
 confirm first if that is showing.
 
-Each entry shows its cast, chapter and scene counts, and the download size. Map
-images and portraits are a separate, much larger download, so they sit behind
-their own button rather than coming along by default — useful if you're on a
-phone.
+Each entry shows its cast, chapter and scene counts, and one **Download**
+button whose size is everything that comes down with it. The card also says how
+the book's pictures come: **Pictures load from the web** for most — the maps,
+portraits and covers inside the book are links, fetched when they are shown (see
+[What leaves your device](#what-leaves-your-device)) — or **Embedded images** for
+the few that carry them inside the file, which is why those downloads run to
+megabytes.
 
-Books whose cover is a linked image show it on the card. **These are the only
-pictures in Kathala that are not on your own machine.** The cover is fetched
-from wherever it is hosted — currently 26 of the 33 entries, from a mix of
-Wikimedia Commons, Project Gutenberg, and a few commercial sites — so opening
-the Library asks those hosts for an image, and they see your IP address and that
-you opened it. Nothing about your worlds is sent, and nothing is uploaded; it is
-an ordinary image request, of the kind any web page makes. Cards load lazily, so
-only the ones you scroll to are fetched, and a card whose cover cannot be loaded
-simply goes without one rather than showing a broken frame. Books whose artwork lives inside the image bundle stay
-text-only here: opening the catalogue is not the same as asking for a book, and
-pulling tens of megabytes down to decorate a card you may scroll past would make
-it so.
+Each card shows the book's cover. Almost all of them come from the Library's own
+site, as the books do; a couple are fetched from the site that published the
+cover. Either way, opening the Library asks for an image, and whoever serves it
+sees your IP address and that you opened it. Nothing about your worlds is sent,
+and nothing is uploaded; it is an ordinary image request, of the kind any web
+page makes. Cards load lazily, so only the ones you scroll to are fetched, and a
+card whose cover cannot be loaded simply goes without one rather than showing a
+broken frame.
 
 ### Reading alongside a book
 
@@ -452,9 +461,9 @@ chapters into leaves you forty chapters in.
 
 ### Reading the book itself
 
-Most of the Library's books carry their own text — 39 of the 46 on the shelf
-today are complete public-domain novels, and each one's catalogue entry names
-the Project Gutenberg edition it came from. Those are the ones filed under
+Most of the Library's books carry their own text — complete public-domain
+novels, each one's catalogue entry naming the Project Gutenberg edition it came
+from. Those are the ones filed under
 **Books you can read**. In reading mode the navigation's **Manuscript** is
 called **Book**, and on those it opens on [Read](#reading-the-book): the book,
 chapter by chapter, with none of the writing furniture. No Page, no word
@@ -513,6 +522,18 @@ rather than the book's — every book you open is set the way you left it — an
 starts at exactly what the screen always used, so nothing changes until you ask.
 The draft screen keeps the fixed setting, since that is where line lengths are
 judged.
+
+**On a phone, the rows over the book get out of the way.** The reader's row is
+one line: **Notes for the author** and **Read aloud** are their icons (hold one
+for its name, or for why Read aloud cannot start), then **Contents** and **Aa**.
+**Aa** opens the type and how far through the book you are in a row under it —
+not over the page, so you can watch the text change as you set it — and closes
+them again. Read down, and the layout row and the reader's row slide away,
+leaving the prose most of the screen; scroll up a little and they come back. They
+stay put while the book moves itself — opening at your place, a jump from
+Contents, Read aloud following along — so they only go when you are reading.
+
+![Read on a phone: the reader's row on one line, Aa open over the type and how far through the book](images/152-read-phone.png)
 
 **Your place moves as you read.** Reach a new scene and the cursor follows you,
 so the cast, the places, the lore and the maps unlock exactly as far as you have
@@ -577,7 +598,9 @@ through the ending on a timer — and if you do play the story on the map, press
 **If a scroll skips ahead**, Kathala says so — *"Moved on to chapter 11"* —
 with an **Undo** that puts you back where you were, page and place both. Reading
 on a scene at a time is never interrupted; this appears only when a drag of the
-scrollbar, or a long fling, carries you two or more chapters in one step. It is
+scrollbar, or a long fling, carries you two or more chapters in one step. A
+fling is one move however many steps it scrolls in: the notice names the
+chapter your place ended on, and **Undo** takes you back to where it began. It is
 a notice rather than the question the chapter rows ask, because there is no
 moment to ask you in the middle of reading.
 
@@ -674,9 +697,11 @@ The dashboard becomes a way in rather than a progress report. Recent Scenes,
 Scene Status, Writing Progress, Cast Balance, Plot Threads and Motifs all
 measure the manuscript rather than the story, so they go, and the tiles stop
 talking about *your* cast and *your* catalogue — they count what you have met
-so far. It also says outright that reading mode is on, where you have read up
+so far, chapters as well as scenes. It also says outright that reading mode is on, where you have read up
 to, and what that is currently keeping back — *12 characters, 4 places and 2
-items you have not met* — with a link to the setting that turns it off. It is
+items you have not met* — with a **Read the book** button when the world carries
+its text, a link to set where you have read to, and a link to the setting that
+turns reading mode off. It is
 the screen the Library lands you on, so it is the one that should not leave you
 guessing what changed.
 
@@ -685,7 +710,9 @@ guessing what changed.
 Detail screens show the same information without the editing furniture. A
 character's page is read straight through — their description, where they
 stand, what they carry, their goals, relationships and factions — with no Edit
-button and no form fields. Lore pages render as articles. A knowledge fact shows
+button and no form fields. Lore pages render as articles, and the Lore index
+drops page menus and categories with no reached pages so unreached headings
+cannot give away what is coming. A knowledge fact shows
 what it is and who knows it, without the controls that set when the reader is
 let in on it. On the map you can still measure distances and export the picture;
 you cannot move a marker, relabel it, or replace the image.
@@ -703,9 +730,10 @@ characters, places and subplots you have not read yet, though your place in the
 book is kept so turning it back on resumes where you were. Everything comes
 back exactly as it was.
 
-The library worlds carry **no text from the books**. They are structural
-references only: characters, chapters, scenes, places, relationships and lore.
-They are unofficial and fan-made, and are not affiliated with or endorsed by the
+The books under **Structure only** carry **no text from the books**: they are
+structural references, characters, chapters, scenes, places, relationships and
+lore. Those under **Books you can read** carry the whole text as well, from the
+Project Gutenberg edition their card names. All of them are unofficial and fan-made, and are not affiliated with or endorsed by the
 authors or publishers.
 
 Chapters are named as the book names them, including where the book uses only
@@ -719,8 +747,11 @@ page, so you can tell an author's title from ours.
 ### Reading mode on your own world
 
 Reading mode is a per-world setting, so it works on anything — not just library
-worlds. Turn it on in **Settings** before handing a world to a beta reader and
-they can follow along without the ending being spoiled by the cast list.
+worlds. Turn it on with **Use reading mode** in **Settings** before handing a
+world to a beta reader and they can follow along without the ending being
+spoiled by the cast list. The button keeps its name both ways: it shows pressed,
+with *Reading mode is on.* beside it, while it is on, and pressing it again turns
+it off.
 
 > **Note:** downloading a world you already have **replaces** your copy and
 > discards any changes you made in it, so Kathala asks first. Use it
@@ -752,7 +783,9 @@ parsed with a few predictable rules:
   Markdown export does with **Scene titles as ## headings**. So a book exported
   and imported again comes back as the same chapters and scenes. A `##` that
   reads as a chapter (*Chapter 3*, *Part Two*) is still a chapter; and in a file
-  with no `#` chapters, `##` headings are chapters, as many manuscripts have them.
+  with no `#` chapters, `##` headings are chapters, as many manuscripts have them,
+  with `###` headings starting titled scenes beneath them (deeper headings, `####`
+  and below, stay in the prose).
 - **Book title** — if the file opens with a single `#` heading (your title) followed
   by a chapter, that heading becomes the world's name rather than a chapter.
 - **Scenes** — a line of only symbols — `* * *`, `***`, `---`, a lone `#` — splits a
@@ -766,8 +799,8 @@ straight into the new world.
 
 ![Import a manuscript](images/22-import-manuscript.png)
 
-Each parsed scene becomes a scene with its prose attached — named by its `##`
-title where it had one, *Scene 1*, *Scene 2* where it did not — so the imported draft
+Each parsed scene becomes a scene with its prose attached — named by its `##` or
+`###` title where it had one, *Scene 1*, *Scene 2* where it did not — so the imported draft
 flows straight onto the Manuscript's Page and Read, and reads back as one continuous document.
 
 ### From a Word draft
@@ -780,7 +813,12 @@ put it back, and the preview says what came in besides the words and what did no
 - **Chapters and scenes by Word's heading styles**, read by the style's name, so a
   draft written in a French or Portuguese Word (*Titre 1*) reads the same as an
   English one, and so does a style of your own set to an outline level. Under the
-  chapters' level, the next heading down titles a scene. A draft with no heading
+  chapters' level, the next heading down titles a scene, including one straight
+  under a bare *Chapter One*: it is that chapter's first scene. (Only in a file
+  Kathala itself wrote, which it knows by the marks it puts round each scene, is
+  the heading under *Chapter One* the chapter's own title.) The preview lists
+  each chapter's scene titles, so you can see how it was read before you
+  import. A draft with no heading
   styles at all is read by its lines: a chapter heading on a line of its own, or a
   short line at the top of a new page.
 - **Parts.** Where the top headings are all *Part …*, *Book …* or *Volume …*,
@@ -845,8 +883,10 @@ card's menu (the ▾ next to Export) on the world selector.
 
 ![Start a sequel](images/25-start-sequel.png)
 
-A wizard lets you choose exactly what carries over — everything is selected by
-default, and you tick off what doesn't return:
+One dialog lets you choose exactly what carries over — everything is selected by
+default, and you tick off what doesn't return. It shows a section only for what
+the world has: a world with no factions, items or maps offers its characters
+alone.
 
 - **Characters, factions, items, and maps** — pick which come along. Each is
   copied with a fresh identity into the new book (portraits and map images
@@ -890,7 +930,11 @@ chapters and prose stay with it.
 The series then stands on the shelf as one card, its books listed in reading
 order. **Add a book** puts a new one at the end, and it opens with the series'
 cast, places and lore from its first page. A book's dashboard says where it
-stands: *Book 2 of The Salt Books*.
+stands: *Book 2 of The Salt Books*. Its setup guide does not ask for a first
+character: it says *Your series' cast is here — 3 characters* and moves on. A
+name you type in a book of a series that its cast already has, by name or
+alias, is that person — **Add Character** says *Anna Brisk is already in your
+series' cast* rather than making a second one.
 
 - **Each book opens where the one before ended.** At book two's first scene,
   everyone is as book one left them: alive or dead, where they were and how they
@@ -939,7 +983,7 @@ stands: *Book 2 of The Salt Books*.
 - **Dissolve series**, on its card, does the same for every book at once and then
   removes the series: nothing in the books is lost, they just stop sharing.
 - **Folder sync** keeps the whole series, not one book: choose a folder in any
-  book's [Cloud Sync](#folder-and-cloud-sync) and it holds the series as one file,
+  book's [Cloud Sync](#cloud-sync) and it holds the series as one file,
   `The_Salt_Books_series.pwk`, with the shared cast and world and every book.
   Every book of the series shows the same folder and the same standing, and an
   edit in any of them is saved to it. A book taken out of the series, or the
@@ -1004,7 +1048,10 @@ Opening a world lands you on its dashboard — a bird's-eye view of the whole
 project. Stat tiles summarise the timeline, cast, maps, relationships, items,
 snapshot coverage, and continuity status. The cast tile's **alive and dead
 split is as of the moment you are on**, like everything else in Kathala — move
-the cursor back before a death and the count moves with you. The maps tile
+the cursor back before a death and the count moves with you. Someone the story
+has not reached yet counts as their first recorded state says: alive, unless
+they are first recorded already dead. Only a character with no state recorded
+anywhere is counted by the *alive* box on their own page. The maps tile
 counts your top-level maps, and the sub-maps inside them beside that (*1 · 2
 sub-maps*). Below them are recent scenes, scene
 status, writing progress, and analytics panels (Cast Balance, Plot Threads, and
@@ -1035,8 +1082,12 @@ divider, with the rest below.
 ![Navigation rail](images/37-navigation.png)
 
 On a phone the rail is replaced by a **☰ menu** in the top bar. The top bar
-itself keeps the world name, the [time cursor](#core-concept-the-time-cursor),
-search (**Ctrl/⌘ K**), and the Writer's Brief, Continuity, and Help tools.
+itself keeps the [time cursor](#core-concept-the-time-cursor) and its steppers,
+undo, redo and search, and the logo takes you back to the world list. **Recent
+changes**, the **Writer's Brief**, the **Continuity Checker** and **Help** are at
+the foot of the ☰ menu, under the screens. The world's name is not shown, and
+nor is the backup chip: see [What leaves your device](#what-leaves-your-device).
+A laptop window narrower than about 1024 pixels is laid out the same way.
 
 **An empty section tells you what to do about it.** Wherever a list or panel has
 nothing in it yet, it says what belongs there and offers the way to put it there
@@ -1127,7 +1178,8 @@ A **sprint** is writing for a set time and seeing what you wrote in it.
 
 Give the book a **deadline** (also under *Manuscript* in World settings) and the
 panel adds a forecast: the **words/day** you'd need to finish on time, and — from
-your recent pace — a **projected finish date** with an **on track** / **behind
+your recent pace, the last seven days or the days since your log began where
+that is fewer — a **projected finish date** with an **on track** / **behind
 pace** badge. It's an honest read on whether your current rhythm will get you
 there.
 
@@ -1241,7 +1293,7 @@ inside it.
 - Select scenes with their checkboxes; **Shift+click** selects a range. The bulk
   toolbar can move the selection to another chapter, add a tag, or delete it.
 - The chapter bar at the bottom of the screen also lets you **play the story**
-  and **Compare chapters** — a diff of exactly what changed between any two points
+  (on the Map screen) and **Compare chapters** — a diff of exactly what changed between any two points
   (who moved, gained or lost items, died, or shifted relationships). It appears
   as soon as there are two chapters to compare, and opens with both sides
   already chosen. What it reads is the **state recorded at each chapter's last
@@ -1249,7 +1301,11 @@ inside it.
   states set will tell you there is nothing recorded to compare, rather than
   that they are the same. A changed **status note** is shown in full, the old
   version above the new one, since a note is the one thing in that list long
-  enough to need the room.
+  enough to need the room. On a phone, the Map screen's bar gives Compare's place
+  to the player, so the scene and its steppers stay on screen; Compare is in the
+  bar on every other screen.
+
+  ![The Map screen's chapter bar on a phone: the player, the scene and its steppers](images/157-map-bar-phone.png)
 
 ![A chapter row's menu](images/58-row-menu.png)
 
@@ -1337,6 +1393,10 @@ click below it starts the scene rather than lengthening its title.
   on your way *into* a scene, so a cursor you move elsewhere from the top bar
   stays there while you go on writing in the same scene. Opened at the whole
   book, the page opens no chapter until you go into one.
+- **The address takes the page there too.** A chapter's address typed or followed
+  from a link, and **Back** and **Forward**, bring that chapter's heading to the
+  top, as the binder does — including Back to a chapter the page itself had moved
+  to as you wrote.
 - **Enter on a heading** goes to the prose under it rather than breaking the
   title in two. On a chapter heading it goes to the chapter's first scene.
 - **Ctrl+F** (⌘F on a Mac) searches the whole book. Use it rather than the
@@ -1629,7 +1689,9 @@ browser's red.
 Hearing the prose catches what reading it over does not: a doubled *the*, a
 dropped word, a sentence that runs out of breath, a line of dialogue nobody
 would say. **Read aloud**, beside *Prose pass* on Read, reads the book to you a
-sentence at a time, and marks each sentence on the page as it is spoken.
+sentence at a time, and marks each sentence on the page as it is spoken. On a
+phone it is under **Book tools**, which fold away as it starts, so the sentence
+being read is on the screen.
 
 ![Read aloud on Jekyll and Hyde: the sentence being spoken marked on the page, and the bar above the book](images/148-read-aloud.png)
 
@@ -1637,9 +1699,11 @@ sentence at a time, and marks each sentence on the page as it is spoken.
   else at the scene on screen, from its chapter's heading where it is the first.
   It never starts by itself.
 - **The bar above the book** has **Previous** and **Next** sentence, **Pause**
-  and **Resume**, **Stop**, and which sentence it is on. **Space** pauses and
-  resumes, and does not scroll the page; typing in a field is left alone.
-  Resuming starts the sentence again, so you hear it whole.
+  and **Resume**, **Stop**, and which sentence it is on. Starting puts the
+  keyboard on **Pause**. **Space** pauses and resumes, also with the keyboard on
+  **Read aloud**, and does not scroll the page; typing in a field is left alone.
+  Resuming starts the sentence again, so you hear it whole. **Stop** gives the
+  keyboard back to **Read aloud**.
 - **The page follows.** The sentence being spoken stays in view. The prose
   pass's underlines stay where they are, so you can listen with them on.
 - **What it says is what you would read.** Each chapter is announced, *Chapter
@@ -1652,7 +1716,10 @@ sentence at a time, and marks each sentence on the page as it is spoken.
 - **Nothing leaves your device.** Only voices that speak on your computer are
   offered. A browser's online voices would send the prose to a service to be
   spoken, so they are left out. Where there is no voice to read with, or the
-  browser cannot read aloud at all, the button is greyed out and says why.
+  browser cannot read aloud at all, the button is greyed out and says why: in
+  words beside it, and as its tooltip. On a phone's reader row, where the buttons
+  are icons alone to leave the prose the screen, the reason is not shown beside
+  it; a screen reader still reads it out as the button's description.
 - **It stops** when you press Stop, at the end of the book, or when you go to
   Page or another screen. Nothing goes on talking in the background.
 - **It is easy alongside a screen reader**: the bar's buttons are named, and the
@@ -1676,7 +1743,10 @@ sentence at a time, and marks each sentence on the page as it is spoken.
   row; pick a chapter or a scene and it goes, with the page at what you picked.
 - **Buttons are a finger wide** on a touch screen: those in the header, and
   Focus, are at least 44 pixels each way, and so are the chapter bar's along
-  the bottom. Its two scene arrows are stacked, so each is 44 wide and as tall
+  the bottom, the Read aloud bar's, the ✕ that closes Help and the Continuity
+  Checker, and the small buttons on research cards, the family editor, a
+  calendar's months and the dashboard's suggestions. A research card's ✕ on
+  each place it is attached to is 32, which is what its row of chips holds. Its two scene arrows are stacked, so each is 44 wide and as tall
   as the bar has room for, and the scene's name beside them is narrower so the
   strip of chapters keeps its room.
 - **On Cards, the pacing curve and the plot-thread filters fold away** behind
@@ -1706,6 +1776,12 @@ place, or focus it and press **Alt+←** / **Alt+→**. Every list of timelines
 follows the same order, and one **Undo** takes a move back. A world brought in
 from an older file starts in the order its timelines were made. The Manuscript
 also remembers which tab you were on, world by world, and opens there again.
+
+The row of tabs is one **Tab** stop: **←** and **→** move to the tab beside
+(choosing it), **Home** and **End** to the first and last. The open timeline's
+**⋯** beside the tabs has **Rename timeline** and **Delete timeline…**. The
+delete says how many chapters and scenes go with it, and **Undo** brings all of
+them back, prose and all.
 
 ![New Timeline asks for a name before it makes the tab](images/104-new-timeline.png)
 
@@ -2699,7 +2775,8 @@ when you are reading it — see [Writing on one page](#writing-on-one-page) and
   line is italic throughout; a blank line ends them. (For the lines themselves
   to be kept, indent them: see *Verse keeps its lines* above.)
 - **Export**, in the Manuscript's header — download or copy the manuscript as
-  Markdown, HTML, or plain text,
+  Markdown, HTML, or plain text (on a phone the six formats sit in two rows of
+  three),
   or **compile a finished book file**: **Word (.docx)**, **EPUB** or **PDF**. The book
   formats build a title page (with an optional author), start each chapter on its
   own heading, and separate scenes — EPUB also gets a linked table of contents.
@@ -2715,7 +2792,9 @@ when you are reading it — see [Writing on one page](#writing-on-one-page) and
   and scenes. Turn it off for a Markdown file meant for readers; Word, EPUB and
   HTML never carry scene titles.
 
-  **Chapter headings**, for every format but Markdown, says how each chapter is
+  **Include chapter titles**, on by default, heads each chapter; turned off, the
+  chapters run on from one to the next with no heading between them.
+  **Chapter headings**, under it for every format but Markdown, says how each chapter is
   headed, and shows each choice on your own book's first chapter: *Ch. 1 — The
   Furnace Goes Cold* as before; *Chapter One*, *Chapter 1* or *1* with the title
   on its own line beneath; the title alone; or *Chapter One* alone.
@@ -2733,6 +2812,15 @@ when you are reading it — see [Writing on one page](#writing-on-one-page) and
   a beta reader, or an agent — using the status you already set on each scene.
   Because the five statuses are a progression, this is one threshold rather than
   a row of tick-boxes, and it applies to all six formats.
+
+  **Only written scenes**, also on by default, leaves out a scene with no prose
+  yet, and a chapter left with none goes too; turn it off to include them. It works with **Scenes to include**: a scene
+  must pass both.
+
+  **Include world cover** puts the world's cover at the front of a Word, EPUB or
+  HTML file. It is on whenever the world has a cover, and not offered for plain
+  text, a Word **submission**, or a PDF, whose cover is made apart. A cover in a
+  format the file cannot carry goes in as a JPEG.
 
   The word and scene counts above the buttons describe **the export**, not the
   book: narrow the selection and they fall with it, so the figure you read is
@@ -2825,7 +2913,10 @@ match count and a highlighted preview.
 - **Replace** one scene at a time, or **Replace all** across the manuscript.
 - **Character-rename aware** — when your search exactly matches a character's
   name, Kathala offers to rename that character too (its name *and* aliases),
-  so the cast list stays in sync with the prose.
+  so the cast list stays in sync with the prose. If the new name is already
+  another character's — replacing *Poole* with *Bradshaw* when there is a
+  Bradshaw — the offer is unticked and says why: two people with one name could
+  not be told apart. The words in the prose are still replaced.
 
 **Replace all** changes every scene at once, in one step: the dialog says
 *Replacing…* while it writes and reports what it replaced only when it is done,
@@ -2840,8 +2931,10 @@ one-by-one fixes does not push the scene's own writing out of its last twenty.
 
 Every scene keeps a **revision history**. As you revise a scene's prose,
 Kathala automatically saves earlier drafts (grouped so a burst of edits becomes
-one snapshot, and capped to the most recent 20). A **History** link appears above
-the scene draft once there are saved versions.
+one snapshot, and capped to the most recent 20). Once there are saved versions,
+**History (3)** — the number is how many — appears above the scene's draft on its
+card in Cards, and on the Page in the open chapter's panel, in the **This scene**
+block for the scene the caret is in.
 
 ![Scene history](images/34-scene-history.png)
 
@@ -2860,7 +2953,9 @@ changed since you sent it.
 
 - **Save one.** **Drafts**, in the Manuscript's header, names it — *Draft 2,
   sent to Ana* — and saves the book as it is now. The list says when each was
-  saved and how long the book was.
+  saved — *23 Nov 2026, 18:10*, the day first and the clock 24-hour, the way
+  every date in Kathala is written, so a sent draft's name and the line under it
+  agree — and how long the book was.
 - **Compare.** **Compare with now** lists every scene that has changed since
   the draft, with the whole book's words then and now. Choose another draft as
   **To** to compare two drafts. Each scene says what happened to it:
@@ -2871,7 +2966,8 @@ changed since you sent it.
   split in two or joined to another, which — *Split from "Scene 1"* on the new
   half and *Split: the rest is now "The Count"* on the first, so its shorter
   prose reads as moved, not cut. Choose a scene to see its prose with what
-  changed marked, as History shows it.
+  changed marked, as History shows it: added words underlined, removed ones
+  struck through, and each said as *added* or *removed* to a screen reader.
 - **Restore a scene.** Comparing with now, **Restore this scene from the
   draft** puts that scene's prose back as the draft had it. What it says now is
   kept in its History first, so you can change your mind. A whole draft is not
@@ -2905,13 +3001,15 @@ in Focus mode. **Ctrl+Enter** makes a new scene after this one and
 **Ctrl+Shift+Enter** splits this one at the caret: the title is asked for at
 the top of the page, and the new scene opens in Focus mode. Escape from the
 title goes back to where you were, still in Focus mode. The keys are named in
-the header.
+the header. **@** and **@@** autocomplete work here as they do on the Page
+(Escape closes an open suggestion menu before a second Escape leaves Focus
+mode).
 
 ### Notes on the prose
 
 A note is something said about a passage: a question for later, a line to cut,
 a fact to check, praise for something that works. It is pinned to the words it
-is about, on the **Page**.
+is about, on the **Page** or on **Read**.
 
 ![Two notes on the Page: their words marked, and the Notes panel beside the page](images/115-prose-notes.png)
 
@@ -2919,25 +3017,41 @@ is about, on the **Page**.
   above the page, or **Ctrl+Alt+M** (⌘⌥M on a Mac). The **Notes** panel opens
   beside the page with the words you chose. Say what kind of note it is —
   *Note*, *Query*, *Cut*, *Check a fact* or *Praise* — write it, and press
-  **Save note**. A note is on a scene's prose only: not its title, and not its
-  header.
+  **Save note**. Leave **Sign as (optional)** blank to sign as *Me*, or enter a
+  name if you are an editor working directly in Kathala: your notes and replies
+  are then attributed to you as an editor (*Maren Hollis (editor)*), remembered
+  on this device, and filterable under **From → Editor**. A note is on a
+  scene's prose only: not its title, and not its header.
+- **On Read.** Select words inside any paragraph on **Read** to bring up the
+  **Add note** bar at the bottom of the book (an ordinary click leaves reading
+  uninterrupted), or press **Notes** beside **Prose pass** to open the panel
+  beside the formatted book. Pressing **Go to it** scrolls back to the
+  annotated paragraph.
+
+  ![Margin notes beside Read: selected prose, editor-signed notes, and the Notes panel](images/162-read-notes.png)
 - **See them on the page.** An open note's words are marked, and the mark keeps
   to them while you write around them. Click a mark to open its note in the
-  panel. **Notes · 2** above the page says how many are open, and opens or
-  closes the panel.
+  panel. **Notes · 2** above the page (or beside **Prose pass** on Read) says
+  how many are open, and opens or closes the panel.
 - **On a phone**, **Notes** is under **Book tools** (the **⋯** in the header),
   there being no room above the page. Choose some words, open Notes, and press
   **Add a note on the chosen words**.
+- **On a laptop**, the panel takes the binder's column while it is open, so the
+  page keeps its width; close Notes and the binder is back. Press **Binder** with
+  Notes open and the binder comes back in its place, closing Notes. Research
+  beside the Page does the same.
 - **The panel** lists every note in the book in reading order. **Show** picks
   open, resolved or all; **Chapter** narrows it to one; **From** to who wrote
   them. Each note says its chapter and scene, quotes its words, and has:
-  - **Go to it**, which puts you on its words, chosen;
+  - **Go to it**, which puts you on its words, chosen (or scrolls to its
+    paragraph on Read);
   - **Reply**, for an answer kept under the note. Each reply says who made
     it and the day it was made;
   - **Edit** and **Delete**;
   - **Resolve**, which takes its mark off the page and keeps the note under
     *Resolved*, as the record of what was asked and done. **Reopen** puts it
-    back.
+    back. With a reply typed and not yet sent, the button reads **Reply and
+    resolve**, and does both; one **Undo** takes back both.
 
 **A note follows its words, not its place on the page.** Add a sentence before
 them, split the scene or join it to the next, move it to another chapter, or
@@ -2997,14 +3111,21 @@ or reject, and their comments as notes, on the Page.
 - **On the Page**, each change is marked where it would go: the words it
   takes out struck through in red, what it puts in beside them in green.
   Click one to open it.
-- **Changes · 5**, above the book, lists them scene by scene, each with a
-  little of the text around it. **Accept** writes it into the scene;
-  **Reject** drops it. **Accept all** and **Reject all** do a scene at once.
-  What a scene said before a change is kept in its History. Each is one step
-  of **Undo**, which puts the scene back and the change back in the list. A
+- **Changes · 5**, above the book, lists them scene by scene, and within a scene
+  in the order you read them, each with a little of the text around it. **Accept** writes it into the scene;
+  **Reject** drops it. **Accept all** and **Reject all** do a scene at once, and
+  **Go to scene** closes the dialog and puts you on that scene on the Page (useful
+  when checking context or making a refused change by hand).
+  What a scene said before a change is kept in its History. Each decision is one step
+  of **Undo**, which puts the scene back and the change back in the list; an
+  **Undo** button also appears in the dialog's header after any Accept or Reject
+  so an accidental click can be taken back without leaving the dialog (even after
+  clearing the last change). A
   change that only puts italics on or takes them off says *Italics changed*;
   words in italics, in a change or around it, are shown in italics, as the
   Page shows them, not with their `*` marks.
+  On a phone a change's words have the row, with **Accept** and **Reject** under
+  them.
 - **Comments** become notes by the editor, on the words they were made on, in
   the [Notes panel](#notes-on-the-prose), with any replies under them. A
   comment made with nothing selected, which LibreOffice allows, is on the
@@ -3177,7 +3298,7 @@ another. The book as it goes is saved as a draft, *Sent marked, 10 Nov, 09:12
 (the-salt-ledger.docx)*.
 
 **What became of their changes** is said under it, for your cover note: *Of
-Ana's 58 changes: 49 stand, 8 turned back, 1 rewritten since.* It is the one
+Ana's 58 changes: 49 stand, 8 turned back, 1 rewritten since, 1 still waiting.* It is the one
 count of them the dialog gives, and the file bears it out: each change turned
 back is one change in the file, signed with the second name. It counts their
 changes as bringing their file in counted them, and reads each in the book as
@@ -3189,6 +3310,10 @@ it is now:
 - **rewritten since**: neither. You rejected it and wrote something else
   there, took part of it, or the scene is gone. A change in a scene you have
   since split is read in the half it is in.
+- **still waiting**: it is still in **Changes**, undecided. The file marks it as
+  the book has it for now, under your name, not as an edit declined, and the
+  cover note lists it apart. **Decide in Changes**, beside the figure, takes you
+  there.
 
 **Copy for the cover note** puts it on the clipboard, with each of their
 changes not taken under it, in the order of their file: its chapter and
@@ -3337,12 +3462,15 @@ turns: turning one on turns the other off.
   book's usual.
 
 Each finding beside the page can be **dismissed**, and stays dismissed, or made
-into a [note](#notes-on-the-prose) on its words, for the Page. The Continuity
+into a [note](#notes-on-the-prose) on its words, for the Page. When the scene in
+view is clean — or while other scenes still have findings — the card says how
+many wait elsewhere in the book and offers **Next scene with findings** to jump
+straight to them. The Continuity
 Checker counts each chapter's findings, as a quiet note, never a warning: none
 of it is wrong, and much of it is a style.
 
 **What is checked, and how strictly**, is in World settings, under **Prose
-checks**: each check can be turned off, and every number changed. **Back to the
+checks** (the card's **Change what is checked** link opens it directly): each check can be turned off, and every number changed. **Back to the
 defaults** puts them back, and **Bring back N dismissed findings** undoes
 every dismissal. The defaults were set by running the checks over the Library's
 published novels: they find about four things in a 2,500-word scene of one.
@@ -3361,9 +3489,10 @@ settings). They open it in Kathala, turn on **reading mode**, and read it on
   a bar offers how they read: **Lost**, **Slow**, **Loved it**, **Didn't believe
   it**, **Where am I?**, with a line to say why if you like.
 - **Your notes · 3** lists them, to read over or delete. Give your name and
-  press **Send to the author**: it saves a file to send them. The file holds
-  your notes, each with the few words it is on, and how far you have read —
-  not the book.
+  press **Send to the author**: it saves a file to send them, and says so —
+  the file's name, that it is in your downloads, and that it reaches the author
+  when they bring it in. The file holds your notes, each with the few words it
+  is on, and how far you have read — not the book.
 
 ![A reader’s reaction: words chosen in the book, and how they read](images/123-reader-reaction.png)
 
@@ -3376,9 +3505,11 @@ settings). They open it in Kathala, turn on **reading mode**, and read it on
 - In the **Notes panel**, **From** has each reader by name, as well as every
   reader together; each note says how the reader reacted.
 - **Readers · 2** shows who has sent notes, how far each had read, and the
-  **reactions map**: chapter by chapter, how many were lost, slow, loved it,
-  did not believe it or did not know where they were, and where each reader
-  stopped. **Whose reactions** narrows it to one reader.
+  **reactions map**: chapter by chapter, where each reader stopped (second, so a
+  phone shows it before the table scrolls), and how many were lost, slow, loved it,
+  did not believe it or did not know where they were; a chapter with none says
+  *none* to a screen reader, where the eye sees a dot. Each reader is listed with
+  the day they sent their notes. **Whose reactions** narrows it to one reader.
 - A second file from the same reader **replaces** their first: they send all
   their notes each time. Bringing a file in is one step of **Undo**. A file of
   notes on another book is refused.
@@ -3502,8 +3633,9 @@ scene sees Jekyll's own state first, with Hyde's beneath it.
 ### Viewing pictures full size
 
 Portraits are kept at up to 2048px but shown small — 48px in a character's
-header, smaller still on a card. Click the portrait on a character's page to
-open it full size. Press **Esc**, click the space around it, or use the ✕ to
+header, smaller still on a card. Click or tap the portrait on a character's page
+to open it full size; the small **⋯** on its corner is the menu for changing it.
+Press **Esc**, click the space around it, or use the ✕ to
 put it away; clicking the picture itself doesn't close it, so you can lean in
 without losing your place.
 
@@ -3546,7 +3678,7 @@ section and added to the **world you're already in** — no new world is created
 
 Opening a character gives you a tabbed profile:
 
-- **Overview** — biography, aliases, portrait, map/Arc colour, and an optional
+- **Overview** — biography, aliases, portrait, **Colour** (on the map and the Arc grid), and an optional
   birth date when the world has a calendar.
 - **Current State** — location, inventory notes, alive status, and travel mode
   *at the current scene*. **Save State** writes it; leaving the tab or the screen
@@ -3667,8 +3799,9 @@ four classic axes:
 Each goal can be **scoped in time** — *From* a scene *until* another — so a want
 they pick up in chapter three and abandon in chapter nine is recorded as exactly
 that. Leave either end open for a drive they carry from the start, or to the end.
-Goals that aren't held at the current time cursor stay listed but dimmed and
-marked *inactive here*, so the whole arc is visible while you edit.
+Goals that aren't held at the current time cursor stay listed, dashed, in the
+lighter ink and marked *inactive here*, so the whole arc is visible while you edit. A goal's box
+grows to hold all of what is written in it; **Enter** saves it.
 
 ![Character goals](images/51-character-goals.png)
 
@@ -3689,7 +3822,8 @@ Found on the dashboard, **Cast Balance** answers *"who is actually carrying this
 book?"* Each character gets a word-weighted **screen-time** bar (measured from
 your scene prose), a **presence strip** showing which chapters they appear in,
 and automatic flags when someone important **drops out for a long stretch** or
-goes quiet late in the story.
+goes quiet late in the story. The strip needs a wide screen: below about 768
+pixels, on a phone, it is left out, and the bar and the flags stay.
 
 ![Cast Balance](images/20-cast-balance.png)
 
@@ -3721,6 +3855,12 @@ across your chapters and flags trouble:
   is breathing, not neglected, however long the book — and three quiet chapters
   of a five-chapter thread is not a stretch.
 - **"dangling"** — a thread that was raised and then never resolved.
+
+On a wide screen each thread is one row, and every row's strip spans the same
+columns, so a chapter lines up down the widget and a rhythm can be read across
+threads. Narrower, the strip takes a line of its own under the thread's name,
+and a warning a line under that. A screen reader is told the strip in words:
+*In 4 of 12 chapters*.
 
 **Say where a subplot lands.** A thread that stops advancing before the end
 isn't necessarily a mistake — plenty of subplots resolve in the middle of a
@@ -3780,7 +3920,8 @@ just visible:
 
 - **left dangling** — raised, then quiet for the last three chapters or more.
 - **goes quiet mid-story** — a silence of five chapters or more that is also
-  more than a third of the thread's own span.
+  more than a third of the thread's own span. It names the quiet chapters
+  themselves: *Ch. 8–17, 10 chapters, have no beat on this thread*.
 - **has no scenes** — a thread that exists but was never tagged onto a scene.
 
 Each finding links to the chapter where the thread was last (or first) seen, and
@@ -3811,7 +3952,10 @@ there, as for threads.
 The dashboard draws a **cadence strip** per motif across your chapters so you can
 see its rhythm at a glance, and flags where a motif loses momentum:
 
-- **"vanishes for N chapters"** — a motif that drops out of the middle of the book.
+- **"vanishes for N chapters"** — a motif that drops out of the middle of the
+  book, by the same rule as a thread going quiet: five chapters or more, and
+  more than a third of the motif's own span. Three quiet chapters in a long book
+  is a motif breathing.
 - **"fades out"** — a motif introduced early and then never seen again.
 
 Use it to check that a theme you care about is woven through the whole story,
@@ -3858,8 +4002,14 @@ between the three acts**, with each act's width its share of the book:
 - Each row also carries a **dot on a track**, marking where that beat falls
   along the book. Read down the list they form a profile: two dots pinned to the
   right edge mean a climax and a resolution crammed into the same last chapter.
+  The track is a wide-screen view: on a phone, below about 640 pixels, it is
+  left out.
 - Until you've placed a beat in Act 2 *and* one in Act 3, there's no division to
   draw and the board says so rather than guessing.
+- An act ends after its closing beat — Plot Point 1 for Act 1, Plot Point 2 for
+  Act 2. Where that beat is not placed yet, the next act is measured from its
+  own first beat instead, and the board says so: *Plot Point 2 is not placed
+  yet, so the act after it starts at its own first beat.*
 
 Switching templates keeps your tags — a scene tagged with a Three-Act beat simply
 won't fill a Save-the-Cat slot until you assign it there, so you can commit to one
@@ -3894,10 +4044,14 @@ one with `@` while writing and it is simply made; scenes happen there,
 characters are there, the Writer's Brief and the Continuity Checker know it.
 The pin is something a place **gains**, not something it is.
 
-**Making one when you have no map at all.** The map screen offers **Add a
-place**, which names one that is on no map — so a book set in a kitchen and an
-office can be recorded before a single picture exists. (The screen used to say
-the opposite, and sent people looking for a route that was in front of them.)
+**Making one when you have no map at all.** The empty Maps screen offers four
+ways in, each once and under one name: **Add a place**, **Upload Map**, **Start
+a blank map** and **Generate locations with AI**. **Add a place** names one that
+is on no map — so a book set in a kitchen and an office can be recorded before
+a single picture exists. A place made that way starts with no type, rather than
+*City*, a map's word; choose one, or name your own with **Custom**. (The screen
+used to say the opposite, and sent people looking for a route that was in front
+of them.)
 A place can also be made from a scene's [header](#the-scene-header), with
 `@` while writing, or from a character's **Current State**: its **Current
 Location** offers **New place…** at the end of the list, which names the place
@@ -3925,7 +4079,12 @@ starts. Pins land at the centre of the map they join, to be dragged where they
 belong, and the place leaves the *Not on a map* list for that map's *Locations*.
 
 This is also the only way to move a place from one map to another — useful when
-the inn went on the continent and you meant the village.
+the inn went on the continent and you meant the village. Every floor of a
+building is offered, each by its building and floor — *Castle · Ground floor*,
+*Castle · First floor* — so a place pinned on the wrong floor, or made before its
+floor existed, moves up or down the same way.
+
+![On the map, from a place on a castle's ground floor: each of the castle's four floors offered by name, and the top bar saying which floor is open](images/162-place-on-a-floor.png)
 
 **Two places of one name on one map.** While you name a place, in **Add
 Location**, **Add a place** or a place's **Edit**, a line under the name says
@@ -3944,10 +4103,17 @@ a map with no scale set.
 The map's own controls **float over the canvas** rather than sitting in header
 rows above it, so the map itself runs from the top of the view to the chapter
 bar. Which layer is open — and its scale — reads from the breadcrumb at the top
-of the window (*Kathala / your world / Middle Earth · 1 km = 2 px*), leaving
-the canvas corners free. Top-left holds the **Show** chips —
+of the window (*Kathala / your world / Middle Earth · 1 km = 2 px*), and on a
+building with floors, which floor (*The White Rabbit's House · Upper floor*), leaving
+the canvas corners free. That needs a wide window: the scale is shown from about
+1280 pixels and the layer's name from about 1024. Narrower, hover the layer's
+name for its scale, or find it in the map's **⋯** menu as *Recalibrate (…)*; on a
+phone the layer's name is in the sidebar drawer. Top-left holds the **Show** chips —
 toggles for characters, trails, labels, journeys, and locations (the chevrons
-narrow those to particular characters or location types). Top-right holds the
+narrow those to particular characters or location types). A chip that is on is
+filled and outlined in the accent colour; one that is off is plain, and still
+yours to press. *Journeys* starts off. A screen reader hears each as pressed or
+not pressed. Top-right holds the
 two commands you reach for while working a map, **Location** and **Label**,
 plus a **⋯** menu for everything you set up once or use occasionally: map
 scale, add level, replace image, export as PNG, and the AI tools.
@@ -3998,9 +4164,14 @@ without a mouse. On a Map Layers row the **name** is the control that opens that
 map; the rest of the row is still the surface you drag to nest one map inside
 another, so both work and neither costs the other. (Re-parenting itself is still
 a drag: there is no keyboard equivalent for it yet.) The
-small delete beside a route or region still appears only when you hover the row
-or tab onto it, and while it is invisible it cannot be tapped, so a tap on what
-looks like a blank stretch of row will never delete anything.
+small delete beside a map, a route or a region appears when you hover the row or
+tab onto it — on a map's row it is the next **Tab** stop after the name — and on
+a touch screen it is always drawn. Deleting a map asks first, and says it
+cannot be undone — which is true of a map, its picture going with it. Deleting
+a place, a person, an item, a lore page, a faction or a fact says *Undo brings
+it back*, because it does: the toast after it offers **Undo**, and so does the
+top bar. So does deleting a route or a region, from its panel or its row: the
+top bar's **Undo** brings it back.
 
 With a moment selected, the Characters list splits into **On the map** and
 **Not placed**, so the people in the scene you're looking at read as a short
@@ -4027,13 +4198,17 @@ setting, and is not offered while reading.
 
 ![The map's Characters section: three people in the scene's cast, not recorded where it is set, and the button that places them](images/82-map-scene-cast.png)
 
-**If a map opens without its picture**, the screen says so — *"This map's image
-isn't here"* — and everything else about the map is intact: its locations,
-routes and regions are all still there. This happens to worlds taken from the
-**Library** whose image file did not arrive — either because it was downloaded
-before the pictures came with the book, or because that part of the download
-failed. Fetch the world again from the Library, or add a picture of your own
-from that screen.
+**If a map opens without its picture**, a bar above the map says so — *"This
+map's picture is not here"* — and everything else about the map is where it
+was: the Map Layers tree and the other sections beside it, and its locations,
+routes and regions drawn in their places on the bare canvas. So a sub-map with
+no picture is never a dead end: the map it sits in is a click away in Map
+Layers. This happens to worlds taken from the **Library** whose image file did
+not arrive — either because it was downloaded before the pictures came with the
+book, or because that part of the download failed. Fetch the world again from
+the Library, or add a picture of your own with **Add map image** in that bar. A
+map that has never had a picture says *"This map has no picture yet"* instead,
+with the same way to add one.
 
 **If a map's picture is linked from the web** rather than stored in the world,
 a bar above the map says *"This map's picture could not be loaded"* when that
@@ -4059,13 +4234,28 @@ plate's bar is labelled in a script we could not read.
 
 **Measure** takes over the canvas while it is armed: clicks place the two points
 and nothing else, so a region or marker underneath will not open its panel over
-the spot you were aiming at.
+the spot you were aiming at. A screen reader announces the distance when it is
+measured. The distance stays at the foot of the map until you press **Escape**
+or its **✕**, and goes of itself when you start drawing a route or a region,
+whose own bar sits in the same place.
+
+**Clear scale**, in the same menu once a map has a scale, takes it off. It says
+so — *"Scale cleared from Middle Earth"* — with **Undo** beside it, and the top
+bar's **Undo** brings it back too, as it does a map's other edits.
 
 ### Working with the map canvas
 
 - **Right-click** the canvas for quick actions: add a location or annotation, or
   begin a route or region at that point. The **Label** tool does the same from the
   toolbar; select an annotation to change its text, size, colour, or delete it.
+- **New route** and **New region**, in the map's **Routes** and **Regions**
+  panels, start the same drawing without a right-click, which is the way on a
+  phone or tablet. On a phone the map's panels slide away when you start, so the
+  map is clear to tap points onto, and the route's bar along the bottom is
+  kept small: its name and kind share one line, and it counts the points you
+  have placed rather than listing them.
+
+  ![Drawing a route on a phone: the map clear, and the route's bar small along the bottom](images/159-route-phone.png)
 - While you're placing or drawing — a location, a label, a route or region's
   vertices, a scale calibration — the floating controls fade and stop taking
   clicks, so the whole canvas underneath them stays reachable. Press
@@ -4073,11 +4263,15 @@ the spot you were aiming at.
 - Routes can be roads, rivers, trails, sea routes, borders, or custom paths. Open
   a route to edit its name, type and notes; its panel also counts the waypoints,
   separating named locations from free points. The shape itself is drawn on the
-  canvas rather than edited in the panel.
+  canvas rather than edited in the panel. There is nothing to save: a name or
+  notes are kept as you leave the field, a type as you choose it, and whatever
+  you were typing when the panel closes — by its **✕**, by its row, by
+  **Escape** — is kept too. A name emptied out is not: the route keeps the one it
+  had. A region's panel keeps its name, colour, opacity and notes the same way.
 - Regions have a fill colour, opacity, notes, and a scene-based condition. They
   can belong to a faction and can link directly to a sub-map. Open a region and
   its panel carries **At this moment** — whether the place is *active, occupied,
-  contested, abandoned, destroyed* or *unknown* at the scene on your cursor,
+  contested, abandoned, destroyed, rebuilt* or *unknown* at the scene on your cursor,
   with a note for that moment beside it. A condition set at one scene holds at
   the scenes after it until one sets another, so the panel and the region's row
   in the sidebar always agree. The region's own **Notes** above are
@@ -4100,6 +4294,7 @@ the spot you were aiming at.
   the chapter you are on where that matters. Where a panel can delete what it is
   showing, that control sits alone at the foot of the panel in the quietest
   weight there is: it is the last thing on the panel, never the loudest. The
+  relationship, faction and fact panels end the same way. The
   character panel has no delete on purpose — a character outlives every marker
   they stand on, so their panel links to the character screen instead.
 - A location's detail panel stores its description, scene-based condition and
@@ -4138,7 +4333,11 @@ Show journey** brings it back. Once you have put the strip away it stays away �
 clicking the next character opens their panel alone — until you ask for it
 again. Closing the panel is what deselects the character and clears both.
 
-![Map editing tools](images/40-map-tools.png)
+At a scene, the panel edits their state there. Its first line says whether they
+are alive and what a press does — **Alive — mark as dead**, or **Deceased —
+mark as alive** — and a press says what it recorded, with **Undo** beside it.
+
+![The map's ⋯ menu: its scale, Add level, Replace image and Export as PNG, and the AI tools](images/40-map-tools.png)
 
 **Replace image** (in the **⋯** menu) swaps the picture behind the current map without losing any
 of its content — handy for upgrading a sketch to a finished map or dropping in a
@@ -4157,8 +4356,14 @@ switcher** appears on the right edge — floors stacked bottom-to-top, the curre
 one highlighted. Tap a floor to jump to it; your pan and zoom are held so a
 stairwell or tower lines up between floors. Each floor is a full map with **its
 own locations**, routes and regions, so a marker on the First floor stays on the
-First floor. Add more floors with the **+** on the switcher, **rename** a floor
-(double-click it, or the pencil), or remove one with its trash icon — deleting
+First floor. Which floor is open shows in three places: the switcher's
+highlight, the building's row in **Map Layers**, which stays current on every
+floor of it, and the top bar, which reads *Castle · First floor* rather than the
+building's name alone. Add more floors with the **+** on the switcher, **rename** a floor
+(double-click it, or the pencil), or remove one with its trash icon. The pencil
+and the trash show when you point at a floor, or Tab to them; on a touch screen
+they are always shown, a finger's size, so a tap on a floor's name switches
+floor rather than landing on its trash. Deleting
 the ground floor re-points the place's pin to the next floor so it stays
 reachable. Levels differ from sub-maps: sub-maps are places you *drill into*
 (Grounds → Castle), while floors are levels of the same place you *flip between* —
@@ -4170,7 +4375,7 @@ on **any** floor shows at the building's pin, and during **playback** the map
 follows them: as the story reaches a chapter where a character has crossed to
 another floor, it switches to that floor and lands their pin at the right spot.
 
-![Map levels](images/29-map-levels.png)
+![A building with floors: the White Rabbit's House on its Upper floor, with the floor switcher at the right, its row current in Map Layers, and the top bar saying which floor](images/29-map-levels.png)
 
 Press **play** in the chapter bar and the map becomes a playback stage: as the
 story advances scene by scene, character pins glide between locations along their
@@ -4180,9 +4385,21 @@ is on every screen, but playing the story is a thing the map does, and a
 transport control in the Manuscript was driving a stage you
 could not see.
 
-If you are reading rather than writing, **stop** ends playback and leaves your
-place where the story carried you; for a writer it clears the time cursor back
-to *all chapters*, which is the reset a viewfinder wants when you put it down.
+**Leaving the map pauses playback** where it has reached. The time cursor stays
+on that scene, the top bar's steppers work again, and **play** on the map carries
+on from there. Nothing else on screen shows playback or can stop it, so it no
+longer runs on behind you.
+
+**If you are reading rather than writing, playback never moves your place.**
+**Play** shows the map the story up to where you have read: it starts at the
+first scene, walks forward, and stops at your place. **Stop**, or leaving the
+map part-way, puts your place back where it was. If you pause and then choose a
+scene yourself, that scene is your place from then on. For a writer, **stop**
+clears the time cursor back to *all chapters*, which is the reset a viewfinder
+wants when you put it down.
+
+With a screen reader, each scene playback reaches is announced as it comes
+(*Playing Ch. 3: The Carriage at Borgo Pass*), and so is where it stopped.
 
 **While reading, opening Maps takes you to the scene you are on.** Books keep
 their places across several maps — *Alice* has the riverbank on *Wonderland* and
@@ -4214,8 +4431,8 @@ the first.
 
 ### Generate locations with AI
 
-Have a world in mind but no places recorded yet? **Generate with AI** (on the
-empty Maps screen, and as **AI Locations** in the map toolbar’s **⋯** menu)
+Have a world in mind but no places recorded yet? **Generate locations with AI**
+(on the empty Maps screen, and as **AI Locations** in the map toolbar’s **⋯** menu)
 builds a whole **tree of places** for you — where a blank map gives you somewhere
 to put pins, this fills it.
 Copy the prompt, describe your world, and paste back a nested JSON tree
@@ -4317,7 +4534,9 @@ should still raise its hand if it turns up in two pockets.
 
 Who has some of such a thing is said person by person. Giving lembas to Sam
 does not take Frodo's away, and taking it out of Sam's inventory leaves Frodo's
-where it was; the Items roster names everyone carrying some.
+where it was; the Items roster names everyone carrying some, and so does the
+item's own **Whereabouts** — *carried by Gimli, Legolas, Samwise Gamgee* — with a
+place only where they are all in one.
 
 In a book of [eras](#eras-what-carries-from-one-timeline-to-another),
 the same form has **Its condition stays in its era**, for an item whose
@@ -4441,8 +4660,11 @@ The sources behind the book — reference pictures, PDFs, web links and
 clippings — kept with the scenes, places, characters and items they inform.
 Research is the writer's: it is not shown in [reading mode](#what-reading-mode-puts-away).
 
-**The Research screen.** **Research** in the rail lists everything kept, in
-your own order. **Add research** takes one of three kinds:
+**The Research screen.** **Research** in the rail lists everything kept, in the
+order it was kept, newest last. Moving a picture on a mood board (below) is
+the one way to change it, and the list follows; there is no other ordering by
+hand. **Add research** takes one of three kinds, and opens on the
+kind you used last, with the keyboard there:
 
 - **File** — an image or a PDF, up to 20 MB. It is kept exactly as it came,
   never shrunk or recompressed. Anything else, or anything larger, is refused
@@ -4465,28 +4687,43 @@ and by what it is on: one scene or character, any place, the world, or
 **Beside the work.** A character's **Overview**, an item's page and a place's
 panel on the map each have a **Research** section: what is attached there,
 with **Add research** to add straight onto it and **Attach research you
-have…** for something already kept. On the [Page](#writing-on-one-page),
+have…** for something already kept, which has a filter at the top for a long
+list. On the [Page](#writing-on-one-page),
 **Research** beside **Notes** opens the scene the caret is in, in the same
-column. Its pictures make a **mood board** at the top; drag one onto another
-to change their order, which is the same order the Research screen shows. An
+column; on a tablet or a phone both are under **Book tools**. Its pictures make a **mood board** at the top; drag one onto another
+to change their order, which is the same order the Research screen shows. From
+the keyboard, or without dragging, each picture has an **←** and a **→** in its
+corner, shown when you hover it or Tab to it, and always on a touch screen.
+
+![The mood board from the keyboard: the first picture's → in focus, its ← left out as it is already first](images/161-mood-board-keyboard.png) An
 image opens full size, a PDF in the browser's own viewer in a new tab, and a
-link in a new tab.
+link in a new tab. In the desktop app a PDF opens in a window of the app's own,
+and a link in your browser.
 
 ![Research beside the Page: the scene's mood board and sources](images/144-research-page.png)
+
+**Taking off.** **Take off** on a card takes it off the scene, place,
+character or item you are looking at, and says so — *Took “Tide tables” off
+Mira* — with an **Undo**. The research stays, kept on whatever else it is on.
 
 **Deleting.** Deleting a scene, chapter, character, place or item takes it off
 the research attached to it; the research stays, and one left on nothing
 says *Attached to nothing*. Deleting a research item deletes its file with
 it. Undo brings back either.
 
-**Backups.** A [.pwk copy](#folder-and-cloud-sync) carries research and its files.
-**Include research files** says how much the files come to, and can be
-unticked to take the research without them. Above 200 MB of files it starts
+**Backups.** A [.pwk copy](#cloud-sync) carries research and its files.
+**Include research files**, above **Export a .pwk copy…** in World Settings →
+Cloud Sync, says how much the files come to, and can be unticked to take the
+research without them. It is the one place to choose: the world card's exports
+and the sync folder's own file always carry the files. Above 200 MB of files it starts
 unticked, with a warning, because a copy that large may not open again in a
 browser. Loading a copy made without them keeps the files already here, and
-an item whose file is in neither says *File not in this copy*.
+an item whose file is in neither says *File not in this copy*, with **Choose the
+file…** beside it to give it back: the item keeps its note and everything it is
+attached to, and Undo takes the file off again.
 [Search](#search) finds research by its title, note, clipping, source and
-address.
+address. A clipping titled by its own first line shows the words after that
+line under its title in a result, not the same line twice.
 
 ## Relationships
 
@@ -4495,8 +4732,12 @@ labelled, colour-coded relationship (allies, rivals, family, lovers…), and the
 graph is fully pannable/zoomable with a minimap.
 
 Create a relationship with the form or drag from one character node to another.
-Relationships may be bidirectional or directed, can begin at a chosen scene, and
-carry a label, strength, sentiment, and description. Selecting an edge opens its
+Relationships may be bidirectional or directed, and carry a label, strength,
+sentiment, and description. A new one begins at the scene under the [time
+cursor](#core-concept-the-time-cursor) — the dialog says which, and that it will
+not appear before it — so move the cursor first to start one elsewhere; with no
+scene chosen it holds from the beginning. Once made, its panel's **Started in**
+moves its start to any scene. Selecting an edge opens its
 editor and an **Evolution** history of every scene-based change. The faction
 overlay colours character nodes by their active memberships.
 
@@ -4527,12 +4768,15 @@ Three controls keep a big cast under control:
   from you.
 - **Focus on one character** draws only that character's corner of the graph —
   *who they know*, or *and who those know* for a second hop. A counter shows how
-  many of the cast are on screen. Pick **Everyone** to go back.
+  many of the cast are on screen, and the view comes in to fit them. Pick
+  **Everyone** to go back. The graph is always fitted into the space below the
+  buttons, so none of it starts hidden under them.
 - **Edge labels fade out** when you zoom far enough out that they'd be unreadable
   anyway — a large cast fits on screen only at that kind of zoom, and the labels
   pile into a mat that hides the graph beneath. The lines and their sentiment
   colours stay, clicking one still opens the relationship, and a note in the
   corner tells you to zoom in rather than leaving you to think there are none.
+  Where no relationship is drawn at the moment you are on, there is no note.
 
 Dragging a card still pins it where you put it, and that position is remembered
 until you tidy up.
@@ -4570,7 +4814,9 @@ the line as people die.
 
 **Saying who is family.** A character's **Overview** has a **Family** section.
 **Add a parent**, **Add a partner** and **Add a child** each ask who, of what kind,
-and from when:
+and from when. The pickers for who and when have a filter at the top, as every
+scene picker does: type *Heath* for Heathcliff, or a word of the scene's title,
+rather than scrolling a long cast or eighty-five scenes that all begin *Ch.*:
 
 - A parent is one **by birth**, **adoptive** or a **step-parent**. A child's birth
   scene is the scene a birth parent's link starts at: before it they are *not born
@@ -4596,21 +4842,34 @@ under *Never on stage*.
 
 **The tree.** **Family** in the rail draws it. **Around them** shows a chosen person
 with their ancestors above, descendants below and partners beside, up to six
-generations each way. **Whole family** shows everyone joined to them. Generations
+generations each way. **Whole family** shows everyone joined to them, fitted to the
+screen however many they are. **Around them** is fitted too where everyone can be
+read; where they are too many for that, it opens at a size a name can be read at, on
+the person it is around, with the rest a scroll or a zoom out away. Generations
 line up in rows, an adoptive or step-parent's line is dashed, and a partnership is a
 line between the two, dashed once it has ended. Everything is as of the scene under
 the [time cursor](#core-concept-the-time-cursor): the dead are marked †, and someone
-not born yet is faded. The arrow on a person folds their descendants away and says
-how many, **Open** goes to their page, and the pencil opens their **Family** beside
-the tree, to change it there.
+not born yet has a dashed outline, their name in the lighter ink. The arrow on a person folds their descendants away and says
+how many, a person's **name** goes to their page, and the pencil opens their **Family** beside
+the tree, to change it there. On a phone the tree takes most of the screen and
+the panel is below it, with the succession; the pencil scrolls down to it.
+
+![The family tree on a phone: the tree has the screen, and its panel is below it](images/158-family-phone.png)
 
 ![The family tree: Wuthering Heights at chapter 20, with the Heights passed to Hareton](images/146-family-tree.png)
+
+*The family in this picture was entered for it: the Library's* Wuthering
+Heights *comes with its cast and no family recorded, so its tree opens on* No
+family recorded *until you add one on a character's page.*
 
 **Succession.** **Add a succession** names what is inherited, *the Heights*, and its
 founder. **Eldest first** reads the line from the founder down: each child in birth
 order, each followed by their own children before the next sibling. Adopted
 children inherit by it and stepchildren don't. **Chosen by hand** is a list you
-order. At the cursor, the first in the line who is born and alive holds it, and those
+order. Switching a succession to it starts the list as *Eldest first* had it, to
+reorder, rather than empty; and switching back and forth keeps the order you
+made. The **pencil** on a succession renames it, or gives it another founder.
+**Add to the line…** has the same filter as the family pickers. At the cursor, the first in the line who is born and alive holds it, and those
 after are the heirs, so a death moves everyone up. *Eldest son first* isn't offered,
 since a character doesn't record whether they are a son: order such a line by hand.
 
@@ -4631,7 +4890,9 @@ straight down the row. **Fields** appears once a person has a value for a
 field, each cell the value at that column, bold where the column says it.
 
 In a multi-timeline world, use **All** or a timeline pill to focus the columns.
-The search box filters character rows, while the **Factions**, **Status**, and
+The search box filters the rows — *Filter characters…*, or threads, factions or
+fields when those are the rows — and **Clear filter** beside it empties
+the box; the moment you are on is left as it is, for the top bar to change. The **Factions**, **Status**, and
 **POV** overlays add membership, scene-status, and point-of-view colour cues.
 Click a column to move the time cursor, expand a notes cell for its full text, or
 export the complete grid as **PNG**.
@@ -4645,9 +4906,11 @@ long grid that is usually the difference between a screen of story and a screen
 of blanks. Pressing it again brings them back.
 
 **A carried-forward cell looks carried forward.** Where a chapter records no
-change, the grid shows the state inherited from earlier — dimmed, and marked with
-a small clock — so a run of eleven unchanged chapters reads as one decision
-holding rather than eleven decisions taken.
+change, the grid shows the state inherited from earlier, in the lighter ink and
+marked with a small clock, while a state recorded in that chapter is in the full
+ink. So a run of eleven unchanged chapters reads as one decision holding rather
+than eleven decisions taken. A dead character's cells are in the lighter ink
+too, and every cell stays readable.
 
 **Click a cell to record what is missing.** The grid stays a readout — you don't
 type into it — but every cell is a way *to* the place you'd type. Clicking a cell
@@ -4960,6 +5223,11 @@ back one *action*, which is not always one record:
 - **A burst of typing** in chapter notes or a lore page counts as one edit, not
   one per pause — so undo takes back what you just wrote rather than a fragment
   of a sentence.
+- **The world's own settings** are edits like any other: its name, description,
+  cover, theme, calendar, word target and deadline, how chapters are headed, and
+  the prose checks. Each is a step of Undo, and each reaches a [folder you sync
+  to](#cloud-sync). Reading mode, and whether a later book counts the earlier
+  ones as read, are a reader's choices, so they are not.
 - **Joining or splitting scenes, and starting or joining a chapter,** is one
   action, and the Undo button names it as one — *Undo: Joined “Rain” into
   “Opening”* — rather than by the last record it happened to touch.
@@ -4970,8 +5238,9 @@ it's right under your thumb.
 
 **Recent changes** (the clock icon in the top bar, or in the menu on a phone)
 lists your recent edits, newest first, with the time each happened. Each entry
-names the record and what it touched — *Edited chapter “The Bell Tower” —
-notes*, *Edited scene “The gate opens” — tension and title* — so you can tell
+names the record and what it changed — *Edited chapter “The Bell Tower” —
+notes*, *Edited scene “The gate opens” — tension and title* — only the fields
+whose value is not what it was, though a form saves all of them — so you can tell
 one edit from the next, and recognise your own work, without opening anything.
 Records that carry no name of their own are named by what they join: a knowledge
 reveal reads *Added knowledge reveal “Perrin Vaux — Cathe Vaux thinned the tin”*,
@@ -5086,8 +5355,10 @@ already written.
   boxes is a lot of settings page to scroll past when you only came to check
   the year. Open it to rename them, set each month's length in days, and add or
   remove months; a fantasy calendar can have any number of months of any
-  length. The line beside the heading tells you how long the year is and how
-  many months make it without opening anything.
+  length. The top right of the editor tells you how long the year is — and a
+  leap year, once there is a rule — and how many months make it, without opening
+  anything; the line beside **Months** counts its entries. On a phone each month's name has
+  a line of its own, with its length and buttons below it.
 
 - **Days outside the months** — tick *outside the months* on an entry and it
   stops being a month: a one-day entry reads as its bare name, so the Shire
@@ -5132,14 +5403,16 @@ already written.
   many. The entry may be a day outside the months that has no days at all in
   other years — the Shire's Overlithe, after Midyear's Day, with *0* days and
   one in a leap year — and like the other days outside the months it is
-  outside the week. Years are counted as the calendar counts them inside, so
+  outside the week. A *0* typed on a day outside the months is kept, whether the
+  rule is added before or after; until the rule adds to it, it counts as a day,
+  and says so under it. Years are counted as the calendar counts them inside, so
   with [BC and AD](#calendar--character-ages) 1 BC is year 0, and a leap year.
 
   **A calendar has leap years only when you give it them.** One made before
   this existed, or from a shape other than Earth's, keeps every year the same
-  length, because its dates were worked out that way: of the 31 books in the
-  reading library with an Earth year, 20 have scenes after at least one
-  29 February, and a rule added under them would move each of those dates. So
+  length, because its dates were worked out that way: when the rule was added,
+  20 of the 31 books in the reading library with an Earth year had scenes after
+  at least one 29 February, and a rule added under them would move each of those dates. So
   adding, changing or removing a rule moves every date after the first leap
   day by a day for each one before it, as the editor says beside the rule; the
   scenes stay where they are in the story. An Earth calendar without the rule offers
@@ -5147,7 +5420,16 @@ already written.
 
   ![Leap years in the calendar editor: February gains a day every fourth year, except every hundredth, unless every four-hundredth](images/100-leap-years.png)
 
-![Calendar editor](images/30-calendar.png)
+**Every change to the calendar can be undone,** a month renamed or removed, the
+week, the leap rule, the eras: **Undo** in the top bar takes back the last, and a
+name typed a letter at a time is one step. **Disable calendar**, at the foot of
+the section, asks first and names what goes — *12 months, a week of 7 days, a
+leap rule and 2 eras* — since every date in the book becomes a day number with
+it; Undo brings it back whole.
+
+![Disable the calendar? The confirm says what goes and that Undo brings it back](images/153-calendar-disable.png)
+
+![The calendar editor in World settings: the start year and suffix, the year's length at the top right, and the months opened](images/30-calendar.png)
 
 With a calendar set, in-world dates appear wherever the day clock is shown: the
 active scene's date in the Writer's Brief, and the chip on each scene card in a
@@ -5155,8 +5437,8 @@ chapter, which reads *5 Thawmonth, 998 AC* instead of *Day 4*. Without a
 calendar that chip stays a day count, and hovering it says what it counts
 from — days since the story's first scene.
 
-**Character ages.** Give a character an optional **birth date** on the Overview
-tab of their profile (the month/day/year pickers use your calendar's months).
+**Character ages.** Give a character an optional **birth date** behind **Edit** on
+the Overview tab of their profile (the month/day/year pickers use your calendar's months).
 Kathala then computes and shows the character's **age** at the scene under the
 time cursor in the Writer's Brief — counting birthdays passed, so it stays
 correct even with irregular month lengths. A character born after the current
@@ -5202,7 +5484,12 @@ month out in rows of seven, starting in the first column.
   A scene can be pinned from its own panel too, under **More about this
   scene**: with a calendar, the pin is a date — **Pin to a date** starts from
   the date the scene is on now, so moving it a day or two is a change of one
-  number, and **Clear** takes the pin off. A pin that carries a time of day keeps
+  number, and **Clear** takes the pin off. The day and the year are written when
+  you leave them — **Enter**, **Tab** or a click elsewhere — so a year can be
+  cleared and typed afresh without the scenes after it passing through every
+  year on the way; **Escape** puts back what was there. The line under the pin
+  says what it does in this book: count the scenes after it on from its date, or
+  keep its own date only. A pin that carries a time of day keeps
   it when its date changes. Without a calendar the pin is a day number, as the
   clock counts.
 
@@ -5496,7 +5783,10 @@ the checker, gets it ready:
    and you choose one (or type its name); the one you chose is remembered for
    next time. A book can take a few minutes;
    **Stop** gives up. If the key is refused, or the assistant declines, the
-   panel says so, and the prompt is still there to copy.
+   panel says so, and the prompt is still there to copy. While **Run the audit**
+   cannot run yet, the line beside it says what it needs — *Needs a key.*, or
+   *a model* for an assistant you choose one for — and **Check the quotes** says
+   *Needs the reply pasted above.* until there is one.
 
    **How the key is kept.** Each assistant's key is its own. Without asking,
    it is held only while the audit is open. Asked to keep it:
@@ -5562,10 +5852,15 @@ The world's **name** and **description** are edited by clicking what they say:
 the row is the control, and an empty description reads *Describe your world…*
 rather than announcing that there isn't one.
 
-There are twelve sections in all, so the screen opens with a row of chips —
-one per section — that stays put as you scroll and jumps you straight to the
-one you came for. It lists only the sections actually on screen: reading mode
-puts most of them away, and the chips go with them.
+The sections are **World**, **Reading mode**, **Pictures**, **Theme**, **Travel
+Modes**, **Custom fields**, **Continuity**, **Manuscript**, **Prose checks**,
+**When the story begins**, **Calendar**, **Share**, **DB Health** and **Cloud
+Sync**, so the screen opens with a row of chips — one per section, under the
+same names — that stays put as you scroll and jumps you straight to the
+one you came for, its heading landing just below the row. It lists only the
+sections actually on screen: reading mode puts most of them away, and the chips
+go with them. On a phone the chips are one line that you swipe sideways, rather
+than a block a quarter of the screen tall.
 
 **Every section folds.** Click its heading to close it and click again to open
 it; **Collapse all**, at the end of the chip row, turns the whole screen into a
@@ -5622,12 +5917,19 @@ that is not an adventure; and **Cosy** is moss, cream and a lamp in the window
 — the one theme here that is not moody, and the only one with rounded corners.
 
 **If you would rather write on a light desk, pick Paper.** It is the one light
-theme: cream, ink and daylight, with the pacing curve, the status pills and your
-cast darkened to read on a pale page rather than a dark one. Set it as the app
+theme: cream, ink and daylight, with the pacing curve, the status pills, your
+cast, the dashboard's warnings and a delete's red darkened to read on a pale
+page rather than a dark one. So is every coloured word across the app: the
+Continuity Checker's warnings, a sync state that needs you, the factions'
+counts and the goals' kinds all take a darker shade of their colour on
+Paper. The relationship graph's canvas, its lines and its
+zoom buttons take the theme as everything else does. Set it as the app
 theme and everything wears it, or set it on a single world and leave the rest as
 they are. The other sixteen are dark by design — Paper is a light *theme*, not a
 switch that turns the other sixteen inside out, and Kathala does not follow
 your system's light/dark setting on its own.
+
+![The Continuity Checker on Paper: each warning's title in a dark amber on its pale amber card](images/160-paper-checker.png)
 
 Each theme also has a **tempo**: the dot marking your place on the timeline bar
 pulses at a speed that suits it — Action races, Noir barely stirs, Cosy is
@@ -5647,14 +5949,16 @@ a book face. Themes whose lettering is a screen sans leave your prose in a
 serif, because prose set in a UI font is a worse read whatever the mood.
 
 The **cover image** appears on the world's card in the selector and in the
-dashboard header. **Upload** an image file or **link** one by URL (the link
+dashboard header, and at the front of a Word, EPUB or HTML export. A cover in a
+format those files cannot carry — a WebP, as every Library book's is — goes in
+as a JPEG. **Upload** an image file or **link** one by URL (the link
 icon), and **Remove** it at any time — the same as portraits elsewhere in the
 app. Click the cover to
 [open it full size](#viewing-pictures-full-size).
 
 ![World settings](images/15-settings.png)
 
-**Export** options:
+**Share** — exporting the world:
 
 - **Export as HTML** — a read-only, shareable snapshot of the world that anyone
   can open in a browser.
@@ -5662,19 +5966,20 @@ app. Click the cover to
   optionally split with a **`.pwb`** images file. These are the files you import
   back on the world selector — the app's portable, offline save format.
 
-### Database health
+### DB Health
 
 Deleting a parent record can occasionally leave an old snapshot, membership, or
 sub-map reference behind—especially after importing older files. **Scan for
 orphans** reports those unreachable records by table, and **Clean up** removes
 only the records whose parent no longer exists.
 
-### Folder and cloud sync
+### Cloud Sync
 
-Choose a **sync folder** to bind the world to a `.pwk` file in any local
+Choose a **sync folder** to keep the world in a `.pwk` file in any local
 folder—including one managed by Google Drive, OneDrive, Dropbox, or another
-file-sync service. **Save** writes the current world; **Load** previews the file
-before applying it.
+file-sync service. Once a folder is chosen, Kathala saves to it on its own, half
+a minute after you stop. **Save** writes the world now; **Load** shows you what
+the folder's copy holds before anything is applied.
 
 This depends on one browser feature, the folder picker, and not every browser
 has it. Chrome, Edge, Opera, Vivaldi and the desktop app do; Firefox and Safari
@@ -5684,6 +5989,25 @@ on its own. Where it is missing, the panel says so and offers a **.pwk export**
 instead — that works everywhere, and it is the same file the folder copy would
 have held, pictures included. You just choose where it goes each time rather
 than Kathala keeping it up to date for you.
+
+**Choosing a folder reads it first.** Setting up a second machine usually means
+choosing the folder the first one already saves to, so Kathala looks before it
+writes anything:
+
+- **No copy there:** the panel says **Not saved yet**, and the first save writes it.
+- **This world's copy, the same as here:** **Up to date**.
+- **This world's copy, different from this one:** **Newer copy in folder**, with
+  **Save over** in place of Save. Nothing is written over it until you **Load**
+  it or save over it; anything you write here meanwhile goes to a conflict copy
+  beside it (below).
+- **A file of the same name holding another world**, or one Kathala cannot read:
+  nothing is chosen yet. The panel says what is there and offers to **save
+  beside it** under another name, `My_World (2).pwk`.
+
+![A folder holding another world's file of this name: nothing is written over it](images/155-sync-beside.png)
+
+**Load** opens the folder's copy against this device's: how many characters,
+scenes, chapters, places and items it adds or changes. Its two choices:
 
 - **Smart merge** combines the two copies field by field, which is useful when
   the same world was edited on two devices. Lists are combined rather than
@@ -5695,19 +6019,39 @@ than Kathala keeping it up to date for you.
   two people rearranging different scenes both get their way, and both devices
   end up with the same sequence.
 
-  Single values — a name, a description, a status — cannot be combined, because
-  the file records what each copy *says*, not what each person *changed*. Where
-  both copies changed one, Kathala shows you the two versions side by side
-  before anything is applied, and you choose: **Most recent**, **Keep mine**, or
-  **Use theirs**.
+  Once this device has saved to the folder, Kathala knows when the two copies
+  last matched, so a record only one of them has changed since is taken as that
+  copy has it — a description rewritten on your laptop simply arrives, whatever
+  you choose below. Only a single value — a name, a description, a status —
+  that **both** copies changed is listed, under **Changed in both copies**, with
+  the two versions side by side, and you choose which wins: **Most recent**,
+  **Keep mine**, or **Use theirs**. The line under **Smart merge** says which
+  your choice takes. Where this device has never saved to the folder, it
+  cannot tell who changed what, and the list is headed **Different in the two
+  copies** instead. The world's own settings — its name, description,
+  calendar and targets — are merged the same way.
 
   Anything you deleted stays deleted — deletions travel with the file rather
   than reappearing because the other copy still had them. If you deleted
   something on one device and then edited it on the other, the edit wins and the
-  record is kept.
-- **Replace all** overwrites the local world with the selected file.
-- **Change folder** moves the binding. **Disconnect** removes the binding without
-  deleting the file already stored in that folder.
+  record is kept. Where the merge kept anything of this device's that the folder
+  lacked, it is saved to the folder next.
+- **Replace this device's copy…** takes the folder's copy whole. It asks first,
+  saying how many chapters and scenes go, and since Undo cannot take it back, it
+  writes this device's copy to the folder beside the other first —
+  `My_World (this device before loading 2026-11-30 1412).pwk` — so you can
+  import that file to return to it.
+
+The preview scrolls if it is long; **Cancel** and Escape leave without changing
+anything.
+
+![The Load preview: three descriptions changed on both devices](images/154-sync-load-preview.png)
+
+![Replacing this device's copy asks first, and keeps it in the folder](images/156-sync-replace.png)
+
+- **Change folder** moves the binding, reading the new folder first as above.
+  **Disconnect** removes the binding without deleting the file already stored in
+  that folder, and its confirm button says **Disconnect**.
 - **Export a .pwk copy…** takes a copy by hand, on any browser, whether or not a
   folder is bound. It is the whole world in one file, pictures included, and
   unlike *Export as HTML* it can be imported again. A bound folder is still the
@@ -5717,27 +6061,36 @@ than Kathala keeping it up to date for you.
   copy instead.
   Where the book has [drafts](#drafts-of-the-book), **Include the book's
   drafts** above it carries them too. It starts off: a copy is often for a
-  reader, who need not see the book's earlier drafts.
+  reader, who need not see the book's earlier drafts. Where it has
+  [research](#research) files, **Include research files** says how much they
+  come to. This is the one place to leave them out: the world card's exports,
+  and the folder's own file, always carry them.
 
-The panel shows where the folder stands relative to this device:
+The panel shows where the folder stands relative to this device, in the same
+words as the top bar:
 
-| State | Meaning |
-| --- | --- |
-| **Up to date** | The folder holds the same version as this device. |
-| **Unsaved changes** | You have edits the folder hasn't received yet. |
-| **Newer copy in folder** | Another device saved to this folder — **Load** to catch up. |
-| **Both changed** | You edited here *and* another device saved — see below. |
+| Panel | Top bar | Meaning |
+| --- | --- | --- |
+| **Not saved yet** | *Not saved yet* | Nothing of this world's is in the folder yet; the first save writes it. |
+| **Up to date** | *Backed up* and when | The folder holds the same version as this device. |
+| **Unsaved changes** | *Saving — last* and when | You have edits the folder hasn't received yet; auto-save sends them. |
+| **Newer copy in folder** | *Newer copy in folder* | Another device saved to this folder — **Load** to catch up. |
+| **Saved to a conflict copy** | *Conflict copy saved* | You edited here *and* another device saved — see below. |
+| **Backup paused** | *Backup paused* | The browser no longer lets Kathala at the folder — see below. |
 
-The same status appears **next to the world name in the top bar**, so you can
-tell at a glance whether your work is reaching the folder without opening
-Settings. It carries the time of the last successful write — *Backed up 4m ago*,
-*Saving — last 1m ago* — because "saved" on its own is a claim with no date on
-it, and a backup that quietly stopped three days ago would say the same word as
-one written a minute ago. A world with no folder at all says **Not backed up**,
-in grey rather than amber: it is the ordinary state, not an emergency, but it is
-not something the app will let you believe you have solved when you haven't.
-Once you have exported a `.pwk` copy on this device it says **Copy exported**
-and when, still in grey: there is a copy, and it is as old as it says.
+The status **next to the world name in the top bar** lets you tell at a glance
+whether your work is reaching the folder without opening Settings, and the panel
+and the top bar change together: a save, a load or a disconnect shows in both at
+once, and another device saving to the folder shows in both within twenty
+seconds, the panel included while it is open. The top bar carries the time of the
+last successful write — *Backed up 4m ago*, *Saving — last 1m ago* — because
+"saved" on its own is a claim with no date on it, and a backup that quietly
+stopped three days ago would say the same word as one written a minute ago. A
+world with no folder at all says **Not backed up**, in grey rather than amber: it
+is the ordinary state, not an emergency, but it is not something the app will let
+you believe you have solved when you haven't. Once you have exported a `.pwk`
+copy on this device it says **Copy exported** and when, still in grey: there is a
+copy, and it is as old as it says.
 
 Because the bound folder is usually shared between your machines, Kathala
 never overwrites the folder's copy behind your back. When another device has
@@ -5763,10 +6116,12 @@ loaded or kept apart as usual, never written over.
 ![A book of a series, kept with its series](images/43b-series-sync.png)
 
 If Kathala has lost permission to the folder (browsers drop it between
-sessions), the indicator says **Reconnect folder** — auto-save does nothing
-until you re-grant access from World Settings.
+sessions), both the panel and the top bar say **Backup paused**, and auto-save
+does nothing until access is given back. The panel's **Grant access** asks the
+browser for it again. If you refuse, the panel says so, and **Save** and **Load**
+stay where they are, to ask again when you use them.
 
-![Database health and folder sync](images/43-settings-sync.png)
+![Cloud Sync, bound to a folder and up to date](images/43-settings-sync.png)
 
 ---
 
@@ -5781,6 +6136,15 @@ The Help panel also lists keyboard shortcuts: **Ctrl/⌘+K** opens search,
 or continuity results, and **Esc** closes panels or cancels inline edits.
 
 ![Help panel](images/19-help.png)
+
+Help opens over everything, the map's floating controls included.
+
+**If a screen stops working**, it says so in place of the screen: *This screen
+stopped working*, with **Reload**, which usually brings it back, and **Copy the
+details**, which copies what went wrong for a report. Your work is saved in the
+browser as you go, so nothing is lost by it, and the top bar and the menu are
+still there to go to another screen. An address that names no screen says
+*There is no page here*, with a way back to your worlds.
 
 ---
 
@@ -5803,7 +6167,71 @@ A choice is named by its field and its answer together — *Point of View, Isott
 Ferro*; *Setting, The Ferro furnace* — so you hear what it is for as well as
 what it says, and voice control can still ask for the words on screen. Buttons
 that repeat down a list say which row they belong to: each Library card's
-*Download (1.7 MB)* is also named by its book.
+*Download (1.7 MB)* is also named by its book, each scene's **Replace** in
+Find & replace by its scene, a world card's export and delete by its world, a
+chapter row's **View from here** by its chapter (*View from here: chapter 3*),
+a fact's **+ learned it** by the person, and a revision task — its group, its
+tick and its delete — by its first few words rather than the whole paragraph
+three times over. The binder counts in words: *1 scene*, *4 scenes*.
+
+**Colours and pictures are named too.** A colour swatch — a faction's, a lore
+category's, a map label's, a region's — says its colour, *Colour: teal*, and
+which one is chosen. So does a route's kind, *Road* or *River*, in the drawing
+bar and in its panel. A level's pencil and bin say which level, *Rename Ground
+floor*, and the drawing bar's undo is *Undo the last point*, not the top bar's
+**Undo**. A map's markers are named by their place (or the people standing
+there), the map's picture by its layer, and the chevrons beside the map's
+filters say what they open. On the relationship graph and the family tree each
+line is named by the people it joins — *Mina and Jonathan: Married* — never by
+an id; neither graph puts its cards and lines in the **Tab** order, since none
+of them does anything from the keyboard: a character's relationships and family
+are edited, by keyboard or not, on their own **Relationships** and **Family**
+tabs. The Arc grid has a heading and a header for each row, so a screen reader
+says whose row you are in. A comparison of two versions marks what was added
+and what was removed in words, not only in colour.
+
+**Every choice works from the keyboard.** On a choice's button, Enter, Space or
+↓ opens its list on the answer it has now. ↑ and ↓ move, Home and End go to the
+first and last, and typing the start of an option jumps to it. Enter chooses.
+Escape or Tab closes the list without choosing — inside a dialog, Escape closes
+the list and leaves the dialog open. A list long enough to have a filter box
+keeps you typing in the box while ↑ and ↓ move through what it shows.
+
+**Escape backs out one layer at a time.** With a confirm open over a dialog —
+*Delete this draft?* over Drafts, say — Escape closes the confirm and leaves
+you where you were. It also closes a map's location, route, region or
+character panel, a faction's panel and the search palette, and it cancels an
+item's edit. In a box you are typing in, Escape belongs to the box, so a
+panel never closes on words you have not finished.
+
+**Whatever covers the screen holds the keyboard.** The Library, Help, Focus
+mode, the Writer's Brief, Recent changes, Compare chapters, Search, the
+Continuity Checker, a picture opened full size and, on a narrow screen, the
+navigation menu each take focus when they open, keep Tab inside themselves, and
+give focus back when they close — to the button that opened them, or, leaving
+Focus mode, to the prose where you stopped.
+
+**What you act on keeps your place.** When the button you pressed goes away
+with what it did, the keyboard moves on rather than back to the top of the
+page. After **Take off** it goes to the next one along, or to **Add** where
+there is none. After an arrow that moves a child, a line of succession or a
+mood board picture to the end, it goes to the arrow pointing back. Opening an
+**Add a child**, **Add a parent** or **Add a succession** puts it in the form,
+and **Cancel** or **Add** gives it back to the button. **Enable calendar** puts
+it in the calendar it makes, **Stop** in the chapter bar on **Play**, and
+finishing a level's rename on the level.
+
+**Skip ahead.** The first press of **Tab** on any screen offers **Skip to main
+content**, past the top bar, the rail and the chapter bar. On the Map, the next
+press offers **Skip to the map's controls**: the Show chips, **Map tools** and
+the levels, which otherwise come after every row of the sidebar. A screen
+reader finds the sidebar as *Map panels* and the controls as *Map controls*.
+The picture area in **Upload Map**, **Add Level** and **Replace image** is a
+button, so Enter opens the file picker as a click does. A menu — a world card's **▾**, the map's **⋯** — opens on its first
+item with ↓, moves with the arrows, and closes with Escape.
+
+A dialog's **✕** is in its top-right corner on every device, and shows a ring
+when the keyboard is on it.
 
 **Controls that appear on hover cannot be clicked while they are hidden.** The
 small delete on a world card, a plot thread, a lore category, a saved scene

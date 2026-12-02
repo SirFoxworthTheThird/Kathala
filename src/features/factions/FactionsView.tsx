@@ -1,4 +1,7 @@
-import { useState, type ChangeEvent } from 'react'
+import { QUIET_DANGER } from '@/components/quietDanger'
+import { colorName } from '@/lib/colorName'
+import { useEffect, useState, type ChangeEvent } from 'react'
+import { escapeCloses, somethingAbove } from '@/lib/escapeCloses'
 import { useParams } from 'react-router-dom'
 import { Plus, X, Trash2, Users, ChevronRight, Shield, Map as MapIcon, MapPin, Swords, Handshake, Minus, Sparkles, Upload, Image as ImageIcon } from 'lucide-react'
 import { EmptyState } from '@/components/EmptyState'
@@ -7,7 +10,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { db, bibleOf } from '@/db/database'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { Field } from '@/components/ui/field'
+import { Field, FieldName } from '@/components/ui/field'
 import { Textarea } from '@/components/ui/textarea'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { ConfirmDialog } from '@/components/ConfirmDialog'
@@ -56,29 +59,39 @@ function MembershipRow({
 
   return (
     <div className="rounded border border-[hsl(var(--border))] bg-[hsl(var(--background))]">
+      {/*
+        The name over its role and dates, each cut short on its own line. Side by
+        side, the role and dates never shrank, so at 1280 five of six members'
+        names were 0px wide and the buttons were pushed out of the panel (UX-3-2).
+      */}
       <div className="flex items-center gap-2 px-3 py-2">
-        <span className="flex-1 text-sm font-medium truncate">{char.name}</span>
-        {!expanded && (membership.role || startEv || endEv) && (
-          <span className="text-[10px] text-[hsl(var(--muted-foreground))] shrink-0">
-            {membership.role && <span>{membership.role}</span>}
-            {(startEv || endEv) && (
-              <span>{membership.role ? ' · ' : ''}{startEv ? startEv.title : '…'} → {endEv ? endEv.title : 'ongoing'}</span>
-            )}
-          </span>
-        )}
+        <div className="min-w-0 flex-1">
+          <div className="truncate text-sm font-medium">{char.name}</div>
+          {!expanded && (membership.role || startEv || endEv) && (
+            <div className="truncate text-[10px] text-[hsl(var(--muted-foreground))]">
+              {membership.role && <span>{membership.role}</span>}
+              {(startEv || endEv) && (
+                <span>{membership.role ? ' · ' : ''}{startEv ? startEv.title : '…'} → {endEv ? endEv.title : 'ongoing'}</span>
+              )}
+            </div>
+          )}
+        </div>
         {!gate.active && (
           <>
             <button
               onClick={() => setExpanded((v) => !v)}
-              className="text-[hsl(var(--muted-foreground))] hover:text-[hsl(var(--foreground))] transition-colors"
+              aria-expanded={expanded}
+              aria-label={`${char.name}’s membership`}
+              className="inline-flex shrink-0 items-center justify-center pointer-coarse:h-11 pointer-coarse:w-11 text-[hsl(var(--muted-foreground))] hover:text-[hsl(var(--foreground))] transition-colors"
             >
-              <ChevronRight className={`h-3.5 w-3.5 transition-transform ${expanded ? 'rotate-90' : ''}`} />
+              <ChevronRight className={`h-3.5 w-3.5 transition-transform ${expanded ? 'rotate-90' : ''}`} aria-hidden="true" />
             </button>
             <button
               onClick={() => setConfirmDelete(true)}
-              className="text-[hsl(var(--muted-foreground))] hover:text-red-400 transition-colors"
+              aria-label={`Remove ${char.name} from the faction`}
+              className="inline-flex shrink-0 items-center justify-center pointer-coarse:h-11 pointer-coarse:w-11 text-[hsl(var(--muted-foreground))] hover:text-red-400 transition-colors"
             >
-              <X className="h-3.5 w-3.5" />
+              <X className="h-3.5 w-3.5" aria-hidden="true" />
             </button>
           </>
         )}
@@ -230,6 +243,7 @@ function RelationRow({
       </Select>
       <button
         onClick={() => setConfirmDelete(true)}
+        aria-label={`Remove the relation with ${otherFaction.name}`}
         className="text-[hsl(var(--muted-foreground))] hover:text-red-400 transition-colors"
       >
         <X className="h-3.5 w-3.5" />
@@ -260,6 +274,16 @@ function FactionDetailPanel({
   const [tags, setTags] = useState<string[]>(faction.tags ?? [])
   const [tagInput, setTagInput] = useState('')
   const [confirmOpen, setConfirmOpen] = useState(false)
+
+  // Escape closes the panel, as Help says it does (UX-3-7), except in a field, which keeps its words (`escapeCloses`).
+  useEffect(() => {
+    function onKey(e: KeyboardEvent) {
+      if (!escapeCloses(e) || somethingAbove()) return
+      onClose()
+    }
+    window.addEventListener('keydown', onKey, true)
+    return () => window.removeEventListener('keydown', onKey, true)
+  }, [onClose])
   const [addingMember, setAddingMember] = useState(false)
   const [savedFlash, setSavedFlash] = useState(false)
 
@@ -474,13 +498,18 @@ function FactionDetailPanel({
             <Field label="Description">
               <Textarea className="mt-1 resize-none text-sm" rows={3} value={description} onChange={(e) => setDescription(e.target.value)} onBlur={save} />
             </Field>
-            <Field label="Colour">
+            {/* A row of swatches is no one control, so a group named "Colour" rather than a label that names nothing. */}
+            <div role="group" aria-labelledby={`${faction.id}-colour`}>
+              <FieldName id={`${faction.id}-colour`}>Colour</FieldName>
               <div className="mt-1.5 flex flex-wrap gap-1.5">
                 {PRESET_COLORS.map((c) => (
                   <button
                     key={c}
                     className={`h-6 w-6 rounded-full border-2 transition-transform ${color === c ? 'border-white scale-110' : 'border-transparent'}`}
                     style={{ background: c }}
+                    // Ten swatches with no name at all (UX-3-8).
+                    aria-label={`Colour: ${colorName(c)}`}
+                    aria-pressed={color === c}
                     onClick={() => { setColor(c); updateFaction(faction.id, { color: c }); setSavedFlash(true); setTimeout(() => setSavedFlash(false), 1500) }}
                   />
                 ))}
@@ -491,9 +520,10 @@ function FactionDetailPanel({
                   onChange={(e) => setColor(e.target.value)}
                   onBlur={() => save()}
                   title="Custom colour"
+                  aria-label="Custom colour"
                 />
               </div>
-            </Field>
+            </div>
           </div>
         )}
 
@@ -505,7 +535,7 @@ function FactionDetailPanel({
                 <span key={t} className="flex items-center gap-1 rounded bg-[hsl(var(--border))] px-2 py-0.5 text-xs text-[hsl(var(--foreground))]">
                   {t}
                   {!gate.active && (
-                    <button onClick={() => removeTag(t)} className="text-[hsl(var(--muted-foreground))] hover:text-destructive">
+                    <button onClick={() => removeTag(t)} aria-label={`Remove tag ${t}`} className="text-[hsl(var(--muted-foreground))] hover:text-destructive">
                       <X className="h-3 w-3" />
                     </button>
                   )}
@@ -693,12 +723,12 @@ function FactionDetailPanel({
       {!gate.active && (
         <div className="border-t border-[hsl(var(--border))] p-3">
           <Button
-            variant="destructive"
+            variant="ghost"
             size="sm"
-            className="w-full gap-1.5"
+            className={QUIET_DANGER}
             onClick={() => setConfirmOpen(true)}
           >
-            <Trash2 className="h-3.5 w-3.5" /> Delete Faction
+            <Trash2 className="h-3.5 w-3.5" aria-hidden="true" /> Delete faction
           </Button>
         </div>
       )}
@@ -707,7 +737,7 @@ function FactionDetailPanel({
         open={confirmOpen}
         onOpenChange={setConfirmOpen}
         title={`Delete "${faction.name}"?`}
-        description="All memberships in this faction will also be removed."
+        description="Its memberships go with it. Undo brings them back."
         onConfirm={handleDelete}
       />
     </div>
@@ -783,7 +813,7 @@ export default function FactionsView() {
           description="Organizations characters belong to — kingdoms, guilds, cults."
           actions={
             creating ? (
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <Input
                   className="h-8 w-48 text-sm"
                   placeholder="Faction name…"
@@ -796,7 +826,7 @@ export default function FactionsView() {
                   autoFocus
                 />
                 <Button size="sm" onClick={handleCreate} disabled={!newName.trim()}>Create</Button>
-                <Button size="sm" variant="ghost" onClick={() => { setCreating(false); setNewName('') }}>
+                <Button size="sm" variant="ghost" aria-label="Cancel the new faction" onClick={() => { setCreating(false); setNewName('') }}>
                   <X className="h-3.5 w-3.5" />
                 </Button>
               </div>
@@ -850,7 +880,9 @@ export default function FactionsView() {
                   <button
                     key={faction.id}
                     onClick={() => setSelectedId(isSelected ? null : faction.id)}
-                    className={`rounded-lg border p-4 text-left transition-colors hover:border-[hsl(var(--ring)/0.4)] ${
+                    // A column from the top: a button centres what it holds, so in a row of cards of
+                    // different heights the titles sat at y=188 and y=198 (UX-3-27).
+                    className={`flex flex-col justify-start rounded-lg border p-4 text-left transition-colors hover:border-[hsl(var(--ring)/0.4)] ${
                       isSelected
                         ? 'border-[hsl(var(--ring))] bg-[hsl(var(--accent)/0.15)]'
                         : 'border-[hsl(var(--border))] bg-[hsl(var(--card))]'

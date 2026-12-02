@@ -1019,26 +1019,49 @@ const shots = [
     ready: (page) => page.locator('[role="grid"]'),
     settle: 2500,
   },
+  /*
+    The map's editing tools: the toolbar, and its ⋯ menu open, which is where the
+    set-up-once commands live. This recipe pressed *Play story on the map*, so the
+    picture over "Map editing tools" showed playback (UX second run, part 2's
+    guide list).
+  */
   {
     name: '40-map-tools', book: ALICE, reading: false,
     go: async (page, id) => {
       await page.goto(`${BASE}/#/worlds/${id}/maps`, { waitUntil: 'load' })
       await page.locator('.leaflet-container').waitFor({ state: 'visible', timeout: 30_000 })
       await page.waitForTimeout(2500)
-      await page.getByRole('button', { name: 'Play story on the map' }).click()
+      await page.getByRole('button', { name: 'Map tools' }).click()
     },
-    ready: (page) => page.locator('.leaflet-container'),
-    settle: 3000,
+    ready: (page) => page.getByRole('menu'),
+    settle: 1500,
   },
+  /*
+    Levels: no Library book has floors, and this recipe opened a map without any,
+    so the picture showed no switcher. The seed gives Alice's White Rabbit's House
+    an upper floor, its own picture again, with the Upstairs Bedroom moved up to
+    it: the house as a level group, as *Add level* would make it. Fixed ids, so a
+    second run puts rather than adds.
+  */
   {
     name: '29-map-levels', book: ALICE, reading: false,
+    seed: async (page) => {
+      await page.evaluate(async () => {
+        const db = window.__pwdb
+        const ground = await db.mapLayers.get('alice-wonderland-map-rabbitHouse')
+        const group = 'alice-rabbit-house-floors'
+        await db.mapLayers.put({ ...ground, levelGroupId: group, levelIndex: 0, levelLabel: 'Ground floor' })
+        await db.mapLayers.put({ ...ground, id: 'alice-rabbit-house-upper', levelGroupId: group, levelIndex: 1, levelLabel: 'Upper floor' })
+        await db.locationMarkers.update('alice-wonderland-location-upstairs-room', { mapLayerId: 'alice-rabbit-house-upper' })
+      })
+    },
     go: async (page, id) => {
       await page.goto(`${BASE}/#/worlds/${id}/maps`, { waitUntil: 'load' })
       await page.locator('.leaflet-container').waitFor({ state: 'visible', timeout: 30_000 })
-      await page.waitForTimeout(2500)
-      await page.getByRole('button', { name: 'The Queen of Hearts’ Grounds' }).click()
+      await page.locator('[data-layer-drop]').getByRole('button', { name: 'The White Rabbit’s House', exact: true }).click()
+      await page.getByRole('group', { name: 'Levels' }).getByRole('button', { name: 'Upper floor', exact: true }).click()
     },
-    ready: (page) => page.locator('.leaflet-container'),
+    ready: (page) => page.getByRole('group', { name: 'Levels' }),
     settle: 3500,
   },
 
@@ -1286,11 +1309,24 @@ const shots = [
   },
 
   // ── Screens with a control that opens something ───────────────────────────
+  /*
+    The calendar *editor*, in World settings, with its months open: the picture
+    under the editor's section showed the Calendar view (UX second run, part 1's
+    guide list).
+  */
   {
     name: '30-calendar', book: ILIAD, reading: false,
-    go: (page, id) => page.goto(`${BASE}/#/worlds/${id}/calendar`, { waitUntil: 'load' }),
-    ready: (page) => page.getByRole('heading', { name: 'Calendar' }),
-    settle: 2500,
+    go: async (page, id) => {
+      await page.goto(`${BASE}/#/worlds/${id}/settings`, { waitUntil: 'load' })
+      const section = page.locator('#settings-calendar')
+      await section.waitFor({ state: 'visible', timeout: 30_000 })
+      await section.getByRole('button', { name: /^Months/ }).click()
+      // By the index's own chip, which leaves the section's heading clear of the sticky index.
+      await page.getByRole('navigation', { name: 'Settings sections' }).getByRole('link', { name: 'Calendar', exact: true }).click()
+      await page.waitForTimeout(1200)
+    },
+    ready: (page) => page.locator('#settings-calendar').getByRole('spinbutton', { name: 'Month 1 length in days' }),
+    settle: 1500,
   },
   {
     name: '42-lore-editor', book: ILIAD, reading: false,

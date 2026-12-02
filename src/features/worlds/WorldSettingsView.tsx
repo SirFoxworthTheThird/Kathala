@@ -21,7 +21,7 @@ import { CalendarEditor } from './CalendarEditor'
 import { InWorldDatePicker } from '@/components/InWorldDatePicker'
 import { dateToDayNumber, dayNumberToDate } from '@/lib/calendar'
 import { ProseCheckSettingsForm } from './ProseCheckSettings'
-import { SettingsIndex, useSettingsSections } from './SettingsIndex'
+import { SettingsIndex, applySettingsScrollMargin, useSettingsSections } from './SettingsIndex'
 import { APP_THEMES, themeClass } from '@/lib/themes'
 import { useAppStore, type AppTheme } from '@/store'
 import { SpellingLanguagesChooser } from './SpellingLanguages'
@@ -154,14 +154,16 @@ function WorldSettingsBody() {
     const started = Date.now()
     const timer = setInterval(() => {
       const target = document.getElementById(jumpTo)
+      const nav = rootRef.current?.querySelector<HTMLElement>('nav[aria-label="Settings sections"]') ?? null
+      const navBottom = target ? applySettingsScrollMargin(target, nav) : (nav?.getBoundingClientRect().bottom ?? 0)
       /*
-        "On screen", not "at the top" — Cloud Sync is the last section, so the
-        container runs out of scroll before its heading reaches the top and an
-        at-the-top test would retry for the whole two seconds, dragging back a
-        writer who had started scrolling.
+        "On screen below the sticky index", not "at the top" — Cloud Sync is the
+        last section, so the container runs out of scroll before its heading
+        reaches the top, while mid-page sections like Prose checks would land
+        underneath the sticky section bar if `scrollMarginTop` stayed at 64px.
       */
       const top = target?.getBoundingClientRect().top
-      const settled = top != null && top >= 0 && top < window.innerHeight
+      const settled = top != null && top >= navBottom && top < window.innerHeight
       if (settled || Date.now() - started > 2_000) { clearInterval(timer); return }
       target?.scrollIntoView({ block: 'start' })
     }, 100)
@@ -271,7 +273,7 @@ function WorldSettingsBody() {
             {descEditing ? (
               <div className="space-y-2">
                 <textarea
-                  className="w-full rounded border border-[hsl(var(--border))] bg-[hsl(var(--background))] p-2 text-sm text-[hsl(var(--foreground))] placeholder:text-[hsl(var(--muted-foreground))] focus:outline-none focus:ring-1 focus:ring-[hsl(var(--ring))] resize-none"
+                  className="w-full rounded border border-[hsl(var(--input))] bg-[hsl(var(--background))] p-2 text-sm text-[hsl(var(--foreground))] placeholder:text-[hsl(var(--muted-foreground))] focus:outline-none focus:ring-1 focus:ring-[hsl(var(--ring))] resize-none"
                   rows={4}
                   value={desc}
                   onChange={(e) => setDesc(e.target.value)}
@@ -294,7 +296,7 @@ function WorldSettingsBody() {
               >
                 {world?.description
                   ? <span className="text-sm text-[hsl(var(--muted-foreground))]">{world.description}</span>
-                  : <span className="text-sm italic text-[hsl(var(--muted-foreground)/0.5)]">Describe your world…</span>
+                  : <span className="text-sm italic text-[hsl(var(--muted-foreground))]">Describe your world…</span>
                 }
                 <Pencil className="ml-auto mt-0.5 h-3.5 w-3.5 shrink-0 text-[hsl(var(--muted-foreground))] transition-colors group-hover:text-[hsl(var(--foreground))]" aria-hidden="true" />
               </button>
@@ -352,11 +354,16 @@ function WorldSettingsBody() {
     >
         <div className="flex flex-wrap items-center gap-2">
           {/*
-            A toggle, so it says so: `aria-pressed` carries the state and the
-            label stays an action in both directions. It previously read
-            "Reading mode is on" when on and "Turn on reading mode" when off —
-            a status in one direction and an instruction in the other, which
-            left the on state looking like a label rather than a control.
+            A toggle, so its name is the thing it toggles and `aria-pressed`
+            says whether it is on (UX-1-17, D-6). It read "Turn off reading
+            mode, pressed" — an instruction and a state that contradicted each
+            other, since the APG toggle pattern reads *pressed* as "on" whatever
+            the words. Before that it read "Reading mode is on" one way and
+            "Turn on reading mode" the other; both answers were to the same
+            worry, that the on state looked like a label. The pressed styling
+            and the line beside it carry that now. *Use* reading mode, not D-6's
+            bare *Reading mode*: that is the name of this section's own header
+            button, and the two would answer to one lookup.
           */}
           <Button
             variant={world.readingMode ? 'default' : 'outline'}
@@ -364,8 +371,8 @@ function WorldSettingsBody() {
             aria-pressed={!!world.readingMode}
             onClick={() => void updateWorld(world.id, { readingMode: !world.readingMode })}
           >
-            <BookOpen className="h-4 w-4" />
-            {world.readingMode ? 'Turn off reading mode' : 'Turn on reading mode'}
+            <BookOpen className="h-4 w-4" aria-hidden="true" />
+            Use reading mode
           </Button>
           {world.readingMode && (
             <span className="text-xs font-medium text-[hsl(var(--muted-foreground))]">
@@ -435,7 +442,7 @@ function WorldSettingsBody() {
             id="app-theme"
             value={appTheme}
             onChange={(e) => setAppTheme(e.target.value as AppTheme)}
-            className="h-8 rounded-md border border-[hsl(var(--border))] bg-[hsl(var(--background))] px-2 text-xs text-[hsl(var(--foreground))] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--ring))]"
+            className="h-8 rounded-md border border-[hsl(var(--input))] bg-[hsl(var(--background))] px-2 text-xs text-[hsl(var(--foreground))] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--ring))]"
           >
             {APP_THEMES.map((t) => (
               <option key={t.id} value={t.id}>{t.icon} {t.label}</option>
@@ -553,11 +560,11 @@ function WorldSettingsBody() {
                 type="number"
                 min="2"
                 max="50"
-                className="w-20 rounded border border-[hsl(var(--border))] bg-[hsl(var(--background))] px-2 py-1 text-xs text-[hsl(var(--foreground))] focus:outline-none focus:ring-1 focus:ring-[hsl(var(--ring))]"
+                className="w-20 rounded border border-[hsl(var(--input))] bg-[hsl(var(--background))] px-2 py-1 text-xs text-[hsl(var(--foreground))] focus:outline-none focus:ring-1 focus:ring-[hsl(var(--ring))]"
                 value={world?.continuityStaleThreshold ?? 5}
                 onChange={(e) => {
                   const n = parseInt(e.target.value, 10)
-                  if (worldId && !isNaN(n) && n >= 2) updateWorld(worldId, { continuityStaleThreshold: n })
+                  if (worldId && !isNaN(n) && n >= 2) updateWorld(worldId, { continuityStaleThreshold: n }, { burst: 'continuityStaleThreshold' })
                 }}
               />
               <span className="text-xs text-[hsl(var(--muted-foreground))]">scenes</span>
@@ -577,13 +584,13 @@ function WorldSettingsBody() {
                 min="0"
                 step="1000"
                 placeholder="e.g. 90000"
-                className="w-32 rounded border border-[hsl(var(--border))] bg-[hsl(var(--background))] px-2 py-1 text-xs text-[hsl(var(--foreground))] focus:outline-none focus:ring-1 focus:ring-[hsl(var(--ring))]"
+                className="w-32 rounded border border-[hsl(var(--input))] bg-[hsl(var(--background))] px-2 py-1 text-xs text-[hsl(var(--foreground))] focus:outline-none focus:ring-1 focus:ring-[hsl(var(--ring))]"
                 value={world?.wordTarget ?? ''}
                 onChange={(e) => {
                   if (!worldId) return
                   const v = e.target.value.trim()
                   const n = v === '' ? null : Math.max(0, Math.floor(Number(v)))
-                  updateWorld(worldId, { wordTarget: n === null || isNaN(n) ? null : n })
+                  updateWorld(worldId, { wordTarget: n === null || isNaN(n) ? null : n }, { burst: 'wordTarget' })
                 }}
               />
               <span className="text-xs text-[hsl(var(--muted-foreground))]">words</span>
@@ -593,12 +600,12 @@ function WorldSettingsBody() {
               <input
                 id="target-date"
                 type="date"
-                className="w-40 rounded border border-[hsl(var(--border))] bg-[hsl(var(--background))] px-2 py-1 text-xs text-[hsl(var(--foreground))] focus:outline-none focus:ring-1 focus:ring-[hsl(var(--ring))]"
+                className="w-40 rounded border border-[hsl(var(--input))] bg-[hsl(var(--background))] px-2 py-1 text-xs text-[hsl(var(--foreground))] focus:outline-none focus:ring-1 focus:ring-[hsl(var(--ring))]"
                 value={world?.targetDate ?? ''}
                 onChange={(e) => {
                   if (!worldId) return
                   const v = e.target.value.trim()
-                  updateWorld(worldId, { targetDate: v === '' ? null : v })
+                  updateWorld(worldId, { targetDate: v === '' ? null : v }, { burst: 'targetDate' })
                 }}
               />
               {world?.targetDate && (
@@ -657,7 +664,7 @@ function WorldSettingsBody() {
                           id={`tl-offset-${tl.id}`}
                           type="number"
                           step="1"
-                          className="w-28 rounded border border-[hsl(var(--border))] bg-[hsl(var(--background))] px-2 py-1 text-xs text-[hsl(var(--foreground))] focus:outline-none focus:ring-1 focus:ring-[hsl(var(--ring))]"
+                          className="w-28 rounded border border-[hsl(var(--input))] bg-[hsl(var(--background))] px-2 py-1 text-xs text-[hsl(var(--foreground))] focus:outline-none focus:ring-1 focus:ring-[hsl(var(--ring))]"
                           value={tl.dayOffset ?? 0}
                           onChange={(e) => {
                             const n = Math.floor(Number(e.target.value))

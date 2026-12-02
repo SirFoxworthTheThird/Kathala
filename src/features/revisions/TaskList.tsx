@@ -1,3 +1,4 @@
+import { brief } from '@/lib/brief'
 import { useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Link2, ShieldCheck, StickyNote, Sparkles, Trash2, X } from 'lucide-react'
@@ -83,7 +84,7 @@ function TaskRow({ worldId, task, book }: { worldId: string; task: RevisionTask;
 
   return (
     <div
-      aria-label={`${task.done ? 'Done' : 'To do'}: ${task.text}`}
+      aria-label={`${task.done ? 'Done' : 'To do'}: ${brief(task.text)}`}
       role="group"
       className="flex items-start gap-2 rounded-md border border-[hsl(var(--border))] bg-[hsl(var(--card))] px-2.5 py-2 text-sm"
     >
@@ -91,7 +92,7 @@ function TaskRow({ worldId, task, book }: { worldId: string; task: RevisionTask;
         type="checkbox"
         className="mt-1 accent-[hsl(var(--ring))]"
         checked={task.done}
-        aria-label={`Done: ${task.text}`}
+        aria-label={`Done: ${brief(task.text)}`}
         onChange={(e) => void setRevisionTaskDone(task.id, e.target.checked)}
       />
       <div className="min-w-0 flex-1 space-y-1">
@@ -165,7 +166,7 @@ function TaskRow({ worldId, task, book }: { worldId: string; task: RevisionTask;
           </p>
         )}
       </div>
-      <Button size="sm" variant="ghost" className="h-7 w-7 shrink-0 p-0 text-[hsl(var(--muted-foreground))]" aria-label={`Delete: ${task.text}`} onClick={() => void deleteRevisionTask(task.id)}>
+      <Button size="sm" variant="ghost" className="h-7 w-7 shrink-0 p-0 text-[hsl(var(--muted-foreground))]" aria-label={`Delete: ${brief(task.text)}`} onClick={() => void deleteRevisionTask(task.id)}>
         <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
       </Button>
     </div>
@@ -181,7 +182,8 @@ export function LinkPicker({ book, taken, onPick }: { book: TaskBook; taken: Tas
         <Link2 className="h-3 w-3" aria-hidden="true" />
         <SelectValue placeholder="Link" />
       </SelectTrigger>
-      <SelectContent>
+      {/* A filter: every chapter, scene and character of the book is in it (UX-2-13). */}
+      <SelectContent filterPlaceholder="Filter chapters, scenes and characters…" emptyLabel="Nothing matches">
         <SelectGroup>
           <SelectLabel>Chapters</SelectLabel>
           {book.chapters.filter((c) => !has('chapter', c.id)).map((c) => <SelectItem key={c.id} value={`chapter:${c.id}`}>{`Ch. ${c.number}${c.title ? ` · ${c.title}` : ''}`}</SelectItem>)}

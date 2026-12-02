@@ -1,3 +1,4 @@
+import { QUIET_DANGER } from '@/components/quietDanger'
 import { useState, useMemo, useRef } from 'react'
 import { useParams } from 'react-router-dom'
 import { Plus, X, Trash2, Eye, EyeOff, KeyRound, UserPlus, History, Sparkles, CalendarRange } from 'lucide-react'
@@ -188,7 +189,7 @@ export default function KnowledgeView() {
           description="Secrets and key information — track who knows what, and when they learn it."
           actions={
             creating ? (
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <Input
                   ref={newFactRef}
                   className="h-8 w-56 text-sm"
@@ -211,7 +212,7 @@ export default function KnowledgeView() {
                 </span>
               </div>
             ) : (
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <Button size="sm" variant="outline" className="gap-1.5" aria-pressed={showSchedule} onClick={() => setShowSchedule((v) => !v)}>
                   <CalendarRange className="h-3.5 w-3.5" /> Reader’s schedule
                 </Button>
@@ -309,6 +310,7 @@ export default function KnowledgeView() {
             ) : (
               <input
                 className="min-w-0 flex-1 bg-transparent text-sm font-semibold text-[hsl(var(--foreground))] outline-none"
+                aria-label="Fact"
                 value={selected.title}
                 onChange={(e) => updateKnowledgeFact(selected.id, { title: e.target.value })}
               />
@@ -351,7 +353,8 @@ export default function KnowledgeView() {
                   value={selected.readerLearnsAtEventId ?? '__auto__'}
                   onValueChange={(v) => updateKnowledgeFact(selected.id, { readerLearnsAtEventId: v === '__auto__' ? null : v })}
                 >
-                  <SelectTrigger className="h-8 text-xs"><SelectValue /></SelectTrigger>
+                  {/* The heading above is a paragraph, so it named nothing: field and value here (UX-3-10). */}
+                  <SelectTrigger className="h-8 text-xs" aria-label="Reader learns at"><SelectValue /></SelectTrigger>
                   <SelectContent>
                     <SelectItem value="__auto__">Auto — when a POV character knows it</SelectItem>
                     {orderedEvents.map((e) => (
@@ -378,7 +381,7 @@ export default function KnowledgeView() {
                   value={selected.originEventId ?? '__origin_none__'}
                   onValueChange={(v) => updateKnowledgeFact(selected.id, { originEventId: v === '__origin_none__' ? null : v })}
                 >
-                  <SelectTrigger className="h-8 text-xs"><SelectValue /></SelectTrigger>
+                  <SelectTrigger className="h-8 text-xs" aria-label="Becomes true at"><SelectValue /></SelectTrigger>
                   <SelectContent>
                     <SelectItem value="__origin_none__">True from the start</SelectItem>
                     {orderedEvents.map((e) => (
@@ -468,6 +471,8 @@ export default function KnowledgeView() {
                           onClick={() => worldId && createKnowledgeReveal({ worldId, factId: selected.id, characterId: s.characterId, eventId: s.eventId, note: '' })}
                           className="shrink-0 rounded px-1.5 py-0.5 text-[10px] text-[hsl(var(--muted-foreground))] hover:bg-[hsl(var(--accent))] hover:text-[hsl(var(--foreground))] transition-colors"
                           title="Record that they learned it here"
+                          // Whose row: five read alike (UX-3-10). The visible words first, for voice control.
+                          aria-label={`+ learned it: ${charById.get(s.characterId)?.name ?? 'someone'}`}
                         >
                           + learned it
                         </button>
@@ -582,14 +587,14 @@ function FactDeleteButton({ fact, onDeleted }: { fact: KnowledgeFact; onDeleted:
   const [confirm, setConfirm] = useState(false)
   return (
     <>
-      <Button variant="destructive" size="sm" className="w-full gap-1.5" onClick={() => setConfirm(true)}>
-        <Trash2 className="h-3.5 w-3.5" /> Delete Fact
+      <Button variant="ghost" size="sm" className={QUIET_DANGER} onClick={() => setConfirm(true)}>
+        <Trash2 className="h-3.5 w-3.5" aria-hidden="true" /> Delete fact
       </Button>
       <ConfirmDialog
         open={confirm}
         onOpenChange={setConfirm}
         title={`Delete "${fact.title}"?`}
-        description="This removes the fact and every record of who knew it."
+        description="This removes the fact and every record of who knew it. Undo brings it back."
         onConfirm={async () => { await deleteKnowledgeFact(fact.id); onDeleted() }}
       />
     </>

@@ -1,28 +1,44 @@
-import { useState, useEffect } from 'react'
-import { FolderOpen, RefreshCw, Upload, Download, Unlink } from 'lucide-react'
+import { clockSaid, momentSaid } from '@/lib/when'
+import { useState, useEffect, useRef } from 'react'
+import { FolderOpen, RefreshCw, Upload, Download, Unlink, KeyRound } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { ConfirmDialog } from '@/components/ConfirmDialog'
-import {
-  saveFolderBinding, clearFolderBinding,
-  ensurePermission, isFolderSyncSupported,
-} from '@/lib/folderSync'
-import type { FolderBinding } from '@/lib/folderSync'
+import { clearFolderBinding, ensurePermission, isFolderSyncSupported } from '@/lib/folderSync'
 import { exportWorld } from '@/lib/exportImport'
 import { useBookDrafts } from '@/db/hooks/useBookDrafts'
 import { useWorld } from '@/db/hooks/useWorlds'
 import { useResearchItems } from '@/db/hooks/useResearch'
 import { EXPORT_FILES_SOFT_LIMIT, filesTotal, formatBytes } from '@/lib/research'
+import { plural } from '@/lib/plural'
 import { previewSyncFile } from './cloudSyncHelpers'
-import { pushWorldToFolder, markPulled, readFolderSyncState, loadSyncBinding, seriesFileName } from './folderSyncRunner'
-import { FOLDER_SYNC_LABELS, needsAttention, type FolderSyncState } from '@/lib/folderSyncState'
+import {
+  pushWorldToFolder, markPulled, mergeKept, seriesFileName, syncBase,
+  bindFolder, bindBeside, writeSideCopy, worldCounts,
+} from './folderSyncRunner'
+import { FOLDER_SYNC_LABELS, NO_PERMISSION_LABEL, beforeLoadCopyName, needsAttention, type FolderSyncState } from '@/lib/folderSyncState'
+import type { BackupState } from '@/lib/backupStanding'
 import type { ConflictPreference, MergePreview } from './cloudSyncHelpers'
 import { LoadPreviewDialog } from './LoadPreviewDialog'
 import { SettingsSection } from './SettingsSection'
+import { announceFolderSync, useFolderStanding } from './useFolderStanding'
 
-type SyncState = 'idle' | 'saving' | 'loading' | 'error'
+type SyncState = 'idle' | 'saving' | 'loading'
+
+/** A standing that is the folder's own, of the five, rather than the chip's words for no folder or lost access. */
+const bound = (s: BackupState): s is FolderSyncState => s !== 'unbacked' && s !== 'unsupported' && s !== 'no-permission'
+
+/** Told after an act: what happened, and whether it went wrong. */
+interface Status { text: string; error?: boolean }
+
+/** A file of this world's name in the chosen folder that holds another world (D-1): offered, not written over. */
+interface BesideOffer {
+  handle: FileSystemDirectoryHandle
+  fileName: string
+  otherName: string | null
+  beside: string
+}
 
 export function CloudSyncPanel({ worldId, worldName }: { worldId: string; worldName: string }) {
-  const [binding, setBinding]     = useState<FolderBinding | null>(null)
   const [exportingFallback, setExportingFallback] = useState(false)
   const drafts = useBookDrafts(worldId)
   const [includeDrafts, setIncludeDrafts] = useState(false)
@@ -35,10 +51,16 @@ export function CloudSyncPanel({ worldId, worldName }: { worldId: string; worldN
   const [researchChoice, setResearchChoice] = useState<boolean | null>(null)
   const withResearchFiles = researchChoice ?? !filesTooMany
   const [syncState, setSyncState] = useState<SyncState>('idle')
-  const [statusMsg, setStatusMsg] = useState<string | null>(null)
+  const [status, setStatus] = useState<Status | null>(null)
   const [confirmDisconnect, setConfirmDisconnect] = useState(false)
-  const [loadPreview, setLoadPreview] = useState<{ preview: MergePreview; apply: (mode: 'replace' | 'merge', prefer?: ConflictPreference) => Promise<string> } | null>(null)
-  const [folderState, setFolderState] = useState<FolderSyncState | null>(null)
+  const [loadPreview, setLoadPreview] = useState<{
+    preview: MergePreview
+    apply: (mode: 'replace' | 'merge', prefer?: ConflictPreference) => Promise<string>
+    /** The folder's file as the load read it, to tell after a merge whether this device kept work it lacks. */
+    read: () => string
+  } | null>(null)
+  const [confirmReplace, setConfirmReplace] = useState<{ copyName: string; chapters: number; scenes: number } | null>(null)
+  const [beside, setBeside] = useState<BesideOffer | null>(null)
   /*
     A book of a series is kept in its folder as its series is (#698): one file,
     the series and every book in it. So the folder here is the series'.
@@ -47,118 +69,217 @@ export function CloudSyncPanel({ worldId, worldName }: { worldId: string; worldN
   const series = useWorld(world?.seriesId ?? null)
   const key = world?.seriesId ?? worldId
   const known = world !== undefined
+  // Read once the book is known, so a book of a series reads its series' folder;
+  // and read as the chip reads it, on the same poll and told of every act (UX-6-7).
+  const { binding, standing } = useFolderStanding(known ? worldId : undefined)
+  const busy = syncState !== 'idle'
 
+  /*
+    Where focus goes after an act that takes away the control it was on:
+    choosing a folder replaces its button, and disconnecting takes away the
+    whole bound panel. It was left on <body> (UX-6-19).
+  */
+  const standingRef = useRef<HTMLDivElement>(null)
+  const besideRef = useRef<HTMLDivElement>(null)
+  const chooseRef = useRef<HTMLButtonElement>(null)
+  const [focusNext, setFocusNext] = useState<'standing' | 'beside' | 'choose' | null>(null)
   useEffect(() => {
-    // Read once the book is known, so a book of a series reads its series' folder.
-    if (!known) return
-    loadSyncBinding(worldId).then(setBinding)
-  }, [worldId, key, known])
-
-  // Re-check on mount and whenever the binding changes: the file may have been
-  // written by another device while this tab was closed or idle.
-  useEffect(() => {
-    let cancelled = false
-    if (!binding) { setFolderState(null); return }
-    readFolderSyncState(binding.worldId, binding)
-      .then(({ state }) => { if (!cancelled) setFolderState(state) })
-      .catch(() => { if (!cancelled) setFolderState(null) })
-    return () => { cancelled = true }
-  }, [worldId, binding])
+    if (!focusNext) return
+    const target = focusNext === 'standing' ? standingRef.current : focusNext === 'beside' ? besideRef.current : chooseRef.current
+    if (!target) return
+    target.focus()
+    setFocusNext(null)
+  }, [focusNext, binding, standing, beside])
 
   const supported = isFolderSyncSupported()
 
   async function handleChooseFolder() {
+    let handle: FileSystemDirectoryHandle
     try {
-      const handle   = await window.showDirectoryPicker({ mode: 'readwrite' })
-      const fileName = series ? seriesFileName(series.name) : `${worldName.replace(/[^a-z0-9]/gi, '_')}.pwk`
-      const newBinding: FolderBinding = { worldId: key, handle, fileName, lastSyncedAt: 0 }
-      await saveFolderBinding(newBinding)
-      setBinding(newBinding)
-      setStatusMsg(null)
-      setSyncState('idle')
+      handle = await window.showDirectoryPicker({ mode: 'readwrite' })
     } catch (e) {
-      if ((e as DOMException).name !== 'AbortError') {
-        setStatusMsg((e as Error).message)
-      }
+      if ((e as DOMException).name !== 'AbortError') setStatus({ text: (e as Error).message, error: true })
+      return
     }
+    const fileName = series ? seriesFileName(series.name) : `${worldName.replace(/[^a-z0-9]/gi, '_')}.pwk`
+    setSyncState('loading')
+    try {
+      // Read first (D-1): a folder that already holds a copy is never written over unasked.
+      const found = await bindFolder(key, handle, fileName)
+      if (found.found === 'other') {
+        setBeside({ handle, fileName, otherName: found.otherName, beside: found.beside })
+        setStatus(null)
+        setFocusNext('beside')
+        return
+      }
+      setBeside(null)
+      setStatus(
+        found.found === 'same' ? { text: 'The folder already held this world, the same as here.' }
+        : found.found === 'differs' ? { text: 'The folder already held a copy of this world, different from this one. Nothing is written over it until you load it or save over it.' }
+        : null,
+      )
+      announceFolderSync()
+      setFocusNext('standing')
+    } catch (e) {
+      setStatus({ text: (e as Error).message, error: true })
+    } finally {
+      setSyncState('idle')
+    }
+  }
+
+  async function handleBeside() {
+    if (!beside) return
+    await bindBeside(key, beside.handle, beside.beside)
+    setBeside(null)
+    setStatus(null)
+    announceFolderSync()
+    setFocusNext('standing')
+  }
+
+  /*
+    A refusal says so and leaves Save and Load as they were. It used to set the
+    panel to an error state that disabled both until the page was reloaded
+    (UX-6-7), so one "Block" on the browser's prompt ended syncing for the
+    session.
+  */
+  const refused: Status = { text: 'Kathala was not given access to the folder, so nothing was done. Try again, and allow it when the browser asks.', error: true }
+
+  async function handleGrant() {
+    if (!binding) return
+    if (await ensurePermission(binding.handle).catch(() => false)) {
+      setStatus({ text: 'Access granted: Kathala saves to the folder again.' })
+    } else {
+      setStatus(refused)
+    }
+    announceFolderSync()
   }
 
   async function handleSave() {
     if (!binding) return
     setSyncState('saving')
-    setStatusMsg(null)
+    setStatus(null)
     try {
-      const granted = await ensurePermission(binding.handle)
-      if (!granted) throw new Error('Folder access denied — click "Change folder" to re-select it')
-      const updated = await pushWorldToFolder(binding.worldId, binding)
-      setBinding(updated)
-      setFolderState('in-sync')
-      setSyncState('idle')
-      setStatusMsg(`Saved — ${new Date().toLocaleTimeString()}`)
+      if (!(await ensurePermission(binding.handle))) { setStatus(refused); return }
+      await pushWorldToFolder(binding.worldId, binding)
+      setStatus({ text: `Saved — ${clockSaid(Date.now())}` })
     } catch (e) {
-      setSyncState('error')
-      setStatusMsg((e as Error).message)
+      setStatus({ text: (e as Error).message, error: true })
+    } finally {
+      setSyncState('idle')
+      announceFolderSync()
     }
   }
 
   async function handleLoad() {
     if (!binding) return
     setSyncState('loading')
-    setStatusMsg(null)
+    setStatus(null)
     try {
-      const granted = await ensurePermission(binding.handle)
-      if (!granted) throw new Error('Folder access denied — click "Change folder" to re-select it')
+      if (!(await ensurePermission(binding.handle))) { setStatus(refused); return }
       const fileHandle = await binding.handle.getFileHandle(binding.fileName)
       const file       = await fileHandle.getFile()
       const json       = await file.text()
-      // Preview diff before committing — shows LoadPreviewDialog
-      const result = await previewSyncFile(binding.worldId, json)
-      setSyncState('idle')
+      // Preview diff before committing — shows LoadPreviewDialog. The base says
+      // which of the differences this device made and which the folder's copy did.
+      const result = await previewSyncFile(binding.worldId, json, syncBase(binding))
       setLoadPreview(result)
     } catch (e) {
-      setSyncState('error')
-      setStatusMsg((e as Error).message)
+      setStatus({ text: (e as Error).message, error: true })
+    } finally {
+      setSyncState('idle')
     }
   }
 
   async function handleApplyLoad(
     mode: 'replace' | 'merge',
     prefer: ConflictPreference = 'newer',
+    keptAs?: string,
   ) {
     if (!binding || !loadPreview) return
     setSyncState('loading')
     try {
       await loadPreview.apply(mode, prefer)
       // The folder's copy is now what we hold, so the next auto-save must not
-      // read it as the folder being ahead of us.
-      const updated = await markPulled(binding.worldId, binding)
-      setBinding(updated)
-      setFolderState('in-sync')
-      setStatusMsg(`Loaded (${mode === 'merge' ? 'merged' : 'replaced'}) — ${new Date().toLocaleTimeString()}`)
+      // read it as the folder being ahead of us — unless a merge kept work of
+      // ours the folder lacks, which then has to reach it.
+      const kept = mode === 'merge' && await mergeKept(binding.worldId, loadPreview.read())
+      await markPulled(binding.worldId, binding, { kept })
+      setStatus({ text: mode === 'merge'
+        ? `Loaded and merged — ${clockSaid(Date.now())}.${kept ? ' What this device had that the folder did not is saved to it next.' : ''}`
+        : `Loaded, replacing this device’s copy — ${clockSaid(Date.now())}.${keptAs ? ` This device’s copy was kept in the folder as “${keptAs}”.` : ''}` })
     } catch (e) {
-      setSyncState('error')
-      setStatusMsg((e as Error).message)
+      setStatus({ text: (e as Error).message, error: true })
     } finally {
       setSyncState('idle')
       setLoadPreview(null)
+      announceFolderSync()
     }
+  }
+
+  /**
+   * **Replace this device’s copy** asks first, saying what it replaces (UX-6-4). Undo cannot
+   * take a replace back, so this device's copy is written to the folder first,
+   * beside the folder's, as the way back.
+   */
+  async function askReplace() {
+    if (!binding) return
+    const counts = await worldCounts(key)
+    setConfirmReplace({ copyName: beforeLoadCopyName(binding.fileName, new Date()), ...counts })
+  }
+
+  async function handleReplace() {
+    if (!binding || !confirmReplace) return
+    const { copyName } = confirmReplace
+    setConfirmReplace(null)
+    setSyncState('loading')
+    try {
+      await writeSideCopy(binding.worldId, binding, copyName)
+    } catch (e) {
+      // No copy kept, so nothing is replaced.
+      setStatus({ text: `This device’s copy could not be written to the folder, so nothing was replaced: ${(e as Error).message}`, error: true })
+      setSyncState('idle')
+      setLoadPreview(null)
+      return
+    }
+    await handleApplyLoad('replace', 'newer', copyName)
   }
 
   async function handleDisconnect() {
     await clearFolderBinding(key)
-    setBinding(null)
-    setStatusMsg(null)
+    setStatus(null)
     setSyncState('idle')
+    announceFolderSync()
+    setFocusNext('choose')
   }
 
+  /*
+    The standing in words: one of the folder's five, or lost access, named as
+    the chip names it (UX-6-7). 'unbacked' and 'unsupported' are the chip's
+    words for no folder, where this panel shows the chooser instead.
+  */
+  const shown = !binding || !standing ? null
+    : standing === 'no-permission' ? NO_PERMISSION_LABEL
+    : bound(standing) ? FOLDER_SYNC_LABELS[standing]
+    : null
+  const warn = !!standing && (standing === 'no-permission' || (bound(standing) && needsAttention(standing)))
+
   const lastSynced = binding?.lastSyncedAt
-    ? new Date(binding.lastSyncedAt).toLocaleString()
+    ? momentSaid(binding.lastSyncedAt)
     : null
 
   return (
     <SettingsSection id="settings-cloud-sync" label="Cloud Sync"
-      blurb={<>Save this world to a folder on your computer — your Google Drive, OneDrive, Dropbox, or any synced folder.
-          Kathala only reads or writes when you tell it to.</>}
+      /*
+        It said Kathala only reads or writes when told to (UX-6-19, G-8). Auto-save
+        writes half a minute after an edit, as the guide says; and where there is
+        no folder picker, the blurb promised a folder the panel then said it
+        could not keep.
+      */
+      blurb={supported
+        ? <>Keep this world in a folder on your computer — your Google Drive, OneDrive, Dropbox, or any synced folder.
+            Once one is chosen, Kathala saves to it on its own half a minute after you stop, and never writes over a copy
+            another device left there.</>
+        : <>Keep a copy of this world outside this browser.</>}
     >
       {/*
         Not a browser check — `isFolderSyncSupported` asks whether
@@ -189,10 +310,37 @@ export function CloudSyncPanel({ worldId, worldName }: { worldId: string; worldN
       )}
 
       {supported && !binding && (
-        <Button variant="outline" size="sm" className="w-full gap-2 justify-start" onClick={handleChooseFolder}>
+        <Button ref={chooseRef} variant="outline" size="sm" className="w-full gap-2 justify-start" onClick={handleChooseFolder} disabled={busy}>
           <FolderOpen className="h-4 w-4" />
           Choose sync folder…
         </Button>
+      )}
+
+      {/*
+        The folder holds a file of this world's name that is another world, or
+        one Kathala cannot read (D-1). It is not written over; this world can go
+        beside it, under another name.
+      */}
+      {supported && beside && (
+        <div
+          ref={besideRef}
+          tabIndex={-1}
+          role="group"
+          aria-label="The folder holds another file of this name"
+          className="space-y-2 rounded-md border border-[hsl(var(--border))] p-3 focus:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--ring))]"
+        >
+          <p className="text-xs text-[hsl(var(--foreground))]">
+            {`“${beside.handle.name}” already holds “${beside.fileName}”, and it is ${beside.otherName ? `another world, “${beside.otherName}”` : 'not a copy Kathala can read'}. Nothing has been written to it.`}
+          </p>
+          <div className="flex flex-wrap gap-2">
+            <Button size="sm" variant="outline" onClick={handleBeside}>
+              {`Save beside it as “${beside.beside}”`}
+            </Button>
+            <Button size="sm" variant="ghost" onClick={() => { setBeside(null); setFocusNext(binding ? 'standing' : 'choose') }}>
+              Cancel
+            </Button>
+          </div>
+        </div>
       )}
 
       {supported && binding && (
@@ -208,33 +356,43 @@ export function CloudSyncPanel({ worldId, worldName }: { worldId: string; worldN
             <p className="text-xs text-[hsl(var(--muted-foreground))]">Last synced: {lastSynced}</p>
           )}
 
-          {statusMsg && (
-            <p className={`text-xs ${syncState === 'error' ? 'text-[hsl(var(--destructive))]' : 'text-[hsl(var(--muted-foreground))]'}`}>
-              {statusMsg}
+          {status && (
+            <p role="status" className={`text-xs ${status.error ? 'text-[hsl(var(--error-ink))]' : 'text-[hsl(var(--muted-foreground))]'}`}>
+              {status.text}
             </p>
           )}
 
           {/* Sync state — the folder is shared with the author's other machines,
               so anything it holds that this device hasn't seen has to be shown
               rather than quietly overwritten. */}
-          {folderState && (
+          {shown && (
             <div
+              ref={standingRef}
+              tabIndex={-1}
               className={
-                needsAttention(folderState)
+                (warn
                   ? 'rounded-md border border-amber-500/40 bg-amber-500/10 px-3 py-2'
-                  : 'rounded-md border border-[hsl(var(--border))] px-3 py-2'
+                  : 'rounded-md border border-[hsl(var(--border))] px-3 py-2')
+                + ' focus:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--ring))]'
               }
             >
-              <p className={`text-xs font-semibold ${needsAttention(folderState) ? 'text-amber-400' : 'text-[hsl(var(--foreground))]'}`}>
-                {FOLDER_SYNC_LABELS[folderState].label}
+              <p className={`text-xs font-semibold ${warn ? 'text-amber-400' : 'text-[hsl(var(--foreground))]'}`}>
+                {shown.label}
               </p>
               <p className="mt-0.5 text-[11px] leading-snug text-[hsl(var(--muted-foreground))]">
-                {FOLDER_SYNC_LABELS[folderState].detail}
+                {shown.detail}
               </p>
               {binding?.conflictFileName && (
                 <p className="mt-1 text-[11px] text-[hsl(var(--muted-foreground))]">
                   Your changes are going to <code className="font-mono">{binding.conflictFileName}</code>.
                 </p>
+              )}
+              {/* Lost access (UX-6-7): the chip sends you here, so here is where it is given back. */}
+              {standing === 'no-permission' && (
+                <Button size="sm" variant="outline" className="mt-2 gap-1.5" onClick={handleGrant} disabled={busy}>
+                  <KeyRound className="h-3.5 w-3.5" />
+                  Grant access
+                </Button>
               )}
             </div>
           )}
@@ -243,16 +401,16 @@ export function CloudSyncPanel({ worldId, worldName }: { worldId: string; worldN
           <div className="flex gap-2">
             <Button
               size="sm" variant="outline" className="flex-1 gap-1.5"
-              onClick={handleSave} disabled={syncState !== 'idle'}
+              onClick={handleSave} disabled={busy}
             >
               {syncState === 'saving'
                 ? <RefreshCw className="h-3.5 w-3.5 animate-spin" />
                 : <Upload className="h-3.5 w-3.5" />}
-              {folderState && needsAttention(folderState) ? 'Save over' : 'Save'}
+              {standing && bound(standing) && needsAttention(standing) ? 'Save over' : 'Save'}
             </Button>
             <Button
               size="sm" variant="outline" className="flex-1 gap-1.5"
-              onClick={handleLoad} disabled={syncState !== 'idle'}
+              onClick={handleLoad} disabled={busy}
             >
               {syncState === 'loading'
                 ? <RefreshCw className="h-3.5 w-3.5 animate-spin" />
@@ -267,13 +425,14 @@ export function CloudSyncPanel({ worldId, worldName }: { worldId: string; worldN
               size="sm" variant="ghost"
               className="flex-1 gap-1.5 text-[hsl(var(--muted-foreground))]"
               onClick={handleChooseFolder}
+              disabled={busy}
             >
               <FolderOpen className="h-3.5 w-3.5" />
               Change folder
             </Button>
             <Button
               size="sm" variant="ghost"
-              className="flex-1 gap-1.5 text-[hsl(var(--muted-foreground))] hover:text-[hsl(var(--destructive))]"
+              className="flex-1 gap-1.5 text-[hsl(var(--muted-foreground))] hover:text-[hsl(var(--danger-ink))]"
               onClick={() => setConfirmDisconnect(true)}
             >
               <Unlink className="h-3.5 w-3.5" />
@@ -343,11 +502,22 @@ export function CloudSyncPanel({ worldId, worldName }: { worldId: string; worldN
           preview={loadPreview.preview}
           seriesName={series?.name}
           onMerge={(prefer) => handleApplyLoad('merge', prefer)}
-          onReplace={() => handleApplyLoad('replace')}
+          onReplace={askReplace}
           onCancel={() => setLoadPreview(null)}
           isApplying={syncState === 'loading'}
         />
       )}
+
+      <ConfirmDialog
+        open={!!confirmReplace}
+        onOpenChange={(v) => { if (!v) setConfirmReplace(null) }}
+        title="Replace this device’s copy?"
+        description={confirmReplace
+          ? `This device’s “${series?.name ?? worldName}” — ${plural(confirmReplace.chapters, 'chapter')} and ${plural(confirmReplace.scenes, 'scene')}${binding?.lastSyncedAt ? `, and everything written here since ${momentSaid(binding.lastSyncedAt)}` : ''} — is replaced by the folder’s copy. Undo cannot bring it back, so this device’s copy is written to the folder first, as “${confirmReplace.copyName}”: import that file to return to it.`
+          : undefined}
+        confirmLabel="Replace this device’s copy"
+        onConfirm={handleReplace}
+      />
 
       <ConfirmDialog
         open={confirmDisconnect}
@@ -356,6 +526,8 @@ export function CloudSyncPanel({ worldId, worldName }: { worldId: string; worldN
         description={series
           ? `This removes the link between the series “${series.name}” and the folder, for every book in it. The file in the folder is not deleted. You can reconnect at any time by choosing the folder again.`
           : 'This removes the link between this world and the folder. The file in the folder is not deleted. You can reconnect at any time by choosing the folder again.'}
+        // It said Delete, under a sentence saying nothing is deleted (UX-6-5).
+        confirmLabel="Disconnect"
         onConfirm={handleDisconnect}
       />
     </SettingsSection>

@@ -36,39 +36,27 @@ export interface Chosen { anchor: NoteAnchor }
  * are the scene's text as the page shows it (`plainScene`), which the
  * paragraphs carry as `data-p`.
  */
-export function useReactionTarget(scrollRef: RefObject<HTMLDivElement | null>, on: boolean, textOf: (eventId: string) => string): [Chosen | null, () => void] {
+export function useReactionTarget(
+  scrollRef: RefObject<HTMLDivElement | null>,
+  on: boolean,
+  textOf: (eventId: string) => string,
+  opts?: { selectionOnly?: boolean },
+): [Chosen | null, () => void] {
   const [chosen, setChosen] = useState<Chosen | null>(null)
+  const selectionOnly = !!opts?.selectionOnly
   useEffect(() => {
     if (!on) { setChosen(null); return }
     const root = scrollRef.current
     if (!root) return
-    const pick = (e: MouseEvent) => {
-      const target = e.target as HTMLElement | null
-      // A click on the bar itself chooses nothing.
-      if (!target || target.closest('[data-reaction-bar]')) return
-      const sel = window.getSelection()
-      const para = (n: Node | null) => (n instanceof Element ? n : n?.parentElement)?.closest<HTMLElement>('p[data-p]') ?? null
-      const scene = (p: HTMLElement) => p.closest<HTMLElement>('[data-scene-event-id]')?.dataset.sceneEventId ?? null
-      const offsetIn = (p: HTMLElement, node: Node, offset: number) => {
-        const r = document.createRange()
-        r.setStart(p, 0)
-        r.setEnd(node, offset)
-        return r.toString().length
-      }
-      let p: HTMLElement | null = null
-      let from = 0
-      let to = 0
-      if (sel && !sel.isCollapsed && sel.rangeCount > 0) {
-        const range = sel.getRangeAt(0)
-        p = para(range.startContainer)
-        if (!p || p !== para(range.endContainer)) return
-        from = offsetIn(p, range.startContainer, range.startOffset)
-        to = offsetIn(p, range.endContainer, range.endOffset)
-      } else {
-        p = para(target)
-        if (!p) return
-        to = (p.textContent ?? '').length
-      }
+    const para = (n: Node | null) => (n instanceof Element ? n : n?.parentElement)?.closest<HTMLElement>('p[data-p]') ?? null
+    const scene = (p: HTMLElement) => p.closest<HTMLElement>('[data-scene-event-id]')?.dataset.sceneEventId ?? null
+    const offsetIn = (p: HTMLElement, node: Node, offset: number) => {
+      const r = document.createRange()
+      r.setStart(p, 0)
+      r.setEnd(node, offset)
+      return r.toString().length
+    }
+    const anchorInParagraph = (p: HTMLElement, from: number, to: number) => {
       const eventId = scene(p)
       if (!eventId) return
       const plain = plainScene(textOf(eventId))
@@ -77,9 +65,45 @@ export function useReactionTarget(scrollRef: RefObject<HTMLDivElement | null>, o
       const anchor = anchorFrom(eventId, plain.text, start + from, start + to)
       if (anchor) setChosen({ anchor })
     }
+    const pickSelection = (): boolean => {
+      const sel = window.getSelection()
+      if (!sel || sel.isCollapsed || sel.rangeCount === 0) return false
+      const range = sel.getRangeAt(0)
+      if (!root.contains(range.commonAncestorContainer)) return false
+      const p = para(range.startContainer)
+      if (!p || p !== para(range.endContainer)) {
+        if (selectionOnly) setChosen(null)
+        return true
+      }
+      anchorInParagraph(p, offsetIn(p, range.startContainer, range.startOffset), offsetIn(p, range.endContainer, range.endOffset))
+      return true
+    }
+    const pick = (e: MouseEvent) => {
+      const target = e.target as HTMLElement | null
+      // A click on the bar itself chooses nothing.
+      if (!target || target.closest('[data-reaction-bar], [data-read-note-bar]')) return
+      if (pickSelection()) return
+      if (selectionOnly) { setChosen(null); return }
+      const p = para(target)
+      if (!p) return
+      anchorInParagraph(p, 0, (p.textContent ?? '').length)
+    }
+    const onKeyUp = (e: KeyboardEvent) => {
+      const target = e.target instanceof HTMLElement ? e.target : null
+      if (target && (target.closest('[data-reaction-bar], [data-read-note-bar]') || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName) || target.isContentEditable)) return
+      if (pickSelection()) return
+      if (selectionOnly) {
+        const sel = window.getSelection()
+        if (!sel || sel.isCollapsed) setChosen(null)
+      }
+    }
     root.addEventListener('mouseup', pick)
-    return () => root.removeEventListener('mouseup', pick)
-  }, [on, scrollRef, textOf])
+    document.addEventListener('keyup', onKeyUp)
+    return () => {
+      root.removeEventListener('mouseup', pick)
+      document.removeEventListener('keyup', onKeyUp)
+    }
+  }, [on, scrollRef, textOf, selectionOnly])
   return [chosen, () => setChosen(null)]
 }
 
@@ -119,7 +143,7 @@ export function ReaderNotesControls({ worldId, worldName, book, reacting, onReac
   return (
     <>
       <Button size="sm" variant="outline" className={reacting ? 'border-[hsl(var(--ring))] bg-[hsl(var(--accent))]' : ''} aria-pressed={reacting} onClick={() => onReacting(!reacting)}>
-        <MessageSquareHeart className="h-4 w-4" aria-hidden="true" /> Notes for the author
+        <MessageSquareHeart className="h-4 w-4" aria-hidden="true" /> <span data-reader-label>Notes for the author</span>
       </Button>
       {mine.length > 0 && <Button size="sm" variant="outline" onClick={() => setOpen(true)}>Your notes · {mine.length}</Button>}
       <YourNotes worldId={worldId} worldName={worldName} book={book} open={open} onOpenChange={setOpen} />
@@ -132,6 +156,10 @@ function YourNotes({ worldId, worldName, book, open, onOpenChange }: { worldId: 
   const mine = useMemo(() => notes.filter(isOwnReaderNote).sort((a, b) => a.createdAt - b.createdAt), [notes])
   const place = useActiveEventId()
   const [name, setName] = useState(readName)
+  // What *Send* did. It downloaded a file and left the dialog as it was, so
+  // nothing said the notes were saved, or that getting them to the author was
+  // now the reader's to do (UX-2-28).
+  const [sent, setSent] = useState<string | null>(null)
   const scene = (id: string) => book.manuscript.chapters.flatMap((c) => c.scenes.map((s) => ({ c, s }))).find((x) => x.s.eventId === id)
   const at = place ? scene(place) : undefined
   const readTo = at ? { eventId: at.s.eventId, chapter: at.c.number, scene: at.s.title } : null
@@ -139,7 +167,9 @@ function YourNotes({ worldId, worldName, book, open, onOpenChange }: { worldId: 
   const send = async () => {
     keepName(name.trim())
     const file = await readerNotesFor(worldId, name.trim(), readTo)
-    downloadBlob(new Blob([JSON.stringify(file, null, 1)], { type: 'application/json' }), readerNotesFileName(file))
+    const fileName = readerNotesFileName(file)
+    downloadBlob(new Blob([JSON.stringify(file, null, 1)], { type: 'application/json' }), fileName)
+    setSent(fileName)
   }
 
   return (
@@ -174,6 +204,9 @@ function YourNotes({ worldId, worldName, book, open, onOpenChange }: { worldId: 
           <Field label="Your name">
             <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="So the author knows whose notes they are" />
           </Field>
+          <p role="status" className="text-xs text-[hsl(var(--foreground))]">
+            {sent && <>Saved <span className="font-medium">{sent}</span> to your downloads. Send it to the author, by email or however you share files: they bring it in with <span className="font-medium">Bring in a reader’s notes…</span>.</>}
+          </p>
           <div className="flex justify-end">
             <Button type="submit" disabled={!name.trim() || mine.length === 0}><Send className="h-4 w-4" aria-hidden="true" /> Send to the author</Button>
           </div>

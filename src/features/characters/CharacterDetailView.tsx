@@ -57,7 +57,7 @@ export default function CharacterDetailView() {
   const gate = useGate()
   const [confirmOpen, setConfirmOpen] = useState(false)
   // In a series, the delete says which books it takes them from (issue #698, part 4).
-  const deleteWords = useDeleteWords(worldId, character, 'character', 'This will permanently remove the character and all their snapshots.')
+  const deleteWords = useDeleteWords(worldId, character, 'character', 'This removes the character and all their snapshots. Undo brings them back.')
   const [portraitLinkOpen, setPortraitLinkOpen] = useState(false)
   const portraitFileRef = useRef<HTMLInputElement>(null)
 
@@ -225,9 +225,16 @@ export default function CharacterDetailView() {
           */}
           {!gate.active && (
             <div className="absolute -bottom-1.5 -right-1.5 rounded-full bg-[hsl(var(--accent))]">
+              {/*
+                Dense: no 44px overlay. Centred on a 24px button at the avatar's
+                corner, it covered the 48px portrait's middle, so a tap on the
+                portrait opened this menu and never the picture (UX-2-9). The
+                portrait is the large target here, and the menu its corner.
+              */}
               <Menu
                 label={`Portrait for ${character.name}`}
                 triggerClassName="h-6 w-6 rounded-full"
+                dense
               >
                 <MenuItem icon={Upload} label="Upload an image" onClick={() => portraitFileRef.current?.click()} />
                 <MenuItem icon={Link2} label="Link by URL" onClick={() => setPortraitLinkOpen(true)} />
@@ -328,10 +335,10 @@ export default function CharacterDetailView() {
               <TabsTrigger value="appearances">
                 Appearances<TabCount n={appearances.present.length} />
                 {appearances.remote.length > 0 && (
-                  <span className="ml-1 text-[10px] tabular-nums opacity-70">· {appearances.remote.length} on the phone</span>
+                  <span className="ml-1 text-[11px] font-normal tabular-nums">· {appearances.remote.length} on the phone</span>
                 )}
                 {appearances.mentioned.length > 0 && (
-                  <span className="ml-1 text-[10px] tabular-nums opacity-70">· {appearances.mentioned.length} mentioned</span>
+                  <span className="ml-1 text-[11px] font-normal tabular-nums">· {appearances.mentioned.length} mentioned</span>
                 )}
               </TabsTrigger>
             )}

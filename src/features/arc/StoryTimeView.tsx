@@ -292,7 +292,7 @@ export default function StoryTimeView() {
                 value={laneQuery}
                 onChange={(e) => setLaneQuery(e.target.value)}
                 placeholder="Find…"
-                className="h-7 rounded-md border border-[hsl(var(--border))] bg-[hsl(var(--background))] pl-6 pr-2 text-xs focus:outline-none focus:ring-1 focus:ring-[hsl(var(--ring))]"
+                className="h-7 rounded-md border border-[hsl(var(--input))] bg-[hsl(var(--background))] pl-6 pr-2 text-xs focus:outline-none focus:ring-1 focus:ring-[hsl(var(--ring))]"
               />
             </div>
             <button className="text-xs underline text-[hsl(var(--muted-foreground))]" onClick={() => setChosen((c) => ({ ...c, [kind]: allLanes.map((l) => l.id) }))}>All</button>

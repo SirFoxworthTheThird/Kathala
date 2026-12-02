@@ -256,7 +256,7 @@ function RelationshipCard({ rel, timelines, allEvents, allChapters, characters, 
           open={confirmOpen}
           onOpenChange={setConfirmOpen}
           title={`Delete "${rel.label || REL_TYPE_LABELS[rel.type] || rel.type}" relationship?`}
-          description="This cannot be undone."
+          description="Undo brings it back."
           onConfirm={handleDelete}
         />
       </div>

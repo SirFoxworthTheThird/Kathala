@@ -14,6 +14,7 @@ import { useGate } from '@/db/hooks/ReadingGateContext'
 import { familyLayout } from '@/lib/family'
 import { PARENT_WORDS, PARTNER_WORDS } from '@/lib/kinship'
 import { cn } from '@/lib/utils'
+import { useMediaQuery } from '@/lib/useMediaQuery'
 import { FamilySection } from './FamilySection'
 import { SuccessionPanel } from './SuccessionPanel'
 import { useFamily } from './useFamily'
@@ -53,7 +54,12 @@ function PersonNode({ data }: { data: PersonData }) {
       className={cn(
         'flex flex-col gap-1 rounded-md border bg-[hsl(var(--card))] px-2 py-1.5 shadow',
         data.focus ? 'border-[hsl(var(--ring))]' : 'border-[hsl(var(--border))]',
-        !data.born && 'border-dashed opacity-50',
+        /*
+          Not born yet: a dashed outline and the name in the muted ink, rather
+          than the card at half strength, which took "not born yet" itself to
+          2.1:1 on Paper (UX-4-17).
+        */
+        !data.born && 'border-dashed text-[hsl(var(--muted-foreground))]',
       )}
       /*
         React Flow sets \`pointer-events: none\` on a node that is neither
@@ -105,8 +111,18 @@ const nodeTypes: NodeTypes = { person: PersonNode }
  * the fold as fitted — leaving the two people after it in a view zoomed out
  * to a speck, off the side of the screen.
  */
-function Fit() {
-  const { fitView } = useReactFlow()
+/**
+ * The least zoom *Around them* opens at: a name, 14px on its card, is 8px here.
+ * Three generations around someone came to about 40 cards none of which could be
+ * read (UX-4-19). Below it the tree opens on the person it is around, at this
+ * zoom, and the rest is a scroll or a zoom out away, as the Relationships graph
+ * opens. *Whole family* is the overview asked for, and is fitted whatever its
+ * size, as `familyTree.spec.ts` holds: it is the one view of everyone at once.
+ */
+const READABLE_ZOOM = 0.6
+
+function Fit({ focusId, readable }: { focusId: string | null; readable: boolean }) {
+  const { fitView, getZoom, getNode, setCenter } = useReactFlow()
   const held = useStore((s) => Array.from(s.nodeInternals.keys()).join(','))
   /*
     Every one of them measured: \`fitView\` refuses while any is not, and
@@ -117,9 +133,18 @@ function Fit() {
   const measured = useStore((s) => s.nodeInternals.size > 0 && Array.from(s.nodeInternals.values()).every((n) => !!n.width && !!n.height))
   const fitted = useRef<string | null>(null)
   useEffect(() => {
-    if (!measured || !held || fitted.current === held) return
-    if (fitView({ padding: 0.2, maxZoom: 1.2 })) fitted.current = held
-  }, [measured, held, fitView])
+    // And again when the view changes, though the same people are drawn: three generations around the founder can be
+    // the whole family, and Whole family is then fitted where Around them was opened readable.
+    const key = `${readable ? 'around' : 'whole'}|${held}`
+    if (!measured || !held || fitted.current === key) return
+    if (!fitView({ padding: 0.2, maxZoom: 1.2 })) return
+    fitted.current = key
+    const focus = focusId ? getNode(focusId) : undefined
+    if (readable && getZoom() < READABLE_ZOOM && focus?.width && focus.height) {
+      const at = focus.positionAbsolute ?? focus.position
+      setCenter(at.x + focus.width / 2, at.y + focus.height / 2, { zoom: READABLE_ZOOM })
+    }
+  }, [measured, held, fitView, focusId, readable, getZoom, getNode, setCenter])
   return null
 }
 
@@ -136,6 +161,12 @@ export default function FamilyTreeView() {
   const [generations, setGenerations] = useState(3)
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set())
   const [editing, setEditing] = useState<string | null>(null)
+  const wide = useMediaQuery('(min-width: 768px)')
+  const asideRef = useRef<HTMLElement>(null)
+  // On a phone the family editor opens below the tree: brought into view, or the pencil seems to do nothing.
+  useEffect(() => {
+    if (!wide && editing) asideRef.current?.scrollIntoView({ block: 'start', behavior: 'smooth' })
+  }, [wide, editing])
 
   const inFamily = [...family.people.values()].sort((a, b) => a.name.localeCompare(b.name))
   const asked = params.get('focus')
@@ -171,9 +202,13 @@ export default function FamilyTreeView() {
   })
   const xOf = new Map(layout.nodes.map((n) => [n.id, n.x]))
   const leftToRight = (a: string, b: string) => (xOf.get(a) ?? 0) <= (xOf.get(b) ?? 0)
+  // Named by the people, not their ids (UX-3-8).
+  const said = (id: string) => people.find((p) => p.id === id)?.name || 'Someone'
   const drawnEdges: Edge[] = layout.edges.map((e) => e.kind === 'parent'
     ? {
         id: e.id, source: e.from, sourceHandle: 'b', target: e.to, targetHandle: 't', type: 'smoothstep',
+        // PARENT_WORDS already says "parent": "adoptive parent parent of" was read out twice over (UX-4-16).
+        ariaLabel: `${said(e.from)}, ${PARENT_WORDS[e.parent ?? 'birth'].toLowerCase()} of ${said(e.to)}`,
         label: e.parent !== 'birth' ? PARENT_WORDS[e.parent!].toLowerCase() : undefined,
         style: { stroke: 'hsl(var(--muted-foreground))', strokeDasharray: e.parent !== 'birth' ? '5 4' : undefined },
         labelStyle: { fontSize: 10, fill: 'hsl(var(--muted-foreground))' },
@@ -181,6 +216,7 @@ export default function FamilyTreeView() {
       }
     : {
         id: e.id, source: e.from, target: e.to, type: 'straight',
+        ariaLabel: `${said(e.from)} and ${said(e.to)}, ${PARTNER_WORDS[e.partner!].toLowerCase()}${e.active ? '' : ', ended'}`,
         ...(leftToRight(e.from, e.to) ? { sourceHandle: 'rs', targetHandle: 'lt' } : { sourceHandle: 'ls', targetHandle: 'rt' }),
         label: `${PARTNER_WORDS[e.partner!].toLowerCase()}${e.active ? '' : ', ended'}`,
         style: { stroke: e.active ? 'hsl(var(--ring))' : 'hsl(var(--muted-foreground))', strokeDasharray: e.active ? undefined : '3 3' },
@@ -210,7 +246,7 @@ export default function FamilyTreeView() {
         <>
           <div className="w-52">
             <Select value={focusId ?? ''} onValueChange={setFocus}>
-              <SelectTrigger className="h-8 text-xs" aria-label={`Around: ${family.people.get(focusId ?? '')?.name ?? ''}`}><SelectValue /></SelectTrigger>
+              <SelectTrigger className="h-8 text-xs" aria-label="Around"><SelectValue /></SelectTrigger>
               <SelectContent>{inFamily.map((p) => <SelectItem key={p.id} value={p.id} className="text-xs">{p.name}</SelectItem>)}</SelectContent>
             </Select>
           </div>
@@ -225,7 +261,8 @@ export default function FamilyTreeView() {
           {scope === 'around' && (
             <div className="w-44">
               <Select value={String(generations)} onValueChange={(v) => setGenerations(Number(v))}>
-                <SelectTrigger className="h-8 text-xs" aria-label={`Generations each way: ${generations}`}><SelectValue /></SelectTrigger>
+                {/* No label of its own: what it shows, "3 generations each way", is the whole name (UX-4-8). */}
+                <SelectTrigger className="h-8 text-xs"><SelectValue /></SelectTrigger>
                 <SelectContent>{[1, 2, 3, 4, 5, 6].map((g) => <SelectItem key={g} value={String(g)} className="text-xs">{`${g} generation${g === 1 ? '' : 's'} each way`}</SelectItem>)}</SelectContent>
               </Select>
             </div>
@@ -252,19 +289,34 @@ export default function FamilyTreeView() {
     )
   }
 
+  /*
+    Beside the tree on a laptop, below it on a phone (UX-4-1). The aside was a
+    fixed 320px at every width, so at 390 the tree had 70px, at 360 it had 40,
+    and at 320 none: on a phone the screen was the Succession panel. Below
+    `md` the tree takes most of a screen and the panel follows it, the page
+    scrolling between them, as the chapter panel goes under its row.
+  */
   return (
     <div className="flex h-full flex-col">
       {header}
-      <div className="flex min-h-0 flex-1">
-        <div className="relative min-w-0 flex-1" aria-label="Family tree" role="region">
+      <div className={wide ? 'flex min-h-0 flex-1' : 'flex min-h-0 flex-1 flex-col overflow-y-auto'}>
+        <div className={wide ? 'relative min-w-0 flex-1' : 'relative h-[60vh] min-h-[18rem] w-full shrink-0'} aria-label="Family tree" role="region">
           <ReactFlow nodes={nodes} edges={edges} onNodesChange={onNodesChange} onEdgesChange={onEdgesChange} nodeTypes={nodeTypes} nodesConnectable={false} nodesDraggable={false}
+            /*
+              A person's node holds its own buttons (Open, Edit family, Fold), so
+              the node is not a button too: one inside another is not reliably
+              reached (UX-3-8). The edges are pictures, named.
+            */
+            nodesFocusable={false} edgesFocusable={false}
             elementsSelectable={false} minZoom={0.02} proOptions={{ hideAttribution: true }}>
             <Background gap={24} size={1} />
             <Controls showInteractive={false} />
-            <Fit />
+            <Fit focusId={focusId} readable={scope === 'around'} />
           </ReactFlow>
         </div>
-        <aside aria-label="Beside the tree" className="flex w-80 shrink-0 flex-col gap-4 overflow-auto border-l border-[hsl(var(--border))] p-3">
+        <aside ref={asideRef} aria-label="Beside the tree" className={wide
+          ? 'flex w-80 shrink-0 flex-col gap-4 overflow-auto border-l border-[hsl(var(--border))] p-3'
+          : 'flex w-full shrink-0 flex-col gap-4 border-t border-[hsl(var(--border))] p-3'}>
           {editingPerson && (
             <div className="flex flex-col gap-2">
               <div className="flex items-center gap-2">

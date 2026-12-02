@@ -1,4 +1,5 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useId, useRef } from 'react'
+import { useOverlayFocus } from '@/lib/useOverlayFocus'
 import { X, ChevronDown, ChevronRight } from 'lucide-react'
 import { useAppStore } from '@/store'
 import { useGate } from '@/db/hooks/ReadingGateContext'
@@ -98,21 +99,33 @@ export function HelpPanel() {
     return () => document.removeEventListener('keydown', onKeyDown)
   }, [helpOpen, setHelpOpen])
 
+  // A dialog, as the Brief is (UX-3-14): focus stayed on the Help button, and Tab walked the nav rail under it.
+  const panelRef = useRef<HTMLDivElement>(null)
+  const titleId = useId()
+  useOverlayFocus(panelRef, helpOpen)
+
   if (!helpOpen) return null
 
   return (
-    <div className="fixed inset-0 z-40 flex justify-end" onClick={() => setHelpOpen(false)}>
+    // Above the map (UX-3-4): Leaflet's panes are near 400 and its floating controls near 1000, so at
+    // z-40 the toolbar and pills drew over Help and took its clicks. The Brief, Search and the Checker sit at 3000.
+    <div className="fixed inset-0 z-[3000] flex justify-end" onClick={() => setHelpOpen(false)}>
       <div
+        ref={panelRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
         className="relative flex h-full w-full max-w-sm flex-col border-l border-[hsl(var(--border))] bg-[hsl(var(--card))] shadow-2xl overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
         <div className="flex items-center justify-between border-b border-[hsl(var(--border))] px-5 py-4">
-          <h2 className="font-semibold text-[hsl(var(--foreground))]">Help</h2>
+          <h2 id={titleId} className="font-semibold text-[hsl(var(--foreground))]">Help</h2>
           <button
             onClick={() => setHelpOpen(false)}
             aria-label="Close help"
-            className="text-[hsl(var(--muted-foreground))] hover:text-[hsl(var(--foreground))] transition-colors"
+            // On a phone, with no Escape key, this is how you leave Help: a 44px target, as every dialog's ✕ is (UX-6-18).
+            className="pw-tap rounded-sm p-1 text-[hsl(var(--muted-foreground))] hover:text-[hsl(var(--foreground))] transition-colors"
           >
             <X className="h-4 w-4" />
           </button>
@@ -319,8 +332,8 @@ export function HelpPanel() {
           </Section>
 
           <Section title="Folder sync & export" writerOnly>
-            <P><B>Folder sync</B> (in World Settings → Folder Sync) links your world to a folder on your computer. Use <B>Save</B> to write a <code>.pwk</code> backup and <B>Load</B> to restore or merge from one.</P>
-            <P>Load offers two modes: <B>Smart merge</B> (newer record wins per entity — safe for sharing edits) and <B>Replace all</B> (full overwrite).</P>
+            <P><B>Cloud Sync</B> (in World Settings) keeps your world in a folder on your computer, as a <code>.pwk</code> file, and saves to it on its own as you write. A folder that already holds the world is read first, never written over.</P>
+            <P><B>Load</B> brings in the folder’s copy: <B>Smart merge</B> combines the two value by value, and <B>Replace this device’s copy</B> takes the folder’s whole, after writing this device’s beside it.</P>
             <P><B>Export as HTML</B> generates a self-contained, shareable snapshot of your world — characters, timeline, locations, items, and relationships — readable in any browser with no app required.</P>
             <P>The world-card menu exports a complete <code>.pwk</code>, or split data and images into <code>.pwk</code> + <code>.pwb</code> files. Import both files together when restoring a split backup.</P>
           </Section>

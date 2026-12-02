@@ -8,7 +8,7 @@ import { EmptyState } from '@/components/EmptyState'
 import { MODAL_BACKDROP } from '@/components/ui/dialog'
 import { buildCombinedSequence, groupChapterRuns } from '@/lib/combinedTimeline'
 import type { Chapter, Timeline, WorldEvent } from '@/types'
-import { useFocusTrap } from '@/lib/useFocusTrap'
+import { useOverlayFocus } from '@/lib/useOverlayFocus'
 import { useChapter, useEvent, useEvents, useWorldEvents, useWorldChapters, useTimelines } from '@/db/hooks/useTimeline'
 import { eventsInReadingOrder } from '@/lib/readingOrder'
 import { neighbouringMoments } from '@/lib/momentStep'
@@ -130,7 +130,8 @@ export function WritersBriefPanel() {
   const { briefOpen, setBriefOpen, activeEventId, setActiveEventId } = useAppStore()
   const panelRef = useRef<HTMLDivElement>(null)
 
-  useFocusTrap(panelRef, briefOpen)
+  // Modal in fact as well as in name (UX-6-12): it said aria-modal while focus stayed on the button behind it.
+  useOverlayFocus(panelRef, briefOpen)
 
   useEffect(() => {
     if (!briefOpen) return
@@ -484,8 +485,10 @@ export function WritersBriefPanel() {
                             if (facs.length === 0) return null
                             return (
                               <div className="mt-1 flex flex-wrap gap-1">
+                                {/* The faction's colour is the dot and the wash; the name is in the ink.
+                                    In the faction's own colour it was 2.1:1 on Paper (UX-6-3), as W19-10 found for a timeline's. */}
                                 {facs.map((f) => (
-                                  <span key={f.id} className="flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px]" style={{ background: f.color + '30', color: f.color }}>
+                                  <span key={f.id} className="flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px]" style={{ background: f.color + '30', color: 'hsl(var(--foreground))' }}>
                                     <span className="h-1.5 w-1.5 rounded-full shrink-0" style={{ background: f.color }} />
                                     {f.name}
                                   </span>

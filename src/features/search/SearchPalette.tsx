@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef, useMemo } from 'react'
-import { useFocusTrap } from '@/lib/useFocusTrap'
+import { useOverlayFocus } from '@/lib/useOverlayFocus'
 import { useLocation, useNavigate, useParams } from 'react-router-dom'
 import { Search, Users, Map, Package, BookOpen, Network, Scroll, X, Route, Hexagon, BookMarked, Shield, KeyRound, Library } from 'lucide-react'
 import { useLiveQuery } from 'dexie-react-hooks'
@@ -14,7 +14,7 @@ import { useCustomFieldDefs, useFieldsAt } from '@/db/hooks/useCustomFields'
 import { useWorld } from '@/db/hooks/useWorlds'
 import { fieldMatches } from '@/lib/customFields'
 import { useResearchItems } from '@/db/hooks/useResearch'
-import { researchMatches } from '@/lib/research'
+import { researchDetail, researchMatches } from '@/lib/research'
 import { snippet, snippetAround } from '@/lib/snippet'
 import { searchMatches, searchIndex } from '@/lib/searchMatch'
 import { regionRevealed, routeRevealed } from '@/lib/mapGating'
@@ -81,7 +81,8 @@ export function SearchPalette() {
   const paletteRef = useRef<HTMLDivElement>(null)
   const [expandedGroups, setExpandedGroups] = useState<Set<ResultType>>(new Set())
 
-  useFocusTrap(paletteRef, searchOpen)
+  // And gives focus back to what opened it: Escape left it on <body> (UX-6-12).
+  useOverlayFocus(paletteRef, searchOpen, inputRef)
 
   /**
    * Close on navigation.
@@ -291,7 +292,7 @@ export function SearchPalette() {
     if (!gate.active) {
       for (const r of research) {
         if (researchMatches(r, { query: q, wholeWord })) {
-          out.push({ id: r.id, type: 'research', label: r.title, sublabel: snippetAround(r.note || r.text || r.url || '', q, undefined, wholeWord), path: `/worlds/${worldId}/research` })
+          out.push({ id: r.id, type: 'research', label: r.title, sublabel: snippetAround(researchDetail(r), q, undefined, wholeWord), path: `/worlds/${worldId}/research` })
         }
       }
     }
@@ -430,6 +431,9 @@ export function SearchPalette() {
         aria-label="Search"
         className="relative z-10 w-full max-w-xl rounded-xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] shadow-2xl"
         onClick={(e) => e.stopPropagation()}
+        // Escape anywhere in the palette, not only in its box: after *Whole words*, or Tab onto a result, two Escapes
+        // left it open (UX-3-7). The box's own handler stops the key, so it closes once.
+        onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); close() } }}
       >
         {/* Input row */}
         <div className="flex items-center gap-3 border-b border-[hsl(var(--border))] px-4 py-3">
@@ -469,7 +473,7 @@ export function SearchPalette() {
             preference, screen readers announce it as one, and the label is the
             visible text beside it.
           */}
-          <label className="flex shrink-0 cursor-pointer select-none items-center gap-1.5 text-[11px] text-[hsl(var(--muted-foreground))] hover:text-[hsl(var(--foreground))]">
+          <label className="flex shrink-0 cursor-pointer select-none items-center gap-1.5 pointer-coarse:min-h-11 text-[11px] text-[hsl(var(--muted-foreground))] hover:text-[hsl(var(--foreground))]">
             <input
               type="checkbox"
               checked={wholeWord}

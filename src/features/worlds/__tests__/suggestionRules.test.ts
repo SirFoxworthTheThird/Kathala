@@ -450,6 +450,12 @@ describe('the backup suggestion', () => {
     expect(ids(evaluateSuggestions(cannot, []))).toContain('export-copy')
   })
 
+  it('goes once a copy has been exported, as it asked (UX-6-19)', () => {
+    const cannot = { characterCount: 2, eventCount: 1, hasCharacterAtAnyEvent: true, hasBackupFolder: false, canBackUp: false }
+    expect(ids(evaluateSuggestions(world({ ...cannot, hasExportedCopy: false }), []))).toContain('export-copy')
+    expect(ids(evaluateSuggestions(world({ ...cannot, hasExportedCopy: true }), []))).not.toContain('export-copy')
+  })
+
   it('and the export offer stays out of the way where a folder is possible', () => {
     expect(ids(evaluateSuggestions(world({
       characterCount: 2, eventCount: 1, hasCharacterAtAnyEvent: true,

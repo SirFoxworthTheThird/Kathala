@@ -1,3 +1,5 @@
+import { daySaid } from './when'
+
 /**
  * How long ago, in the app's own voice.
  *
@@ -24,5 +26,6 @@ export function relativeTime(at: number, now: number = Date.now()): string {
   // LORE-3: `toLocaleDateString()` gave `4/7/2026` — the seventh of April or
   // the fourth of July, depending on where the reader is. Naming the month is
   // the whole of that ambiguity, and is the answer X-6 took on the world card.
-  return new Date(at).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })
+  // And in the one form every date in the app takes (UX-2-27), whatever the browser's language.
+  return daySaid(at)
 }

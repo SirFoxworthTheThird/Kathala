@@ -1,5 +1,6 @@
 import { X, Trash2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { QUIET_DANGER } from '@/components/quietDanger'
 
 /**
  * The contract the four map detail panels share (PAN-1).
@@ -79,14 +80,14 @@ export function PanelHeader({
   )
 }
 
-/** The one weight a panel's destructive action is allowed to have. */
+/** The one weight a panel's destructive action is allowed to have: see `QUIET_DANGER`. */
 export function PanelDangerFooter({ label, onClick }: { label: string; onClick: () => void }) {
   return (
     <div className="shrink-0 border-t border-[hsl(var(--border))] px-4 py-3">
       <Button
         variant="ghost"
         size="sm"
-        className="w-full gap-1.5 text-red-400 hover:bg-red-400/10 hover:text-red-400"
+        className={QUIET_DANGER}
         onClick={onClick}
       >
         <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />

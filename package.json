@@ -49,6 +49,7 @@
     "test:e2e": "playwright test",
     "test:e2e:ui": "E2E_DEV=1 playwright test --ui",
     "test:e2e:dev": "E2E_DEV=1 playwright test",
+    "test:e2e:desktop": "xvfb-run -a playwright test -c playwright.desktop.config.ts",
     "census": "vitest run --config vitest.census.config.ts",
     "probe:custody": "vitest run --config vitest.probe.config.ts scripts/custody-probe.ts",
     "probe:person": "vitest run --config vitest.probe.config.ts scripts/person-probe.ts",

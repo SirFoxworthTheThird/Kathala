@@ -1,11 +1,12 @@
-import { useState, useRef, useEffect } from 'react'
+import { useState, useRef } from 'react'
 import {
-  Plus, Type, Ruler, Route, Sparkles, ImageUp, Layers, Download, X,
+  Plus, Type, Ruler, Route, Sparkles, ImageUp, Layers, Download, Eraser,
   MoreHorizontal, PanelLeft,
 } from 'lucide-react'
 import type { MapLayer } from '@/types'
 import { useGate } from '@/db/hooks/ReadingGateContext'
 import { cn } from '@/lib/utils'
+import { useMenuKeyboard } from '@/components/ui/useMenuKeyboard'
 import { scaleLabel } from '@/lib/mapScale'
 
 /**
@@ -70,11 +71,12 @@ function MenuItem({
 }) {
   return (
     <button
+      role="menuitem"
       onClick={onClick}
       disabled={disabled}
       title={hint}
       className={cn(
-        'flex w-full items-center gap-2 px-3 py-1.5 text-left text-xs transition-colors',
+        'flex w-full items-center gap-2 px-3 py-1.5 text-left text-xs transition-colors focus-visible:bg-[hsl(var(--muted))] focus-visible:outline-none',
         disabled ? 'opacity-40' : 'hover:bg-[hsl(var(--muted))]',
         active && 'text-[hsl(var(--ring))]',
       )}
@@ -114,18 +116,14 @@ export function MapToolbar({
   // journey and exporting the picture. Everything else here changes the map.
   const authoring = !useGate().active
 
-  useEffect(() => {
-    if (!menuOpen) return
-    function handler(e: MouseEvent) {
-      if (menuRef.current && !menuRef.current.contains(e.target as Node)) setMenuOpen(false)
-    }
-    document.addEventListener('mousedown', handler)
-    return () => document.removeEventListener('mousedown', handler)
-  }, [menuOpen])
+  // The menu to the keyboard (UX-3-5): it ignored Escape and the arrows, and did not take focus.
+  const triggerRef = useRef<HTMLButtonElement>(null)
+  const popupRef = useRef<HTMLDivElement>(null)
+  const keys = useMenuKeyboard({ open: menuOpen, setOpen: setMenuOpen, rootRef: menuRef, triggerRef, popupRef })
 
   // Closing the menu on selection keeps the canvas clear for whatever the
   // command is about to do (place a label, open a dialog, start a measure).
-  const run = (fn: () => void) => () => { setMenuOpen(false); fn() }
+  const run = (fn: () => void) => () => { keys.close(); fn() }
 
   return (
     <div className={cn('pointer-events-auto flex items-center gap-0.5 p-1', FLOAT_PANEL)}>
@@ -159,8 +157,11 @@ export function MapToolbar({
 
       <div ref={menuRef} className="relative">
         <button
+          ref={triggerRef}
           onClick={() => setMenuOpen((v) => !v)}
+          onKeyDown={keys.onTriggerKeyDown}
           aria-label="Map tools"
+          aria-haspopup="menu"
           aria-expanded={menuOpen}
           title="More map tools"
           className={cn(
@@ -173,22 +174,13 @@ export function MapToolbar({
           <MoreHorizontal className="h-4 w-4" />
         </button>
         {menuOpen && (
-          <div className={cn('absolute right-0 top-full z-[1200] mt-1 min-w-[190px] py-1', FLOAT_PANEL)}>
+          <div ref={popupRef} role="menu" aria-label="Map tools" onKeyDown={keys.onPopupKeyDown} className={cn('absolute right-0 top-full z-[1200] mt-1 min-w-[190px] py-1', FLOAT_PANEL)}>
             {authoring && (
               <>
-                <div className="flex items-center justify-between px-3 py-1">
+                <div className="px-3 py-1">
                   <span className="text-[10px] font-semibold uppercase tracking-wider text-[hsl(var(--muted-foreground))]">
                     Scale
                   </span>
-                  {hasScale && (
-                    <button
-                      onClick={run(onClearScale)}
-                      title="Clear scale"
-                      className="text-[hsl(var(--muted-foreground))] transition-colors hover:text-[hsl(var(--foreground))]"
-                    >
-                      <X className="h-3 w-3" />
-                    </button>
-                  )}
                 </div>
                 <MenuItem
                   icon={Ruler}
@@ -196,6 +188,16 @@ export function MapToolbar({
                   active={scaleMode}
                   onClick={run(onToggleScale)}
                 />
+                {/*
+                  An item with its name, under Recalibrate (UX-3-5). It was a
+                  12px ✕ in the menu's top corner, where a menu's close button
+                  goes, named only by its title, and one click lost the
+                  calibration with no word and no undo. It goes through the
+                  journal now, and says so.
+                */}
+                {hasScale && (
+                  <MenuItem icon={Eraser} label="Clear scale" onClick={run(onClearScale)} />
+                )}
                 {!hasScale && (
                   <MenuItem
                     icon={Route}

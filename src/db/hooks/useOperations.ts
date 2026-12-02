@@ -140,6 +140,8 @@ export interface JournalledWrite<T> {
    * acts, and should stay two.
    */
   coalesce?: boolean
+  /** The burst this write belongs to: see `Operation.coalesceKey`. */
+  coalesceKey?: string
   /** Prose this act moves between scenes, for undo and redo to put back. */
   prose?: ProseChange[]
   /** Rows outside the journal this act takes away or puts in: see `RowsChange`. */
@@ -248,7 +250,8 @@ export async function withJournal<T>(
     // state from before the burst started.
     if (write.coalesce && !groupId) {
       const prev = await latestOperation(journalWorld)
-      if (prev && shouldCoalesce(prev, { ...write, deviceId }, now)) {
+      // The same act continuing, and within one named burst where its writer names one (`Operation.coalesceKey`).
+      if (prev && shouldCoalesce(prev, { ...write, deviceId }, now) && (prev.coalesceKey ?? '') === (write.coalesceKey ?? '')) {
         const merged = coalesceOperations(
           prev,
           makeOperation({
@@ -297,6 +300,7 @@ export async function withJournal<T>(
       prose: write.prose,
       rows: write.rows,
     })
+    if (write.coalesceKey) op.coalesceKey = write.coalesceKey
     await db.operations.add(op)
     if (write.type !== 'delete') return write.apply()
 

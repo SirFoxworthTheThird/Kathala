@@ -1,3 +1,4 @@
+import { useMediaQuery } from '@/lib/useMediaQuery'
 import { useState, useMemo, useRef, useEffect } from 'react'
 import { useHoldings } from '@/db/hooks/useCustody'
 import {
@@ -9,7 +10,7 @@ import { useAppStore, useMapLayerHistory } from '@/store'
 import { Button } from '@/components/ui/button'
 import { useMapLayers, deleteMapLayer, updateMapLayer } from '@/db/hooks/useMapLayers'
 import { canReparentLayer } from '@/lib/mapTree'
-import { isTreeVisible, treeVisibleLayers } from '@/lib/mapLevels'
+import { isSameBuilding, isTreeVisible, treeVisibleLayers } from '@/lib/mapLevels'
 import { useEventMovements, clearMovement, removeLastWaypoint } from '@/db/hooks/useMovements'
 import { useItems } from '@/db/hooks/useItems'
 import { useEventItemPlacements } from '@/db/hooks/useItemPlacements'
@@ -109,7 +110,7 @@ function SidebarSearch({ value, onChange }: { value: string; onChange: (v: strin
         value={value}
         onChange={(e) => onChange(e.target.value)}
         placeholder="Search…"
-        className="w-full rounded border border-[hsl(var(--border))] bg-[hsl(var(--background))] py-1 pl-6 pr-6 text-[11px] text-[hsl(var(--foreground))] placeholder:text-[hsl(var(--muted-foreground))] focus:outline-none focus:border-[hsl(var(--ring))] transition-colors"
+        className="w-full rounded border border-[hsl(var(--input))] bg-[hsl(var(--background))] py-1 pl-6 pr-6 text-[11px] text-[hsl(var(--foreground))] placeholder:text-[hsl(var(--muted-foreground))] focus:outline-none focus:border-[hsl(var(--ring))] transition-colors"
       />
       {value && (
         <button
@@ -146,13 +147,13 @@ function LayerTreeNode({
 }) {
   const children = allLayers.filter((l) => l.parentMapId === layer.id && isTreeVisible(allLayers, l))
   const [open, setOpen] = useState(true)
-  const [hovered, setHovered] = useState(false)
   const gate = useGate()
   // The activator button owns the click, so the row needs the same action the
   // pointer-gesture handler in the section above uses.
   const resetMapHistory = useAppStore((st) => st.resetMapHistory)
   const [confirmOpen, setConfirmOpen] = useState(false)
-  const isActive = layer.id === activeLayerId
+  // A building's row is current on any of its floors (UX-5-16).
+  const isActive = isSameBuilding(allLayers, layer.id, activeLayerId)
   const childCount = children.length
   const isDropTarget =
     hoverId === layer.id && !!draggingId && canReparentLayer(allLayers, draggingId, layer.id)
@@ -178,7 +179,7 @@ function LayerTreeNode({
           if ((e.target as HTMLElement).closest('button:not([data-layer-activate])')) return
           onBeginDrag(layer.id, e)
         }}
-        className={`group flex items-center gap-1 cursor-pointer select-none transition-colors rounded-sm mx-1 ${
+        className={`group flex items-center gap-1 cursor-pointer select-none transition-colors rounded-sm mx-1 pointer-coarse:min-h-11 ${
           isDropTarget
             ? 'ring-1 ring-[hsl(var(--ring))] bg-[hsl(var(--accent))]'
             : isActive
@@ -186,16 +187,16 @@ function LayerTreeNode({
             : 'text-[hsl(var(--muted-foreground))] hover:bg-[hsl(var(--muted))] hover:text-[hsl(var(--foreground))]'
         } ${isDragged ? 'opacity-50' : ''}`}
         style={{ paddingLeft: `${8 + depth * 12}px`, paddingRight: 4, paddingTop: 4, paddingBottom: 4 }}
-        onMouseEnter={() => setHovered(true)}
-        onMouseLeave={() => setHovered(false)}
         title="Drag onto another map to nest it inside (on touch, press and hold first)"
       >
         {children.length > 0 ? (
           <button
-            className="shrink-0"
+            className="inline-flex shrink-0 items-center justify-center pointer-coarse:min-h-11 pointer-coarse:min-w-11"
+            aria-expanded={open}
+            aria-label={`${layer.name}’s maps`}
             onClick={(e) => { e.stopPropagation(); setOpen((v) => !v) }}
           >
-            {open ? <ChevronDown className="h-3 w-3" /> : <ChevronRight className="h-3 w-3" />}
+            {open ? <ChevronDown className="h-3 w-3" aria-hidden="true" /> : <ChevronRight className="h-3 w-3" aria-hidden="true" />}
           </button>
         ) : (
           <MapPin className="h-3 w-3 shrink-0 opacity-40" />
@@ -224,13 +225,22 @@ function LayerTreeNode({
         >
           {layer.name}
         </button>
-        {hovered && !gate.active && (
+        {/*
+          Always in the row, shown on hover, on focus in the row, and on touch
+          (UX-3-18). It was drawn only while a mouse was over the row, so Tab
+          from a map's name went straight past it — no keyboard path deleted a
+          map — and on a phone a row had to be tapped first, which also opened
+          that map. The guide's rule for hover controls is these three.
+        */}
+        {!gate.active && (
           <button
-            className="shrink-0 rounded p-0.5 hover:text-red-400 transition-colors"
+            type="button"
+            aria-label={`Delete map ${layer.name}`}
+            className="inline-flex shrink-0 items-center justify-center rounded p-0.5 opacity-0 transition-colors hover:text-red-400 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[hsl(var(--ring))] group-hover:opacity-100 group-focus-within:opacity-100 pointer-coarse:min-h-11 pointer-coarse:min-w-11 pointer-coarse:opacity-100"
             onClick={(e) => { e.stopPropagation(); setConfirmOpen(true) }}
             title="Delete map"
           >
-            <Trash2 className="h-3 w-3" />
+            <Trash2 className="h-3 w-3" aria-hidden="true" />
           </button>
         )}
       </div>
@@ -767,7 +777,7 @@ export function LocationsSection({
 function SameNameBadge() {
   return (
     <span
-      className="shrink-0 rounded bg-amber-500/15 px-1 text-[10px] text-amber-500"
+      className="shrink-0 rounded bg-[hsl(var(--warning)/0.15)] px-1 text-[10px] text-[hsl(var(--warning))]"
       title="Another place here has this name. A scene header naming it cannot tell the two apart."
     >
       same name
@@ -919,7 +929,7 @@ function ItemRow({
           <div className="flex items-center gap-1.5">
             <span className="text-[10px] font-medium text-[hsl(var(--muted-foreground))] w-16 shrink-0">Condition</span>
             <select
-              className="flex-1 rounded border border-[hsl(var(--border))] bg-[hsl(var(--background))] px-1.5 py-0.5 text-[10px] text-[hsl(var(--foreground))]"
+              className="flex-1 rounded border border-[hsl(var(--input))] bg-[hsl(var(--background))] px-1.5 py-0.5 text-[10px] text-[hsl(var(--foreground))]"
               value={condition}
               onChange={(e) =>
                 upsertItemSnapshot({
@@ -937,7 +947,7 @@ function ItemRow({
             </select>
           </div>
           <textarea
-            className="w-full resize-none rounded border border-[hsl(var(--border))] bg-[hsl(var(--background))] px-1.5 py-1 text-[10px] text-[hsl(var(--foreground))] placeholder:text-[hsl(var(--muted-foreground))]"
+            className="w-full resize-none rounded border border-[hsl(var(--input))] bg-[hsl(var(--background))] px-1.5 py-1 text-[10px] text-[hsl(var(--foreground))] placeholder:text-[hsl(var(--muted-foreground))]"
             rows={2}
             placeholder="Chapter notes..."
             value={snap?.notes ?? ''}
@@ -1048,6 +1058,8 @@ export function RoutesSection({
   onCancelDraw: () => void
 }) {
   const routes = useMapRoutes(mapLayerId)
+  // A phone has no right-click (UX-5-15): there the sentence offers what it has.
+  const touch = useMediaQuery('(pointer: coarse)')
   const gate = useGate()
   const [confirmId, setConfirmId] = useState<string | null>(null)
   const confirmRoute = confirmId ? routes.find((r) => r.id === confirmId) : null
@@ -1076,7 +1088,7 @@ export function RoutesSection({
         ) : (
           <button
             onClick={onStartDraw}
-            className="flex w-full items-center justify-center gap-1.5 rounded border border-[hsl(var(--border))] px-2 py-1 text-[10px] font-medium text-[hsl(var(--muted-foreground))] transition-colors hover:border-[hsl(var(--ring))] hover:text-[hsl(var(--foreground))]"
+            className="flex w-full items-center justify-center gap-1.5 rounded border border-[hsl(var(--border))] px-2 py-1 text-[10px] font-medium text-[hsl(var(--muted-foreground))] transition-colors hover:border-[hsl(var(--ring))] hover:text-[hsl(var(--foreground))] pointer-coarse:min-h-11"
           >
             <Plus className="h-3 w-3" /> New route
           </button>
@@ -1084,7 +1096,7 @@ export function RoutesSection({
       </div>}
       <div className="flex flex-col py-1">
         {routes.length === 0 ? (
-          <p className="px-3 py-2 text-xs italic text-[hsl(var(--muted-foreground))]">No routes yet. Click 'New route' above, or right-click the map to start drawing.</p>
+          <p className="px-3 py-2 text-xs italic text-[hsl(var(--muted-foreground))]">{touch ? 'No routes yet. Tap ‘New route’ above to start drawing.' : 'No routes yet. Click ‘New route’ above, or right-click the map to start drawing.'}</p>
         ) : (
           routes.map((route) => (
             <div
@@ -1136,7 +1148,7 @@ export function RoutesSection({
         open={!!confirmId}
         onOpenChange={(v) => { if (!v) setConfirmId(null) }}
         title="Delete route"
-        description={`Delete "${confirmRoute?.name ?? ''}"? This cannot be undone.`}
+        description={`Delete "${confirmRoute?.name ?? ''}"? Undo brings it back.`}
         onConfirm={() => { if (confirmId) deleteMapRoute(confirmId); setConfirmId(null) }}
       />
     </SidebarSection>
@@ -1173,6 +1185,8 @@ export function RegionsSection({
   onCancelDraw: () => void
 }) {
   const regions = useMapRegions(mapLayerId)
+  // A phone has no right-click (UX-5-15): there the sentence offers what it has.
+  const touch = useMediaQuery('(pointer: coarse)')
   const gate = useGate()
   const regionSnaps = useBestRegionSnapshots(worldId, activeEventId)
   const snapByRegionId = useMemo(() => new Map(regionSnaps.map((s) => [s.regionId, s])), [regionSnaps])
@@ -1204,7 +1218,7 @@ export function RegionsSection({
         ) : (
           <button
             onClick={onStartDraw}
-            className="flex w-full items-center justify-center gap-1.5 rounded border border-[hsl(var(--border))] px-2 py-1 text-[10px] font-medium text-[hsl(var(--muted-foreground))] transition-colors hover:border-[hsl(var(--ring))] hover:text-[hsl(var(--foreground))]"
+            className="flex w-full items-center justify-center gap-1.5 rounded border border-[hsl(var(--border))] px-2 py-1 text-[10px] font-medium text-[hsl(var(--muted-foreground))] transition-colors hover:border-[hsl(var(--ring))] hover:text-[hsl(var(--foreground))] pointer-coarse:min-h-11"
           >
             <Plus className="h-3 w-3" /> New region
           </button>
@@ -1212,7 +1226,7 @@ export function RegionsSection({
       </div>}
       <div className="flex flex-col py-1">
         {regions.length === 0 ? (
-          <p className="px-3 py-2 text-xs italic text-[hsl(var(--muted-foreground))]">No regions yet. Click 'New region' above, or right-click the map to start drawing.</p>
+          <p className="px-3 py-2 text-xs italic text-[hsl(var(--muted-foreground))]">{touch ? 'No regions yet. Tap ‘New region’ above to start drawing.' : 'No regions yet. Click ‘New region’ above, or right-click the map to start drawing.'}</p>
         ) : (
           regions.map((region) => {
             const snap = snapByRegionId.get(region.id)
@@ -1277,7 +1291,7 @@ export function RegionsSection({
         open={!!confirmId}
         onOpenChange={(v) => { if (!v) setConfirmId(null) }}
         title="Delete region"
-        description={`Delete "${confirmRegion?.name ?? ''}"? This cannot be undone.`}
+        description={`Delete "${confirmRegion?.name ?? ''}"? Undo brings it back.`}
         onConfirm={() => { if (confirmId) deleteMapRegion(confirmId); setConfirmId(null) }}
       />
     </SidebarSection>

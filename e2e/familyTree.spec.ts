@@ -126,6 +126,11 @@ test.describe('the family tree', () => {
     await expect(node(page, 'Hareton')).toHaveAttribute('data-state', 'not born yet', { timeout: 20_000 })
     await expect(node(page, 'Mr Earnshaw')).toHaveAttribute('data-state', 'living')
     await expect(node(page, 'Frances')).toHaveAttribute('data-state', 'living')
+    // The lines are named by the people they join, never by ids; and nothing on the tree is a Tab stop that does nothing (UX-3-9).
+    await expect(page.locator('.react-flow__edge[aria-label="Mr Earnshaw, parent of Hindley"]')).toHaveCount(1)
+    await expect(page.locator('.react-flow__edge[aria-label*=" and "][aria-label*="Hindley"][aria-label*="Frances"]')).toHaveCount(1)
+    await expect(page.locator('.react-flow__edge[aria-label^="Edge from"]')).toHaveCount(0)
+    await expect(page.locator('.react-flow__node[tabindex="0"], .react-flow__edge[tabindex="0"]')).toHaveCount(0)
 
     // The Heights, from Mr Earnshaw: his, then Hindley's; Hareton not yet in the line.
     const succession = page.getByRole('region', { name: 'Succession' })
@@ -289,7 +294,7 @@ test.describe('the family tree', () => {
     }), { timeout: 10_000 }).toBe(0)
     // Folding the root's branch and opening it again, around them a generation each way: all 200 at once are too small to press (scale 0.04).
     await page.getByRole('group', { name: 'Show' }).getByRole('button', { name: 'Around them' }).click()
-    await page.getByRole('button', { name: /^Generations each way/ }).click()
+    await page.getByRole('button', { name: /^\d generations? each way$/ }).click()
     await page.getByRole('option', { name: '1 generation each way' }).click()
     await expect(tree.locator('[data-person]')).toHaveCount(6)
     const around = 6

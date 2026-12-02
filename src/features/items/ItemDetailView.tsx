@@ -76,8 +76,9 @@ export default function ItemDetailView() {
     return itemCustodyChain({
       itemId, placements, snapshots, markers, characters, events, chapters, conditions, custody: statements, facts,
       identityOf: gate.active ? gate.identityOf : undefined,
+      collective: !!item?.isCollective,
     })
-  }, [itemId, placements, snapshots, markers, characters, events, chapters, conditions, statements, facts, gate])
+  }, [itemId, placements, snapshots, markers, characters, events, chapters, conditions, statements, facts, gate, item?.isCollective])
 
   const [editing, setEditing] = useState(false)
   const [name, setName] = useState('')
@@ -92,7 +93,7 @@ export default function ItemDetailView() {
   // Cross-timeline artifact form state
   const [confirmOpen, setConfirmOpen] = useState(false)
   // In a series, the delete says which books it takes the item from (issue #698, part 4).
-  const deleteWords = useDeleteWords(worldId, item, 'item', 'This will permanently remove the item and all its snapshots.')
+  const deleteWords = useDeleteWords(worldId, item, 'item', 'This removes the item and all its snapshots. Undo brings it back.')
   const [addingArtifact, setAddingArtifact] = useState(false)
   const [artifactOriginId, setArtifactOriginId] = useState('')
   const [artifactEncounterId, setArtifactEncounterId] = useState('')
@@ -186,7 +187,7 @@ export default function ItemDetailView() {
                 <LinkImageButton
                   worldId={bibleOf(worldId)}
                   onLinked={(blobId) => updateItem(item!.id, { imageId: blobId })}
-                  triggerClassName="text-[hsl(var(--foreground))] hover:text-[hsl(var(--ring))]"
+                  triggerClassName="text-[hsl(var(--foreground))] hover:text-[hsl(var(--ring))] pointer-coarse:h-11 pointer-coarse:w-11"
                   triggerAriaLabel="Link item image by URL"
                 />
               )}
@@ -247,7 +248,12 @@ export default function ItemDetailView() {
             {worldId && <ResearchPanel bookId={worldId} here={{ kind: 'item', id: item.id }} hereLabel={item.name} />}
           </div>
         ) : (
-          <div className="flex flex-col gap-4">
+          // Escape cancels the edit, as its Cancel does and as Help says inline edits do (UX-3-7). Taken here, inside
+          // the form, so a list or a menu open in it closes first: those mark the key handled.
+          <div
+            className="flex flex-col gap-4"
+            onKeyDown={(e) => { if (e.key === 'Escape' && !e.defaultPrevented) { e.stopPropagation(); setEditing(false) } }}
+          >
             <Field label="Name" className="flex flex-col gap-1.5">
               <Input value={name} onChange={(e) => setName(e.target.value)} />
             </Field>
@@ -323,7 +329,7 @@ export default function ItemDetailView() {
         {!gate.active && markers.length > 0 && (
           <div className="flex flex-col gap-2">
             <div className="flex items-center gap-2">
-              <MapPin className="h-3.5 w-3.5 text-amber-500" />
+              <MapPin className="h-3.5 w-3.5 text-[hsl(var(--warning))]" />
               <span className="text-xs font-semibold uppercase tracking-wide text-[hsl(var(--muted-foreground))]">
                 Where it is
               </span>
@@ -379,7 +385,7 @@ export default function ItemDetailView() {
         {custody.length > 0 && (
           <div className="flex flex-col gap-3">
             <div className="flex items-center gap-2">
-              <History className="h-3.5 w-3.5 text-amber-500" />
+              <History className="h-3.5 w-3.5 text-[hsl(var(--warning))]" />
               <span className="text-xs font-semibold uppercase tracking-wide text-[hsl(var(--muted-foreground))]">
                 Whereabouts
               </span>
@@ -438,7 +444,7 @@ export default function ItemDetailView() {
         {timelines.length >= 2 && (
           <div className="flex flex-col gap-3">
             <div className="flex items-center gap-2">
-              <Layers className="h-3.5 w-3.5 text-amber-500" />
+              <Layers className="h-3.5 w-3.5 text-[hsl(var(--warning))]" />
               <span className="text-xs font-semibold uppercase tracking-wide text-[hsl(var(--muted-foreground))]">
                 Cross-Timeline Appearances
               </span>

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Check, CornerDownRight, MapPin, MessageSquarePlus, Pencil, RotateCcw, Trash2, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Field } from '@/components/ui/field'
+import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Textarea } from '@/components/ui/textarea'
 import { cn } from '@/lib/utils'
@@ -11,7 +12,13 @@ import { journalGroup } from '@/db/hooks/useOperations'
 import { anchorFrom, type NoteAnchor, type NotePlace } from '@/lib/noteAnchor'
 import { DEFAULT_NOTE_FILTER, NOTE_AUTHOR_LABEL, NOTE_KIND_LABEL, authorLabel, noteRows, readerFilter, replyDate, type NoteFilter, type NoteRow } from '@/lib/noteList'
 import { REACTION_LABEL } from '@/lib/readerNotes'
-import type { NoteAuthorKind, NoteKind, ProseNote } from '@/types'
+import type { NoteAuthor, NoteAuthorKind, NoteKind, ProseNote } from '@/types'
+
+const NOTE_AUTHOR_KEY = 'kathala-note-author'
+const readSigner = () => { try { return localStorage.getItem(NOTE_AUTHOR_KEY) ?? '' } catch { return '' } }
+const keepSigner = (name: string) => { try { localStorage.setItem(NOTE_AUTHOR_KEY, name) } catch { /* ignore storage failures */ } }
+/** Leave blank to sign as the writer ("Me"); enter a name to sign as an editor working in-app. */
+const authorFor = (signer: string): NoteAuthor => (signer.trim() ? { kind: 'editor', name: signer.trim() } : { kind: 'me' })
 
 /*
   The Notes panel, beside the Page (editorial-plan.md, R1): every note on the
@@ -64,6 +71,8 @@ export interface NotesPanelProps {
 
 export function NotesPanel(p: NotesPanelProps) {
   const [filter, setFilter] = useState<NoteFilter>(DEFAULT_NOTE_FILTER)
+  const [signer, setSigner] = useState<string>(readSigner)
+  const updateSigner = (next: string) => { setSigner(next); keepSigner(next) }
   const rows = useMemo(() => noteRows(p.notes, p.places, p.chapterOf, p.order, filter), [p.notes, p.places, p.chapterOf, p.order, filter])
   const authors = useMemo(() => [...new Set(p.notes.map((n) => n.author.kind))], [p.notes])
   // Each beta reader by name, as well as readers together (R7).
@@ -111,12 +120,12 @@ export function NotesPanel(p: NotesPanelProps) {
         </div>
       )}
 
-      {p.draft && <NewNote key={`${p.draft.anchor.eventId}:${p.draft.anchor.quote}`} {...p} draft={p.draft} />}
+      {p.draft && <NewNote key={`${p.draft.anchor.eventId}:${p.draft.anchor.quote}`} {...p} draft={p.draft} signer={signer} onSignerChange={updateSigner} />}
 
-      <div className="grid grid-cols-3 gap-2 border-b border-[hsl(var(--border))] px-3 py-2 text-xs">
+      <div className="grid grid-cols-[minmax(0,0.74fr)_minmax(0,1.26fr)_minmax(0,1fr)] gap-1 border-b border-[hsl(var(--border))] px-3 py-2 text-xs">
         <Field label="Show">
           <Select value={filter.status} onValueChange={(v) => setFilter({ ...filter, status: v as NoteFilter['status'], fromFile: undefined })}>
-            <SelectTrigger className="h-8 text-xs"><SelectValue /></SelectTrigger>
+            <SelectTrigger className="h-8 px-1.5 text-xs"><SelectValue /></SelectTrigger>
             <SelectContent>
               <SelectItem value="open">Open</SelectItem>
               <SelectItem value="resolved">Resolved</SelectItem>
@@ -126,7 +135,7 @@ export function NotesPanel(p: NotesPanelProps) {
         </Field>
         <Field label="Chapter">
           <Select value={filter.chapterId} onValueChange={(v) => setFilter({ ...filter, chapterId: v })}>
-            <SelectTrigger className="h-8 text-xs"><SelectValue /></SelectTrigger>
+            <SelectTrigger className="h-8 px-1.5 text-xs"><SelectValue /></SelectTrigger>
             <SelectContent>
               <SelectItem value="all">Every chapter</SelectItem>
               {p.chapters.map((c) => <SelectItem key={c.id} value={c.id}>{`Ch. ${c.number}${c.title ? ` · ${c.title}` : ''}`}</SelectItem>)}
@@ -135,7 +144,7 @@ export function NotesPanel(p: NotesPanelProps) {
         </Field>
         <Field label="From">
           <Select value={filter.author} onValueChange={(v) => setFilter({ ...filter, author: v as NoteFilter['author'] })}>
-            <SelectTrigger className="h-8 text-xs"><SelectValue /></SelectTrigger>
+            <SelectTrigger className="h-8 px-1.5 text-xs"><SelectValue /></SelectTrigger>
             <SelectContent>
               <SelectItem value="all">Anyone</SelectItem>
               {(Object.keys(NOTE_AUTHOR_LABEL) as NoteAuthorKind[]).filter((k) => authors.includes(k) || k === filter.author).map((k) => (
@@ -163,7 +172,7 @@ export function NotesPanel(p: NotesPanelProps) {
       ) : (
         <ol ref={listRef} aria-label="Notes on the prose" className="min-h-0 flex-1 space-y-2 overflow-y-auto p-3">
           {rows.map((row) => (
-            <NoteCard key={row.note.id} row={row} focused={row.note.id === p.focusedId} {...p} act={act} fromFile={filter.fromFile?.importId ?? null} />
+            <NoteCard key={row.note.id} row={row} focused={row.note.id === p.focusedId} {...p} act={act} signer={signer} fromFile={filter.fromFile?.importId ?? null} />
           ))}
         </ol>
       )}
@@ -171,10 +180,14 @@ export function NotesPanel(p: NotesPanelProps) {
   )
 }
 
-function NewNote({ worldId, draft, onDraftDone }: NotesPanelProps & { draft: NonNullable<NotesPanelProps['draft']> }) {
+function NewNote({ worldId, draft, onDraftDone, signer, onSignerChange }: NotesPanelProps & {
+  draft: NonNullable<NotesPanelProps['draft']>
+  signer: string
+  onSignerChange: (next: string) => void
+}) {
   const [kind, setKind] = useState<NoteKind>('note')
   const [body, setBody] = useState('')
-  const save = async () => onDraftDone(await addProseNote({ worldId, anchor: draft.anchor, body, kind }))
+  const save = async () => onDraftDone(await addProseNote({ worldId, anchor: draft.anchor, body, kind, author: authorFor(signer) }))
   return (
     <form
       aria-label="New note"
@@ -184,12 +197,22 @@ function NewNote({ worldId, draft, onDraftDone }: NotesPanelProps & { draft: Non
       <p className="text-xs text-[hsl(var(--muted-foreground))]">
         On <q className="italic text-[hsl(var(--foreground))]">{clip(draft.anchor.quote, 120)}</q>, in “{draft.sceneTitle || 'Untitled scene'}”
       </p>
-      <Field label="Kind" className="text-xs">
-        <Select value={kind} onValueChange={(v) => setKind(v as NoteKind)}>
-          <SelectTrigger className="h-8 text-xs"><SelectValue /></SelectTrigger>
-          <SelectContent>{KINDS.map((k) => <SelectItem key={k} value={k}>{NOTE_KIND_LABEL[k]}</SelectItem>)}</SelectContent>
-        </Select>
-      </Field>
+      <div className="grid grid-cols-2 gap-2">
+        <Field label="Kind" className="text-xs">
+          <Select value={kind} onValueChange={(v) => setKind(v as NoteKind)}>
+            <SelectTrigger className="h-8 text-xs"><SelectValue /></SelectTrigger>
+            <SelectContent>{KINDS.map((k) => <SelectItem key={k} value={k}>{NOTE_KIND_LABEL[k]}</SelectItem>)}</SelectContent>
+          </Select>
+        </Field>
+        <Field label="Sign as (optional)" className="text-xs">
+          <Input
+            value={signer}
+            onChange={(e) => onSignerChange(e.target.value)}
+            placeholder="Me (or editor name)"
+            className="h-8 text-xs"
+          />
+        </Field>
+      </div>
       <Field label="Note" className="text-xs">
         <Textarea
           autoFocus
@@ -210,10 +233,11 @@ function NewNote({ worldId, draft, onDraftDone }: NotesPanelProps & { draft: Non
   )
 }
 
-function NoteCard({ row, focused, sceneTitle, chapters, canGoTo, onGoTo, act, fromFile }: Omit<NotesPanelProps, 'fromFile'> & {
+function NoteCard({ row, focused, sceneTitle, chapters, canGoTo, onGoTo, act, signer, fromFile }: Omit<NotesPanelProps, 'fromFile'> & {
   row: NoteRow
   focused: boolean
   act: (row: NoteRow, fn: () => Promise<void>) => Promise<void>
+  signer: string
   /** The edited file being shown, whose replies are marked new. */
   fromFile: string | null
 }) {
@@ -260,7 +284,7 @@ function NoteCard({ row, focused, sceneTitle, chapters, canGoTo, onGoTo, act, fr
         </p>
       )}
       {!place && !note.outside && (
-        <p className="text-[11px] text-amber-600 dark:text-amber-400">
+        <p className="text-[11px] text-amber-800 dark:text-amber-400">
           Unplaced: these words are no longer in the book. The note is kept with the words it was made on.
         </p>
       )}
@@ -300,7 +324,7 @@ function NoteCard({ row, focused, sceneTitle, chapters, canGoTo, onGoTo, act, fr
       )}
 
       {replying && (
-        <form className="space-y-1" onSubmit={(e) => { e.preventDefault(); void act(row, () => replyToProseNote(note.id, reply)).then(() => { setReply(''); setReplying(false) }) }}>
+        <form className="space-y-1" onSubmit={(e) => { e.preventDefault(); void act(row, () => replyToProseNote(note.id, reply, authorFor(signer))).then(() => { setReply(''); setReplying(false) }) }}>
           <Textarea aria-label="Reply" rows={2} value={reply} onChange={(e) => setReply(e.target.value)} autoFocus />
           <div className="flex justify-end gap-2">
             <Button type="button" size="sm" variant="ghost" onClick={() => setReplying(false)}>Cancel</Button>
@@ -325,10 +349,24 @@ function NoteCard({ row, focused, sceneTitle, chapters, canGoTo, onGoTo, act, fr
             <Pencil className="h-3 w-3" aria-hidden="true" /> Edit
           </Button>
         )}
-        <Button size="sm" variant="ghost" className="h-7 gap-1 px-2 text-xs" onClick={() => void act(row, () => setProseNoteResolved(note.id, !resolved))}>
+        {/*
+          A reply typed and not yet sent goes with the resolve, in the same act,
+          so one Undo takes back both (UX-2-7). Resolving used to drop it: the
+          card that held it is filtered away once its note is resolved, and the
+          words with it. It says so on the button while there is one waiting.
+        */}
+        <Button
+          size="sm"
+          variant="ghost"
+          className="h-7 gap-1 px-2 text-xs"
+          onClick={() => void act(row, async () => {
+            if (!resolved && replying && reply.trim()) await replyToProseNote(note.id, reply, authorFor(signer))
+            await setProseNoteResolved(note.id, !resolved)
+          }).then(() => { if (!resolved) { setReply(''); setReplying(false) } })}
+        >
           {resolved
             ? <><RotateCcw className="h-3 w-3" aria-hidden="true" /> Reopen</>
-            : <><Check className="h-3 w-3" aria-hidden="true" /> Resolve</>}
+            : <><Check className="h-3 w-3" aria-hidden="true" /> {replying && reply.trim() ? 'Reply and resolve' : 'Resolve'}</>}
         </Button>
         <MakeTaskButton
           worldId={note.worldId}
@@ -340,7 +378,7 @@ function NoteCard({ row, focused, sceneTitle, chapters, canGoTo, onGoTo, act, fr
             source: { kind: 'note', noteId: note.id, quote: clip(note.quote, 80) },
           })}
         />
-        <Button size="sm" variant="ghost" className="h-7 gap-1 px-2 text-xs text-red-600 dark:text-red-400" onClick={() => void deleteProseNote(note.id)}>
+        <Button size="sm" variant="ghost" className="h-7 gap-1 px-2 text-xs text-red-800 dark:text-red-400" onClick={() => void deleteProseNote(note.id)}>
           <Trash2 className="h-3 w-3" aria-hidden="true" /> Delete
         </Button>
       </div>

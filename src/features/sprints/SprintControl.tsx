@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button'
 import { useOpenSprint, startSprint, pauseSprint, resumeSprint, stopSprint } from '@/db/hooks/useSprints'
 import { SPRINT_MINUTES, MAX_SPRINT_MINUTES, chosenMinutes, clock, remainingMs } from '@/lib/sprints'
 import { saveEverythingNow } from '@/lib/saveNow'
+import { useKeepOnScreen } from '@/lib/onScreen'
 import { cn } from '@/lib/utils'
 import { keepMinutes, lastMinutes, setSound, soundOn } from './sprintSettings'
 import { useNow } from './useNow'
@@ -92,6 +93,8 @@ function SprintChooser({ onStart, onClose }: { onStart: (minutes: number) => voi
   const [typed, setTyped] = useState(() => String(lastMinutes() ?? 25))
   const [sound, setSoundState] = useState(soundOn)
   const minutes = chosenMinutes(typed)
+  // Anchored to the button's right edge, and kept on the screen (UX-1-3): under a phone's Book tools it ran 139px off.
+  useKeepOnScreen(ref, true)
 
   useEffect(() => {
     const away = (e: PointerEvent) => { if (!ref.current?.contains(e.target as Node)) onClose() }
@@ -127,7 +130,7 @@ function SprintChooser({ onStart, onClose }: { onStart: (minutes: number) => voi
           step={1}
           value={typed}
           onChange={(e) => setTyped(e.target.value)}
-          className="h-7 w-14 rounded border border-[hsl(var(--border))] bg-[hsl(var(--background))] px-1.5 tabular-nums focus:outline-none focus:ring-1 focus:ring-[hsl(var(--ring))]"
+          className="h-7 w-14 rounded border border-[hsl(var(--input))] bg-[hsl(var(--background))] px-1.5 tabular-nums focus:outline-none focus:ring-1 focus:ring-[hsl(var(--ring))]"
         />
         <Button type="submit" size="sm" className="ml-auto h-7 px-2 text-xs pointer-coarse:h-11" disabled={!minutes}>Start</Button>
       </form>

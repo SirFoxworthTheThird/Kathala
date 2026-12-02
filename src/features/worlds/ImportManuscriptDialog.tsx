@@ -187,7 +187,7 @@ export function ImportManuscriptDialog({ open, onOpenChange, onImported }: Impor
             value={raw}
             onChange={(e) => setRaw(e.target.value)}
             rows={7}
-            className="w-full resize-y rounded-md border border-[hsl(var(--border))] bg-[hsl(var(--background))] px-3 py-2 font-mono text-xs text-[hsl(var(--foreground))] placeholder:text-[hsl(var(--muted-foreground))] focus:outline-none focus:ring-1 focus:ring-[hsl(var(--ring))]"
+            className="w-full resize-y rounded-md border border-[hsl(var(--input))] bg-[hsl(var(--background))] px-3 py-2 font-mono text-xs text-[hsl(var(--foreground))] placeholder:text-[hsl(var(--muted-foreground))] focus:outline-none focus:ring-1 focus:ring-[hsl(var(--ring))]"
           />
           )}
 
@@ -209,10 +209,21 @@ export function ImportManuscriptDialog({ open, onOpenChange, onImported }: Impor
                   </div>
                   <ul className="max-h-32 space-y-0.5 overflow-y-auto text-xs text-[hsl(var(--muted-foreground))]">
                     {previewChapters.map((c, i) => (
-                      <li key={i} className="flex items-baseline gap-2">
-                        <span className="tabular-nums text-[hsl(var(--muted-foreground))]">Ch. {i + 1}</span>
-                        <span className="truncate text-[hsl(var(--foreground))]">{c.title || 'Untitled'}</span>
-                        <span className="ml-auto shrink-0 tabular-nums">{c.scenes.length} scene{c.scenes.length !== 1 ? 's' : ''}</span>
+                      <li key={i}>
+                        <span className="flex items-baseline gap-2">
+                          <span className="tabular-nums text-[hsl(var(--muted-foreground))]">Ch. {i + 1}</span>
+                          <span className="truncate text-[hsl(var(--foreground))]">{c.title || 'Untitled'}</span>
+                          <span className="ml-auto shrink-0 tabular-nums">{c.scenes.length} scene{c.scenes.length !== 1 ? 's' : ''}</span>
+                        </span>
+                        {/*
+                          Each scene's title, so a reading that took a name is seen before Import:
+                          "Ch. 1 The Wreck · 2 scenes" looked right with the scene left "Scene 1" (UX-1-9, D-2).
+                        */}
+                        {c.scenes.some((sc) => sc.title) && (
+                          <span data-preview-scenes className="block truncate pl-9">
+                            {c.scenes.map((sc, k) => sc.title || `Scene ${k + 1}`).join(' · ')}
+                          </span>
+                        )}
                       </li>
                     ))}
                     {parsed.chapters.length > previewChapters.length && (
@@ -249,7 +260,8 @@ export function ImportManuscriptDialog({ open, onOpenChange, onImported }: Impor
           {error && <p className="text-xs text-red-400" role="alert">{error}</p>}
         </div>
 
-        <DialogFooter>
+        {/* Room above the buttons: the World name field sat against them (UX-1-20). */}
+        <DialogFooter className="pt-4">
           <Button type="button" variant="outline" onClick={() => { reset(); onOpenChange(false) }}>
             Cancel
           </Button>

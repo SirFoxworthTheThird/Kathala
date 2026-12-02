@@ -128,10 +128,10 @@ const AN_INHERITED_SCENE = `({ events, snaps, key }) => {
 /** The path a writer takes to stop a world being a book. */
 async function turnReadingModeOff(page: Page, worldId: string) {
   await page.goto(`/#/worlds/${worldId}/settings`, { waitUntil: 'load' })
-  const off = page.getByRole('button', { name: 'Turn off reading mode' })
+  const off = page.getByRole('button', { name: 'Use reading mode', exact: true, pressed: true })
   await expect(off, 'the world really did arrive as a book').toBeVisible()
   await off.click()
-  await expect(page.getByRole('button', { name: 'Turn on reading mode' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Use reading mode', exact: true, pressed: false })).toBeVisible()
   await settle(page)
 }
 

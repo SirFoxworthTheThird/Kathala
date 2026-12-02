@@ -57,14 +57,70 @@ function unionPreservingOrder(local: unknown[], incoming: unknown[]): unknown[] 
   return [...local, ...incoming.filter((v) => !seen.has(v))]
 }
 
-function sameScalar(a: unknown, b: unknown): boolean {
+/**
+ * Two values the same, however deep: a JSON round trip makes every object and
+ * array a new one, so `===` called a character's unchanged list of name changes
+ * "changed in both copies" on every load (UX-6-8). A field set to `undefined`
+ * is the same as one absent, as JSON writes it.
+ *
+ * Arrays are compared in order: one that is not set-like is a sequence, and
+ * reordering it is itself the edit.
+ */
+export function sameValue(a: unknown, b: unknown): boolean {
   if (a === b) return true
-  // Arrays that are not set-like are compared whole: a sequence differing at
-  // all is a conflict, since reordering is itself the edit.
-  if (Array.isArray(a) && Array.isArray(b)) {
-    return a.length === b.length && a.every((v, i) => v === b[i])
+  if (a === null || b === null || typeof a !== 'object' || typeof b !== 'object') return false
+  if (Array.isArray(a) !== Array.isArray(b)) return false
+  if (Array.isArray(a)) {
+    const other = b as unknown[]
+    return a.length === other.length && a.every((v, i) => sameValue(v, other[i]))
   }
-  return false
+  const x = a as Record<string, unknown>
+  const y = b as Record<string, unknown>
+  const kx = Object.keys(x).filter((k) => x[k] !== undefined)
+  const ky = Object.keys(y).filter((k) => y[k] !== undefined)
+  return kx.length === ky.length && kx.every((k) => k in y && sameValue(x[k], y[k]))
+}
+
+/**
+ * Fields that say when and how often a record was written, not what it says.
+ * The merged record is as new as the newer of its two, and saying so is not a
+ * conflict: `version` was offered as one to decide, *Yours 1 / Theirs 2* (UX-6-8).
+ */
+const BOOKKEEPING = new Set(['updatedAt', 'version'])
+
+/** Two records the same in all they say, whenever each was written. */
+export function sameRecord(a: object, b: object): boolean {
+  const x = a as Record<string, unknown>
+  const y = b as Record<string, unknown>
+  const keys = new Set([...Object.keys(x), ...Object.keys(y)])
+  for (const k of keys) if (!BOOKKEEPING.has(k) && !sameValue(x[k], y[k])) return false
+  return true
+}
+
+/**
+ * Who changed a record since the two copies last agreed.
+ *
+ * `base` is when they last did: this device's last write to the folder, or
+ * a load that left it holding exactly the folder's copy
+ * (`FolderBinding.baseAt`). A record this device has not written since then
+ * differs because the other copy changed it; one the other copy has not
+ * written since then, because this one did. Only a record both wrote is a
+ * real conflict.
+ *
+ * Without a base — a folder never saved to from here, or a merge since — or
+ * a record with no time on it, nobody can tell, and the difference is offered
+ * as one.
+ */
+export type ChangedBy = 'local' | 'incoming' | 'both' | 'unknown'
+
+export function changedBy(local: object, incoming: object, base?: number): ChangedBy {
+  if (base === undefined) return 'unknown'
+  const l = (local as { updatedAt?: unknown }).updatedAt
+  const i = (incoming as { updatedAt?: unknown }).updatedAt
+  if (typeof l !== 'number' || typeof i !== 'number') return 'unknown'
+  if (l <= base) return 'incoming'
+  if (i <= base) return 'local'
+  return 'both'
 }
 
 /** Which copy wins a field both sides changed. */
@@ -84,12 +140,32 @@ export function mergeRecords<T extends { id: string }>(
   local: T,
   incoming: T,
   prefer: ConflictPreference = 'newer',
+  /** Who changed it since the copies last agreed (`changedBy`): one side's change is taken whole, and is no conflict. */
+  by: ChangedBy = 'unknown',
 ): MergeResult<T> {
   const l = local as unknown as Record<string, unknown>
   const i = incoming as unknown as Record<string, unknown>
 
   const localAt = typeof l.updatedAt === 'number' ? l.updatedAt : -Infinity
   const incomingAt = typeof i.updatedAt === 'number' ? i.updatedAt : -Infinity
+
+  /*
+    One side changed it, so the other still holds what both last agreed on.
+    The changed side is taken whole, set fields too: a union would put back a
+    tag the changed side took off, since the unchanged side still has it. No
+    preference applies, because there is nothing to choose between: *Keep
+    mine* over a record only the folder's copy changed would throw that change
+    away and keep nothing of this device's.
+  */
+  if (by === 'local' || by === 'incoming') {
+    const taken = by === 'local' ? l : i
+    const record: Record<string, unknown> = { ...taken }
+    for (const k of BOOKKEEPING) {
+      const a = l[k], b = i[k]
+      if (typeof a === 'number' && typeof b === 'number') record[k] = Math.max(a, b)
+    }
+    return { record: record as unknown as T, conflicts: [] }
+  }
   // 'newer' is the default because it is the only rule available without being
   // asked. Once someone has been shown the conflicts they can say which copy
   // they trust, and that answer beats a timestamp.
@@ -110,12 +186,12 @@ export function mergeRecords<T extends { id: string }>(
       continue
     }
 
-    if (sameScalar(lv, iv)) continue
+    if (sameValue(lv, iv)) continue
 
-    // `updatedAt` itself is bookkeeping rather than content: the merged record
-    // is as new as the newer of its parents, and saying so is not a conflict.
-    if (field === 'updatedAt') {
-      merged[field] = Math.max(localAt, incomingAt)
+    // Bookkeeping rather than content: the merged record is as new, and as
+    // often written, as the newer of its parents, and saying so is not a conflict.
+    if (BOOKKEEPING.has(field)) {
+      merged[field] = typeof lv === 'number' && typeof iv === 'number' ? Math.max(lv, iv) : (iv ?? lv)
       continue
     }
 

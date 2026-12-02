@@ -1,4 +1,5 @@
-import { useState, useMemo, useEffect } from 'react'
+import { useState, useMemo, useEffect, useRef } from 'react'
+import { useOverlayFocus } from '@/lib/useOverlayFocus'
 import { useRecordsWithCustody } from '@/db/hooks/useCustody'
 import { useWholeAt } from '@/db/hooks/useSnapshots'
 import { X, Users, Network, Package, ArrowRight, MapPin, Heart, Skull } from 'lucide-react'
@@ -234,6 +235,10 @@ export function ChapterDiffModal() {
     return () => document.removeEventListener('keydown', onKeyDown)
   }, [diffOpen, setDiffOpen])
 
+  // Modal in fact as well as in name: it said aria-modal while focus stayed on Compare behind it.
+  const panelRef = useRef<HTMLDivElement>(null)
+  useOverlayFocus(panelRef, diffOpen)
+
   if (!diffOpen) return null
 
   const otherChapters = ordered.filter((c) => c.id !== chapterA?.id)
@@ -262,6 +267,7 @@ export function ChapterDiffModal() {
       <div className={cn('absolute inset-0', MODAL_BACKDROP)} />
 
       <div
+        ref={panelRef}
         className="relative z-10 flex w-full max-w-2xl flex-col rounded-xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] shadow-2xl"
         role="dialog"
         aria-modal="true"
@@ -284,7 +290,7 @@ export function ChapterDiffModal() {
         {/* Chapter selectors */}
         <div className="flex items-center gap-3 border-b border-[hsl(var(--border))] bg-[hsl(var(--background))] px-5 py-3">
           <select
-            className="flex-1 rounded border border-[hsl(var(--border))] bg-[hsl(var(--card))] px-3 py-1.5 text-sm text-[hsl(var(--foreground))] outline-none"
+            className="flex-1 rounded border border-[hsl(var(--input))] bg-[hsl(var(--card))] px-3 py-1.5 text-sm text-[hsl(var(--foreground))] outline-none"
             value={baseChapterId}
             aria-label="Base chapter"
             onChange={(e) => setBaseChapterId(e.target.value)}
@@ -295,7 +301,7 @@ export function ChapterDiffModal() {
           </select>
           <ArrowRight className="h-4 w-4 shrink-0 text-[hsl(var(--muted-foreground))]" />
           <select
-            className="flex-1 rounded border border-[hsl(var(--border))] bg-[hsl(var(--card))] px-3 py-1.5 text-sm text-[hsl(var(--foreground))] outline-none"
+            className="flex-1 rounded border border-[hsl(var(--input))] bg-[hsl(var(--card))] px-3 py-1.5 text-sm text-[hsl(var(--foreground))] outline-none"
             value={compareChapterId}
             aria-label="Chapter to compare against"
             onChange={(e) => setCompareChapterId(e.target.value)}

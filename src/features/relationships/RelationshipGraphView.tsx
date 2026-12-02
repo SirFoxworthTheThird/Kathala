@@ -1,3 +1,4 @@
+import { QUIET_DANGER } from '@/components/quietDanger'
 import { useState, useEffect, useRef, useMemo } from 'react'
 import { BlockingReason } from '@/components/BlockingReason'
 import { useParams } from 'react-router-dom'
@@ -19,7 +20,9 @@ import ReactFlow, {
   useStore,
   useReactFlow,
   useNodesInitialized,
+  getNodesBounds,
 } from 'reactflow'
+import { fitBelow } from '@/lib/graphFit'
 import 'reactflow/dist/style.css'
 import { X, Trash2, Network, Plus, Check, Shield, Sparkles, LayoutGrid, Focus } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
@@ -85,7 +88,7 @@ function CharacterNode({ data }: { data: { name: string; portraitImageId: string
         {data.name}
       </span>
       {data.factionColor && data.factionName && (
-        <span className="pointer-events-none text-[9px] font-semibold px-1.5 py-0.5 rounded-full" style={{ background: data.factionColor + '33', color: data.factionColor }}>
+        <span className="pointer-events-none text-[9px] font-semibold px-1.5 py-0.5 rounded-full" style={{ background: data.factionColor + '33', color: 'hsl(var(--foreground))', boxShadow: `inset 0 0 0 1px ${data.factionColor}` }}>
           {data.factionName}
         </span>
       )}
@@ -95,11 +98,12 @@ function CharacterNode({ data }: { data: { name: string; portraitImageId: string
 
 // ─── Custom Edge ────────────────────────────────────────────────────────────
 
+/* The theme's, not fixed: on Paper's cream the 400s were 1.8:1 (UX-3-6). */
 const SENTIMENT_COLORS: Record<RelationshipSentiment, string> = {
-  positive: '#4ade80',
-  neutral: '#94a3b8',
-  negative: '#f87171',
-  complex: '#fbbf24',
+  positive: 'hsl(var(--rel-positive))',
+  neutral: 'hsl(var(--rel-neutral))',
+  negative: 'hsl(var(--rel-negative))',
+  complex: 'hsl(var(--rel-complex))',
 }
 
 /**
@@ -119,7 +123,7 @@ function RelationshipEdge({
 }) {
   const zoom = useStore((s) => s.transform[2])
   const [edgePath, labelX, labelY] = getStraightPath({ sourceX, sourceY, targetX, targetY })
-  const color = SENTIMENT_COLORS[data!.sentiment] ?? '#94a3b8'
+  const color = SENTIMENT_COLORS[data!.sentiment] ?? SENTIMENT_COLORS.neutral
   // Inherited edges are dashed to signal "carrying forward from a previous chapter"
   const strokeDasharray = data!.isInherited ? '6 3' : undefined
 
@@ -143,11 +147,12 @@ function RelationshipEdge({
 }
 
 /** Says why the labels are gone. Must live inside ReactFlow to read its zoom. */
-function ZoomHint() {
+function ZoomHint({ edgeCount }: { edgeCount: number }) {
   const zoom = useStore((s) => s.transform[2])
-  if (zoom >= LABEL_MIN_ZOOM) return null
+  // No edges drawn, no labels to read: at Ch. 1 it said to zoom in to labels that do not exist (UX-3-19).
+  if (zoom >= LABEL_MIN_ZOOM || edgeCount === 0) return null
   return (
-    <span className="rounded-md bg-[hsl(222,47%,14%)] px-2 py-1 text-[11px] text-[hsl(210,40%,70%)] shadow-md">
+    <span className="rounded-md bg-[hsl(var(--card))] px-2 py-1 text-[11px] text-[hsl(var(--muted-foreground))] shadow-md">
       Zoom in to read the relationship labels
     </span>
   )
@@ -180,17 +185,27 @@ function ZoomHint() {
  *
  * Must live inside `ReactFlow`, like `ZoomHint`, to reach its instance.
  */
-function FitWhenNodesArrive({ count, minZoom }: { count: number; minZoom?: number }) {
-  const { fitView } = useReactFlow()
+/*
+ * And fitted below the toolbar floating over the pane's top, `top` pixels of
+ * it, not under it (`fitBelow`); and again when the set drawn is chosen anew —
+ * Focus on one character — since that is the writer asking to see those few
+ * (`refitKey`, with the count drawn: the nodes arrive a render after the choice). Lucy's six-person corner stayed at the whole cast's zoom and
+ * its labels unreadable (UX-3-19).
+ */
+function FitWhenNodesArrive({ count, minZoom, top, refitKey }: { count: number; minZoom?: number; top: number; refitKey: string }) {
+  const { getNodes, setViewport } = useReactFlow()
   const initialized = useNodesInitialized()
-  const fittedWith = useRef<number | 'open' | null>(null)
+  const width = useStore((s) => s.width)
+  const height = useStore((s) => s.height)
+  const fittedWith = useRef<string | null>(null)
   useEffect(() => {
-    if (!initialized || count === 0) return
-    const key = minZoom ?? 'open'
+    if (!initialized || count === 0 || !width || !height) return
+    const key = `${minZoom ?? 'open'}|${refitKey}|${Math.round(top)}`
     if (fittedWith.current === key) return
     fittedWith.current = key
-    fitView({ padding: 0.15, ...(minZoom !== undefined && { minZoom }) })
-  }, [initialized, count, minZoom, fitView])
+    const bounds = getNodesBounds(getNodes())
+    setViewport(fitBelow(bounds, { width, height }, top, { padding: 0.15, minZoom: minZoom ?? 0.1, maxZoom: 2 }))
+  }, [initialized, count, minZoom, top, refitKey, width, height, getNodes, setViewport])
   return null
 }
 
@@ -488,6 +503,24 @@ export default function RelationshipGraphView() {
 
   // Show only one character's corner of the graph.
   const [focusId, setFocusId] = useState<string | null>(null)
+  const hasCast = characters.length > 0
+  // Where the floating toolbar ends, from the pane's top: the graph is fitted below it (UX-3-19).
+  const toolbarRef = useRef<HTMLDivElement>(null)
+  const [toolbarFoot, setToolbarFoot] = useState(0)
+  useEffect(() => {
+    const el = toolbarRef.current
+    if (!el) return
+    const measure = () => {
+      const pane = el.closest('.react-flow')
+      if (!pane) return
+      setToolbarFoot(Math.max(0, el.getBoundingClientRect().bottom - pane.getBoundingClientRect().top + 8))
+    }
+    measure()
+    const ro = new ResizeObserver(measure)
+    ro.observe(el)
+    return () => ro.disconnect()
+  // The toolbar is drawn once there is a cast; until then the screen is its empty state.
+  }, [hasCast])
   const [focusDepth, setFocusDepth] = useState(1)
   const visibleIds = useMemo(() => {
     if (!focusId) return null
@@ -570,11 +603,14 @@ export default function RelationshipGraphView() {
       // Hide relationships explicitly ended via a snapshot
       if (activeEventId && !isActive) return []
 
+      const nameOf = (id: string) => characters.find((c) => c.id === id)?.name ?? 'Someone'
       return [{
         id: r.id,
         source: r.characterAId,
         target: r.characterBId,
         type: 'relationship',
+        // Named by the people, not their ids: it read "Edge from dracula-char-jonathan to dracula-char-mina" (UX-3-8).
+        ariaLabel: `${nameOf(r.characterAId)} and ${nameOf(r.characterBId)}: ${snap?.label ?? r.label}`,
         data: {
           label:       snap?.label     ?? r.label,
           sentiment:   snap?.sentiment ?? r.sentiment,
@@ -588,7 +624,7 @@ export default function RelationshipGraphView() {
       }]
     })
     setEdges(edges)
-  }, [relationships, snapshots, setEdges, activeEventId, allChapters, allEvents, visibleIds])
+  }, [relationships, snapshots, setEdges, activeEventId, allChapters, allEvents, visibleIds, characters])
 
   const selectedRel      = relationships.find((r) => r.id === selectedRelId)
   const selectedSnap     = snapshots.find((s) => s.relationshipId === selectedRelId)
@@ -622,7 +658,8 @@ export default function RelationshipGraphView() {
 
   return (
     <div className="relative flex h-full">
-      <div className="flex-1 relative" style={{ background: 'hsl(222,47%,9%)' }}>
+      {/* The theme's own ground: it stayed navy under Paper's cream and Gothic's red-black (UX-3-6). */}
+      <div className="flex-1 relative" style={{ background: 'hsl(var(--background))' }}>
         <ReactFlow
           nodes={nodes}
           edges={edges}
@@ -631,6 +668,15 @@ export default function RelationshipGraphView() {
           nodeTypes={nodeTypes}
           edgeTypes={edgeTypes}
           connectionMode={ConnectionMode.Loose}
+          /*
+            Out of the Tab order: X-7a gave the graph no keyboard navigation, and
+            its nodes and edges did nothing on Enter, yet React Flow made each a
+            Tab stop — 40 dead presses before New Relationship on Dracula at
+            Ch. 20 (UX-3-9). The relationships have their keyboard home on each
+            character's Relationships tab.
+          */
+          nodesFocusable={false}
+          edgesFocusable={false}
           fitView
           /*
             R13: fitting everything is the right arrival for a writer surveying
@@ -648,7 +694,7 @@ export default function RelationshipGraphView() {
           */
           fitViewOptions={{ padding: 0.15, ...(gate.active && { minZoom: LABEL_MIN_ZOOM }) }}
           minZoom={0.1}
-          style={{ background: 'hsl(222,47%,9%)' }}
+          style={{ background: 'hsl(var(--background))' }}
           onConnect={(c) => {
             // Drag between two characters → open the create dialog pre-filled.
             if (c.source && c.target && c.source !== c.target) {
@@ -667,12 +713,17 @@ export default function RelationshipGraphView() {
             localStorage.setItem(posKey, JSON.stringify(posRef.current))
           }}
         >
-          <FitWhenNodesArrive count={nodes.length} minZoom={gate.active ? LABEL_MIN_ZOOM : undefined} />
-          <Background color="#334155" gap={20} />
-          <Panel position="top-left">
-            <div className="flex flex-col items-start gap-2">
+          <FitWhenNodesArrive count={nodes.length} minZoom={gate.active ? LABEL_MIN_ZOOM : undefined} top={toolbarFoot} refitKey={focusId ? `${focusId}:${focusDepth}:${nodes.length}` : ''} />
+          <Background color="hsl(var(--border))" gap={20} />
+          {/*
+            Kept clear of the Factions toggle across the top (UX-6-16): on a
+            320 or 360 phone the toolbar ran under it, and the toggle covered
+            the right of Generate with AI. Its buttons wrap instead.
+          */}
+          <Panel position="top-left" style={allFactions.length > 0 ? { maxWidth: 'calc(100% - 9rem)' } : undefined}>
+            <div ref={toolbarRef} className="flex flex-col items-start gap-2">
               {!gate.active && (
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <Button size="sm" className="gap-1.5 shadow-md" onClick={() => { setPendingConn(null); setCreating(true) }} disabled={characters.length < 2}>
                     <Plus className="h-4 w-4" /> New Relationship
                   </Button>
@@ -689,13 +740,13 @@ export default function RelationshipGraphView() {
                   <LayoutGrid className="h-4 w-4" /> Tidy up
                 </Button>
 
-                <div className="flex items-center gap-1.5 rounded-md border border-[hsl(217,33%,30%)] bg-[hsl(222,47%,14%)] px-2 py-1 shadow-md">
-                  <Focus className="h-3.5 w-3.5 text-[hsl(210,40%,70%)]" aria-hidden="true" />
+                <div className="flex items-center gap-1.5 rounded-md border border-[hsl(var(--border))] bg-[hsl(var(--card))] px-2 py-1 shadow-md">
+                  <Focus className="h-3.5 w-3.5 text-[hsl(var(--muted-foreground))]" aria-hidden="true" />
                   <select
                     aria-label="Focus on one character"
                     value={focusId ?? ''}
                     onChange={(e) => setFocusId(e.target.value || null)}
-                    className="h-6 max-w-[10rem] rounded bg-transparent text-xs text-[hsl(210,40%,80%)] focus:outline-none focus:ring-1 focus:ring-[hsl(var(--ring))]"
+                    className="h-6 max-w-[10rem] rounded bg-transparent text-xs text-[hsl(var(--foreground))] focus:outline-none focus:ring-1 focus:ring-[hsl(var(--ring))]"
                   >
                     <option value="">Everyone</option>
                     {characters.map((c) => (
@@ -707,7 +758,7 @@ export default function RelationshipGraphView() {
                       aria-label="How far from them to show"
                       value={focusDepth}
                       onChange={(e) => setFocusDepth(Number(e.target.value))}
-                      className="h-6 rounded bg-transparent text-xs text-[hsl(210,40%,80%)] focus:outline-none focus:ring-1 focus:ring-[hsl(var(--ring))]"
+                      className="h-6 rounded bg-transparent text-xs text-[hsl(var(--foreground))] focus:outline-none focus:ring-1 focus:ring-[hsl(var(--ring))]"
                     >
                       <option value={1}>who they know</option>
                       <option value={2}>and who those know</option>
@@ -716,7 +767,7 @@ export default function RelationshipGraphView() {
                 </div>
 
                 {focusId && (
-                  <span className="rounded-md bg-[hsl(222,47%,14%)] px-2 py-1 text-[11px] text-[hsl(210,40%,70%)] shadow-md">
+                  <span className="rounded-md bg-[hsl(var(--card))] px-2 py-1 text-[11px] text-[hsl(var(--muted-foreground))] shadow-md">
                     {nodes.length} of {characters.length} shown
                   </span>
                 )}
@@ -724,11 +775,11 @@ export default function RelationshipGraphView() {
                 {/* A big cast fits on screen only at a zoom where the labels are
                     illegible, so they are dropped — but silently dropping them
                     would leave a reader thinking the graph has none. */}
-                <ZoomHint />
+                <ZoomHint edgeCount={edges.length} />
               </div>
             </div>
           </Panel>
-          <Controls style={{ background: 'hsl(222,47%,14%)', borderColor: 'hsl(217,33%,22%)' }} />
+          <Controls />
           {/*
             REL-2: the minimap was a smear. Its nodes were `hsl(222,47%,20%)` on
             an `hsl(222,47%,11%)` background — the same hue nine points apart —
@@ -765,7 +816,7 @@ export default function RelationshipGraphView() {
                     'flex items-center gap-1.5 rounded-md border px-2.5 py-1.5 text-xs font-medium shadow-md transition-colors',
                     showFactionOverlay
                       ? 'border-indigo-400 bg-indigo-600 text-white'
-                      : 'border-[hsl(217,33%,30%)] bg-[hsl(222,47%,14%)] text-[hsl(210,40%,70%)] hover:bg-[hsl(222,47%,20%)]'
+                      : 'border-[hsl(var(--border))] bg-[hsl(var(--card))] text-[hsl(var(--muted-foreground))] hover:bg-[hsl(var(--accent))]'
                   )}
                 >
                   <Shield className="h-3.5 w-3.5" />
@@ -774,7 +825,7 @@ export default function RelationshipGraphView() {
                 {showFactionOverlay && allFactions.map((f) => (
                   <div
                     key={f.id}
-                    className="flex items-center gap-1.5 rounded border border-[hsl(217,33%,30%)] bg-[hsl(222,47%,14%)] px-2 py-1 text-[10px] text-[hsl(210,40%,70%)]"
+                    className="flex items-center gap-1.5 rounded border border-[hsl(var(--border))] bg-[hsl(var(--card))] px-2 py-1 text-[10px] text-[hsl(var(--muted-foreground))]"
                   >
                     <span className="h-3 w-3 rounded-full shrink-0" style={{ background: f.color }} />
                     {f.name}
@@ -899,7 +950,7 @@ export default function RelationshipGraphView() {
                     {points.map((p, i) => (
                       <div key={i} className="flex items-start gap-2">
                         <div className="flex flex-col items-center self-stretch">
-                          <span className="mt-1 h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: SENTIMENT_COLORS[p.sentiment] ?? '#94a3b8' }} />
+                          <span className="mt-1 h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: SENTIMENT_COLORS[p.sentiment] ?? SENTIMENT_COLORS.neutral }} />
                           {i < points.length - 1 && <span className="w-px flex-1 bg-[hsl(var(--border))]" />}
                         </div>
                         <div className="min-w-0 flex-1 pb-2">
@@ -925,7 +976,7 @@ export default function RelationshipGraphView() {
               <Button
                 variant="outline"
                 size="sm"
-                className="w-full gap-1.5 text-[hsl(var(--destructive))] hover:bg-[hsl(var(--destructive))] hover:text-white border-[hsl(var(--destructive))]/40"
+                className="w-full gap-1.5 text-[hsl(var(--danger-ink))] hover:bg-[hsl(var(--destructive))] hover:text-white border-[hsl(var(--destructive))]/40"
                 onClick={async () => {
                   await upsertRelationshipSnapshot({
                     worldId,
@@ -944,10 +995,11 @@ export default function RelationshipGraphView() {
                 <Trash2 className="h-3.5 w-3.5" /> End in this scene
               </Button>
             )}
+            {/* Undoable, with the toast every delete gets, so it was never "permanently" (D-8). */}
             <Button
-              variant="destructive"
+              variant="ghost"
               size="sm"
-              className="w-full gap-1.5"
+              className={QUIET_DANGER}
               onClick={async () => {
                 await deleteRelationship(selectedRel.id)
                 setSelectedRelId(null)
@@ -955,7 +1007,7 @@ export default function RelationshipGraphView() {
                 setEditingSnapshot(false)
               }}
             >
-              <Trash2 className="h-3.5 w-3.5" /> Delete permanently
+              <Trash2 className="h-3.5 w-3.5" aria-hidden="true" /> Delete relationship
             </Button>
           </div>
         </div>

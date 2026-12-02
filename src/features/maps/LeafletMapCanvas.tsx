@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { dropBrokenPortrait } from '@/lib/brokenPortrait'
 import { MapContainer, ImageOverlay, Marker, Popup, Polyline, Polygon, CircleMarker, Tooltip, ZoomControl, useMapEvents, useMap } from 'react-leaflet'
 import L from 'leaflet'
 import { groupLabel, pinName } from '@/lib/mapCast'
@@ -180,16 +181,25 @@ function makeCharacterGroupIcon(pins: CharacterPin[], zoom: number): L.DivIcon {
   const opacity  = first.inSubMap ? '0.65' : '1'
   const greyed   = n === 1 && first.dead ? 'filter:grayscale(1);' : ''
 
-  const avatarContent = first.portraitUrl
-    ? `<img src="${escapeHtml(first.portraitUrl)}" style="width:100%;height:100%;object-fit:cover;display:block;">`
-    : `<span style="color:${V.border};font-size:${fontSize}px;font-weight:bold;font-family:${V.font};line-height:1;user-select:none;">${escapeHtml(first.character.name.slice(0, 2).toUpperCase())}</span>`
+  /*
+    The initials always, and a portrait over them where there is one (UX-3-25).
+    A portrait that cannot load — offline, a dead link — drew the browser's
+    broken-image mark in the pill; `dropBrokenPortrait` takes it out and the
+    initials underneath show. Not an `onerror` attribute: the page's CSP has
+    no 'unsafe-inline' for scripts, so an inline handler would never run.
+  */
+  // In the pill's ink: in the ring colour they were 2.6:1 on Dark Slate and 2.8:1 on Paper (UX-6-3's sweep).
+  const initials = `<span style="color:${V.fg};font-size:${fontSize}px;font-weight:bold;font-family:${V.font};line-height:1;user-select:none;">${escapeHtml(first.character.name.slice(0, 2).toUpperCase())}</span>`
+  const portrait = first.portraitUrl
+    ? `<img data-pin-portrait alt="" src="${escapeHtml(first.portraitUrl)}" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block;">`
+    : ''
 
-  const avatarInner = `<div style="width:${size}px;height:${size}px;overflow:hidden;display:flex;align-items:center;justify-content:center;background:${V.bg};opacity:${opacity};${greyed}flex-shrink:0;">${avatarContent}</div>`
+  const avatarInner = `<div style="position:relative;width:${size}px;height:${size}px;overflow:hidden;display:flex;align-items:center;justify-content:center;background:${V.bg};opacity:${opacity};${greyed}flex-shrink:0;">${initials}${portrait}</div>`
 
-  // "+N" overflow badge
+  // "+N" overflow badge: the card's colour on the ink, which reads in every theme; on the ring colour it was 4.1:1.
   const bs    = Math.round(size * 0.38)
   const badge = extra > 0
-    ? `<div style="position:absolute;right:-${Math.round(bs * 0.2)}px;bottom:-${Math.round(bs * 0.2)}px;width:${bs}px;height:${bs}px;border-radius:50%;background:${V.border};border:1px solid ${V.fg};display:flex;align-items:center;justify-content:center;font-size:${Math.max(7, Math.round(bs * 0.55))}px;font-weight:bold;font-family:${V.font};color:${V.bg};z-index:10;">+${extra}</div>`
+    ? `<div style="position:absolute;right:-${Math.round(bs * 0.2)}px;bottom:-${Math.round(bs * 0.2)}px;width:${bs}px;height:${bs}px;border-radius:50%;background:${V.fg};border:1px solid ${V.border};display:flex;align-items:center;justify-content:center;font-size:${Math.max(7, Math.round(bs * 0.55))}px;font-weight:bold;font-family:${V.font};color:${V.bg};z-index:10;">+${extra}</div>`
     : ''
 
   const avatarWrap = `<div style="position:relative;flex-shrink:0;width:${size}px;height:${size}px;">${avatarInner}${badge}</div>`
@@ -570,6 +580,10 @@ export function LeafletMapCanvas({
   onContextAddLabel, onContextStartRoute, onContextStartRegion,
   mapAnnotations = [], onAnnotationClick, selectedAnnotationId,
 }: LeafletMapCanvasProps) {
+  useEffect(() => {
+    document.addEventListener('error', dropBrokenPortrait, true)
+    return () => document.removeEventListener('error', dropBrokenPortrait, true)
+  }, [])
   /*
     Both ways of putting a character somewhere aim at a location marker — the
     drag from the sidebar and the armed crosshair — so both have to lift the
@@ -716,6 +730,8 @@ export function LeafletMapCanvas({
       const isSingle = group.length === 1
       const marker = L.marker([first.y, first.x], {
         icon: makeCharacterGroupIcon(group, zoom),
+        // Named by who is there (UX-3-8).
+        title: group.map((g) => g.character.name).join(', '),
         zIndexOffset: 1000,
         draggable: isSingle && !first.inSubMap && !readOnly,
       }).addTo(map)
@@ -833,7 +849,7 @@ export function LeafletMapCanvas({
         let marker = charMarkersRef.current.get(id)
         if (!marker) {
           marker = L.marker([fromPos.y, fromPos.x], {
-            icon, zIndexOffset: 1000, interactive: true,
+            icon, zIndexOffset: 1000, interactive: true, title: pin.character.name,
           }).addTo(map)
           marker.on('click', () => onCharacterClickRef.current?.(id))
           charMarkersRef.current.set(id, marker)
@@ -961,6 +977,7 @@ export function LeafletMapCanvas({
       if (!Number.isFinite(pin.x) || !Number.isFinite(pin.y)) continue
       const marker = L.marker([pin.y, pin.x], {
         icon: makeGhostIcon(pin, mapZoom),
+        title: `${pin.name} — ${pin.outerTimelineName}`,
         zIndexOffset: 900, // below regular character pins (1000)
         interactive: true,
         draggable: false,
@@ -1105,7 +1122,9 @@ export function LeafletMapCanvas({
         />
         <ZoomTracker onZoomChange={setMapZoom} />
         {onViewChange && <ViewTracker onViewChange={onViewChange} />}
-        <ImageOverlay url={imageUrl} bounds={bounds} />
+        {/* No address, no overlay: a map whose picture is missing draws its places on the bare canvas (UX-3-1, UX-3-25). */}
+        {/* The picture says what it is: it was an image with no alt (UX-3-8). */}
+        {imageUrl && <ImageOverlay url={imageUrl} bounds={bounds} alt={`Map: ${layer.name}`} />}
         <ClickHandler onMapClickRef={onMapClickRef} />
         <ContextMenuHandler onContextMenu={setContextMenu} disabled={directMapClick || readOnly} />
 
@@ -1154,6 +1173,8 @@ export function LeafletMapCanvas({
               key={`region-badge-${region.id}`}
               position={[c.y, c.x]}
               icon={makeSubMapBadgeIcon()}
+              // A marker's button is named by its title (UX-3-8).
+              title={`Open the map inside ${region.name}`}
               zIndexOffset={600}
               eventHandlers={{ click: (e) => { e.originalEvent.stopPropagation(); onRegionDrillDown?.(region.linkedMapLayerId!) } }}
             />
@@ -1283,6 +1304,8 @@ export function LeafletMapCanvas({
             key={marker.id}
             position={[marker.y, marker.x]}
             icon={makeLocationIcon(marker.iconType, locationTypeLabel(marker), !!marker.linkedMapLayerId && showSubMapLinks, marker.name, markersAreTargets, locationStatuses[marker.id] ?? 'active', showLocationLabels && labelledIds.has(marker.id))}
+            // The dot is a button; its title names it. Twenty-one on Fellowship's map had no name (UX-3-8).
+            title={marker.name}
             zIndexOffset={markersAreTargets ? 2000 : -100}
             // A marker under the measuring point must not take the click or be
             // shoved aside by the drag that places it.

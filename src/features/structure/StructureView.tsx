@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { ListChecks, AlertTriangle, X, ArrowRight } from 'lucide-react'
 import { useWorldEvents, useWorldChapters, updateEvent } from '@/db/hooks/useTimeline'
-import { BEAT_TEMPLATES, beatTemplateById, beatActColor } from '@/lib/storyBeats'
+import { BEAT_TEMPLATES, beatTemplateById, beatActColor, beatActInk, beatActWash } from '@/lib/storyBeats'
 import { buildBeatSheet, CONVENTIONAL_ACT_SHARE } from '@/lib/structureBoard'
 import type { StructureProportion } from '@/lib/structureBoard'
 import { useAppStore } from '@/store'
@@ -39,13 +39,12 @@ function ActRuler({ proportion }: { proportion: StructureProportion }) {
 
       <div className="relative flex h-7 overflow-hidden rounded-md border border-[hsl(var(--border))]">
         {spans.map((span) => {
-          const tint = beatActColor(span.act)
           return (
             <div
               key={span.act}
               data-act={span.act}
               data-share={span.share.toFixed(4)}
-              style={{ width: `${span.share * 100}%`, background: `${tint}59`, color: tint }}
+              style={{ width: `${span.share * 100}%`, background: beatActWash(span.act, 25), color: beatActInk(span.act) }}
               className="flex items-center justify-center overflow-hidden border-r border-[hsl(var(--background))] text-[10px] font-medium whitespace-nowrap last:border-r-0"
             >
               {span.share >= 0.07 && `Act ${span.act}`}
@@ -67,14 +66,19 @@ function ActRuler({ proportion }: { proportion: StructureProportion }) {
         {spans.map((span, i) => (
           <span key={span.act}>
             {i > 0 && ' · '}
-            <span style={{ color: beatActColor(span.act) }}>Act {span.act}</span>{' '}
+            <span style={{ color: beatActInk(span.act) }}>Act {span.act}</span>{' '}
             {span.chapterCount === 0
               ? 'no chapters of its own'
               : `Ch. ${span.startChapter}${span.chapterCount > 1 ? `–${span.endChapter}` : ''} (${Math.round(span.share * 100)}%)`}
           </span>
         ))}
-        <span className="ml-1 opacity-70">— dashes mark the conventional 25 / 50 / 25.</span>
+        <span className="ml-1">— dashes mark the conventional 25 / 50 / 25.</span>
       </p>
+      {proportion.missing && (
+        <p data-acts-missing className="mt-1 text-[11px] text-[hsl(var(--muted-foreground))]">
+          {proportion.missing.join(' and ')} {proportion.missing.length === 1 ? 'is' : 'are'} not placed yet, so the act after {proportion.missing.length === 1 ? 'it starts' : 'each starts'} at its own first beat. Place {proportion.missing.length === 1 ? 'it' : 'them'} to see where {proportion.missing.length === 1 ? 'that act turns' : 'those acts turn'}.
+        </p>
+      )}
     </div>
   )
 }
@@ -185,7 +189,7 @@ export default function StructureView() {
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-2">
                     <span className="text-sm font-medium text-[hsl(var(--foreground))]">{slot.beat.label}</span>
-                    <span className="rounded px-1.5 py-0.5 text-[9px] font-medium uppercase tracking-wide" style={{ background: `${tint}22`, color: tint }}>
+                    <span className="rounded px-1.5 py-0.5 text-[9px] font-medium uppercase tracking-wide" style={{ background: beatActWash(slot.beat.act, 13), color: beatActInk(slot.beat.act) }}>
                       Act {slot.beat.act}
                     </span>
                     {slot.outOfOrder && (
@@ -236,7 +240,7 @@ export default function StructureView() {
                       onClick={() => updateEvent(slot.event!.id, { structureBeat: null })}
                       aria-label={`Clear ${slot.beat.label}`}
                       title="Unassign this beat"
-                      className="shrink-0 text-[hsl(var(--muted-foreground))] hover:text-red-400"
+                      className="shrink-0 text-[hsl(var(--muted-foreground))] hover:text-red-400 pointer-coarse:min-h-11 pointer-coarse:min-w-11 inline-flex items-center justify-center"
                     >
                       <X className="h-3.5 w-3.5" />
                     </button>

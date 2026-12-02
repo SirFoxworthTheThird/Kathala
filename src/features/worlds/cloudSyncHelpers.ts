@@ -23,19 +23,28 @@ export async function exportSyncData(key: string): Promise<string> {
  * the act that brings it in: a series' file over the series (#698), or a
  * world's over the world.
  */
-export async function previewSyncFile(key: string, json: string): Promise<{
+export async function previewSyncFile(key: string, json: string, base?: number): Promise<{
   preview: import('@/lib/exportImport').MergePreview
   apply: (mode: 'replace' | 'merge', prefer?: import('@/lib/mergeFields').ConflictPreference) => Promise<string>
+  /**
+   * The file as the load reads it: with the defaults an import fills in (a
+   * world's \`wordTarget: null\`, a record's \`version: 1\`), which this device
+   * then holds and exports. Compared with the raw text, a merge that kept
+   * nothing of this device's still read as one that had (\`mergeKept\`).
+   */
+  read: () => string
 }> {
+  // `base`: when this device and the folder last held the same (`FolderBinding.baseAt`),
+  // so a change only one copy made is called that copy's (UX-6-8).
   const { db } = await import('@/db/database')
   const lib = await import('@/lib/exportImport')
   if ((await db.worlds.get(key))?.kind !== 'series') {
-    const { preview, parsed } = await lib.previewWorldMerge(json)
-    return { preview, apply: (mode, prefer = 'newer') => lib.applyWorldImport(parsed, mode, prefer) }
+    const { preview, parsed } = await lib.previewWorldMerge(json, base)
+    return { preview, apply: (mode, prefer = 'newer') => lib.applyWorldImport(parsed, mode, prefer, false, base), read: () => JSON.stringify(parsed) }
   }
-  const { preview, parsed } = await lib.previewSeriesMerge(json)
+  const { preview, parsed } = await lib.previewSeriesMerge(json, base)
   if (parsed.series.world.id !== key) throw new Error('The file in the folder is another series.')
-  return { preview, apply: (mode, prefer = 'newer') => lib.importSeriesData(parsed, mode, prefer) }
+  return { preview, apply: (mode, prefer = 'newer') => lib.importSeriesData(parsed, mode, prefer, base), read: () => JSON.stringify(parsed) }
 }
 
 /** Deserialize a JSON string and import it into the local DB (full replace). */

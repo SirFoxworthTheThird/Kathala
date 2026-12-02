@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import { DEFAULT_READING_TYPE, coerceReadingType, type ReadingType } from '@/lib/readingType'
+import type { HeldPlace } from '@/lib/playbackPlace'
 
 
 export type TimelineLayout = 'cards' | 'page' | 'read'
@@ -69,6 +70,19 @@ interface PlaybackSlice {
   isPlayingStory: boolean
   playbackSpeed: PlaybackSpeed
   setIsPlayingStory: (v: boolean) => void
+  /**
+   * A reader's place, held while playback plays the map up to it (D-4,
+   * `src/lib/playbackPlace.ts`). Null for a writer, and whenever nothing is
+   * playing or paused. Not persisted.
+   */
+  heldPlace: HeldPlace | null
+  setHeldPlace: (held: HeldPlace | null) => void
+  /**
+   * Leaving the map pauses playback where it reached (D-4, UX-5-1). Nothing
+   * else on screen shows what it is doing or can stop it, and the top bar's
+   * steppers are off while it plays. A reader's held place is put back.
+   */
+  leaveMapPlayback: () => void
   setPlaybackSpeed: (speed: PlaybackSpeed) => void
   /** The timeline whose events drive playback and map character positions.
    *  null = fall back to timelines[0] (existing behaviour). */
@@ -138,6 +152,14 @@ interface UISlice {
   tabByWorld: Record<string, string>
   setTimelineTab: (worldId: string, tab: string | null) => void
   setBinderOpen: (open: boolean) => void
+  /**
+   * Whether the Page has Notes or Research open beside it on a wide screen.
+   * The panel takes the binder's column while it is open, rather than both
+   * standing beside the prose (UX-2-19: at 1280 the page was 364px wide).
+   * Set by the Page; not remembered.
+   */
+  pageAside: boolean
+  setPageAside: (open: boolean) => void
   selectedLocationMarkerId: string | null
   setSelectedLocationMarkerId: (id: string | null) => void
   selectedCharacterId: string | null
@@ -199,7 +221,7 @@ type AppStore = WorldSlice & EventSlice & MapSlice & UISlice & PlaybackSlice & S
 
 export const useAppStore = create<AppStore>()(
   persist(
-    (set, _get) => ({
+    (set, get) => ({
       // World
       activeWorldId: null,
       setActiveWorldId: (id) => set((state) => ({
@@ -325,6 +347,16 @@ export const useAppStore = create<AppStore>()(
       isPlayingStory: false,
       playbackSpeed: 'normal' as PlaybackSpeed,
       setIsPlayingStory: (v) => set({ isPlayingStory: v }),
+      heldPlace: null,
+      setHeldPlace: (held) => set({ heldPlace: held }),
+      leaveMapPlayback: () => {
+        const { heldPlace, isPlayingStory, setActiveEventId } = get()
+        if (isPlayingStory) set({ isPlayingStory: false })
+        if (heldPlace) {
+          setActiveEventId(heldPlace.eventId)
+          set({ heldPlace: null })
+        }
+      },
       setPlaybackSpeed: (speed) => set({ playbackSpeed: speed }),
       playbackTimelineId: null,
       setPlaybackTimelineId: (id) => set({ playbackTimelineId: id }),
@@ -347,6 +379,8 @@ export const useAppStore = create<AppStore>()(
       setNavPinned: (pinned) => set({ navPinned: pinned }),
       binderOpen: true,
       setBinderOpen: (open) => set({ binderOpen: open }),
+      pageAside: false,
+      setPageAside: (open) => set({ pageAside: open }),
       layoutByWorld: {},
       setTimelineLayout: (worldId, layout) => set((state) => ({ layoutByWorld: { ...state.layoutByWorld, [worldId]: layout } })),
       tabByWorld: {},

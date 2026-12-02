@@ -510,7 +510,7 @@ function ReviewStep({ preview, characters, relationships, locationMarkers, isUpd
                           <p className="text-[10px] font-medium text-[hsl(var(--muted-foreground))] truncate">
                             {nameA}{nameB ? ` ↔ ${nameB}` : ''}
                           </p>
-                          <p className="text-[9px] text-[hsl(var(--muted-foreground)/0.7)]">
+                          <p className="text-[9px] text-[hsl(var(--muted-foreground))]">
                             {rs.isActive ? 'active' : 'ended'} · {rs.sentiment} · {rs.strength}
                           </p>
                         </div>
@@ -779,7 +779,7 @@ export function ChapterAIDialog({
             </div>
             <div className="min-h-0 flex-1 overflow-hidden px-6 pb-3">
               <textarea
-                className="h-full w-full resize-none rounded-md border border-[hsl(var(--border))] bg-[hsl(var(--muted))] p-3 font-mono text-[11px] text-[hsl(var(--foreground))] placeholder:text-[hsl(var(--muted-foreground))] focus:outline-none focus:ring-1 focus:ring-[hsl(var(--ring))]"
+                className="h-full w-full resize-none rounded-md border border-[hsl(var(--input))] bg-[hsl(var(--muted))] p-3 font-mono text-[11px] text-[hsl(var(--foreground))] placeholder:text-[hsl(var(--muted-foreground))] focus:outline-none focus:ring-1 focus:ring-[hsl(var(--ring))]"
                 placeholder={'{\n  "chapter": { ... },\n  "events": [ ... ],\n  "characterSnapshots": [ ... ]\n}'}
                 value={pasteValue}
                 onChange={(e) => { setPasteValue(e.target.value); setError(null); setPreview(null) }}

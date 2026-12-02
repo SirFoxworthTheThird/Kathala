@@ -1,9 +1,10 @@
 import { useState } from 'react'
 import { Plus, Trash2, CalendarDays, ChevronRight } from 'lucide-react'
 import { updateWorld, updateWorldCalendar } from '@/db/hooks/useWorlds'
-import { defaultCalendar, daysPerYear, earthWeek, isEarthWeek, isEarthYear, EARTH_WEEKDAYS, formatInWorldDate, withEntryInserted, withEntryRemoved } from '@/lib/calendar'
+import { calendarSummary, defaultCalendar, daysPerYear, earthWeek, isEarthWeek, isEarthYear, EARTH_WEEKDAYS, formatInWorldDate, withEntryInserted, withEntryRemoved } from '@/lib/calendar'
 import type { World, WorldCalendar } from '@/types'
 import { Button } from '@/components/ui/button'
+import { ConfirmDialog } from '@/components/ConfirmDialog'
 import { Input } from '@/components/ui/input'
 import { FieldName } from '@/components/ui/field'
 import { Label } from '@/components/ui/label'
@@ -11,6 +12,7 @@ import { plural } from '@/lib/plural'
 import { CALENDAR_PRESETS } from '@/lib/calendarPresets'
 import { SettingsSection } from './SettingsSection'
 import { YearField } from '@/components/YearField'
+import { keepFocus } from '@/lib/keepFocus'
 import { CalendarEras } from './CalendarEras'
 import { CalendarLeapYears } from './CalendarLeapYears'
 
@@ -25,6 +27,7 @@ interface CalendarEditorProps {
  */
 export function CalendarEditor({ world }: CalendarEditorProps) {
   const cal = world.calendar ?? null
+  const [disabling, setDisabling] = useState(false)
   const namedDays = cal?.months.filter((m) => m.intercalary).length ?? 0
   /*
     HB-9: twelve month rows sat open in the middle of Settings, and on a world
@@ -46,13 +49,21 @@ export function CalendarEditor({ world }: CalendarEditorProps) {
     updateWorldCalendar(world.id, mutate)
   }
 
+  /** A field being typed in: its keystrokes are one undo step, apart from any act before or after (second plan, Part 1). */
+  function type(field: string, mutate: (current: WorldCalendar) => WorldCalendar) {
+    updateWorldCalendar(world.id, mutate, { burst: `calendar:${field}` })
+  }
+
   function updateMonth(index: number, field: 'name' | 'days', value: string) {
-    patch((c) => ({
+    type(`month:${index}:${field}`, (c) => ({
       ...c,
       months: c.months.map((m, i) =>
         i === index
           // The entry a leap rule adds to may have no days outside leap years, as the Shire's Overlithe has none.
-          ? { ...m, [field]: field === 'days' ? Math.max(c.leap?.month === i ? 0 : 1, Math.floor(Number(value)) || 0) : value }
+          // An entry outside the months keeps a 0 typed before it is chosen for the rule: it snapped to 1
+          // without a word, and choosing it afterwards kept the 1 (UX-4-19). Until then it counts as a day,
+          // and says so.
+          ? { ...m, [field]: field === 'days' ? Math.max(c.leap?.month === i || m.intercalary ? 0 : 1, Math.floor(Number(value)) || 0) : value }
           : m
       ),
     }))
@@ -88,7 +99,15 @@ export function CalendarEditor({ world }: CalendarEditorProps) {
     >
       {!cal ? (
         <div className="space-y-3">
-          <Button size="sm" variant="outline" className="gap-2" onClick={() => updateWorld(world.id, { calendar: defaultCalendar() })}>
+          <Button
+            size="sm" variant="outline" className="gap-2"
+            onClick={(e) => {
+              const from = e.currentTarget
+              void updateWorld(world.id, { calendar: defaultCalendar() })
+              // The button goes as the editor comes: focus goes to the editor's first field, not to <body> (UX-4-11).
+              keepFocus(from, () => document.querySelector('#settings-calendar input'))
+            }}
+          >
             <CalendarDays className="h-3.5 w-3.5" />
             Enable calendar
           </Button>
@@ -132,7 +151,7 @@ export function CalendarEditor({ world }: CalendarEditorProps) {
                   year={cal.startYear}
                   onChange={(y) => {
                     // An Earth year with Earth's week keeps its weekdays true to the year: 1 January 2025 was a Wednesday.
-                    patch((c) => ({ ...c, startYear: y, ...(isEarthYear(c) && isEarthWeek(c.week) ? { week: earthWeek(y) } : {}) }))
+                    type('startYear', (c) => ({ ...c, startYear: y, ...(isEarthYear(c) && isEarthWeek(c.week) ? { week: earthWeek(y) } : {}) }))
                   }}
                 />
               </div>
@@ -146,7 +165,7 @@ export function CalendarEditor({ world }: CalendarEditorProps) {
                 className="h-8 w-28 text-xs"
                 placeholder="e.g. AC, TA"
                 value={cal.yearSuffix ?? ''}
-                onChange={(e) => { const s = e.target.value; patch((c) => ({ ...c, yearSuffix: s })) }}
+                onChange={(e) => { const s = e.target.value; type('yearSuffix', (c) => ({ ...c, yearSuffix: s })) }}
               />
               <p className="text-[10px] text-[hsl(var(--muted-foreground))]">Shown after the year.</p>
             </div>}
@@ -183,18 +202,29 @@ export function CalendarEditor({ world }: CalendarEditorProps) {
             {monthsOpen && (<>
             <div className="space-y-1.5">
               {cal.months.map((m, i) => (
-                <div key={i} className="flex items-center gap-2">
-                  <span className="w-6 shrink-0 text-right text-[10px] text-[hsl(var(--muted-foreground))]">{i + 1}.</span>
-                  <Input
-                    className="h-7 flex-1 text-xs"
-                    value={m.name}
-                    aria-label={`Month ${i + 1} name`}
-                    onChange={(e) => updateMonth(i, 'name', e.target.value)}
-                  />
+                /*
+                  The name, and the rest of the entry after it on the same line
+                  where both fit, below it where not (UX-4-4). One line that
+                  never wrapped left the name field 26px wide on a phone, and
+                  squeezed its two buttons to 12. The row's own width decides,
+                  not the screen's, so a narrow settings column wraps too.
+                */
+                <div key={i} className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                  <div className="flex min-w-0 flex-[1_1_12rem] items-center gap-2">
+                    <span className="w-6 shrink-0 text-right text-[10px] text-[hsl(var(--muted-foreground))]">{i + 1}.</span>
+                    <Input
+                      className="h-7 min-w-0 flex-1 text-xs pointer-coarse:h-11"
+                      value={m.name}
+                      aria-label={`Month ${i + 1} name`}
+                      onChange={(e) => updateMonth(i, 'name', e.target.value)}
+                    />
+                  </div>
+                  <div className="flex shrink-0 items-center gap-2 pl-8">
                   <Input
                     className="h-7 w-20 text-xs"
                     type="number"
-                    min={cal.leap?.month === i ? 0 : 1}
+                    min={cal.leap?.month === i || m.intercalary ? 0 : 1}
+                    aria-describedby={m.days === 0 && cal.leap?.month !== i ? `month-${i}-zero` : undefined}
                     step="1"
                     value={m.days}
                     aria-label={`Month ${i + 1} length in days`}
@@ -214,7 +244,7 @@ export function CalendarEditor({ world }: CalendarEditorProps) {
                   <Button
                     size="icon"
                     variant="ghost"
-                    className="h-7 w-7"
+                    className="h-7 w-7 pointer-coarse:h-11 pointer-coarse:w-11"
                     aria-label={`Insert a named day after entry ${i + 1}`}
                     onClick={() => insertAfter(i)}
                   >
@@ -223,13 +253,19 @@ export function CalendarEditor({ world }: CalendarEditorProps) {
                   <Button
                     size="icon"
                     variant="ghost"
-                    className="h-7 w-7 text-destructive hover:text-destructive disabled:opacity-30"
+                    className="h-7 w-7 text-destructive hover:text-destructive disabled:opacity-30 pointer-coarse:h-11 pointer-coarse:w-11"
                     disabled={cal.months.length <= 1}
                     aria-label={`Remove month ${i + 1}`}
                     onClick={() => removeMonth(i)}
                   >
                     <Trash2 className="h-3 w-3" />
                   </Button>
+                  </div>
+                  {m.days === 0 && cal.leap?.month !== i && (
+                    <p id={`month-${i}-zero`} className="basis-full pl-8 text-[10px] text-[hsl(var(--muted-foreground))]">
+                      Counts as 1 day until the leap rule adds to it.
+                    </p>
+                  )}
                 </div>
               ))}
             </div>
@@ -254,7 +290,7 @@ export function CalendarEditor({ world }: CalendarEditorProps) {
                     className="h-7 w-24 text-xs"
                     value={d}
                     aria-label={`Weekday ${i + 1} name`}
-                    onChange={(e) => { const name = e.target.value; patch((c) => (c.week ? { ...c, week: { ...c.week, days: c.week.days.map((x, j) => (j === i ? name : x)) } } : c)) }}
+                    onChange={(e) => { const name = e.target.value; type(`weekday:${i}`, (c) => (c.week ? { ...c, week: { ...c.week, days: c.week.days.map((x, j) => (j === i ? name : x)) } } : c)) }}
                   />
                 ))}
                 <Button
@@ -274,7 +310,7 @@ export function CalendarEditor({ world }: CalendarEditorProps) {
               <label className="flex flex-wrap items-center gap-2 text-xs text-[hsl(var(--muted-foreground))]">
                 The story's first day, {formatInWorldDate(cal, 0)}, is a
                 <select
-                  className="h-7 rounded border border-[hsl(var(--border))] bg-[hsl(var(--background))] px-2 text-xs text-[hsl(var(--foreground))]"
+                  className="h-7 rounded border border-[hsl(var(--input))] bg-[hsl(var(--background))] px-2 text-xs text-[hsl(var(--foreground))]"
                   value={cal.week.first}
                   onChange={(e) => { const first = Number(e.target.value); patch((c) => (c.week ? { ...c, week: { ...c.week, first } } : c)) }}
                 >
@@ -309,12 +345,24 @@ export function CalendarEditor({ world }: CalendarEditorProps) {
 
           <div className="border-t border-[hsl(var(--border))] pt-3">
             <button
-              /* Removing the calendar entirely is not a partial edit of it. */
-              onClick={() => updateWorld(world.id, { calendar: null })}
+              /*
+                Removing the calendar entirely is not a partial edit of it. It asks
+                first, naming what goes: one click took a hand-built calendar and
+                every date in the book with it (UX-4-2, D-3). Undo brings it back.
+              */
+              onClick={() => setDisabling(true)}
               className="inline-flex items-center gap-1 text-xs text-[hsl(var(--muted-foreground))] transition-colors hover:text-destructive"
             >
-              <Trash2 className="h-3 w-3" /> Disable calendar
+              <Trash2 className="h-3 w-3" aria-hidden="true" /> Disable calendar
             </button>
+            <ConfirmDialog
+              open={disabling}
+              onOpenChange={setDisabling}
+              title="Disable the calendar?"
+              description={`This takes away ${calendarSummary(cal)}, and every date in the book becomes a day number. Undo brings it back.`}
+              confirmLabel="Disable calendar"
+              onConfirm={() => void updateWorld(world.id, { calendar: null })}
+            />
           </div>
         </div>
       )}

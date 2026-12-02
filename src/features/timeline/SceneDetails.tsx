@@ -1,3 +1,4 @@
+import { useWorld } from '@/db/hooks/useWorlds'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { ChevronDown, ChevronRight, FolderInput, History, Trash2 } from 'lucide-react'
 import type { WorldEvent } from '@/types'
@@ -52,6 +53,7 @@ const SAVE_DELAY = 600
 export function SceneDetails({ event }: { event: WorldEvent }) {
   const worldId = event.worldId
   const sceneDay = useSceneDay(worldId, event.id)
+  const world = useWorld(worldId)
   const characters = useCharacters(worldId)
   const items = useItems(worldId)
   const markers = useAllLocationMarkers(worldId)
@@ -233,6 +235,7 @@ export function SceneDetails({ event }: { event: WorldEvent }) {
             calendar={sceneDay.calendar}
             day={sceneDay.day}
             offset={sceneDay.offset}
+            pinsSetClock={world?.pinsSetClock}
             onPin={(v) => { setInWorldTime(v); set({ inWorldTime: v }) }}
           />
           <FlashbackField value={event.isFlashback ?? false} onToggle={() => set({ isFlashback: !(event.isFlashback ?? false) })} />

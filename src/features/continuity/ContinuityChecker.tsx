@@ -1,6 +1,6 @@
 import { useMemo, useState, useRef, useEffect } from 'react'
 import { groupIssuesByKind, FIX_ALL_LABELS } from '@/lib/continuity/issueKinds'
-import { useFocusTrap } from '@/lib/useFocusTrap'
+import { useOverlayFocus } from '@/lib/useOverlayFocus'
 import { X, ShieldCheck, ShieldAlert, AlertTriangle, Lightbulb, Users, Package, Network, Shield, ChevronRight, EyeOff, Eye, Check, PenLine, Spline, MapPin, Sparkles } from 'lucide-react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { useAppStore } from '@/store'
@@ -188,7 +188,7 @@ function IssueRow({
           <input
             ref={inputRef}
             type="text"
-            className="flex-1 rounded border border-[hsl(var(--border))] bg-[hsl(var(--background))] px-2 py-1 text-xs text-[hsl(var(--foreground))] placeholder:text-[hsl(var(--muted-foreground))] focus:outline-none focus:ring-1 focus:ring-[hsl(var(--ring))]"
+            className="flex-1 rounded border border-[hsl(var(--input))] bg-[hsl(var(--background))] px-2 py-1 text-xs text-[hsl(var(--foreground))] placeholder:text-[hsl(var(--muted-foreground))] focus:outline-none focus:ring-1 focus:ring-[hsl(var(--ring))]"
             placeholder="Reason for suppressing (optional)…"
             value={noteInput}
             onChange={(e) => setNoteInput(e.target.value)}
@@ -265,7 +265,7 @@ function CategorySection({ title, icon: Icon, issues, focusedId, suppressedIds, 
               <span className="text-[11px] font-medium text-[hsl(var(--muted-foreground))]">
                 {group.label}
               </span>
-              <span className="text-[11px] tabular-nums text-[hsl(var(--muted-foreground)/0.7)]">
+              <span className="text-[11px] tabular-nums text-[hsl(var(--muted-foreground))]">
                 {group.issues.length}
               </span>
             </div>
@@ -347,7 +347,8 @@ function OpenChecker() {
   const [focusedId, setFocusedId] = useState<string | null>(null)
   const containerRef = useRef<HTMLDivElement>(null)
 
-  useFocusTrap(containerRef, checkerOpen)
+  // And gives focus back to what opened it: Escape left it on <body> (UX-6-12).
+  useOverlayFocus(containerRef, checkerOpen)
 
   const chapters    = useWorldChapters(worldId ?? null)
   const allEvents   = useWorldEvents(worldId ?? null)
@@ -687,7 +688,8 @@ function OpenChecker() {
           )}
           <button
             aria-label="Close Continuity Checker"
-            className="ml-auto text-[hsl(var(--muted-foreground))] hover:text-[hsl(var(--foreground))] transition-colors"
+            // A 44px target on touch, as every dialog's ✕ is (UX-6-18).
+            className="pw-tap ml-auto rounded-sm p-1 text-[hsl(var(--muted-foreground))] hover:text-[hsl(var(--foreground))] transition-colors"
             onClick={() => setCheckerOpen(false)}
           >
             <X className="h-4 w-4" aria-hidden="true" />

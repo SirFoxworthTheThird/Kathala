@@ -163,7 +163,7 @@ export function SeriesCard({ series }: { series: World }) {
             <Button
               variant="ghost"
               size="icon"
-              className="h-7 w-7 shrink-0 opacity-0 transition-opacity group-hover/book:opacity-100 focus-visible:opacity-100"
+              className="h-7 w-7 shrink-0 opacity-0 transition-opacity group-hover/book:opacity-100 focus-visible:opacity-100 pointer-coarse:h-11 pointer-coarse:w-11"
               title="Take out of the series"
               aria-label={`Take ${book.name} out of the series`}
               onClick={() => setLeaving(book)}

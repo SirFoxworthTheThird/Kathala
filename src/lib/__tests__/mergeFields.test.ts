@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { mergeRecords } from '@/lib/mergeFields'
+import { changedBy, mergeRecords, sameRecord, sameValue } from '@/lib/mergeFields'
 import type { WorldEvent } from '@/types'
 
 /**
@@ -135,5 +135,67 @@ describe('mergeRecords', () => {
     const { record } = mergeRecords(local, incoming)
     expect(record.title).toBe('The Reckoning')
     expect(record.involvedCharacterIds).toEqual(['c-ana'])
+  })
+})
+
+describe('a difference that is not one (UX-6-8)', () => {
+  it('an object or a list of them, read back from a file, is the same as before', () => {
+    const changes = [{ name: 'Count Dracula', fromEventId: 'e-12' }]
+    const local = { ...event(), nameChanges: changes } as WorldEvent
+    const incoming = JSON.parse(JSON.stringify(local)) as WorldEvent
+    expect(mergeRecords(local, incoming).conflicts).toEqual([])
+    expect(sameValue(changes, JSON.parse(JSON.stringify(changes)))).toBe(true)
+  })
+
+  it('a field set to nothing is the same as one not there, and a deep difference is still one', () => {
+    expect(sameValue({ a: 1, b: undefined }, { a: 1 })).toBe(true)
+    expect(sameValue({ a: { b: [1, 2] } }, { a: { b: [1, 3] } })).toBe(false)
+    expect(sameValue([1, 2], [2, 1])).toBe(false)
+    expect(sameValue({ a: 1 }, [1])).toBe(false)
+  })
+
+  it('how often a record was written is bookkeeping, not a choice to offer', () => {
+    const local = { ...event({ updatedAt: 2_000 }), version: 1 } as WorldEvent
+    const incoming = { ...event({ updatedAt: 3_000 }), version: 2 } as WorldEvent
+    const { record, conflicts } = mergeRecords(local, incoming)
+    expect(conflicts).toEqual([])
+    expect((record as unknown as { version: number }).version).toBe(2)
+    expect(sameRecord(local, incoming)).toBe(true)
+  })
+})
+
+describe('who changed a record since the copies last agreed', () => {
+  const base = 5_000
+
+  it('a record this device has not written since is the folder copy’s change, and the other way round', () => {
+    expect(changedBy(event({ updatedAt: 4_000 }), event({ updatedAt: 9_000 }), base)).toBe('incoming')
+    expect(changedBy(event({ updatedAt: 9_000 }), event({ updatedAt: 4_000 }), base)).toBe('local')
+    expect(changedBy(event({ updatedAt: 9_000 }), event({ updatedAt: 8_000 }), base)).toBe('both')
+  })
+
+  it('without a base, or a time, nobody can tell', () => {
+    expect(changedBy(event({ updatedAt: 4_000 }), event({ updatedAt: 9_000 }))).toBe('unknown')
+    expect(changedBy({ id: 'x' }, { id: 'x', updatedAt: 9_000 }, base)).toBe('unknown')
+  })
+
+  it('a change one copy made is taken whole, whatever is preferred, and is no conflict', () => {
+    const local = event({ description: 'as it was', tags: ['a', 'b'], updatedAt: 4_000 })
+    const incoming = event({ description: 'theirs', tags: ['a'], updatedAt: 9_000 })
+    for (const prefer of ['newer', 'local', 'incoming'] as const) {
+      const { record, conflicts } = mergeRecords(local, incoming, prefer, 'incoming')
+      expect(conflicts).toEqual([])
+      expect(record.description).toBe('theirs')
+      // A union would have put back the tag the folder's copy took off.
+      expect(record.tags).toEqual(['a'])
+    }
+    const mine = mergeRecords(event({ title: 'Mine', updatedAt: 9_000 }), event({ updatedAt: 4_000 }), 'incoming', 'local')
+    expect(mine.record.title).toBe('Mine')
+    expect(mine.record.updatedAt).toBe(9_000)
+  })
+
+  it('a record both changed is still a conflict, decided as before', () => {
+    const { record, conflicts } = mergeRecords(event({ title: 'Mine', updatedAt: 9_000 }), event({ title: 'Theirs', updatedAt: 8_000 }), 'newer', 'both')
+    expect(record.title).toBe('Mine')
+    expect(conflicts.map((c) => c.field)).toEqual(['title'])
   })
 })

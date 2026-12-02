@@ -55,7 +55,7 @@ test.describe('The relationship graph a reader opens', () => {
       happens to fit at any zoom on any world.
     */
     await page.goto(`/#/worlds/${worldId}/settings`, { waitUntil: 'load' })
-    await page.getByRole('button', { name: 'Turn off reading mode' }).click()
+    await page.getByRole('button', { name: 'Use reading mode', exact: true, pressed: true }).click()
     await settle(page)
 
     await page.goto(`/#/worlds/${worldId}/relationships`, { waitUntil: 'load' })
@@ -63,6 +63,13 @@ test.describe('The relationship graph a reader opens', () => {
     await settle(page)
 
     await expect.poll(() => zoomOf(page), { timeout: 30_000 }).toBeLessThan(LABEL_MIN_ZOOM)
+    /*
+      The book opens at its first scene, where no relationship has begun, and
+      a graph with no edge drawn has no labels to zoom in to (UX-3-19). The
+      whole book, every relationship drawn, is where the note is owed.
+    */
+    await page.getByRole('button', { name: 'Clear the selected moment' }).click()
+    await expect(page.locator('.react-flow__edge').first()).toBeAttached({ timeout: 30_000 })
     await expect(page.getByText('Zoom in to read the relationship labels')).toBeVisible()
   })
 })

@@ -1,3 +1,4 @@
+import { plural } from './plural'
 import type { CalendarEra, CalendarLeap, CalendarWeek, WorldCalendar, InWorldDate } from '@/types'
 
 /**
@@ -375,4 +376,20 @@ export function defaultCalendar(): WorldCalendar {
       { name: 'October', days: 31 }, { name: 'November', days: 30 }, { name: 'December', days: 31 },
     ],
   }
+}
+
+/**
+ * What a calendar holds, as a confirm names it before it goes (UX-4-2, D-3):
+ * "12 months, a week of 7 days, a leap rule and 2 eras". Named days between
+ * months count as entries of their own, as the editor counts them.
+ */
+export function calendarSummary(cal: WorldCalendar): string {
+  const months = cal.months.filter((m) => !m.intercalary).length
+  const named = cal.months.length - months
+  const parts = [plural(months, 'month')]
+  if (named > 0) parts.push(plural(named, 'named day'))
+  if (cal.week) parts.push(`a week of ${plural(cal.week.days.length, 'day')}`)
+  if (cal.leap) parts.push('a leap rule')
+  if (cal.eras?.length) parts.push(cal.eras.length === 1 ? 'an era' : `${cal.eras.length} eras`)
+  return parts.length === 1 ? parts[0] : `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}`
 }

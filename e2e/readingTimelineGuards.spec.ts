@@ -68,7 +68,7 @@ test('reading far ahead from a chapter row asks first', async ({ page }) => {
   const before = await cursor(page)
   // Chapter 9 from chapter 1 — well past the next chapter, which is the line
   // `asksBeforeJumping` draws.
-  await rowButton(page, /^Read to here$/).nth(8).click()
+  await rowButton(page, /^Read to here: chapter \d+$/).nth(8).click()
 
   await expect(page.getByText(/Read ahead to chapter \d+\?/)).toBeVisible()
   expect(await cursor(page), 'the jump waits for an answer').toBe(before)
@@ -96,7 +96,7 @@ test('the next chapter is ordinary reading and is never interrupted', async ({ p
   */
   await expect(rowButton(page, 'Reading here')).toBeVisible()
   const before = await cursor(page)
-  await rowButton(page, /^Read to here$/).first().click()
+  await rowButton(page, /^Read to here: chapter \d+$/).first().click()
 
   await expect(page.getByText(/Read ahead to chapter/)).toHaveCount(0)
   await expect(page.getByText('Show the whole book?')).toHaveCount(0)
@@ -120,7 +120,7 @@ test('a writer moving the same cursor is asked nothing at all', async ({ page })
   }, worldId)
   await openCards(page, worldId)
 
-  await rowButton(page, /^View from here$/).nth(8).click()
+  await rowButton(page, /^View from here: chapter \d+$/).nth(8).click()
   await expect(page.getByText(/Read ahead to chapter/)).toHaveCount(0)
 
   await rowButton(page, 'Viewing').click()

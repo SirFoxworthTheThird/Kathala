@@ -48,7 +48,7 @@ export function CalendarEras({ calendar: cal, patch }: {
               />
               {i === 0 ? (<>
                 <select
-                  className="h-7 rounded border border-[hsl(var(--border))] bg-[hsl(var(--background))] px-2 text-xs text-[hsl(var(--foreground))]"
+                  className="h-7 rounded border border-[hsl(var(--input))] bg-[hsl(var(--background))] px-2 text-xs text-[hsl(var(--foreground))]"
                   aria-label="Era 1 counts"
                   value={era.counts}
                   onChange={(e) => setEra(0, { counts: e.target.value === 'down' ? 'down' : 'up' })}

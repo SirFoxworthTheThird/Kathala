@@ -1,8 +1,10 @@
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react'
-import { BookKey, FileText, Target } from 'lucide-react'
+import { BookKey, FileText, MessageSquarePlus, Target, X } from 'lucide-react'
 import { EmptyState } from '@/components/EmptyState'
+import { Button } from '@/components/ui/button'
 import { updateChapter } from '@/db/hooks/useTimeline'
-import { useHasProse } from '@/db/hooks/useManuscript'
+import { useHasProse, useWorldSceneTexts } from '@/db/hooks/useManuscript'
+import { useProseNotes } from '@/db/hooks/useProseNotes'
 import { ReadingProgress } from './ReadingProgress'
 import { ReadingTypeControls } from './ReadingTypeControls'
 import { SceneXRay, XRAY_GUTTER } from './SceneXRay'
@@ -14,18 +16,24 @@ import { computeSortKeySync } from '@/lib/sortKey'
 import { aheadOfReader, cursorForScene } from '@/lib/readingPosition'
 import { ReadAloudBar } from './ReadAloud'
 import { cn } from '@/lib/utils'
+import { useMediaQuery, WIDE } from '@/lib/useMediaQuery'
 import { plural } from '@/lib/plural'
 import { openingState } from '@/lib/manuscriptOpening'
-import { asksBeforeJumping } from '@/lib/readingAhead'
+import { asksBeforeJumping, continueBurst, type DriftBurst } from '@/lib/readingAhead'
 import { spotFor, scrollFor, readSpot, spotStillApplies, type SceneExtent, type ReadingSpot, type SpotAt } from '@/lib/readingSpot'
 import type { ManuscriptBookData } from './useManuscriptBook'
 import { useProsePass } from './ProsePass'
 import { ReactionBar, useReactionTarget } from './ReaderNotes'
 import { SpoilerPassList } from './SpoilerPassList'
+import { NotesPanel } from '@/features/notes'
 import { useKnowledgeFacts } from '@/db/hooks/useKnowledge'
 import { useStory } from '@/db/hooks/useStory'
 import { useAllWorldEvents, useTimelines, useWorldChapters } from '@/db/hooks/useTimeline'
 import { passFacts, spoilerMarker, type MarkedRun } from '@/lib/spoilerPass'
+import { placeNote, placeNotes, type NoteAnchor } from '@/lib/noteAnchor'
+import { type NoteRow } from '@/lib/noteList'
+import { positionLookup } from '@/lib/bookOrder'
+import { plainScene } from '@/lib/proseChecks/text'
 import type { KnowledgeFact } from '@/types'
 
 /** Editable per-chapter word goal with a progress bar; persists on blur/Enter. */
@@ -55,7 +63,7 @@ export function ChapterGoal({ chapterId, words, goal }: { chapterId: string; wor
           onChange={(e) => setValue(e.target.value)}
           onBlur={commit}
           onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur() }}
-          className="h-7 w-20 rounded-md border border-[hsl(var(--border))] bg-[hsl(var(--background))] px-2 text-xs tabular-nums text-[hsl(var(--foreground))]"
+          className="h-7 w-20 rounded-md border border-[hsl(var(--input))] bg-[hsl(var(--background))] px-2 text-xs tabular-nums text-[hsl(var(--foreground))]"
         />
       </label>
       {goal != null && goal > 0 && (
@@ -94,7 +102,7 @@ function measureScenes(root: HTMLElement): SceneExtent[] {
  * says so when a scroll skips chapters. Writing the book is Page's
  * (`DraftBook`); this is never edited in place.
  */
-export function ManuscriptBook({ worldId, book, readingMode, scrollRef, target = null, timelineOf = null, spoilerPass = false, prosePass = false, reacting = false, readAloud = false, onReadAloudEnd }: {
+export function ManuscriptBook({ worldId, book, readingMode, scrollRef, target = null, timelineOf = null, spoilerPass = false, prosePass = false, notesOpen = false, onNotesOpenChange, reacting = false, readAloud = false, onReadAloudEnd }: {
   worldId: string
   book: ManuscriptBookData
   readingMode: boolean
@@ -112,6 +120,9 @@ export function ManuscriptBook({ worldId, book, readingMode, scrollRef, target =
   spoilerPass?: boolean
   /** The writer's prose pass (`ProsePass.tsx`): what the line-level checks find, underlined, and listed beside the page. */
   prosePass?: boolean
+  /** Margin notes open beside Read view (for authors and editors). */
+  notesOpen?: boolean
+  onNotesOpenChange?: (open: boolean) => void
   /** A beta reader reacting as they read (`ReaderNotes.tsx`): what they choose is offered the reactions. */
   reacting?: boolean
   /** Reading the prose aloud (`ReadAloud.tsx`, issue #704): on from the press of *Read aloud* until stopped or done. */
@@ -124,6 +135,10 @@ export function ManuscriptBook({ worldId, book, readingMode, scrollRef, target =
   const prose = useProsePass(prosePass && !readingMode ? worldId : null, manuscript.chapters, chapterOf)
   const textOf = useCallback((eventId: string) => manuscript.chapters.flatMap((c) => c.scenes).find((s) => s.eventId === eventId)?.text ?? '', [manuscript])
   const [chosen, unchoose] = useReactionTarget(scrollRef, reacting && readingMode, textOf)
+  const [noteSelection, clearNoteSelection] = useReactionTarget(scrollRef, !readingMode && manuscript.writtenScenes > 0, textOf, { selectionOnly: true })
+  const [noteDraft, setNoteDraft] = useState<{ anchor: NoteAnchor; sceneTitle: string } | null>(null)
+  const [focusedNote, setFocusedNote] = useState<string | null>(null)
+  useEffect(() => { if (!notesOpen) setNoteDraft(null) }, [notesOpen])
   const activeEventId = useActiveEventId()
 
   /*
@@ -222,8 +237,15 @@ export function ManuscriptBook({ worldId, book, readingMode, scrollRef, target =
     restoredRef.current = true
     // After layout, and instant rather than smooth: this is where the book
     // already was, not a movement the reader made.
+    //
+    // When the cursor sits on a chapter's opening scene, land on the chapter
+    // section rather than the scene body — otherwise the `Ch. N — Title`
+    // heading starts scrolled above the top of the reading pane.
+    const chapterSection = cursorScene.closest<HTMLElement>('[data-chapter-id]')
+    const firstSceneInChapter = chapterSection?.querySelector<HTMLElement>('[data-scene-event-id]')
+    const scrollTarget = firstSceneInChapter === cursorScene && chapterSection ? chapterSection : cursorScene
     const frame = requestAnimationFrame(() => {
-      cursorScene.scrollIntoView({ block: 'start', behavior: 'auto' })
+      scrollTarget.scrollIntoView({ block: 'start', behavior: 'auto' })
       settledRef.current = true
     })
     return () => cancelAnimationFrame(frame)
@@ -257,7 +279,10 @@ export function ManuscriptBook({ worldId, book, readingMode, scrollRef, target =
     Instant rather than smooth, so the scenes in between are never observed on
     the way past. This is a correction, not a journey.
   */
+  // The fling the place is in, if it is in one: its moves are one move (UX-1-7).
+  const burstRef = useRef<DriftBurst | null>(null)
   const undoDrift = useCallback((backTo: string) => {
+    burstRef.current = null
     const root = scrollRef.current
     const target = root?.querySelector<HTMLElement>(`[data-scene-event-id="${CSS.escape(backTo)}"]`)
     target?.scrollIntoView({ block: 'start', behavior: 'auto' })
@@ -362,12 +387,15 @@ export function ManuscriptBook({ worldId, book, readingMode, scrollRef, target =
           id ? chapterNumberById.get(eventById.get(id)?.chapterId ?? '') ?? null : null
         const from = chapterOf(before)
         const to = chapterOf(next)
-        if (before && from !== null && to !== null && asksBeforeJumping(from, to)) {
+        // A move close after the last is the same fling: said from where it began, to where the place is now.
+        const burst = before && from !== null ? continueBurst(burstRef.current, { id: before, chapter: from }, Date.now()) : null
+        burstRef.current = burst
+        if (burst && to !== null && asksBeforeJumping(burst.fromChapter, to)) {
           pushToast({
             id: 'reading-drift',
             message: `Moved on to chapter ${to}`,
             actionLabel: 'Undo',
-            onAction: () => undoDrift(before),
+            onAction: () => undoDrift(burst.from),
           })
         }
         setActiveEventId(next)
@@ -436,12 +464,13 @@ export function ManuscriptBook({ worldId, book, readingMode, scrollRef, target =
     under it, and taken out of the flow so that showing it cannot move the
     prose sideways.
   */
+  const showNotes = notesOpen && !readingMode && hasProse
   return (
       <div className="relative flex min-h-0 flex-1">
       <div
         ref={scrollRef}
         data-book-scroller
-        className={cn('flex-1 overflow-auto', hasProse && XRAY_GUTTER)}
+        className={cn('flex-1 overflow-auto', hasProse && !showNotes && XRAY_GUTTER)}
       >
         {readAloud && hasProse && !openingTheBook && (
           <ReadAloudBar chapters={manuscript.chapters} scrollRef={scrollRef} onClose={() => onReadAloudEnd?.()} />
@@ -491,7 +520,7 @@ export function ManuscriptBook({ worldId, book, readingMode, scrollRef, target =
               return (
                 <section
                   key={ch.id}
-                  className="mb-12"
+                  className="mb-12 scroll-mt-8"
                   data-chapter-number={ch.number}
                   data-chapter-id={ch.id}
                   data-chapter-words={ch.wordCount}
@@ -533,8 +562,45 @@ export function ManuscriptBook({ worldId, book, readingMode, scrollRef, target =
           </div>
         )}
         {chosen && reacting && <ReactionBar worldId={worldId!} chosen={chosen} onDone={unchoose} />}
+        {noteSelection && !readingMode && (
+          <div
+            data-read-note-bar
+            role="group"
+            aria-label="Add a note on the chosen words"
+            className="sticky bottom-0 z-10 mx-auto flex max-w-2xl items-center gap-2 border-t border-[hsl(var(--border))] bg-[hsl(var(--card))] px-4 py-2 text-sm shadow-lg"
+          >
+            <p
+              className="min-w-0 flex-1 truncate text-xs italic text-[hsl(var(--muted-foreground))]"
+              title={noteSelection.anchor.quote.replace(/\s+/g, ' ')}
+            >
+              “{noteSelection.anchor.quote.replace(/\s+/g, ' ')}”
+            </p>
+            <Button
+              size="sm"
+              className="h-7 shrink-0 gap-1 text-xs"
+              onClick={() => {
+                const title = book.events.find((e) => e.id === noteSelection.anchor.eventId)?.title ?? ''
+                setNoteDraft({ anchor: noteSelection.anchor, sceneTitle: title })
+                onNotesOpenChange?.(true)
+                window.getSelection()?.removeAllRanges()
+                clearNoteSelection()
+              }}
+            >
+              <MessageSquarePlus className="h-3.5 w-3.5" aria-hidden="true" /> Add note
+            </Button>
+            <Button
+              size="sm"
+              variant="ghost"
+              className="h-6 w-6 shrink-0 p-0"
+              aria-label="Clear selection"
+              onClick={clearNoteSelection}
+            >
+              <X className="h-3.5 w-3.5" aria-hidden="true" />
+            </Button>
+          </div>
+        )}
       </div>
-      {hasProse && (
+      {hasProse && !showNotes && (
         <SceneXRay
           worldId={worldId!}
           chapters={book.chapters}
@@ -544,8 +610,107 @@ export function ManuscriptBook({ worldId, book, readingMode, scrollRef, target =
           pass={prose ? prose.side : pass ? { name: 'Spoiler pass', icon: BookKey, list: pass.list } : null}
         />
       )}
+      {showNotes && (
+        <ReadNotesSide
+          worldId={worldId}
+          manuscript={manuscript}
+          scrollRef={scrollRef}
+          focusedId={focusedNote}
+          onFocus={setFocusedNote}
+          draft={noteDraft}
+          onDraftDone={(note) => { setNoteDraft(null); if (note) setFocusedNote(note.id) }}
+          onClose={() => { onNotesOpenChange?.(false); setNoteDraft(null) }}
+        />
+      )}
       </div>
   )
+}
+
+/** Margin notes beside Read view: only mounted while open so closing carries zero query overhead. */
+function ReadNotesSide({ worldId, manuscript, scrollRef, focusedId, onFocus, draft, onDraftDone, onClose }: {
+  worldId: string
+  manuscript: ManuscriptBookData['manuscript']
+  scrollRef: RefObject<HTMLDivElement | null>
+  focusedId: string | null
+  onFocus: (id: string | null) => void
+  draft: { anchor: NoteAnchor; sceneTitle: string } | null
+  onDraftDone: (note: { id: string } | null) => void
+  onClose: () => void
+}) {
+  const wide = useMediaQuery(WIDE)
+  const notes = useProseNotes(worldId)
+  const worldEvents = useAllWorldEvents(worldId)
+  const worldChapters = useWorldChapters(worldId)
+  const worldTexts = useWorldSceneTexts(worldId)
+  const writtenSceneIds = useMemo(
+    () => new Set(manuscript.chapters.flatMap((c) => c.scenes.filter((s) => s.written).map((s) => s.eventId))),
+    [manuscript],
+  )
+  const places = useMemo(
+    () => placeNotes(notes, worldTexts.map((t) => ({ eventId: t.eventId, text: t.text }))),
+    [notes, worldTexts],
+  )
+  const help = useMemo(() => {
+    const chapterOfScene = new Map(worldEvents.map((e) => [e.id, e.chapterId]))
+    const titleOfScene = new Map(worldEvents.map((e) => [e.id, e.title]))
+    const prose = new Map(worldTexts.map((t) => [t.eventId, t.text]))
+    return {
+      chapters: [...worldChapters].sort((a, b) => a.number - b.number).map((c) => ({ id: c.id, number: c.number, title: c.title })),
+      chapterOf: (id: string) => chapterOfScene.get(id) ?? null,
+      sceneTitle: (id: string) => titleOfScene.get(id) ?? '',
+      order: positionLookup(worldEvents, worldChapters),
+      proseOf: (id: string) => prose.get(id) ?? null,
+    }
+  }, [worldEvents, worldChapters, worldTexts])
+
+  const goTo = (row: NoteRow) => {
+    const place = row.place
+    if (!place) return
+    onFocus(row.note.id)
+    const root = scrollRef.current
+    if (!root) return
+    const sceneEl = root.querySelector<HTMLElement>(`[data-scene-event-id="${CSS.escape(place.eventId)}"]`)
+    if (!sceneEl) return
+    const raw = help.proseOf(place.eventId)
+    if (raw !== null) {
+      const plain = plainScene(raw)
+      // `place.from` is a raw-Markdown offset, while `plain.paragraphs` indexes
+      // markup-free text: locate the note in `plain.text` so earlier italics/marks
+      // cannot shift the target onto the next paragraph.
+      const plainAt = placeNote({ ...row.note, eventId: place.eventId }, [{ eventId: place.eventId, text: plain.text }])
+      if (plainAt) {
+        let paraIdx = 0
+        for (let i = 0; i < plain.paragraphs.length; i++) {
+          if (plain.paragraphs[i].start <= plainAt.from) paraIdx = i
+        }
+        const pEl = sceneEl.querySelector<HTMLElement>(`p[data-p="${paraIdx}"]`)
+        if (pEl) {
+          pEl.scrollIntoView({ block: 'center', behavior: 'auto' })
+          return
+        }
+      }
+    }
+    sceneEl.scrollIntoView({ block: 'start', behavior: 'auto' })
+  }
+
+  const panel = (
+    <NotesPanel
+      worldId={worldId}
+      notes={notes}
+      places={places}
+      {...help}
+      focusedId={focusedId}
+      draft={draft}
+      onDraftDone={onDraftDone}
+      canGoTo={(row) => !!row.place && writtenSceneIds.has(row.place.eventId)}
+      onGoTo={goTo}
+      onClose={onClose}
+    />
+  )
+
+  return wide
+    ? <div className="flex w-80 shrink-0">{panel}</div>
+    : <div className="absolute inset-y-0 right-0 z-20 flex w-full max-w-sm shadow-xl">{panel}</div>
 }
 
 /**
@@ -651,17 +816,59 @@ export function ReaderRow({ book, scrollRef, children }: { book: ManuscriptBookD
     */
     return number ?? 0
   }, [activeEventId, eventById, chapterNumberById])
+  const wide = useMediaQuery(WIDE)
+  const [typeOpen, setTypeOpen] = useState(false)
+  const contents = (
+    <ReadingContents
+      scrollRef={scrollRef}
+      chapters={manuscript.chapters}
+      gateChapterNumber={gateChapterNumber}
+      placeEventId={activeEventId}
+    />
+  )
+  if (!wide) {
+    /*
+      A phone (D-5, UX-1-8): the readout and the type row are one **Aa**
+      button, opening a row under it — not a panel over the page, since a
+      reader setting type is comparing it with the page behind. Open, they
+      were two of the five rows that left the prose half the screen.
+    */
+    return (
+      <div className="flex w-full flex-col gap-2">
+        {/*
+          One line: the reader's own buttons as their icons, their names kept
+          for a screen reader and their reasons in a tooltip. In words, *Notes
+          for the author*, *Read aloud* and why it could not, *Contents* and the
+          type were three lines over the prose (UX-1-8).
+        */}
+        <div className="flex flex-wrap items-center justify-end gap-2 [&_#read-aloud-reason]:sr-only [&_[data-reader-label]]:sr-only [&_button]:pointer-coarse:min-h-11 [&_button]:pointer-coarse:min-w-11">
+          {children}
+          {contents}
+          <button
+            type="button"
+            className={cn('rounded-md border border-[hsl(var(--border))] px-2 py-1 text-xs font-medium transition-colors hover:bg-[hsl(var(--accent)/0.4)] pointer-coarse:min-h-11 pointer-coarse:min-w-11', typeOpen && 'bg-[hsl(var(--accent))]')}
+            aria-expanded={typeOpen}
+            aria-controls="reading-type"
+            onClick={() => setTypeOpen((v) => !v)}
+          >
+            Aa<span className="sr-only"> type and progress</span>
+          </button>
+        </div>
+        {typeOpen && (
+          <div id="reading-type" className="flex flex-wrap items-center justify-between gap-2">
+            <ReadingProgress scrollRef={scrollRef} chapterCount={manuscript.chapters.length} />
+            <ReadingTypeControls />
+          </div>
+        )}
+      </div>
+    )
+  }
   return (
           <div className="flex w-full flex-wrap items-center justify-between gap-2">
             <ReadingProgress scrollRef={scrollRef} chapterCount={manuscript.chapters.length} />
             <div className="flex flex-wrap items-center gap-2">
               {children}
-              <ReadingContents
-                scrollRef={scrollRef}
-                chapters={manuscript.chapters}
-                gateChapterNumber={gateChapterNumber}
-                placeEventId={activeEventId}
-              />
+              {contents}
               <ReadingTypeControls />
             </div>
           </div>
@@ -698,7 +905,7 @@ export function BookGoal({ worldId, words }: { worldId: string; words: number })
           placeholder="none"
           aria-label="Word goal for the book"
           onChange={(e) => updateGoal(Number(e.target.value))}
-          className="h-8 w-24 rounded-md border border-[hsl(var(--border))] bg-[hsl(var(--background))] px-2 text-xs tabular-nums text-[hsl(var(--foreground))]"
+          className="h-8 w-24 rounded-md border border-[hsl(var(--input))] bg-[hsl(var(--background))] px-2 text-xs tabular-nums text-[hsl(var(--foreground))]"
         />
       </label>
       {goal > 0 && (

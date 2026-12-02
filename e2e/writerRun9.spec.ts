@@ -96,7 +96,7 @@ test.describe('writer run 9', () => {
     await settle(page)
     const tile = page.getByRole('main').getByRole('button', { name: /^1 Maps\b/ })
     await expect(tile).toHaveAccessibleName(/\b2 sub-maps\b/, { timeout: 20_000 })
-    await expect(tile).toHaveAccessibleName(/\b1 places\b/)
+    await expect(tile).toHaveAccessibleName(/\b1 place\b/)
 
     // The place's kind, capitalised and otherwise as written: on its pin and in its panel.
     await page.goto(`/#/worlds/${worldId}/maps`, { waitUntil: 'load' })

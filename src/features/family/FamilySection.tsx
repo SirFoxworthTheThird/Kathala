@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ArrowDown, ArrowUp, GitFork, Plus, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -9,6 +9,7 @@ import { updateCharacter } from '@/db/hooks/useCharacters'
 import { addParent, addPartner, orderChildren, partnershipAt, removeKin } from '@/db/hooks/useKinship'
 import { useActiveEventId } from '@/store'
 import { childrenOf, parentLinks, partnerLinks, PARENT_WORDS, PARTNER_WORDS } from '@/lib/kinship'
+import { keepFocus, rowSuccessor } from '@/lib/keepFocus'
 import type { Character, ParentKind, PartnerKind } from '@/types'
 import { useScenes } from './useScenes'
 import { useFamily } from './useFamily'
@@ -49,13 +50,17 @@ function AddKin({ bookId, character, role, onDone }: { bookId: string; character
   }
 
   const who = role === 'parent' ? 'Parent' : role === 'child' ? 'Child' : 'Partner'
+  // Opening the form puts focus in it: it was left on <body>, where the button that opened it had been (UX-4-11).
+  const groupRef = useRef<HTMLDivElement>(null)
+  useEffect(() => { groupRef.current?.querySelector<HTMLElement>('button')?.focus() }, [])
   return (
-    <div role="group" aria-label={ROLE_WORDS[role]} className="flex flex-col gap-2 rounded-md border border-[hsl(var(--border))] p-2">
+    <div ref={groupRef} role="group" aria-label={ROLE_WORDS[role]} className="flex flex-col gap-2 rounded-md border border-[hsl(var(--border))] p-2">
       <div className="flex flex-wrap gap-2">
         <Field label={who} className="flex min-w-40 flex-1 flex-col gap-1">
           <Select value={personId} onValueChange={setPersonId}>
             <SelectTrigger className="h-8 text-xs"><SelectValue placeholder="Choose…" /></SelectTrigger>
-            <SelectContent>{others.map((p) => <SelectItem key={p.id} value={p.id} className="text-xs">{p.name}</SelectItem>)}</SelectContent>
+            {/* Filtered, as every scene picker is: a large cast cannot be typed into otherwise (UX-4-14). */}
+            <SelectContent filterPlaceholder="Filter people…" emptyLabel="No one matches">{others.map((p) => <SelectItem key={p.id} value={p.id} className="text-xs">{p.name}</SelectItem>)}</SelectContent>
           </Select>
         </Field>
         <Field label="Kind" className="flex min-w-32 flex-col gap-1">
@@ -71,7 +76,8 @@ function AddKin({ bookId, character, role, onDone }: { bookId: string; character
         <Field label={isBirth ? 'Born in' : 'From'} className="flex min-w-48 flex-1 flex-col gap-1">
           <Select value={from} onValueChange={setFrom}>
             <SelectTrigger className="h-8 text-xs"><SelectValue /></SelectTrigger>
-            <SelectContent>
+            {/* Every option starts "Ch.", so typeahead cannot reach a title (UX-4-14). */}
+            <SelectContent filterPlaceholder="Filter scenes…" emptyLabel="No scene matches">
               <SelectItem value={BEFORE} className="text-xs">Before the story</SelectItem>
               {scenes.events.map((e) => <SelectItem key={e.id} value={e.id} className="text-xs">{scenes.label(e)}</SelectItem>)}
             </SelectContent>
@@ -79,9 +85,9 @@ function AddKin({ bookId, character, role, onDone }: { bookId: string; character
         </Field>
       </div>
       {isBirth && from !== BEFORE && (
-        <p className="text-[11px] text-[hsl(var(--muted-foreground))]">Before this scene the child is not born yet: faded in the tree, and not shown to a reader.</p>
+        <p className="text-[11px] text-[hsl(var(--muted-foreground))]">Before this scene the child is not born yet: dashed in the tree, and not shown to a reader.</p>
       )}
-      {error && <p role="alert" className="text-xs text-[hsl(var(--destructive))]">{error}</p>}
+      {error && <p role="alert" className="text-xs text-[hsl(var(--error-ink))]">{error}</p>}
       <div className="flex gap-2">
         <Button size="sm" className="h-7 text-xs" onClick={() => void add()}>Add</Button>
         <Button size="sm" variant="outline" className="h-7 text-xs" onClick={onDone}>Cancel</Button>
@@ -96,6 +102,15 @@ export function FamilySection({ bookId, character }: { bookId: string; character
   const { family, people, relationships } = useFamily(bookId)
   const scenes = useScenes(bookId)
   const [adding, setAdding] = useState<Role | null>(null)
+  const sectionRef = useRef<HTMLElement>(null)
+  // Closing the form, by Add or Cancel, gives focus back to the button that opened it (UX-4-11).
+  const openedBy = useRef<Role | null>(null)
+  useEffect(() => {
+    if (adding) { openedBy.current = adding; return }
+    const role = openedBy.current
+    openedBy.current = null
+    if (role) sectionRef.current?.querySelector<HTMLElement>(`[data-add-kin="${role}"]`)?.focus()
+  }, [adding])
   const nameOf = useMemo(() => {
     const names = new Map(people.map((p) => [p.id, p.name]))
     return (id: string) => names.get(id) ?? 'Someone'
@@ -118,20 +133,34 @@ export function FamilySection({ bookId, character }: { bookId: string; character
   const empty = !parents.length && !children.length && !partners.length
   if (gate.active && empty) return null
 
-  function move(i: number, by: number) {
+  function move(i: number, by: number, from: HTMLElement) {
     const ids = children.map((c) => c.childId)
     const [it] = ids.splice(i, 1)
     ids.splice(i + by, 0, it)
     void orderChildren(bookId, character.id, ids)
+    // At the end of the list the arrow pressed is disabled, and focus went with it: it goes to the other arrow.
+    const name = nameOf(it)
+    const arrow = (dir: string) => sectionRef.current?.querySelector<HTMLButtonElement>(`[aria-label="${CSS.escape(`${name}: ${dir}`)}"]`)
+    keepFocus(from, () => {
+      const same = arrow(by < 0 ? 'earlier' : 'later')
+      return same && !same.disabled ? same : arrow(by < 0 ? 'later' : 'earlier')
+    })
+  }
+
+  /** Take a link off, and put focus on the next ✕ along, or on the first Add, rather than on <body> (UX-4-11). */
+  function takeOff(from: HTMLElement, relationshipId: string) {
+    const next = rowSuccessor(from, 'li', '[data-take-off]')
+    void removeKin(relationshipId)
+    keepFocus(from, () => next ?? sectionRef.current?.querySelector('[data-add-kin]'))
   }
 
   const row = 'flex items-center gap-2 text-sm'
   const muted = 'text-xs text-[hsl(var(--muted-foreground))]'
   return (
-    <section aria-label="Family" className="flex flex-col gap-2">
+    <section ref={sectionRef} aria-label="Family" className="flex flex-col gap-2">
       <div className="flex items-center gap-2">
         <h3 className="text-xs font-semibold uppercase tracking-wider text-[hsl(var(--muted-foreground))]">Family</h3>
-        <Link to={`/worlds/${bookId}/family?focus=${character.id}`} className="ml-auto flex items-center gap-1 text-xs text-[hsl(var(--muted-foreground))] hover:underline">
+        <Link to={`/worlds/${bookId}/family?focus=${character.id}`} className="ml-auto flex items-center gap-1 text-xs text-[hsl(var(--muted-foreground))] hover:underline pointer-coarse:min-h-11">
           <GitFork className="h-3 w-3" aria-hidden="true" /> Open in the family tree
         </Link>
       </div>
@@ -144,7 +173,7 @@ export function FamilySection({ bookId, character }: { bookId: string; character
               <li key={l.relationshipId} className={row}>
                 <Link to={`/worlds/${bookId}/characters/${l.parentId}`} className="hover:underline">{nameOf(l.parentId)}</Link>
                 {l.parent !== 'birth' && <span className={muted}>{PARENT_WORDS[l.parent]}</span>}
-                {!gate.active && <Button size="sm" variant="ghost" className="ml-auto h-6 w-6 p-0" aria-label={`Take ${nameOf(l.parentId)} off as ${character.name}’s parent`} onClick={() => void removeKin(l.relationshipId)}><X className="h-3 w-3" aria-hidden="true" /></Button>}
+                {!gate.active && <Button size="sm" variant="ghost" className="ml-auto h-6 w-6 p-0 pointer-coarse:h-11 pointer-coarse:w-11" data-take-off aria-label={`Take ${nameOf(l.parentId)} off as ${character.name}’s parent`} onClick={(e) => takeOff(e.currentTarget, l.relationshipId)}><X className="h-3 w-3" aria-hidden="true" /></Button>}
               </li>
             ))}
           </ul>
@@ -174,7 +203,7 @@ export function FamilySection({ bookId, character }: { bookId: string; character
                       </Select>
                     </div>
                   )}
-                  {!gate.active && <Button size="sm" variant="ghost" className={`${cursor && now ? '' : 'ml-auto '}h-6 w-6 p-0`} aria-label={`Take ${nameOf(other)} off as ${character.name}’s partner`} onClick={() => void removeKin(l.relationshipId)}><X className="h-3 w-3" aria-hidden="true" /></Button>}
+                  {!gate.active && <Button size="sm" variant="ghost" className={`${cursor && now ? '' : 'ml-auto '}h-6 w-6 p-0 pointer-coarse:h-11 pointer-coarse:w-11`} data-take-off aria-label={`Take ${nameOf(other)} off as ${character.name}’s partner`} onClick={(e) => takeOff(e.currentTarget, l.relationshipId)}><X className="h-3 w-3" aria-hidden="true" /></Button>}
                 </li>
               )
             })}
@@ -187,14 +216,15 @@ export function FamilySection({ bookId, character }: { bookId: string; character
           <ol aria-label="Children" className="flex flex-col gap-1">
             {children.map((l, i) => (
               <li key={l.relationshipId} className={row}>
-                <Link to={`/worlds/${bookId}/characters/${l.childId}`} className={unborn(l.childId) ? 'opacity-50 hover:underline' : 'hover:underline'}>{nameOf(l.childId)}</Link>
+                <Link to={`/worlds/${bookId}/characters/${l.childId}`} className={unborn(l.childId) ? 'text-[hsl(var(--muted-foreground))] hover:underline' : 'hover:underline'}>{nameOf(l.childId)}</Link>
                 {l.parent !== 'birth' && <span className={muted}>{l.parent === 'adoptive' ? 'adopted' : 'stepchild'}</span>}
                 {unborn(l.childId) && <span className={muted}>not born yet</span>}
                 {!gate.active && (
-                  <span className="ml-auto flex">
-                    <Button size="sm" variant="ghost" className="h-6 w-6 p-0" disabled={i === 0} aria-label={`${nameOf(l.childId)}: earlier`} onClick={() => move(i, -1)}><ArrowUp className="h-3 w-3" aria-hidden="true" /></Button>
-                    <Button size="sm" variant="ghost" className="h-6 w-6 p-0" disabled={i === children.length - 1} aria-label={`${nameOf(l.childId)}: later`} onClick={() => move(i, 1)}><ArrowDown className="h-3 w-3" aria-hidden="true" /></Button>
-                    <Button size="sm" variant="ghost" className="h-6 w-6 p-0" aria-label={`Take ${nameOf(l.childId)} off as ${character.name}’s child`} onClick={() => void removeKin(l.relationshipId)}><X className="h-3 w-3" aria-hidden="true" /></Button>
+                  /* "later" and "take off" were 24px each and touching (UX-4-15): a finger's size on touch, the ✕ set apart. */
+                  <span className="ml-auto flex items-center">
+                    <Button size="sm" variant="ghost" className="h-6 w-6 p-0 pointer-coarse:h-11 pointer-coarse:w-11" disabled={i === 0} aria-label={`${nameOf(l.childId)}: earlier`} onClick={(e) => move(i, -1, e.currentTarget)}><ArrowUp className="h-3 w-3" aria-hidden="true" /></Button>
+                    <Button size="sm" variant="ghost" className="h-6 w-6 p-0 pointer-coarse:h-11 pointer-coarse:w-11" disabled={i === children.length - 1} aria-label={`${nameOf(l.childId)}: later`} onClick={(e) => move(i, 1, e.currentTarget)}><ArrowDown className="h-3 w-3" aria-hidden="true" /></Button>
+                    <Button size="sm" variant="ghost" className="ml-1 h-6 w-6 p-0 pointer-coarse:ml-3 pointer-coarse:h-11 pointer-coarse:w-11" data-take-off aria-label={`Take ${nameOf(l.childId)} off as ${character.name}’s child`} onClick={(e) => takeOff(e.currentTarget, l.relationshipId)}><X className="h-3 w-3" aria-hidden="true" /></Button>
                   </span>
                 )}
               </li>
@@ -208,7 +238,7 @@ export function FamilySection({ bookId, character }: { bookId: string; character
           : (
             <div className="flex flex-wrap gap-1.5">
               {(Object.keys(ROLE_WORDS) as Role[]).map((r) => (
-                <Button key={r} size="sm" variant="outline" className="h-7 gap-1 text-xs" onClick={() => setAdding(r)}>
+                <Button key={r} data-add-kin={r} size="sm" variant="outline" className="h-7 gap-1 text-xs" onClick={() => setAdding(r)}>
                   <Plus className="h-3 w-3" aria-hidden="true" /> {ROLE_WORDS[r]}
                 </Button>
               ))}

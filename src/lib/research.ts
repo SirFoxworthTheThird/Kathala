@@ -80,6 +80,24 @@ export function researchWords(item: Pick<ResearchItem, 'title' | 'note' | 'text'
   return [item.title, item.note, item.text ?? '', item.source ?? '', item.url ?? ''].filter(Boolean)
 }
 
+/**
+ * What a search result says under an item's title. A clipping is titled by its
+ * own first line unless named, so its words began with the title again, and the
+ * result's name said it twice: *The harbour of Whitby … The harbour of Whitby …*
+ * (UX-4-19). For such a clipping it is the words after the title, else where
+ * they came from.
+ */
+export function researchDetail(item: Pick<ResearchItem, 'kind' | 'title' | 'note' | 'text' | 'url' | 'source'>): string {
+  if (item.note) return item.note
+  if (item.kind === 'clip' && item.text) {
+    const text = item.text.trim()
+    const head = item.title.replace(/…$/, '')
+    if (head && text.startsWith(head)) return text.slice(head.length).trimStart() || item.source || ''
+    return text
+  }
+  return item.text || item.url || ''
+}
+
 export function researchMatches(item: ResearchItem, f: ResearchFilter): boolean {
   if (f.kind === 'image' && !(item.kind === 'file' && isImage(item.mimeType))) return false
   if (f.kind === 'pdf' && !(item.kind === 'file' && isPdf(item.mimeType))) return false

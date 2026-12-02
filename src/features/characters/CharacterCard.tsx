@@ -45,14 +45,18 @@ export function CharacterCard({ character, snapshot, firstIn }: CharacterCardPro
       to={`/worlds/${worldId}/characters/${character.id}`}
       className={cn(
         'group flex items-start gap-3 rounded-lg border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-3 transition-colors hover:border-[hsl(var(--ring))] hover:bg-[hsl(var(--accent))]',
-        snapshot && !snapshot.isAlive && 'opacity-60'
       )}
     >
+      {/*
+        The dead recede by their portrait and their struck-out name. The whole
+        card was faded to 0.6, which took its words with it: the name to 2.5:1
+        on Paper and *deceased* to 1.9:1 (UX-6-17).
+      */}
       <PortraitImage
         imageId={character.portraitImageId}
         alt={character.name}
-        className="h-12 w-12 rounded-full object-cover"
-        fallbackClassName="h-12 w-12 rounded-full"
+        className={cn('h-12 w-12 rounded-full object-cover', snapshot && !snapshot.isAlive && 'opacity-60 grayscale')}
+        fallbackClassName={cn('h-12 w-12 rounded-full', snapshot && !snapshot.isAlive && 'opacity-60')}
       />
       <div className="flex-1 min-w-0">
         <div className="flex items-center gap-2">
@@ -79,7 +83,7 @@ export function CharacterCard({ character, snapshot, firstIn }: CharacterCardPro
         ) : activeEventId ? (
           <p className="mt-0.5 text-xs text-[hsl(var(--muted-foreground))]">No state recorded at this moment</p>
         ) : (
-          <p className="mt-0.5 text-xs italic text-[hsl(var(--muted-foreground)/0.7)]">Pick a moment to see where they are</p>
+          <p className="mt-0.5 text-xs italic text-[hsl(var(--muted-foreground))]">Pick a moment to see where they are</p>
         )}
       </div>
     </Link>

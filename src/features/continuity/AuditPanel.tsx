@@ -1,3 +1,4 @@
+import { BlockingReason } from '@/components/BlockingReason'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Check, Copy, ArrowLeft, Sparkles, Play, Square } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -195,7 +196,7 @@ export function AuditPanel({ worldId, chapterId = null, onDone }: {
             value={provider}
             onChange={(e) => choose(e.target.value as ProviderId)}
             disabled={running}
-            className="rounded border border-[hsl(var(--border))] bg-[hsl(var(--background))] p-1 text-[hsl(var(--foreground))]"
+            className="rounded border border-[hsl(var(--input))] bg-[hsl(var(--background))] p-1 text-[hsl(var(--foreground))]"
           >
             {PROVIDER_IDS.map((id) => <option key={id} value={id}>{PROVIDERS[id].name}</option>)}
           </select>
@@ -212,7 +213,7 @@ export function AuditPanel({ worldId, chapterId = null, onDone }: {
           value={apiKey}
           onChange={(e) => setApiKey(e.target.value)}
           placeholder={PROVIDERS[provider].keyHint}
-          className="w-full rounded border border-[hsl(var(--border))] bg-[hsl(var(--background))] p-1.5 font-mono text-[11px] text-[hsl(var(--foreground))] focus:outline-none focus:ring-1 focus:ring-[hsl(var(--ring))]"
+          className="w-full rounded border border-[hsl(var(--input))] bg-[hsl(var(--background))] p-1.5 font-mono text-[11px] text-[hsl(var(--foreground))] focus:outline-none focus:ring-1 focus:ring-[hsl(var(--ring))]"
         />
         {PROVIDERS[provider].model ? (
           <p className="text-[hsl(var(--muted-foreground))]">Model: <code>{PROVIDERS[provider].model}</code></p>
@@ -225,7 +226,7 @@ export function AuditPanel({ worldId, chapterId = null, onDone }: {
               onChange={(e) => setModel(e.target.value)}
               placeholder="List the models, or type one"
               spellCheck={false}
-              className="min-w-0 flex-1 rounded border border-[hsl(var(--border))] bg-[hsl(var(--background))] p-1.5 font-mono text-[11px] text-[hsl(var(--foreground))] focus:outline-none focus:ring-1 focus:ring-[hsl(var(--ring))]"
+              className="min-w-0 flex-1 rounded border border-[hsl(var(--input))] bg-[hsl(var(--background))] p-1.5 font-mono text-[11px] text-[hsl(var(--foreground))] focus:outline-none focus:ring-1 focus:ring-[hsl(var(--ring))]"
             />
             <datalist id="audit-models">{models.map((m) => <option key={m} value={m} />)}</datalist>
             <Button size="sm" variant="ghost" onClick={list} disabled={!apiKey.trim() || listing || running}>
@@ -248,6 +249,13 @@ export function AuditPanel({ worldId, chapterId = null, onDone }: {
           {(apiKey || kept) && !running && (
             <Button size="sm" variant="ghost" onClick={forget}>Forget the key</Button>
           )}
+          {/* Why it is off, as X-9 says every disabled action does: it said nothing (UX-3-24). */}
+          {!running && (
+            <BlockingReason checks={[
+              { met: !!apiKey.trim(), need: 'a key' },
+              { met: !!(PROVIDERS[provider].model ?? model.trim()), need: 'a model' },
+            ]} />
+          )}
           {running && (
             <>
               <span role="status" className="text-[hsl(var(--muted-foreground))]">Auditing… a book can take a few minutes.</span>
@@ -267,12 +275,15 @@ export function AuditPanel({ worldId, chapterId = null, onDone }: {
           placeholder='{"findings": [ … ]}'
           // JSON, not prose: the spell checker's underlines would be noise (issue #705, D-7).
           spellCheck={false}
-          className="w-full rounded border border-[hsl(var(--border))] bg-[hsl(var(--background))] p-2 font-mono text-[11px] text-[hsl(var(--foreground))] focus:outline-none focus:ring-1 focus:ring-[hsl(var(--ring))]"
+          className="w-full rounded border border-[hsl(var(--input))] bg-[hsl(var(--background))] p-2 font-mono text-[11px] text-[hsl(var(--foreground))] focus:outline-none focus:ring-1 focus:ring-[hsl(var(--ring))]"
         />
-        {error && <p role="alert" className="text-red-400">{error}</p>}
-        <Button size="sm" variant="outline" onClick={() => check()} disabled={!reply.trim()}>
-          <Sparkles className="h-4 w-4" /> Check the quotes
-        </Button>
+        {error && <p role="alert" className="text-[hsl(var(--error-ink))]">{error}</p>}
+        <div className="flex items-center gap-2">
+          <Button size="sm" variant="outline" onClick={() => check()} disabled={!reply.trim()}>
+            <Sparkles className="h-4 w-4" /> Check the quotes
+          </Button>
+          <BlockingReason checks={[{ met: !!reply.trim(), need: 'the reply pasted above' }]} />
+        </div>
       </div>
 
       {checked && (

@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { childrenOf, parentLinks, parentProblem, partnerProblem } from '@/lib/kinship'
-import { familyAt, familyLayout, forReader, successionAt, successionLine, type FamilyInput, type PersonStatus } from '@/lib/family'
+import { familyAt, familyLayout, forReader, handLineFrom, successionAt, successionLine, type FamilyInput, type PersonStatus } from '@/lib/family'
 import type { Kinship, Relationship } from '@/types'
 
 /*
@@ -232,6 +232,17 @@ describe('succession (D-3)', () => {
 
   it('eldest first: each child in birth order with their own line before the next; adopted in, stepchildren out', () => {
     expect(successionLine({ founderId: 'king', rule: 'eldest', line: [] }, rels)).toEqual(['king', 'elder', 'grandson', 'younger', 'ward'])
+  })
+
+  it('turned to by hand, the line starts as eldest first had it, not empty (UX-4-10, D-7)', () => {
+    expect(handLineFrom({ founderId: 'king', line: [] }, rels)).toEqual(['elder', 'grandson', 'younger', 'ward'])
+    // So the holder and heirs are what they were, rather than "no one living".
+    const line = successionLine({ founderId: 'king', rule: 'byHand', line: handLineFrom({ founderId: 'king', line: [] }, rels) }, rels)
+    expect(line).toEqual(successionLine({ founderId: 'king', rule: 'eldest', line: [] }, rels))
+  })
+
+  it('turned to by hand again, a line already made is kept', () => {
+    expect(handLineFrom({ founderId: 'king', line: ['ward', 'younger'] }, rels)).toEqual(['ward', 'younger'])
   })
 
   it('by hand: the writer’s order, the founder first and once', () => {

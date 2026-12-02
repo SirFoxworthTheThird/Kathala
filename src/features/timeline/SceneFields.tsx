@@ -1,4 +1,4 @@
-import { useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
+import { useId, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react'
 import { X, Plus, UserMinus, PackageMinus, MapPin, Tag, Package, Eye, History, Flame, Milestone, AtSign, Spline, Sparkle, Phone } from 'lucide-react'
 import { TENSION_LEVELS, tensionColor, tensionLabel } from '@/lib/tension'
 import { STORY_BEATS, beatById, beatActColor } from '@/lib/storyBeats'
@@ -496,7 +496,7 @@ export function PovField({ value, present, others, onChange }: {
 }
 
 /** Days since the previous scene, and an exact in-world day that overrides the derived clock. Raw text out; see `parseTravelDays`. */
-export function TimeField({ travelDays, inWorldTime, onTravelDays, onInWorldTime, calendar, day, offset = 0, onPin }: {
+export function TimeField({ travelDays, inWorldTime, onTravelDays, onInWorldTime, calendar, day, offset = 0, onPin, pinsSetClock }: {
   travelDays: number | null
   inWorldTime: number | null
   onTravelDays: (raw: string) => void
@@ -515,6 +515,12 @@ export function TimeField({ travelDays, inWorldTime, onTravelDays, onInWorldTime
    */
   offset?: number
   onPin?: (day: number | null) => void
+  /**
+   * The book's rule for a pin (`World.pinsSetClock`), so the line under it says
+   * what a pin does *here*. It said the *Sets the clock* rule to every book,
+   * including all those that keep their own dates, Dracula among them (UX-4-6).
+   */
+  pinsSetClock?: boolean
 }) {
   return (
     <div className="flex flex-col gap-1.5">
@@ -560,8 +566,10 @@ export function TimeField({ travelDays, inWorldTime, onTravelDays, onInWorldTime
       </div>
       )}
       <p className="text-[10px] text-[hsl(var(--muted-foreground))]">
-        Sets this scene’s day, and the scenes after it count on from it. On a flashback it
-        is only the flashback’s own date.
+        {pinsSetClock
+          ? 'Sets this scene’s day, and the scenes after it count on from it.'
+          : 'Sets this scene’s day only: the scenes after it count on from where the clock was before it.'}
+        {' '}On a flashback it is only the flashback’s own date.
       </p>
     </div>
   )
@@ -632,10 +640,11 @@ export function TensionField({ value, onPick }: { value: number | null; onPick: 
           <button
             key={level}
             onClick={() => onPick(level)}
-            className="flex-1 rounded py-1 text-[10px] font-medium tabular-nums transition-opacity hover:opacity-90"
+            className={`flex-1 rounded py-1 text-[10px] font-medium tabular-nums transition-opacity hover:opacity-90 ${value === level ? 'pw-ink-on' : ''}`}
             style={
               value === level
-                ? { background: tensionColor(level), color: '#fff' }
+                // Black or white by the level's own colour: a fixed white was 1.7:1 on yellow (UX-6-14).
+                ? { background: tensionColor(level), '--on': tensionColor(level) } as CSSProperties
                 : { background: 'hsl(var(--muted))', color: 'hsl(var(--muted-foreground))' }
             }
             title={`${tensionLabel(level)} (${level}/5)`}

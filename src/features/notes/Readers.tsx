@@ -1,3 +1,4 @@
+import { daySaid } from '@/lib/when'
 import { useMemo, useRef, useState } from 'react'
 import { MessageSquareHeart, Users } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -76,7 +77,7 @@ export function ReadersButton({ worldId, className }: { worldId: string; classNa
                 <span className="text-[hsl(var(--muted-foreground))]">
                   {' '}· {plural(r.notes, 'note')}
                   {r.readTo ? ` · read to Ch. ${r.readTo.chapter ?? '?'}${r.readTo.scene ? `, ${r.readTo.scene}` : ''}` : ''}
-                  {' '}· sent {new Date(r.sentAt).toLocaleDateString()}
+                  {' '}· sent {daySaid(r.sentAt)}
                 </span>
               </li>
             ))}
@@ -95,21 +96,22 @@ export function ReadersButton({ worldId, className }: { worldId: string; classNa
               <thead className="sticky top-0 bg-[hsl(var(--card))] text-[11px] text-[hsl(var(--muted-foreground))]">
                 <tr>
                   <th className="px-2 py-1 text-left font-medium">Chapter</th>
+                  {/* Second, not last: on a phone the table scrolls sideways and its key column started off-screen (UX-2-28). */}
+                  <th className="px-2 py-1 text-left font-medium">Stopped here</th>
                   {REACTIONS.map((r) => <th key={r} className="px-2 py-1 font-medium">{REACTION_LABEL[r]}</th>)}
                   <th className="px-2 py-1 font-medium">Other notes</th>
-                  <th className="px-2 py-1 text-left font-medium">Stopped here</th>
                 </tr>
               </thead>
               <tbody>
                 {rows.map((row) => (
                   <tr key={row.chapterId} aria-label={`Ch. ${row.number}`} className="border-t border-[hsl(var(--border))]">
                     <td className="px-2 py-1">Ch. {row.number}{row.title ? ` · ${row.title}` : ''}</td>
+                    <td className="px-2 py-1">{row.stopped.join(', ')}</td>
                     {REACTIONS.map((r) => {
                       const n = row.reactions[r] ?? 0
-                      return <td key={r} className={cell}>{n > 0 ? <span className={r === 'loved' ? 'font-semibold text-emerald-600 dark:text-emerald-400' : 'font-semibold text-amber-600 dark:text-amber-400'}>{n}</span> : <span className="text-[hsl(var(--muted-foreground))]">·</span>}</td>
+                      return <td key={r} className={cell}>{n > 0 ? <span className={r === 'loved' ? 'font-semibold text-emerald-800 dark:text-emerald-400' : 'font-semibold text-amber-800 dark:text-amber-400'}>{n}</span> : <NoneCell />}</td>
                     })}
-                    <td className={cell}>{row.plain || <span className="text-[hsl(var(--muted-foreground))]">·</span>}</td>
-                    <td className="px-2 py-1">{row.stopped.join(', ')}</td>
+                    <td className={cell}>{row.plain || <NoneCell />}</td>
                   </tr>
                 ))}
               </tbody>
@@ -119,4 +121,9 @@ export function ReadersButton({ worldId, className }: { worldId: string; classNa
       </Dialog>
     </>
   )
+}
+
+/** An empty cell: a dot to the eye, *none* to a screen reader, which read every zero as "dot" (UX-2-28). */
+function NoneCell() {
+  return <><span aria-hidden="true" className="text-[hsl(var(--muted-foreground))]">·</span><span className="sr-only">none</span></>
 }

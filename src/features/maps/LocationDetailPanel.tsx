@@ -14,7 +14,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { useLocationMarker, useAllLocationMarkers, updateLocationMarker, deleteLocationMarker, putMarkerOnMap } from '@/db/hooks/useLocationMarkers'
 import { SameNameWarning } from './SameNameWarning'
 import { useMapLayers } from '@/db/hooks/useMapLayers'
-import { isTreeVisible } from '@/lib/mapLevels'
+import { isTreeVisible, layerTitle, placeTargets } from '@/lib/mapLevels'
 import { useCharacters } from '@/db/hooks/useCharacters'
 import { useBestSnapshots, sayPerson } from '@/db/hooks/useSnapshots'
 import { useTimelines, useChapters, useWorldChapters, createTimeline, createChapterAt } from '@/db/hooks/useTimeline'
@@ -94,7 +94,7 @@ function LocationItemRow({ item, eventId, worldId, onRemove }: {
           <div className="flex items-center gap-1.5">
             <span className="w-16 shrink-0 text-[10px] font-medium text-[hsl(var(--muted-foreground))]">Condition</span>
             <select
-              className="flex-1 rounded border border-[hsl(var(--border))] bg-[hsl(var(--background))] px-1.5 py-0.5 text-[10px] text-[hsl(var(--foreground))]"
+              className="flex-1 rounded border border-[hsl(var(--input))] bg-[hsl(var(--background))] px-1.5 py-0.5 text-[10px] text-[hsl(var(--foreground))]"
               value={condition}
               onChange={(e) =>
                 upsertItemSnapshot({
@@ -112,7 +112,7 @@ function LocationItemRow({ item, eventId, worldId, onRemove }: {
             </select>
           </div>
           <textarea
-            className="w-full resize-none rounded border border-[hsl(var(--border))] bg-[hsl(var(--background))] px-1.5 py-1 text-[10px] text-[hsl(var(--foreground))] placeholder:text-[hsl(var(--muted-foreground))]"
+            className="w-full resize-none rounded border border-[hsl(var(--input))] bg-[hsl(var(--background))] px-1.5 py-1 text-[10px] text-[hsl(var(--foreground))] placeholder:text-[hsl(var(--muted-foreground))]"
             rows={2}
             placeholder="Chapter notes..."
             value={snap?.notes ?? ''}
@@ -169,7 +169,7 @@ export function LocationDetailPanel({ markerId, worldId, activeMomentLabel, onCl
   const [uploadSubMapOpen, setUploadSubMapOpen] = useState(false)
   const [confirmOpen, setConfirmOpen] = useState(false)
   // In a series, the delete says which books it takes the place from (issue #698, part 4).
-  const deleteWords = useDeleteWords(worldId, marker, 'place', 'This location marker will be permanently removed from the map.')
+  const deleteWords = useDeleteWords(worldId, marker, 'place', 'This removes the place from the map. Undo brings it back.')
   const [addingChar, setAddingChar] = useState(false)
   const [creatingChapter, setCreatingChapter] = useState(false)
   const [newChapterTitle, setNewChapterTitle] = useState('')
@@ -682,8 +682,9 @@ export function LocationDetailPanel({ markerId, worldId, activeMomentLabel, onCl
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="none">Not on a map yet</SelectItem>
-                {allLayers.filter((l) => isTreeVisible(allLayers, l)).map((l) => (
-                  <SelectItem key={l.id} value={l.id}>{l.name}</SelectItem>
+                {/* Every floor, not only the building's ground floor (UX-5-6). */}
+                {placeTargets(allLayers).map((l) => (
+                  <SelectItem key={l.id} value={l.id}>{layerTitle(allLayers, l)}</SelectItem>
                 ))}
               </SelectContent>
             </Select>

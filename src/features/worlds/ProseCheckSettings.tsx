@@ -14,7 +14,7 @@ import type { World } from '@/types'
 type NumberKey = { [K in keyof ProseCheckSettings]: ProseCheckSettings[K] extends number ? K : never }[keyof ProseCheckSettings]
 type FlagKey = { [K in keyof ProseCheckSettings]: ProseCheckSettings[K] extends boolean ? K : never }[keyof ProseCheckSettings]
 
-const input = 'w-16 rounded border border-[hsl(var(--border))] bg-[hsl(var(--background))] px-2 py-0.5 text-xs text-[hsl(var(--foreground))] focus:outline-none focus:ring-1 focus:ring-[hsl(var(--ring))]'
+const input = 'w-16 rounded border border-[hsl(var(--input))] bg-[hsl(var(--background))] px-2 py-0.5 text-xs text-[hsl(var(--foreground))] focus:outline-none focus:ring-1 focus:ring-[hsl(var(--ring))] pointer-coarse:h-11'
 
 export function ProseCheckSettingsForm({ world }: { world: World }) {
   const s = proseSettings(world.proseChecks)

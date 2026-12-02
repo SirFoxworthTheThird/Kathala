@@ -63,6 +63,7 @@ test.describe('when the story begins', () => {
     const main1 = page.getByRole('group', { name: 'Main', exact: true })
     await main1.getByLabel('Month').selectOption({ label: 'November' })
     await main1.getByLabel('Day', { exact: true }).fill('1')
+    await main1.getByLabel('Day', { exact: true }).press('Enter')  // a date field writes when left (UX-4-7)
     await expect.poll(() => page.evaluate(async () => {
       const db = (window as { __pwdb?: never }).__pwdb as unknown as { timelines: { get: (id: string) => Promise<{ dayOffset: number }> } }
       return (await db.timelines.get('tl')).dayOffset

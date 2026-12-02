@@ -1,6 +1,7 @@
-import { useEffect } from 'react'
+import { useEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
 import { X } from 'lucide-react'
+import { useOverlayFocus } from '@/lib/useOverlayFocus'
 
 /**
  * A picture on its own, filling as much of the screen as it can.
@@ -11,8 +12,9 @@ import { X } from 'lucide-react'
  * gap in an app whose whole job is holding onto what a story looks like.
  *
  * Deliberately not `DialogContent`: that draws a card — border, padding, panel
- * background — and a card around a photograph is exactly the wrong frame. The
- * open/escape handling is the same idiom, kept in step with `ui/dialog.tsx`.
+ * background — and a card around a photograph is exactly the wrong frame. It
+ * takes focus as a dialog does, holds it and gives it back (UX-4-9): it used to
+ * leave focus on the button behind it, so Tab walked the page under the picture.
  */
 export function ImageLightbox({
   url,
@@ -32,10 +34,14 @@ export function ImageLightbox({
     return () => document.removeEventListener('keydown', handler)
   }, [open, onClose])
 
+  const ref = useRef<HTMLDivElement>(null)
+  useOverlayFocus(ref, open)
+
   if (!open) return null
 
   return createPortal(
     <div
+      ref={ref}
       role="dialog"
       aria-modal="true"
       aria-label={alt || 'Image'}
@@ -60,7 +66,7 @@ export function ImageLightbox({
         // Carries its own contrast: the picture behind it can be any colour, so
         // the muted foreground the rest of the app uses would vanish on half of
         // them.
-        className="pw-tap absolute right-4 top-4 rounded-full bg-black/60 p-2 text-white/90 hover:bg-black/80 hover:text-white focus:outline-none"
+        className="pw-tap absolute right-4 top-4 rounded-full bg-black/60 p-2 text-white/90 hover:bg-black/80 hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-black"
       >
         <X className="h-5 w-5" />
       </button>

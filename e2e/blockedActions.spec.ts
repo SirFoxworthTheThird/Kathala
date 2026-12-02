@@ -74,7 +74,10 @@ test.describe('A blocked action says what it is waiting for', () => {
 
     await page.getByRole('button', { name: /^Routes/i }).first().click()
     await page.getByRole('button', { name: 'New route' }).click()
-    const hud = page.getByRole('status')
+    // The route's own status line. The map also has two live regions of its own,
+    // empty until playback or a measurement speaks (UX-5-18), so the page holds
+    // more than one status and the lookup names which it means.
+    const hud = page.locator('[role="status"]:not([data-map-said])')
     await expect(hud).toHaveText('Needs a name and two points.', { timeout: 15_000 })
 
     // Placing points satisfies one half and the message narrows to the other —
@@ -88,7 +91,7 @@ test.describe('A blocked action says what it is waiting for', () => {
     const save = page.getByRole('button', { name: 'Save route' })
     await expect(save).toBeDisabled()
     await page.getByPlaceholder('Route name…').fill('The Great East Road')
-    await expect(page.getByRole('status')).toHaveCount(0)
+    await expect(hud).toHaveCount(0)
     await expect(save).toBeEnabled()
   })
 

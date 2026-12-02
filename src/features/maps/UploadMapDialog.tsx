@@ -120,27 +120,37 @@ export function UploadMapDialog({ open, onOpenChange, worldId, parentMapId = nul
           <DialogTitle>{addingLevel ? 'Add Level' : replacing ? 'Replace Map Image' : parentMapId ? 'Add Sub-Map' : 'Upload Map'}</DialogTitle>
         </DialogHeader>
         <form onSubmit={handleSubmit} className="flex flex-col gap-4">
-          <div
-            className="flex cursor-pointer flex-col items-center justify-center gap-2 rounded-lg border-2 border-dashed border-[hsl(var(--border))] p-6 transition-colors hover:border-[hsl(var(--ring))]"
+          {/*
+            UX-5-8: this was a div with a click handler, which Tab never reaches,
+            so a keyboard could only link a picture by URL, never upload one: in
+            Upload Map, Add Level and Replace image alike. A button, with the
+            file input beside it rather than inside, where it cannot be.
+          */}
+          <button
+            type="button"
+            className="flex w-full cursor-pointer flex-col items-center justify-center gap-2 rounded-lg border-2 border-dashed border-[hsl(var(--input))] p-6 transition-colors hover:border-[hsl(var(--ring))] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--ring))]"
+            aria-label={preview ? 'Choose another map image' : undefined}
             onClick={() => inputRef.current?.click()}
           >
             {preview ? (
-              <img src={preview} alt="Preview" className="max-h-40 rounded object-contain" />
+              <img src={preview} alt="" className="max-h-40 rounded object-contain" />
             ) : (
               <>
-                <Upload className="h-8 w-8 text-[hsl(var(--muted-foreground))]" />
-                <p className="text-sm text-[hsl(var(--muted-foreground))]">Click to upload map image</p>
-                <p className="text-xs text-[hsl(var(--muted-foreground))]">PNG, JPG, WebP</p>
+                <Upload className="h-8 w-8 text-[hsl(var(--muted-foreground))]" aria-hidden="true" />
+                <span className="text-sm text-[hsl(var(--muted-foreground))]">Click to upload map image</span>
+                <span className="text-xs text-[hsl(var(--muted-foreground))]">PNG, JPG, WebP</span>
               </>
             )}
-            <input
-              ref={inputRef}
-              type="file"
-              accept="image/*"
-              className="hidden"
-              onChange={(e) => e.target.files?.[0] && handleFile(e.target.files[0])}
-            />
-          </div>
+          </button>
+          <input
+            ref={inputRef}
+            type="file"
+            accept="image/*"
+            className="hidden"
+            tabIndex={-1}
+            aria-hidden="true"
+            onChange={(e) => e.target.files?.[0] && handleFile(e.target.files[0])}
+          />
 
           {/* Or link by URL */}
           <div className="flex flex-col gap-1.5">

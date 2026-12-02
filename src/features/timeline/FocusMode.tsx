@@ -8,11 +8,28 @@ import { plural } from '@/lib/plural'
 import { sceneShortcut } from '@/lib/sceneStep'
 import { useSaveNow } from '@/lib/saveNow'
 import { SprintControl } from '@/features/sprints'
+import { useOverlayFocus } from '@/lib/useOverlayFocus'
+import {
+  findMentionToken, mentionKey, mentionSuggestions,
+  type MentionCandidate, type MentionIntent, type MentionSuggestion, type MentionToken,
+} from '@/lib/mentionPicker'
+import { mentionInsert, punctuate } from '@/lib/mentionInsert'
+import { caretPoint } from '@/lib/caretPoint'
+import { MentionMenu } from './MentionMenu'
 
 const IS_MAC = typeof navigator !== 'undefined' && /mac/i.test(navigator.platform)
 const MOD = IS_MAC ? '⌘' : 'Ctrl+'
 const ALT = IS_MAC ? '⌥' : 'Alt+'
 const SHIFT = IS_MAC ? '⇧' : 'Shift+'
+
+/** The "@" and "@@" picker inside Focus mode, matching Page and scene cards. */
+export interface FocusMentions {
+  candidates: MentionCandidate[]
+  canCreateLocation: boolean
+  /** Off-stage characters excluded from `@@` presence suggestions. */
+  excludePresent?: ReadonlySet<string>
+  onPick: (suggestion: MentionSuggestion, intent: MentionIntent) => void
+}
 
 interface FocusModeProps {
   worldId: string
@@ -35,6 +52,8 @@ interface FocusModeProps {
   onExit: () => void
   /** The scene keys, where the scene has somewhere to go — see `FocusKeys`. */
   keys?: FocusKeys
+  /** Mention autocomplete (`@` / `@@`), when the host supplies world candidates. */
+  mentions?: FocusMentions
 }
 
 /**
@@ -58,17 +77,39 @@ const AUTOSAVE_MS = 1000
  * and autosaves through setSceneText (so revisions and the writing log still fire).
  * Esc exits.
  */
-export function FocusMode({ worldId, eventId, title, header, initialText, onExit, keys }: FocusModeProps) {
+export function FocusMode({ worldId, eventId, title, header, initialText, onExit, keys, mentions }: FocusModeProps) {
   const [text, setText] = useState(initialText)
   const startWords = useMemo(() => wordCount(initialText), [initialText])
   const stats = focusStats(startWords, wordCount(text))
 
   const scrollerRef = useRef<HTMLDivElement>(null)
   const taRef = useRef<HTMLTextAreaElement>(null)
+  // A modal: Tab walked out of it into the hidden app under it, and a screen reader read the app as if Focus mode
+  // were not over it (UX-2-12). The caret stays where the effect below puts it; closing gives focus back.
+  const rootRef = useRef<HTMLDivElement>(null)
+  useOverlayFocus(rootRef, true, taRef)
   const mirrorRef = useRef<HTMLDivElement>(null)
   const saveTimer = useRef<number | null>(null)
   const latest = useRef(initialText)
   latest.current = text
+  // Hold `onExit` in a ref: hosts pass inline arrows, so an effect depending on
+  // `onExit` re-ran on every autosave or mention pick and jumped the caret to the end.
+  const onExitRef = useRef(onExit)
+  onExitRef.current = onExit
+
+  const [mention, setMention] = useState<MentionToken | null>(null)
+  const [highlight, setHighlight] = useState(0)
+  const pendingCaret = useRef<number | null>(null)
+  const spaceAfterPick = useRef<number | null>(null)
+
+  const matches = mention && mentions
+    ? mentionSuggestions(mention.query, mentions.candidates, {
+        canCreateLocation: mentions.canCreateLocation,
+        ...(mention.intent === 'present' ? { kinds: ['character'] as const, allowCreate: false } : {}),
+        ...(mention.intent === 'present' && mentions.excludePresent ? { exclude: mentions.excludePresent } : {}),
+      })
+    : []
+  const showsNotice = !!mention && !!mentions && matches.length === 0 && mention.query.trim() !== ''
 
   const sessionGoal = Number(localStorage.getItem(`kathala-session-goal-${worldId}`)) || 0
 
@@ -104,20 +145,67 @@ export function FocusMode({ worldId, eventId, title, header, initialText, onExit
     await setSceneText(worldId, eventId, latest.current)
   }
 
+  function selectMention(suggestion: MentionSuggestion) {
+    if (!mention || !mentions) return
+    const name = suggestion.type === 'existing' ? suggestion.insert : suggestion.name
+    const lineEnd = text.indexOf('\n', mention.end)
+    const { insert, caret, autoSpace } = mentionInsert(name, {
+      inHeader: false,
+      before: text.slice(text.lastIndexOf('\n', mention.start - 1) + 1, mention.start),
+      after: text.slice(mention.end, lineEnd < 0 ? text.length : lineEnd),
+    })
+    const next = text.slice(0, mention.start) + insert + text.slice(mention.end)
+    pendingCaret.current = mention.start + caret
+    spaceAfterPick.current = autoSpace === null ? null : mention.start + autoSpace
+    setText(next)
+    scheduleSave(next)
+    mentions.onPick(suggestion, mention.intent)
+    setMention(null)
+  }
+
   /** A new scene or a split, waiting for its title in the header. */
   const [prompt, setPrompt] = useState<{ kind: 'new' | 'split'; at: number } | null>(null)
   const [promptTitle, setPromptTitle] = useState('')
   function handleKeyDown(e: React.KeyboardEvent<HTMLTextAreaElement>) {
-    const shortcut = keys ? sceneShortcut(e) : null
-    if (!shortcut || !keys) return
-    if (shortcut === 'next' || shortcut === 'previous') {
-      if (keys.step(shortcut)) e.preventDefault()
+    const space = spaceAfterPick.current
+    if (e.key !== 'Shift') spaceAfterPick.current = null
+    const ta = e.currentTarget
+    const punctuated = ta.selectionStart === ta.selectionEnd && !e.ctrlKey && !e.metaKey && !e.altKey
+      ? punctuate(text, space, ta.selectionStart ?? 0, e.key)
+      : null
+    if (punctuated) {
+      e.preventDefault()
+      pendingCaret.current = punctuated.caret
+      setText(punctuated.text)
+      scheduleSave(punctuated.text)
       return
     }
-    if (!keys.make) return
-    e.preventDefault()
-    setPromptTitle('')
-    setPrompt({ kind: shortcut, at: e.currentTarget.selectionStart ?? 0 })
+    const shortcut = keys ? sceneShortcut(e) : null
+    if (shortcut && keys) {
+      if (shortcut === 'next' || shortcut === 'previous') {
+        if (keys.step(shortcut)) { e.preventDefault(); setMention(null) }
+        return
+      }
+      if (!keys.make) return
+      e.preventDefault()
+      setMention(null)
+      setPromptTitle('')
+      setPrompt({ kind: shortcut, at: e.currentTarget.selectionStart ?? 0 })
+      return
+    }
+    if (mention && mentions && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      const action = mentionKey(e.key, matches, highlight)
+      if (action) {
+        if (action.kind === 'highlight') { e.preventDefault(); setHighlight(action.index) }
+        else if (action.kind === 'select') { e.preventDefault(); selectMention(action.suggestion) }
+        else {
+          if (!action.passThrough) e.preventDefault()
+          if (e.key === 'Escape') e.stopPropagation()
+          setMention(null)
+        }
+        return
+      }
+    }
   }
   async function commitPrompt() {
     const p = prompt
@@ -136,9 +224,9 @@ export function FocusMode({ worldId, eventId, title, header, initialText, onExit
     if (ta) { ta.focus(); ta.setSelectionRange(at, at) }
   }
 
-  // Esc exits; lock body scroll while open.
+  // Esc exits (an open mention menu stops propagation on its first Esc); lock body scroll while open.
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onExit() }
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onExitRef.current() }
     window.addEventListener('keydown', onKey)
     const prev = document.body.style.overflow
     document.body.style.overflow = 'hidden'
@@ -156,7 +244,7 @@ export function FocusMode({ worldId, eventId, title, header, initialText, onExit
       ta.setSelectionRange(end, end)
     }
     return () => { window.removeEventListener('keydown', onKey); document.body.style.overflow = prev }
-  }, [onExit])
+  }, [])
 
   // Typewriter scroll: keep the caret line centred in the scroller.
   function centreCaret() {
@@ -180,20 +268,29 @@ export function FocusMode({ worldId, eventId, title, header, initialText, onExit
     if (!ta) return
     ta.style.height = 'auto'
     ta.style.height = `${ta.scrollHeight}px`
+    if (pendingCaret.current != null) {
+      ta.setSelectionRange(pendingCaret.current, pendingCaret.current)
+      pendingCaret.current = null
+    }
     centreCaret()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [text])
 
   function handleChange(e: React.ChangeEvent<HTMLTextAreaElement>) {
     const next = e.target.value
+    const caret = e.target.selectionStart ?? next.length
     setText(next)
     scheduleSave(next)
+    if (mentions) {
+      setMention(findMentionToken(next, caret, mentions.candidates))
+      setHighlight(0)
+    }
   }
 
   const goalPct = sessionGoalPercent(stats.added, sessionGoal)
 
   return createPortal(
-    <div data-focus-mode className="fixed inset-0 z-[4000] flex flex-col bg-[hsl(var(--background))]">
+    <div ref={rootRef} data-focus-mode role="dialog" aria-modal="true" aria-label="Focus mode" className="fixed inset-0 z-[4000] flex flex-col bg-[hsl(var(--background))]">
       {/* Slim header */}
       <div className="flex shrink-0 items-center gap-3 px-4 py-2 text-xs text-[hsl(var(--muted-foreground))]">
         <span className="truncate">{title || 'Untitled scene'}</span>
@@ -270,13 +367,25 @@ export function FocusMode({ worldId, eventId, title, header, initialText, onExit
             value={text}
             onKeyDown={handleKeyDown}
             onChange={handleChange}
-            onClick={centreCaret}
+            onBlur={() => setMention(null)}
+            onClick={() => { setMention(null); centreCaret() }}
             onKeyUp={centreCaret}
             placeholder="Write…"
             spellCheck
             className="w-full resize-none overflow-hidden bg-transparent text-lg leading-loose text-[hsl(var(--foreground))] placeholder:text-[hsl(var(--muted-foreground)/0.5)] focus:outline-none"
             style={{ fontFamily: 'var(--font-prose)' }}
           />
+          {mention && mentions && (
+            <MentionMenu
+              matches={matches}
+              highlight={highlight}
+              onHighlight={setHighlight}
+              onSelect={selectMention}
+              nobody={showsNotice ? mention.query.trim() : null}
+              caret={() => (taRef.current ? caretPoint(taRef.current) : null)}
+              placeKey={`${mention.start}:${mention.end}:${text}`}
+            />
+          )}
         </div>
         {/* Hidden mirror for caret measurement (matches the textarea's box). */}
         <div

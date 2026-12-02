@@ -29,3 +29,12 @@ export function nodeText(node: ReactNode): string {
 export function selectItemLabel(node: ReactNode): string {
   return nodeText(node).replace(/\s+/g, ' ').trim()
 }
+
+/**
+ * A trigger's label and its answer, once each (UX-4-8). An answer that already
+ * starts with the label's words — "Attached to anything" under "Attached to" —
+ * is the whole name; joining them read "Attached to Attached to anything".
+ */
+export function joinedName(label: string, chosen: string): string {
+  return chosen.toLowerCase().startsWith(label.toLowerCase()) ? chosen : `${label} ${chosen}`
+}

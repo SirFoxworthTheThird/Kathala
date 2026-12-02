@@ -97,7 +97,7 @@ test.describe('Faction reveal', () => {
     // The other half: with reading mode off the gate is inactive and nothing is
     // withheld, so this cannot pass because the territory simply failed to save.
     await page.goto(`/#/worlds/${worldId}/settings`)
-    await page.getByRole('button', { name: 'Turn off reading mode' }).click()
+    await page.getByRole('button', { name: 'Use reading mode', exact: true, pressed: true }).click()
     await settle(page)
     await page.goto(`/#/worlds/${worldId}/factions`)
     await page.getByText('The Dursley Household').first().click()

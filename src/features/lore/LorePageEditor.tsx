@@ -122,7 +122,8 @@ function EntityPicker({
         }`}
       >
         <Link className="h-3 w-3" />
-        {linkedCount > 0 ? `${linkedCount} linked` : 'Link entities'}
+        {/* "1 linked" alone said nothing of what (UX-3-10). */}
+        {linkedCount > 0 ? <>{linkedCount} linked<span className="sr-only"> entities</span></> : 'Link entities'}
         <ChevronDown className="h-3 w-3" />
       </button>
 
@@ -196,7 +197,8 @@ function VisibilityPicker({
       value={visibleFromEventId ?? '__always__'}
       onValueChange={(v) => onChange(v === '__always__' ? null : v)}
     >
-      <SelectTrigger className="h-7 w-52 text-xs">
+      {/* Field and value: it was read as "Ch. 18 · Van Helsing States the Case" alone (UX-3-10). */}
+      <SelectTrigger className="h-7 w-52 text-xs" aria-label="Revealed at">
         <Clock className="mr-1 h-3 w-3 shrink-0 text-[hsl(var(--muted-foreground))]" />
         <SelectValue
           placeholder={
@@ -412,7 +414,7 @@ export default function LorePageEditor() {
             value={categoryId ?? '__none__'}
             onValueChange={(v) => { setCategoryId(v === '__none__' ? null : v); setDirty(true) }}
           >
-            <SelectTrigger className="h-8 w-36 text-xs">
+            <SelectTrigger className="h-8 w-36 text-xs" aria-label="Category">
               <SelectValue placeholder="Category" />
             </SelectTrigger>
             <SelectContent>
@@ -453,6 +455,8 @@ export default function LorePageEditor() {
         <input
           className="w-full bg-transparent text-2xl font-bold text-[hsl(var(--foreground))] outline-none placeholder:text-[hsl(var(--muted-foreground))]"
           placeholder="Untitled"
+          // Named for what it is: the placeholder named it "Untitled" even when filled (UX-3-10).
+          aria-label="Title"
           value={title}
           onChange={(e) => { setTitle(e.target.value); markDirty() }}
         />
@@ -499,7 +503,7 @@ export default function LorePageEditor() {
       <ConfirmDialog
         open={confirmDelete}
         title="Delete page?"
-        description="This will permanently delete the lore page. This cannot be undone."
+        description="This deletes the lore page. Undo brings it back."
         confirmLabel="Delete"
         onConfirm={handleDelete}
         onOpenChange={(v) => { if (!v) setConfirmDelete(false) }}

@@ -1,9 +1,11 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { useOverlayFocus } from '@/lib/useOverlayFocus'
 import { Search, ScrollText, ShieldAlert, HelpCircle, Menu, X, Undo2, Redo2, History } from 'lucide-react'
 import faviconUrl from '/logo-128.png'
 import { useActiveWorldId, useActiveMapLayerId, useAppStore } from '@/store'
 import { useWorld } from '@/db/hooks/useWorlds'
-import { useMapLayer } from '@/db/hooks/useMapLayers'
+import { useMapLayer, useMapLayers } from '@/db/hooks/useMapLayers'
+import { layerTitle } from '@/lib/mapLevels'
 import { useNavigate, NavLink, useMatch } from 'react-router-dom'
 import { cn } from '@/lib/utils'
 import { TimeCursor } from './TimeCursor'
@@ -31,6 +33,11 @@ function MobileNavDrawer({ worldId, open, onClose }: { worldId: string; open: bo
     return () => window.removeEventListener('keydown', onKey)
   }, [open, onClose])
 
+  // Modal in fact as well as in name (UX-1-11): it said `aria-modal` while focus stayed on the ☰ behind it, the
+  // first Tabs reached the top bar under the backdrop, and closing left focus on <body>.
+  const rootRef = useRef<HTMLDivElement>(null)
+  useOverlayFocus(rootRef, open)
+
   if (!open) return null
 
   const tools: { label: string; icon: typeof ScrollText; action: () => void }[] = [
@@ -53,7 +60,7 @@ function MobileNavDrawer({ worldId, open, onClose }: { worldId: string; open: bo
     )
 
   return (
-    <div className="fixed inset-0 z-[2000] lg:hidden" role="dialog" aria-modal="true" aria-label="Navigation menu">
+    <div ref={rootRef} className="fixed inset-0 z-[2000] lg:hidden" role="dialog" aria-modal="true" aria-label="Navigation menu">
       <div className="pw-anim-fade-in absolute inset-0 bg-black/50" onClick={onClose} />
       <nav className="pw-anim-slide-in-left absolute inset-y-0 left-0 flex w-72 max-w-[85%] flex-col border-r border-[hsl(var(--border))] bg-[hsl(var(--card))] shadow-xl">
         <div className="flex h-14 shrink-0 items-center gap-2 border-b border-[hsl(var(--border))] px-4">
@@ -121,6 +128,9 @@ export function TopBar() {
   const onMaps = !!useMatch('/worlds/:worldId/maps')
   const activeMapLayerId = useActiveMapLayerId()
   const mapLayer = useMapLayer(onMaps ? activeMapLayerId : null)
+  // With its floor: floors share their building's name, so the name alone did not say which (UX-5-16).
+  const mapLayers = useMapLayers(onMaps ? worldId ?? null : null)
+  const mapName = mapLayer ? layerTitle(mapLayers, mapLayer) : ''
   const mapScale = mapLayer?.scalePixelsPerUnit && mapLayer.scaleUnit
     ? scaleLabel(mapLayer.scalePixelsPerUnit, mapLayer.scaleUnit)
     : null
@@ -172,9 +182,10 @@ export function TopBar() {
             <span aria-hidden="true" className="hidden text-[hsl(var(--muted-foreground))] lg:inline">/</span>
             <span
               className="hidden max-w-[160px] truncate text-sm text-[hsl(var(--foreground))] lg:inline xl:max-w-[280px]"
-              title={mapScale ? `${mapLayer.name} — ${mapScale}` : mapLayer.name}
+              data-map-crumb
+              title={mapScale ? `${mapName} — ${mapScale}` : mapName}
             >
-              {mapLayer.name}
+              {mapName}
             </span>
             {mapScale && (
               <span className="hidden shrink-0 text-[11px] text-[hsl(var(--muted-foreground))] xl:inline">
@@ -187,7 +198,7 @@ export function TopBar() {
           <>
             <span aria-hidden="true" className="mx-0.5 h-5 w-px shrink-0 bg-[hsl(var(--border))]" />
             <TimeCursor worldId={worldId} />
-            <FolderSyncIndicator worldId={worldId} />
+            {!readingMode && <FolderSyncIndicator worldId={worldId} />}
           </>
         )}
       </div>

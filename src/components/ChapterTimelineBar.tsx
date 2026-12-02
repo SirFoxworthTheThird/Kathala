@@ -10,6 +10,7 @@ import {
 } from '@/lib/combinedTimeline'
 import type { Chapter, WorldEvent } from '@/types'
 import { useTimelinePlayback } from '@/features/timeline/useTimelinePlayback'
+import { revealInStrip } from '@/lib/stripScroll'
 import { SingleTrack } from './timeline/SingleTrack'
 import { StackedTrack } from './timeline/StackedTrack'
 import { CombinedTrack } from './timeline/CombinedTrack'
@@ -222,14 +223,20 @@ export function ChapterTimelineBar() {
   const outerMarkerRef   = useRef<HTMLButtonElement>(null)
   const innerMarkerRef   = useRef<HTMLButtonElement>(null)
 
+  /*
+    The active tick is shown by scrolling its strip, and only its strip
+    (UX-5-2). `scrollIntoView` scrolled the bar's own row too, which is
+    `overflow: hidden` and on a phone wider than the screen, so it carried
+    Pause and Stop off the left edge for good.
+  */
   useEffect(() => {
-    activeMarkerRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'nearest' })
+    revealInStrip(scrollerRef.current, activeMarkerRef.current)
   }, [activeEventId])
 
   useEffect(() => {
     if (!isFrame) return
-    const ref = activeDepthTimelineId === innerTimelineId ? innerMarkerRef : outerMarkerRef
-    ref.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'nearest' })
+    const inner = activeDepthTimelineId === innerTimelineId
+    revealInStrip(inner ? innerScrollerRef.current : outerScrollerRef.current, inner ? innerMarkerRef.current : outerMarkerRef.current)
   }, [activeEventId, isFrame, activeDepthTimelineId, innerTimelineId])
 
   // ── Colors ─────────────────────────────────────────────────────────────────

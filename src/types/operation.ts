@@ -58,6 +58,9 @@ export type OperationEntity =
   | 'fieldValue'
   | 'researchItem'
   | 'succession'
+  | 'mapLayer'
+  /** The world's own record: its name, cover, theme, calendar and settings (second plan, Part 1). */
+  | 'world'
 
 /**
  * A scene's prose before and after an act that changed it — null for none.
@@ -91,6 +94,15 @@ export interface RowsChange {
 export interface Operation {
   /** Stable, client-generated. Replaying the same id twice is a no-op. */
   id: string
+  /**
+   * Which burst this operation is, where its writer names one: a coalescing
+   * write extends only an operation with the same key. The world's calendar is
+   * one field, so typing a month's name and removing a month change the same
+   * thing; without a key, typing straight after *Disable calendar* folded into
+   * it, and one undo took both (second plan, Part 1). Absent for every writer
+   * that does not name one, which coalesce as before.
+   */
+  coalesceKey?: string
   worldId: string
   entityType: OperationEntity
   entityId: string

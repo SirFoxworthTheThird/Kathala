@@ -21,15 +21,18 @@ import { useRelationships } from '@/db/hooks/useRelationships'
 import { useTimelineRelationships } from '@/db/hooks/useTimelineRelationships'
 import { useItems } from '@/db/hooks/useItems'
 import { useWorldSnapshots, useBestSnapshots } from '@/db/hooks/useSnapshots'
+import { useStory } from '@/db/hooks/useStory'
 import { useAllLocationMarkers } from '@/db/hooks/useLocationMarkers'
 import { useLorePages } from '@/db/hooks/useLore'
+import { useHasProse } from '@/db/hooks/useManuscript'
 import { useFactions } from '@/db/hooks/useFactions'
 import { Button } from '@/components/ui/button'
 import { PortraitImage } from '@/components/PortraitImage'
 import { useAppStore, useActiveEventId } from '@/store'
-import { castAliveSplit } from '@/lib/castAtCursor'
+import { castAliveSplit, firstRecordOf } from '@/lib/castAtCursor'
 import { recentlyEdited } from '@/lib/recentlyEdited'
 import { cn } from '@/lib/utils'
+import { EXPORTED_EVENT, lastExported } from '@/lib/backupStanding'
 import { OnboardingWizard } from '@/features/onboarding'
 import { guideKey, readGuide, shouldShowGuide } from '@/lib/guideProgress'
 import { DashboardSuggestion } from './DashboardSuggestion'
@@ -193,6 +196,7 @@ export default function WorldDashboardView() {
   // and the alive/dead split is dropped entirely — "7 dead" in chapter two
   // tells you the body count of a book you have not finished.
   const gate = useGate()
+  const hasProse = useHasProse(worldId ?? null) === true
   const characters = gate.filter(allCharacters)
 
   /*
@@ -204,9 +208,17 @@ export default function WorldDashboardView() {
   */
   const activeEventId = useActiveEventId()
   const bestSnapshots = useBestSnapshots(worldId ?? null, activeEventId)
-  const { alive: aliveCount, dead: deadCount } = castAliveSplit(characters, bestSnapshots)
+  // Before a character's first record, their first record decides (D-1).
+  const story = useStory(worldId ?? null)
+  const firstRecords = useMemo(() => firstRecordOf(snapshots, story.position), [snapshots, story])
+  const { alive: aliveCount, dead: deadCount } = castAliveSplit(characters, bestSnapshots, firstRecords)
   const totalEvents   = allEvents.length
   const totalChapters = chapters.length
+  // The chapters holding a scene the reader has reached: `allEvents` is gated, `chapters` is not.
+  const chaptersReached = useMemo(() => {
+    const holding = new Set(allEvents.map((e) => e.chapterId))
+    return chapters.filter((c) => holding.has(c.id)).length
+  }, [allEvents, chapters])
   // Events that have at least one snapshot recorded
   const eventsWithSnap = useMemo(() => {
     const eventIds = new Set(snapshots.map((s) => s.eventId))
@@ -252,6 +264,16 @@ export default function WorldDashboardView() {
     return () => { cancelled = true }
   }, [worldId])
 
+  // A copy exported by hand answers the export nudge, here or in another tab (UX-6-19).
+  const [exportedAt, setExportedAt] = useState(() => (worldId ? lastExported(worldId) : 0))
+  useEffect(() => {
+    if (!worldId) return
+    setExportedAt(lastExported(worldId))
+    const exported = (e: Event) => { if ((e as CustomEvent).detail === worldId) setExportedAt(lastExported(worldId)) }
+    window.addEventListener(EXPORTED_EVENT, exported)
+    return () => window.removeEventListener(EXPORTED_EVENT, exported)
+  }, [worldId])
+
   // ── Suggestion evaluation ─────────────────────────────────────────────────
   const summaryData: WorldSummaryData = {
     characterCount:        characters.length,
@@ -267,6 +289,7 @@ export default function WorldDashboardView() {
       cannot flash on screen for a world that already has a folder.
     */
     hasBackupFolder:       backupFolder !== 'none',
+    hasExportedCopy:       exportedAt > 0,
   }
   const activeSuggestions = evaluateSuggestions(summaryData, dismissedIds)
 
@@ -284,7 +307,12 @@ export default function WorldDashboardView() {
     {
       label: gate.active ? 'Book' : 'Manuscript',
       icon: BookOpen,
-      count: totalChapters,
+      /*
+        Reading, the chapters reached, as the scenes beside them are: the whole
+        book's count read "10 chapters · 1 scene" at Jekyll's first page, the
+        one tile that did not say "so far" (UX-1-15).
+      */
+      count: gate.active ? chaptersReached : totalChapters,
       onClick: () => navigate('manuscript'),
       pills: [
         /*
@@ -297,7 +325,9 @@ export default function WorldDashboardView() {
         ...(timelines.length > 1 ? [{ label: 'timelines', value: timelines.length }] : []),
         ...(timelineRelationships.length > 0 ? [{ label: 'links', value: timelineRelationships.length }] : []),
       ],
-      description: 'chapters',
+      description: gate.active
+        ? (chaptersReached === 1 ? 'chapter so far' : 'chapters so far')
+        : (totalChapters === 1 ? 'chapter' : 'chapters'),
     },
     {
       label: 'Characters',
@@ -318,9 +348,13 @@ export default function WorldDashboardView() {
       // In the writer's words: "0 · root map layers · 3 markers" was how a world with three places and no map read.
       pills: [
         ...(!gate.active && subMapCount > 0 ? [{ label: subMapCount === 1 ? 'sub-map' : 'sub-maps', value: subMapCount }] : []),
-        ...(locationMarkers.length > 0 ? [{ label: 'places', value: locationMarkers.length }] : []),
+        ...(locationMarkers.length > 0 ? [{ label: locationMarkers.length === 1 ? 'place' : 'places', value: locationMarkers.length }] : []),
       ],
-      description: gate.active ? 'maps you have reached' : maps.length === 0 && locationMarkers.length > 0 ? 'no map yet' : 'maps',
+      description: gate.active
+        ? (reachedMaps.length === 1 ? 'map you have reached' : 'maps you have reached')
+        : maps.length === 0 && locationMarkers.length > 0
+          ? 'no map yet'
+          : (maps.length === 1 ? 'map' : 'maps'),
     },
     {
       label: 'Relationships',
@@ -426,7 +460,7 @@ export default function WorldDashboardView() {
           {editingDesc ? (
             <div className="mt-2 flex flex-col gap-2">
               <textarea
-                className="w-full max-w-xl rounded border border-[hsl(var(--border))] bg-[hsl(var(--background))] p-2 text-sm text-[hsl(var(--foreground))] placeholder:text-[hsl(var(--muted-foreground))] focus:outline-none focus:ring-1 focus:ring-[hsl(var(--ring))] resize-none"
+                className="w-full max-w-xl rounded border border-[hsl(var(--input))] bg-[hsl(var(--background))] p-2 text-sm text-[hsl(var(--foreground))] placeholder:text-[hsl(var(--muted-foreground))] focus:outline-none focus:ring-1 focus:ring-[hsl(var(--ring))] resize-none"
                 rows={3}
                 value={descDraft}
                 onChange={(e) => setDescDraft(e.target.value)}
@@ -457,7 +491,7 @@ export default function WorldDashboardView() {
               >
                 {world?.description
                   ? <span className="text-sm text-[hsl(var(--muted-foreground))]">{world.description}</span>
-                  : <span className="text-sm italic text-[hsl(var(--muted-foreground)/0.5)]">Describe your world…</span>
+                  : <span className="text-sm italic text-[hsl(var(--muted-foreground))]">Describe your world…</span>
                 }
                 <Pencil className="ml-auto mt-0.5 h-3.5 w-3.5 shrink-0 text-[hsl(var(--muted-foreground))] transition-colors group-hover:text-[hsl(var(--foreground))]" aria-hidden="true" />
               </button>
@@ -527,6 +561,14 @@ export default function WorldDashboardView() {
           */}
           {worldId && (
             <div className="flex flex-wrap items-center gap-2">
+              {hasProse && (
+                <Link
+                  to={`/worlds/${worldId}/manuscript?view=read`}
+                  className="rounded-md bg-[hsl(var(--primary))] px-2.5 py-1 text-xs font-medium text-[hsl(var(--primary-foreground))] transition-opacity hover:opacity-90"
+                >
+                  Read the book
+                </Link>
+              )}
               {/* Cards, where each chapter row has *Read to here*: a reader's book otherwise opens to be read. */}
               <Link
                 to={`/worlds/${worldId}/manuscript?view=cards`}

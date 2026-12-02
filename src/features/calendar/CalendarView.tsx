@@ -125,7 +125,7 @@ export default function CalendarView() {
           Scenes by in-world date.{readOnly ? '' : ' Drag a scene to a day to pin it there.'}
         </p>
         {provisionalCount > 0 && (
-          <p className="mt-1.5 flex items-center gap-1.5 text-xs text-amber-500">
+          <p className="mt-1.5 flex items-center gap-1.5 text-xs text-[hsl(var(--warning))]">
             <CircleDashed className="h-3 w-3 shrink-0" aria-hidden="true" />
             <span>
               {plural(provisionalCount, 'scene has', 'scenes have')} no timing yet — shown dashed,
@@ -217,9 +217,9 @@ export default function CalendarView() {
                                   ev.isFlashback ? '(flashback)' : null,
                                   ev.provisional ? '— no timing set; this date is derived, not chosen' : null,
                                 ].filter(Boolean).join(' ')}
-                                className={`flex items-center gap-0.5 truncate rounded px-1 py-0.5 text-left text-[10px] transition-colors ${
+                                className={`flex items-center gap-0.5 truncate rounded px-1 py-0.5 text-left text-[10px] transition-colors pointer-coarse:min-h-8 ${
                                   isActive
-                                    ? 'bg-[hsl(var(--ring))] text-white'
+                                    ? 'pw-ink-on bg-[hsl(var(--ring))] [--on:hsl(var(--ring))]'
                                     : 'bg-[hsl(var(--accent))] text-[hsl(var(--foreground))] hover:bg-[hsl(var(--accent)/0.7)]'
                                 } ${ev.provisional && !isActive ? 'border border-dashed border-amber-500/60' : ''} ${dragId === ev.id ? 'opacity-40' : ''}`}
                               >

@@ -4,11 +4,14 @@ import { resetDB } from './helpers/reset'
 /**
  * The reading-mode control is a toggle, and should read like one.
  *
- * It previously said "Reading mode is on" when on and "Turn on reading mode"
- * when off — a status in one direction and an instruction in the other, so the
- * on state looked like a label rather than something you could press. It also
- * carried no `aria-pressed`, so assistive tech was told neither that it toggles
- * nor which way it currently sits.
+ * It first said "Reading mode is on" when on and "Turn on reading mode" when
+ * off — a status one way and an instruction the other — and carried no
+ * `aria-pressed`. Then it said "Turn off reading mode" *and* was pressed, which
+ * a screen reader reads as "Turn off reading mode, toggle button, pressed": an
+ * instruction and a state that contradict each other (UX-1-17). Now, as D-6
+ * decided, its name never changes and `aria-pressed` says whether it is on. The
+ * name is *Use reading mode* rather than D-6's bare *Reading mode*, which is
+ * already the name of the settings section's own header button.
  */
 test.describe('Reading mode toggle', () => {
   test.describe.configure({ timeout: 120_000 })
@@ -24,28 +27,28 @@ test.describe('Reading mode toggle', () => {
     return id
   }
 
-  test('states its action and its state in both directions', async ({ page }) => {
+  test('keeps one name, and says its state by being pressed', async ({ page }) => {
     await settings(page)
+    const toggle = page.getByRole('button', { name: 'Use reading mode', exact: true })
+    const actions = page.getByRole('button', { name: /turn (on|off) reading mode/i })
 
-    // Off: an action to turn it on, and aria-pressed says it is not pressed.
-    const on = page.getByRole('button', { name: 'Turn on reading mode' })
-    await expect(on).toBeVisible()
-    await expect(on).toHaveAttribute('aria-pressed', 'false')
+    // Off: named for what it toggles, not pressed.
+    await expect(toggle).toBeVisible()
+    await expect(toggle).toHaveAttribute('aria-pressed', 'false')
+    await expect(toggle).toHaveText('Use reading mode')
+    await expect(actions).toHaveCount(0)
 
-    await on.click()
+    await toggle.click()
 
-    // On: still an action — the opposite one — and aria-pressed flips. Both
-    // halves are asserted, so a control stuck in either state fails.
-    const off = page.getByRole('button', { name: 'Turn off reading mode' })
-    await expect(off).toBeVisible()
-    await expect(off).toHaveAttribute('aria-pressed', 'true')
-    await expect(page.getByRole('button', { name: 'Turn on reading mode' })).toHaveCount(0)
-
-    // The state is still stated, just not as the button's own label.
+    // On: the same name, pressed. Both halves are asserted, so a control stuck
+    // in either state, or one whose words still change, fails.
+    await expect(toggle).toHaveAttribute('aria-pressed', 'true')
+    await expect(toggle).toHaveText('Use reading mode')
+    await expect(actions).toHaveCount(0)
     await expect(page.getByText('Reading mode is on.')).toBeVisible()
 
-    await off.click()
-    await expect(page.getByRole('button', { name: 'Turn on reading mode' })).toBeVisible()
+    await toggle.click()
+    await expect(toggle).toHaveAttribute('aria-pressed', 'false')
     await expect(page.getByText('Reading mode is on.')).toHaveCount(0)
   })
 

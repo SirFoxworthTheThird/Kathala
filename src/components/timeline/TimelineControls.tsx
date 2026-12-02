@@ -4,7 +4,9 @@ import { useGate } from '@/db/hooks/ReadingGateContext'
 import { ChevronLeft, ChevronRight, ChevronDown, Play, Pause, Square, GitCompareArrows, X } from 'lucide-react'
 import { useAppStore, type PlaybackSpeed } from '@/store'
 import { SPEED_LABEL } from '@/features/timeline/useTimelinePlayback'
+import { useMediaQuery } from '@/lib/useMediaQuery'
 import type { Chapter, WorldEvent } from '@/types'
+import { keepFocus } from '@/lib/keepFocus'
 
 // ── Controls bar ──────────────────────────────────────────────────────────────
 
@@ -55,6 +57,13 @@ export function Controls({ isPlaying, speed, showStop, showDiff, showClear, colo
     looking at it.
   */
   const player = !!useMatch('/worlds/:worldId/maps')
+  /*
+    On a phone on the map, the player takes Compare's place (UX-6-11). Six
+    44px buttons and the scene's panel are wider than a 390px screen, and the
+    chapter strip's arrow sat over the scene steppers; at 320 neither stepper
+    was on screen. Compare is in the bar on every other screen.
+  */
+  const narrow = useMediaQuery('(max-width: 480px)')
   // MT-3: rolling the bar up is read from the store here rather than passed
   // down, for the same reason the gate is — all four tracks render this cluster,
   // and the control should not have to be wired through each of them.
@@ -84,12 +93,15 @@ export function Controls({ isPlaying, speed, showStop, showDiff, showClear, colo
       borderRight: '1px solid var(--tl-border)',
     }}>
       {showPlay && player && (
-      <button onClick={onPlayPause} title={isPlaying ? 'Pause' : playLabel} className="tl-hit" style={btn(color)}>
+      <button data-tl-play onClick={onPlayPause} title={isPlaying ? 'Pause' : playLabel} className="tl-hit" style={btn(color)}>
         {isPlaying ? <Pause size={12} /> : <Play size={12} />}
       </button>
       )}
       {showStop && player && (
-        <button onClick={onStop} title="Stop" className="tl-hit" style={btn('var(--tl-text-muted)')}>
+        <button
+          // Stop goes when playing does: focus goes to Play beside it, not to <body> (UX-5-11).
+          onClick={(e) => { const from = e.currentTarget; const play = from.parentElement?.querySelector('[data-tl-play]'); onStop(); keepFocus(from, () => play) }}
+          title="Stop" className="tl-hit" style={btn('var(--tl-text-muted)')}>
           <Square size={9} />
         </button>
       )}
@@ -113,7 +125,7 @@ export function Controls({ isPlaying, speed, showStop, showDiff, showClear, colo
         {SPEED_LABEL[speed]}
       </button>
       )}
-      {showDiff && !gate.active && (
+      {showDiff && !gate.active && !(player && showPlay && narrow) && (
         <button onClick={onDiffOpen} title="Compare chapters" className="tl-hit" style={btn('var(--tl-text-muted)')}>
           <GitCompareArrows size={11} />
         </button>
@@ -186,9 +198,14 @@ export function EventPanel({ chapterNum, chapterTitle, eventTitle, hasPrev, hasN
     transition: 'opacity 0.15s', flexShrink: 0,
   })
   return (
+    /*
+      It gives up width before the bar overflows (UX-6-11): down to its two
+      steppers and a word of the scene's name, which truncates already. It was
+      a fixed 13rem, and the row past the screen took the steppers with it.
+    */
     <div className="tl-panel" style={{
       display: 'flex', alignItems: 'center',
-      width: '13rem', flexShrink: 0, height: '100%',
+      flex: '0 1 13rem', minWidth: '4.5rem', height: '100%',
       borderRight: '1px solid var(--tl-border)', overflow: 'hidden',
     }}>
       <div style={{ flex: 1, minWidth: 0, padding: '0 0.4rem 0 0.6rem' }}>

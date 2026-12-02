@@ -106,10 +106,11 @@ test.describe('A book in eras: people stay in their own', () => {
     const neve = page.getByRole('row').filter({ has: page.getByText('Neve Castellan', { exact: true }) }).first()
     const headers = (await page.getByRole('columnheader').allInnerTexts()).map((h) => h.replace(/\s+/g, ' ').trim())
     const cells = neve.getByRole('gridcell')
-    const column = (title: string) => headers.filter((h) => /^Ch\. \d+ /.test(h)).indexOf(title) + 1
+    // The name is the row's header now, not its first cell (UX-3-20): the chapters' cells count from 0.
+    const column = (title: string) => headers.filter((h) => /^Ch\. \d+ /.test(h)).indexOf(title)
     // Ch. 4 and 19 are the Mercy's (1 BL), after Neve's first records in book order; Ch. 2 and 20 the Compact's.
     for (const mercy of ['Ch. 4 The Air Budget', 'Ch. 19 Landfall']) {
-      expect(column(mercy)).toBeGreaterThan(0)
+      expect(column(mercy)).toBeGreaterThanOrEqual(0)
       await expect(cells.nth(column(mercy))).toHaveAttribute('aria-label', /No state recorded/)
     }
     await expect(cells.nth(column('Ch. 2 The Hall of Muster'))).toContainText('Alive')

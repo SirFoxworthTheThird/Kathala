@@ -1,3 +1,4 @@
+import { useWorld } from '@/db/hooks/useWorlds'
 import { useState, useRef, useEffect } from 'react'
 import { Trash2, ChevronDown, ChevronUp, Check, X, MapPin, ArrowUp, ArrowDown, Eye, FolderInput, ExternalLink, Merge } from 'lucide-react'
 import { createThreadForScene, usePlotThreads } from '@/db/hooks/usePlotThreads'
@@ -92,6 +93,8 @@ export function EventCard({
   revealFocus, onMakeFromFocus,
 }: EventCardProps) {
   const gate = useGate()
+  // The book's rule for a pinned date, for the line under the pin (UX-4-6).
+  const pinsSetClock = useWorld(event.worldId)?.pinsSetClock
   const activeEventId = useAppStore((st) => st.activeEventId)
   const setActiveEventId = useAppStore((st) => st.setActiveEventId)
   const selectedEventIds = useAppStore((st) => st.selectedEventIds)
@@ -816,6 +819,7 @@ export function EventCard({
               day={inWorldDay}
               offset={dayOffset}
               onPin={(day) => { setInWorldTime(day); updateEvent(event.id, { inWorldTime: day }) }}
+              pinsSetClock={pinsSetClock}
             />
           )}
 

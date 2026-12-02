@@ -16,7 +16,7 @@ import { OFFERED, pairsProblem, suggestedPairs, type Offer } from '@/lib/seriesJ
 const NEW = ''
 
 const selectClass =
-  'h-8 min-w-0 max-w-[60%] rounded-md border border-[hsl(var(--border))] bg-[hsl(var(--background))] px-2 text-xs text-[hsl(var(--foreground))] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--ring))]'
+  'h-8 min-w-0 max-w-[60%] rounded-md border border-[hsl(var(--input))] bg-[hsl(var(--background))] px-2 text-xs text-[hsl(var(--foreground))] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--ring))]'
 
 export function JoinSeriesDialog({ open, onOpenChange, book }: { open: boolean; onOpenChange: (open: boolean) => void; book: World }) {
   const allSeries = useAllSeries()

@@ -92,7 +92,7 @@ export function DbHealthPanel({ worldId }: Props) {
       {report && total > 0 && (
         <div className="space-y-3 rounded-md border border-[hsl(var(--border))] bg-[hsl(var(--background))] p-3">
           <div className="flex items-center gap-2 text-xs font-medium text-[hsl(var(--foreground))]">
-            <AlertTriangle className="h-3.5 w-3.5 text-amber-500 shrink-0" />
+            <AlertTriangle className="h-3.5 w-3.5 text-[hsl(var(--warning))] shrink-0" />
             Found {total} orphaned record{total !== 1 ? 's' : ''} across {affectedTypes.length} table{affectedTypes.length !== 1 ? 's' : ''}
           </div>
 

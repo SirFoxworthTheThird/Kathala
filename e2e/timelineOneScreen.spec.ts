@@ -189,8 +189,8 @@ test.describe('the one page while reading', () => {
       JSON.parse(localStorage.getItem('kathala-ui') ?? '{}').state?.activeEventId ?? null,
     ), { timeout: 15_000 }).toBe('e1')
     await page.goto(`/#/worlds/${worldId}/settings`, { waitUntil: 'load' })
-    await page.getByRole('button', { name: 'Turn on reading mode' }).click()
-    await expect(page.getByRole('button', { name: 'Turn off reading mode' })).toBeVisible()
+    await page.getByRole('button', { name: 'Use reading mode', exact: true, pressed: false }).click()
+    await expect(page.getByRole('button', { name: 'Use reading mode', exact: true, pressed: true })).toBeVisible()
 
     // Presence: a reached chapter's panel, in full, as reading rather than fields.
     await page.goto(`/#/worlds/${worldId}/manuscript/a1?view=cards`, { waitUntil: 'load' })

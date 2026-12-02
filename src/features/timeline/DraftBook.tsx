@@ -49,7 +49,7 @@ import { HEADING_PREFIX, draftBook, sceneRegion, type DraftChapter } from '@/lib
 import {
   draftState, draftSegments, enterOnHeading, headingsField, refused, joined, lineTyped, settled, stillTyping, typedBeforeHeader, typedHeading, joinedProse, insertedHeadingLines,
   lineToHeading, clearLine, joinSpec, stepScene, openSceneLine, abandonedLine, focusScene, sceneBeside, mentionAt, placeInBook,
-  toProse, regionOf, headerLineOf, firstLineOf, pastedHeaderScene, pastedAtEnd, headerOf, openBlockOf, headerScenes, showHeader, hideHeader, headerSyncSpec, joinedHeaderSpec,
+  toProse, headingScrollPos, regionOf, headerLineOf, firstLineOf, pastedHeaderScene, pastedAtEnd, headerOf, openBlockOf, headerScenes, showHeader, hideHeader, headerSyncSpec, joinedHeaderSpec,
   type Refusal, type Join, type Typed,
 } from '@/lib/draftEditor'
 import {
@@ -76,7 +76,8 @@ import { useProseNotes } from '@/db/hooks/useProseNotes'
 import { useWorldSceneTexts } from '@/db/hooks/useManuscript'
 import { anchorFrom, placeNote, placeNotes, type NoteAnchor } from '@/lib/noteAnchor'
 import { openCount, type NoteRow } from '@/lib/noteList'
-import { useMediaQuery } from '@/lib/useMediaQuery'
+import { useMediaQuery, WIDE } from '@/lib/useMediaQuery'
+import { useAppStore } from '@/store'
 import { useSaveNow } from '@/lib/saveNow'
 import { SprintControl } from '@/features/sprints'
 import { ADD_KEY, DISMISS_KEY, SUGGESTION_THEME, dismissSuggestion, dismissedIn, setSuggestion, suggestionField, type ProseSuggestion } from './proseSuggestion'
@@ -524,7 +525,22 @@ export default function DraftBook({ worldId, timelineId, target, open = null, on
   const noteInfo = useRef<NoteMarkInfo>({ notes: [], foundIn: new Map(), open: () => {} })
   const notesExt = useRef(noteMarks(noteInfo))
   const addNoteRef = useRef<() => boolean>(() => false)
-  const notesWide = useMediaQuery('(min-width: 1024px)')
+  const notesWide = useMediaQuery(WIDE)
+  /*
+    Beside the Page, Notes or Research takes the binder's column while it is
+    open (UX-2-19): binder, list, page and panel at 1280 left the prose 364px.
+    The binder's button brings the binder back by closing them, so the store's
+    word is followed both ways.
+  */
+  const setPageAside = useAppStore((st) => st.setPageAside)
+  const aside = (notesOpen || researchOpen) && notesWide
+  // The page's own word — a panel closed, or the window narrowed — is not the binder asking for its column.
+  const ownAside = useRef(false)
+  useEffect(() => { ownAside.current = true; setPageAside(aside); ownAside.current = false }, [aside, setPageAside])
+  useEffect(() => () => setPageAside(false), [setPageAside])
+  useEffect(() => useAppStore.subscribe((st, prev) => {
+    if (prev.pageAside && !st.pageAside && !ownAside.current) { setNotesOpen(false); setResearchOpen(false); setNoteDraft(null) }
+  }), [])
 
   /* An editor's changes (R4), marked where they would go; one clicked opens them to be decided. */
   const editorChanges = useEditSuggestions(worldId)
@@ -2125,7 +2141,7 @@ export default function DraftBook({ worldId, timelineId, target, open = null, on
     if (i < 0) return
     view.dispatch({
       ...(headings[i].kind === 'scene' ? toProse(view.state, i) : { selection: { anchor: headings[i].pos } }),
-      effects: EditorView.scrollIntoView(headings[i].pos, { y: 'start', yMargin: 16 }),
+      effects: EditorView.scrollIntoView(headingScrollPos(headings, i), { y: 'start', yMargin: 16 }),
     })
     if (target.focus) view.focus()
   }, [target, ready])
@@ -2198,7 +2214,20 @@ export default function DraftBook({ worldId, timelineId, target, open = null, on
   )
 
   // No reading-mode case: the Page is not offered in reading mode (`pageOffered`).
-  const researchButton = (
+  // In *Book tools* below the Page's full width, beside Notes (UX-4-5): it was rendered only where Book tools is
+  // not, so on a tablet or a phone the Page had no Research at all.
+  const researchButton = focusSlot ? (
+    <Button
+      variant={researchOpen ? 'secondary' : 'outline'}
+      size="sm"
+      className="gap-1 pointer-coarse:h-11"
+      aria-pressed={researchOpen}
+      title="Research on the scene the caret is in"
+      onClick={() => { setResearchOpen((o) => !o); setNotesOpen(false) }}
+    >
+      <Library className="h-4 w-4" aria-hidden="true" /> Research
+    </Button>
+  ) : (
     <Button
       size="sm"
       variant={researchOpen ? 'secondary' : 'outline'}
@@ -2244,6 +2273,7 @@ export default function DraftBook({ worldId, timelineId, target, open = null, on
     <div className="flex min-h-0 min-w-0 flex-1 flex-col">
       {focusSlot && createPortal(focusButton, focusSlot)}
       {focusSlot && notesSlot && createPortal(notesButton, notesSlot)}
+      {focusSlot && notesSlot && createPortal(researchButton, notesSlot)}
       {/* A sprint too (#706): in the row it wrapped it, and cost the page 44px with the keyboard up. */}
       {focusSlot && notesSlot && createPortal(<SprintControl worldId={worldId} />, notesSlot)}
       {/*
@@ -2444,6 +2474,15 @@ export default function DraftBook({ worldId, timelineId, target, open = null, on
             },
             make: (kind, title, at) => { void makeFromFocus(focus.id, kind, title, at) },
           }}
+          mentions={{
+            candidates,
+            canCreateLocation: true,
+            excludePresent: offStage,
+            onPick: (suggestion, intent) => {
+              void recordMention(focus.id, suggestion, intent, placesRef.current)
+                .then((made) => { if (made) setNewCharacters((all) => [...all.filter((c) => c.id !== made.id), made]) })
+            },
+          }}
         />
       )}
     </div>
@@ -2451,7 +2490,26 @@ export default function DraftBook({ worldId, timelineId, target, open = null, on
       Beside the page where there is room for both; over it where there is
       not. Rendered only where it is shown (see CLAUDE.md on hidden copies).
     */}
-    {changeOpen && <ChangesDialog worldId={worldId} open onOpenChange={(o) => { if (!o) setChangeOpen(null) }} focusedId={changeOpen} />}
+    {changeOpen && (
+      <ChangesDialog
+        worldId={worldId}
+        open
+        onOpenChange={(o) => { if (!o) setChangeOpen(null) }}
+        focusedId={changeOpen}
+        onGoToScene={(eventId) => {
+          const view = viewRef.current
+          if (!view) return
+          const headings = view.state.field(headingsField)
+          const i = headings.findIndex((h) => h.id === eventId)
+          if (i < 0) return
+          view.dispatch({
+            ...(headings[i].kind === 'scene' ? toProse(view.state, i) : { selection: { anchor: headings[i].pos } }),
+            effects: EditorView.scrollIntoView(headingScrollPos(headings, i), { y: 'start', yMargin: 16 }),
+          })
+          view.focus()
+        }}
+      />
+    )}
     {notesPanel && (notesWide
       ? <div className="flex w-80 shrink-0">{notesPanel}</div>
       : <div className="absolute inset-y-0 right-0 z-20 flex w-full max-w-sm shadow-xl">{notesPanel}</div>)}
