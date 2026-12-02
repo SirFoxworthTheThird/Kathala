@@ -24,6 +24,7 @@ import { useWorldSnapshots, useBestSnapshots } from '@/db/hooks/useSnapshots'
 import { useStory } from '@/db/hooks/useStory'
 import { useAllLocationMarkers } from '@/db/hooks/useLocationMarkers'
 import { useLorePages } from '@/db/hooks/useLore'
+import { useHasProse } from '@/db/hooks/useManuscript'
 import { useFactions } from '@/db/hooks/useFactions'
 import { Button } from '@/components/ui/button'
 import { PortraitImage } from '@/components/PortraitImage'
@@ -195,6 +196,7 @@ export default function WorldDashboardView() {
   // and the alive/dead split is dropped entirely — "7 dead" in chapter two
   // tells you the body count of a book you have not finished.
   const gate = useGate()
+  const hasProse = useHasProse(worldId ?? null) === true
   const characters = gate.filter(allCharacters)
 
   /*
@@ -323,7 +325,9 @@ export default function WorldDashboardView() {
         ...(timelines.length > 1 ? [{ label: 'timelines', value: timelines.length }] : []),
         ...(timelineRelationships.length > 0 ? [{ label: 'links', value: timelineRelationships.length }] : []),
       ],
-      description: gate.active ? 'chapters so far' : 'chapters',
+      description: gate.active
+        ? (chaptersReached === 1 ? 'chapter so far' : 'chapters so far')
+        : (totalChapters === 1 ? 'chapter' : 'chapters'),
     },
     {
       label: 'Characters',
@@ -346,7 +350,11 @@ export default function WorldDashboardView() {
         ...(!gate.active && subMapCount > 0 ? [{ label: subMapCount === 1 ? 'sub-map' : 'sub-maps', value: subMapCount }] : []),
         ...(locationMarkers.length > 0 ? [{ label: locationMarkers.length === 1 ? 'place' : 'places', value: locationMarkers.length }] : []),
       ],
-      description: gate.active ? 'maps you have reached' : maps.length === 0 && locationMarkers.length > 0 ? 'no map yet' : 'maps',
+      description: gate.active
+        ? (reachedMaps.length === 1 ? 'map you have reached' : 'maps you have reached')
+        : maps.length === 0 && locationMarkers.length > 0
+          ? 'no map yet'
+          : (maps.length === 1 ? 'map' : 'maps'),
     },
     {
       label: 'Relationships',
@@ -553,6 +561,14 @@ export default function WorldDashboardView() {
           */}
           {worldId && (
             <div className="flex flex-wrap items-center gap-2">
+              {hasProse && (
+                <Link
+                  to={`/worlds/${worldId}/manuscript?view=read`}
+                  className="rounded-md bg-[hsl(var(--primary))] px-2.5 py-1 text-xs font-medium text-[hsl(var(--primary-foreground))] transition-opacity hover:opacity-90"
+                >
+                  Read the book
+                </Link>
+              )}
               {/* Cards, where each chapter row has *Read to here*: a reader's book otherwise opens to be read. */}
               <Link
                 to={`/worlds/${worldId}/manuscript?view=cards`}

@@ -52,5 +52,13 @@ export function markdownExcerpt(body: string, length: number): string {
     .join(' ')
     .replace(/\s+/g, ' ')
     .trim()
-  return plain.slice(0, length).trim()
+  if (plain.length <= length) return plain
+  const limit = Math.max(1, length - 1)
+  const slice = plain.slice(0, limit)
+  // Break at the last word boundary when one falls in the latter half of the
+  // slice, so cards don't end mid-word ("shippi", "27 ori"). A single very
+  // long token with no spaces still truncates cleanly to `length`.
+  const boundary = plain[limit] === ' ' ? limit : slice.lastIndexOf(' ')
+  const cut = boundary > Math.floor(limit * 0.5) ? slice.slice(0, boundary) : slice
+  return `${cut.replace(/[\s,.;:!?—–-]+$/, '')}…`
 }

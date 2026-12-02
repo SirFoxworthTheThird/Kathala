@@ -198,7 +198,7 @@ export function TopBar() {
           <>
             <span aria-hidden="true" className="mx-0.5 h-5 w-px shrink-0 bg-[hsl(var(--border))]" />
             <TimeCursor worldId={worldId} />
-            <FolderSyncIndicator worldId={worldId} />
+            {!readingMode && <FolderSyncIndicator worldId={worldId} />}
           </>
         )}
       </div>

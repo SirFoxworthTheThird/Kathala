@@ -24,7 +24,10 @@ describe('markdownExcerpt (writer run 9)', () => {
     expect(markdownExcerpt('# Salt-frost\n\n**Salt-frost** is the *tithe-mark* of a\n- working paid in hours.', 200))
       .toBe('Salt-frost Salt-frost is the tithe-mark of a working paid in hours.')
   })
-  it('stops at the length asked for', () => {
-    expect(markdownExcerpt('one two three', 7)).toBe('one two')
+  it('stops at a word boundary within the length asked for and marks truncation', () => {
+    expect(markdownExcerpt('one two three', 10)).toBe('one two…')
+    expect(markdownExcerpt('one two three', 8)).toBe('one two…')
+    expect(markdownExcerpt('one two', 7)).toBe('one two')
+    expect(markdownExcerpt('abcdefghijkl', 6)).toBe('abcde…')
   })
 })

@@ -436,7 +436,7 @@ export function LibraryDialog({
             nothing left in it takes its heading with it — an empty "Structure
             only" under a search for "bronte" would read as a broken filter.
           */}
-          {groups.grouped ? (
+          {entries !== null && (groups.grouped ? (
             <Tabs value={shelf} onValueChange={(v) => setShelf(v as 'readable' | 'structure')} className="mt-3">
               <TabsList>
                 <TabsTrigger value="readable">
@@ -481,7 +481,7 @@ export function LibraryDialog({
             <ul className="mt-3 flex flex-col gap-2">
               {shown.map(renderEntry)}
             </ul>
-          )}
+          ))}
         </div>
       </div>
 
