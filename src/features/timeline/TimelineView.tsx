@@ -484,10 +484,13 @@ export default function TimelineView() {
   const [readAloud, setReadAloud] = useState(false)
   // Off the Read layout there is no book to read from: coming back to it does not start speaking again.
   useEffect(() => { if (!showRead) { setReadAloud(false); setReadNotesOpen(false) } }, [showRead])
-  // Arriving from a Continuity Checker prose-craft note opens Read with the Prose pass already active.
+  // Arriving from a Continuity Checker prose-craft note opens Read with the Prose pass already active,
+  // restoring narrative / chapter order if the writer was in Chronological so Read is actually shown.
   useEffect(() => {
     const state = location.state as { prosePass?: boolean } | null
     if (!state?.prosePass || gate.active) return
+    if (isAll) setBarScope('all-chapter')
+    else setViewMode('narrative')
     if (worldId) setTimelineLayout(worldId, 'read')
     setProsePass(true)
     setSpoilerPass(false)

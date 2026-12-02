@@ -84,12 +84,12 @@ test.describe('Blank-world writer polish', () => {
       })
       await db.characterSnapshots.add({
         id: 's1', worldId: id, characterId: 'mira', eventId: 'e1', isAlive: true,
-        currentLocationMarkerId: 'inn', currentMapLayerId: null, inventoryItemIds: [],
+        currentLocationMarkerId: 'inn', currentMapLayerId: null,
         inventoryNotes: '', statusNotes: '', travelModeId: null, sortKey: 1001, createdAt: now, updatedAt: now,
       })
       await db.characterSnapshots.add({
         id: 's2', worldId: id, characterId: 'tomas', eventId: 'e1', isAlive: true,
-        currentLocationMarkerId: 'inn', currentMapLayerId: null, inventoryItemIds: ['key'],
+        currentLocationMarkerId: 'inn', currentMapLayerId: null,
         inventoryNotes: '', statusNotes: '', travelModeId: null, sortKey: 1001, createdAt: now, updatedAt: now,
       })
       await db.itemCustody.add({
@@ -114,7 +114,6 @@ test.describe('Blank-world writer polish', () => {
     const snapTile = page.getByRole('main').getByRole('button', { name: /Snapshot coverage/ })
     await expect(snapTile).toBeVisible({ timeout: 20_000 })
     await expect(snapTile).toContainText('100%')
-    await expect(snapTile).toContainText('2')
     await expect(snapTile).toContainText('/ 2 scenes')
 
     // 2. Manuscript Character States at Scene 2: inherited row wraps cleanly inside card & shows carried item.
@@ -140,9 +139,22 @@ test.describe('Blank-world writer polish', () => {
     expect(fits!.capRight, 'inherited caption must stay inside its card').toBeLessThanOrEqual(fits!.rowRight + 1)
     expect(fits!.scrollOverflow, 'inherited row must not overflow horizontally').toBeLessThanOrEqual(1)
 
-    // 3. Continuity Checker prose-craft row shows the sample finding and jumps straight into Read + Prose pass.
+    // 3. Continuity Checker closes automatically on an external route change (e.g. browser Back).
     await page.getByRole('button', { name: /Continuity Checker/i }).click()
     const checker = page.getByRole('dialog', { name: /Continuity Checker/i })
+    await expect(checker).toBeVisible({ timeout: 10_000 })
+    await page.goBack()
+    await expect(page).toHaveURL(new RegExp(`#/worlds/${worldId}/?$`))
+    await expect(checker).toHaveCount(0)
+
+    // 4. Even from Chronological order on Manuscript, following a prose-craft finding restores
+    // narrative order and opens Read with Prose pass active and the sample detail shown.
+    await page.goto(`/#/worlds/${worldId}/manuscript/c1`, { waitUntil: 'load' })
+    await settle(page)
+    await page.getByRole('button', { name: 'Chronological', exact: true }).click()
+    await expect(page.getByRole('button', { name: 'Chronological', exact: true })).toHaveAttribute('aria-pressed', 'true')
+
+    await page.getByRole('button', { name: /Continuity Checker/i }).click()
     await expect(checker).toBeVisible({ timeout: 10_000 })
     await expect(checker).toContainText('Ch. 1: 1 dialogue tag', { timeout: 15_000 })
     await expect(checker).toContainText('An adverb on a tag: “said softly”')
