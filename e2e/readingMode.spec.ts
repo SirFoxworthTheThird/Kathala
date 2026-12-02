@@ -1,5 +1,6 @@
 import { test, expect, type Page } from '@playwright/test'
 import { resetDB } from './helpers/reset'
+import { openStoryTools } from './helpers/nav'
 import { settle } from './helpers/settle'
 import { downloadLibraryBook, DEFAULT_BOOK } from './helpers/library'
 import { unmetNames } from './helpers/unmet'
@@ -57,6 +58,7 @@ test('a library world arrives in reading mode and hides the writing screens', as
 
   const nav = page.getByRole('navigation', { name: 'Main navigation' })
   await expect(nav.getByRole('link', { name: 'Characters' })).toBeVisible()
+  await openStoryTools(page)
   // The manuscript is writing-only, and a library world carries no prose at all.
   await expect(nav.getByRole('link', { name: 'Manuscript' })).toHaveCount(0)
   await expect(nav.getByRole('link', { name: 'Structure' })).toHaveCount(0)

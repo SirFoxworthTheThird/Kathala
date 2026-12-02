@@ -295,6 +295,21 @@ describe('UISlice', () => {
     expect(useAppStore.getState().navPinned).toBe(false)
   })
 
+  it('toggles Story tools and pins/unpins individual nav tools', () => {
+    expect(useAppStore.getState().storyToolsOpen).toBe(false)
+    useAppStore.getState().setStoryToolsOpen(true)
+    expect(useAppStore.getState().storyToolsOpen).toBe(true)
+    useAppStore.getState().setStoryToolsOpen(false)
+    expect(useAppStore.getState().storyToolsOpen).toBe(false)
+
+    expect(useAppStore.getState().pinnedNavTools).toEqual([])
+    useAppStore.getState().togglePinnedNavTool('lore')
+    useAppStore.getState().togglePinnedNavTool('items')
+    expect(useAppStore.getState().pinnedNavTools).toEqual(['lore', 'items'])
+    useAppStore.getState().togglePinnedNavTool('lore')
+    expect(useAppStore.getState().pinnedNavTools).toEqual(['items'])
+  })
+
   it('sets the active theme', () => {
     useAppStore.getState().setTheme('fantasy')
     expect(useAppStore.getState().theme).toBe('fantasy')

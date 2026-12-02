@@ -45,13 +45,14 @@ test.describe('The first-run guide owns the screen without taking the rail away'
     ).toBeLessThan(1)
 
     // Absence of the two reverted attempts: nothing has been removed and
-    // nothing has been made unclickable. This is the half that fails if anyone
-    // hides the rail again.
+    // nothing has been made unclickable. With Story tools collapsed by default,
+    // the 4 everyday screens + Settings + the Story tools toggle are present;
+    // expanding Story tools exposes the full set.
     const state = await page.locator(rail).evaluate((el) => ({
       links: el.querySelectorAll('a').length,
       pointerEvents: getComputedStyle(el).pointerEvents,
     }))
-    expect(state.links, 'every rail destination should still be there').toBeGreaterThan(10)
+    expect(state.links, 'core destinations and Settings should still be there').toBe(5)
     expect(state.pointerEvents).not.toBe('none')
 
     // It does not even *look* unavailable to whoever reaches for it.
@@ -60,6 +61,13 @@ test.describe('The first-run guide owns the screen without taking the rail away'
       () => page.locator(rail).evaluate((el) => Number(getComputedStyle(el).opacity)),
       { message: 'hovering the rail should restore it in full' },
     ).toBe(1)
+
+    // Expanding Story tools while the guide is up reaches every remaining screen.
+    await page.locator(rail).getByRole('button', { name: 'Story tools', exact: true }).click()
+    await expect.poll(
+      () => page.locator(rail).evaluate((el) => el.querySelectorAll('a').length),
+      { message: 'expanding Story tools should reveal all destinations' },
+    ).toBeGreaterThan(10)
 
     // The opposite condition: leaving the guide restores the rail outright,
     // with no hover needed.

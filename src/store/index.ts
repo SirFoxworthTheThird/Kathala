@@ -134,6 +134,12 @@ interface UISlice {
   /** Whether the desktop nav rail is pinned open (labels always shown). */
   navPinned: boolean
   setNavPinned: (pinned: boolean) => void
+  /** Whether the collapsible Story tools group in navigation is expanded. */
+  storyToolsOpen: boolean
+  setStoryToolsOpen: (open: boolean) => void
+  /** NavItem.to segments pinned to stay visible when Story tools is collapsed. */
+  pinnedNavTools: string[]
+  togglePinnedNavTool: (to: string) => void
   /** Whether the chapter screen's binder — the chapters-and-scenes tree — is showing. */
   binderOpen: boolean
   /**
@@ -377,6 +383,14 @@ export const useAppStore = create<AppStore>()(
       toggleSidebar: () => set((s) => ({ sidebarOpen: !s.sidebarOpen })),
       navPinned: false,
       setNavPinned: (pinned) => set({ navPinned: pinned }),
+      storyToolsOpen: false,
+      setStoryToolsOpen: (open) => set({ storyToolsOpen: open }),
+      pinnedNavTools: [],
+      togglePinnedNavTool: (to) => set((state) => ({
+        pinnedNavTools: state.pinnedNavTools.includes(to)
+          ? state.pinnedNavTools.filter((t) => t !== to)
+          : [...state.pinnedNavTools, to],
+      })),
       binderOpen: true,
       setBinderOpen: (open) => set({ binderOpen: open }),
       pageAside: false,
@@ -438,7 +452,15 @@ export const useAppStore = create<AppStore>()(
         const p = (persisted ?? {}) as Partial<typeof current>
         // Anything else is taken as stored; the type preference is repaired,
         // because it is the one persisted value that reaches CSS directly.
-        return { ...current, ...p, readingType: coerceReadingType(p.readingType), layoutByWorld: coerceLayouts(p.layoutByWorld) }
+        return {
+          ...current,
+          ...p,
+          readingType: coerceReadingType(p.readingType),
+          layoutByWorld: coerceLayouts(p.layoutByWorld),
+          pinnedNavTools: Array.isArray(p.pinnedNavTools)
+            ? p.pinnedNavTools.filter((x): x is string => typeof x === 'string')
+            : current.pinnedNavTools,
+        }
       },
       partialize: (state) => ({
         activeWorldId: state.activeWorldId,
@@ -447,6 +469,8 @@ export const useAppStore = create<AppStore>()(
         openingByWorld: state.openingByWorld,
         sidebarOpen: state.sidebarOpen,
         navPinned: state.navPinned,
+        storyToolsOpen: state.storyToolsOpen,
+        pinnedNavTools: state.pinnedNavTools,
         binderOpen: state.binderOpen,
         layoutByWorld: state.layoutByWorld,
         tabByWorld: state.tabByWorld,

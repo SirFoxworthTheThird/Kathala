@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test'
-import { onCards } from './helpers/nav'
+import { onCards, openStoryTools } from './helpers/nav'
 import { resetDB } from './helpers/reset'
 
 /**
@@ -126,6 +126,7 @@ test.describe('A destructive action does not sit in the routine row', () => {
 
   test('LORE-1 corrected: no control is invisible while still taking the click', async ({ page }) => {
     await worldFromSpec(page)
+    await openStoryTools(page)
     await page.getByRole('link', { name: /lore/i }).first().click()
     await expect(page.getByText('The Salt Accord')).toBeVisible({ timeout: 30_000 })
 
