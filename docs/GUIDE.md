@@ -699,7 +699,9 @@ measure the manuscript rather than the story, so they go, and the tiles stop
 talking about *your* cast and *your* catalogue — they count what you have met
 so far, chapters as well as scenes. It also says outright that reading mode is on, where you have read up
 to, and what that is currently keeping back — *12 characters, 4 places and 2
-items you have not met* — with a link to the setting that turns it off. It is
+items you have not met* — with a **Read the book** button when the world carries
+its text, a link to set where you have read to, and a link to the setting that
+turns reading mode off. It is
 the screen the Library lands you on, so it is the one that should not leave you
 guessing what changed.
 
@@ -708,7 +710,9 @@ guessing what changed.
 Detail screens show the same information without the editing furniture. A
 character's page is read straight through — their description, where they
 stand, what they carry, their goals, relationships and factions — with no Edit
-button and no form fields. Lore pages render as articles. A knowledge fact shows
+button and no form fields. Lore pages render as articles, and the Lore index
+drops page menus and categories with no reached pages so unreached headings
+cannot give away what is coming. A knowledge fact shows
 what it is and who knows it, without the controls that set when the reader is
 let in on it. On the map you can still measure distances and export the picture;
 you cannot move a marker, relabel it, or replace the image.

@@ -158,9 +158,9 @@ test('the Maps tile counts the maps a reader can open, not the roots', async ({ 
 
   const readTile = async () => Number(await page.evaluate(() => {
     const text = document.body.innerText.replace(/\s+/g, ' ')
-    const m = text.match(/Maps\s+maps you have reached\s+(\d+)|(\d+)\s+Maps\s+maps you have reached/)
+    const m = text.match(/Maps\s+maps? you have reached\s+(\d+)|(\d+)\s+Maps\s+maps? you have reached/)
     if (m) return m[1] ?? m[2]
-    const i = text.indexOf('maps you have reached')
+    const i = text.search(/maps? you have reached/)
     const before = text.slice(Math.max(0, i - 40), i)
     return (before.match(/(\d+)\s+Maps\s*$/) ?? [])[1] ?? '0'
   }))
