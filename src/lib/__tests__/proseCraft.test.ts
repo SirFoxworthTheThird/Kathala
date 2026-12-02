@@ -27,4 +27,19 @@ describe('the prose pass, chapter by chapter, in the checker', () => {
       ['Ch. 3: its length', 'A long chapter: 9,000 words, against 3,000 usually in this book'],
     ])
   })
+
+  it('explains what it found in detail, capping samples cleanly when a chapter has several', () => {
+    const r = report([
+      ['a', [
+        { ...f('tag', 'a', 'k1'), message: 'An adverb on a tag: “said softly”' },
+        { ...f('echo', 'a', 'k2'), message: '“lantern” again, 12 words on' },
+        { ...f('pet', 'a', 'k3'), message: '“just”: twice here' },
+      ]],
+      ['c', [{ ...f('tag', 'c', 'k4'), message: 'An adverb on a tag: “whispered quietly”' }]],
+    ])
+    expect(proseCraftIssues(r, chapters, events, 'w').map((i) => i.detail)).toEqual([
+      'An adverb on a tag: “said softly” · “lantern” again, 12 words on (+1 more)',
+      'An adverb on a tag: “whispered quietly”',
+    ])
+  })
 })

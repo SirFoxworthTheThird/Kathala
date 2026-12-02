@@ -1062,7 +1062,8 @@ Motifs & Themes, covered later). Worlds with linked timelines also show a
 ago — so the order reads from the rows rather than from the columns they fall
 into. Writing a scene's prose on the Page counts as changing it, as much as
 editing its details does: a scene you have just written in comes first. The **Snapshot coverage** tile shows how much of the story has state
-recorded against it, and opens the [Character Arc grid](#character-arc-grid),
+recorded against it — including scenes whose whole cast carries state forward
+from earlier — and opens the [Character Arc grid](#character-arc-grid),
 which is where you fill the gaps in.
 
 
@@ -3466,8 +3467,11 @@ into a [note](#notes-on-the-prose) on its words, for the Page. When the scene in
 view is clean — or while other scenes still have findings — the card says how
 many wait elsewhere in the book and offers **Next scene with findings** to jump
 straight to them. The Continuity
-Checker counts each chapter's findings, as a quiet note, never a warning: none
-of it is wrong, and much of it is a style.
+Checker counts each chapter's findings alongside a sample of what it found, as a
+quiet note, never a warning: none of it is wrong, and much of it is a style.
+Following a note switches the Manuscript to **Read** with **Prose pass** active
+(and remembers **Read** as the layout until you switch back to **Page** or
+**Cards**).
 
 **What is checked, and how strictly**, is in World settings, under **Prose
 checks** (the card's **Change what is checked** link opens it directly): each check can be turned off, and every number changed. **Back to the
@@ -4048,7 +4052,7 @@ The pin is something a place **gains**, not something it is.
 ways in, each once and under one name: **Add a place**, **Upload Map**, **Start
 a blank map** and **Generate locations with AI**. **Add a place** names one that
 is on no map — so a book set in a kitchen and an office can be recorded before
-a single picture exists. A place made that way starts with no type, rather than
+a single picture exists, with **Add another place** to enter several in a row. A place made that way starts with no type, rather than
 *City*, a map's word; choose one, or name your own with **Custom**. (The screen
 used to say the opposite, and sent people looking for a route that was in front
 of them.)

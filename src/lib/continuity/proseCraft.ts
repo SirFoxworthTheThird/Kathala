@@ -25,25 +25,36 @@ export function proseCraftIssues(
   const sceneChapter = new Map(events.map((e) => [e.id, e.chapterId]))
   for (const ch of [...chapters].sort((a, b) => a.number - b.number)) {
     const counts: Record<string, number> = {}
+    const samples: string[] = []
+    let totalFindings = 0
     let first: string | undefined
     for (const [eventId, found] of report.byScene) {
       if (sceneChapter.get(eventId) !== ch.id) continue
       for (const f of found) {
         if (dismissed.has(f.key)) continue
         counts[f.check] = (counts[f.check] ?? 0) + 1
+        totalFindings += 1
+        if (f.message && samples.length < 2) samples.push(f.message)
         first ??= eventId
       }
     }
     const said = Object.entries(counts).map(([k, n]) => plural(n, NAMES[k][0], NAMES[k][1]))
     const length = report.chapterLengths.get(ch.id)
     if (said.length === 0 && !length) continue
+    const detailParts: string[] = []
+    if (samples.length > 0) {
+      const extra = totalFindings - samples.length
+      detailParts.push(extra > 0 ? `${samples.join(' · ')} (+${extra} more)` : samples.join(' · '))
+    }
+    if (length) detailParts.push(length)
+    const detail = detailParts.join(' · ')
     out.push({
       id: `prose-craft-${ch.id}`,
       kind: 'prose-craft',
       severity: 'note',
       category: 'prose',
       message: `Ch. ${ch.number}: ${said.length ? said.join(', ') : 'its length'}`,
-      ...(length ? { detail: length } : {}),
+      ...(detail ? { detail } : {}),
       ...(worldId ? { navigatePath: `/worlds/${worldId}/manuscript/${ch.id}` } : {}),
       ...(first ? { eventId: first } : {}),
     })

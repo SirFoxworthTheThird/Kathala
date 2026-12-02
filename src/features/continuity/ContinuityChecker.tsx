@@ -2,7 +2,7 @@ import { useMemo, useState, useRef, useEffect } from 'react'
 import { groupIssuesByKind, FIX_ALL_LABELS } from '@/lib/continuity/issueKinds'
 import { useOverlayFocus } from '@/lib/useOverlayFocus'
 import { X, ShieldCheck, ShieldAlert, AlertTriangle, Lightbulb, Users, Package, Network, Shield, ChevronRight, EyeOff, Eye, Check, PenLine, Spline, MapPin, Sparkles } from 'lucide-react'
-import { useParams, useNavigate } from 'react-router-dom'
+import { useParams, useNavigate, useLocation } from 'react-router-dom'
 import { useAppStore } from '@/store'
 import { useTimelines, useWorldChapters, useWorldEvents, updateEvent } from '@/db/hooks/useTimeline'
 import { useWorld } from '@/db/hooks/useWorlds'
@@ -331,7 +331,12 @@ export function ContinuityChecker() {
 function OpenChecker() {
   const { worldId } = useParams<{ worldId: string }>()
   const navigate = useNavigate()
+  const { pathname } = useLocation()
   const { checkerOpen, setCheckerOpen, setActiveEventId } = useAppStore()
+  const openedAtPath = useRef(pathname)
+  useEffect(() => {
+    if (pathname !== openedAtPath.current) setCheckerOpen(false)
+  }, [pathname, setCheckerOpen])
   const { suppressedIds, suppressedNotes } = useContinuitySuppressions(worldId ?? null)
   const [showSuppressed, setShowSuppressed] = useState(false)
   // The AI audit, in the body's place while it is open.
@@ -481,10 +486,15 @@ function OpenChecker() {
   }, [issues, suppressedSet])
 
   function handleNavigate(issue: Issue) {
-    if (!issue.navigatePath || !issue.eventId) return
-    setActiveEventId(issue.eventId)
-    // To the scene, not only its chapter: the book opens at it (round-trip-plan.md, T6).
-    navigate(issue.navigatePath, { state: { reveal: issue.eventId } })
+    if (!issue.navigatePath) return
+    if (issue.eventId) setActiveEventId(issue.eventId)
+    // Prose-craft notes are read on Read with the Prose pass underlined; other scene findings open the scene on Page/Cards.
+    const state = issue.kind === 'prose-craft'
+      ? { ...(issue.eventId ? { reveal: issue.eventId } : {}), prosePass: true }
+      : issue.eventId
+        ? { reveal: issue.eventId }
+        : undefined
+    navigate(issue.navigatePath, state ? { state } : undefined)
     setCheckerOpen(false)
   }
 
