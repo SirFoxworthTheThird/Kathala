@@ -106,7 +106,7 @@ function PageCard({
   page: { id: string; title: string; body: string; tags: string[]; updatedAt: number }
   categoryColor: string | null
   to: string
-  onDelete: () => void
+  onDelete?: () => void
   /** Where this page becomes visible, when it is gated (LORE-2). */
   revealedAt?: string | null
 }) {
@@ -134,13 +134,15 @@ function PageCard({
             hit-testing to itself, at 14x14px, with no accessible name at all —
             so on a phone, where there is no hover, a tap on apparently blank
             card deleted the page. See `src/components/ui/menu.tsx`. */}
-        <Menu
-          label={`More actions for ${page.title}`}
-          className="relative z-10 shrink-0"
-          triggerClassName="h-7 w-7"
-        >
-          <MenuItem icon={Trash2} label="Delete page" danger onClick={onDelete} />
-        </Menu>
+        {onDelete && (
+          <Menu
+            label={`More actions for ${page.title}`}
+            className="relative z-10 shrink-0"
+            triggerClassName="h-7 w-7"
+          >
+            <MenuItem icon={Trash2} label="Delete page" danger onClick={onDelete} />
+          </Menu>
+        )}
       </div>
       {preview && (
         <p className="pl-2 text-xs text-[hsl(var(--muted-foreground))] line-clamp-2 leading-relaxed">{preview}</p>
@@ -224,8 +226,28 @@ export default function LoreView() {
     revealLabelById.set(page.id, ch ? `From ch. ${ch.number}` : 'Revealed later')
   }
 
+  function countForCategory(id: string | null) {
+    return allPages.filter((p) => p.categoryId === id).length
+  }
+
+  // Reading mode hides categories with zero reached pages so unreached
+  // category names (e.g. "Vampire Lore") cannot foreshadow late-book lore.
+  const visibleCategories = gate.active
+    ? categories.filter((cat) => countForCategory(cat.id) > 0)
+    : categories
+  const uncategorisedCount = countForCategory(null)
+  const showUncategorised = !gate.active || uncategorisedCount > 0
+  const effectiveCategoryId =
+    activeCategoryId === 'all'
+      ? 'all'
+      : activeCategoryId === null
+        ? (showUncategorised ? null : 'all')
+        : visibleCategories.some((c) => c.id === activeCategoryId)
+          ? activeCategoryId
+          : 'all'
+
   const filteredPages = allPages.filter((p) => {
-    if (activeCategoryId !== 'all' && p.categoryId !== activeCategoryId) return false
+    if (effectiveCategoryId !== 'all' && p.categoryId !== effectiveCategoryId) return false
     if (timelineFilter && activeEventId) {
       if (p.visibleFromEventId) {
         const revealedAt = eventSortKeyById.get(p.visibleFromEventId) ?? 0
@@ -239,13 +261,9 @@ export default function LoreView() {
     return true
   })
 
-  function countForCategory(id: string | null) {
-    return allPages.filter((p) => p.categoryId === id).length
-  }
-
   async function handleNewPage() {
     if (!worldId) return
-    const catId = activeCategoryId === 'all' ? null : activeCategoryId
+    const catId = effectiveCategoryId === 'all' ? null : effectiveCategoryId
     const page = await createLorePage({ worldId, categoryId: catId, title: 'Untitled' })
     navigate(`/worlds/${worldId}/lore/${page.id}`)
   }
@@ -278,24 +296,26 @@ export default function LoreView() {
           <CategoryRow
             id="all" name="All pages" color={null}
             count={allPages.length}
-            active={activeCategoryId === 'all'}
+            active={effectiveCategoryId === 'all'}
             onClick={() => pickCategory('all')}
           />
-          <CategoryRow
-            id={null} name="Uncategorised" color={null}
-            count={countForCategory(null)}
-            active={activeCategoryId === null}
-            onClick={() => pickCategory(null)}
-          />
+          {showUncategorised && (
+            <CategoryRow
+              id={null} name="Uncategorised" color={null}
+              count={uncategorisedCount}
+              active={effectiveCategoryId === null}
+              onClick={() => pickCategory(null)}
+            />
+          )}
         </div>
 
-        {categories.length > 0 && (
+        {visibleCategories.length > 0 && (
           <div className="px-3 pb-1">
             <div className="mb-1 text-[10px] font-semibold uppercase tracking-wider text-[hsl(var(--muted-foreground))]">
               Categories
             </div>
             <div className="space-y-0.5">
-              {categories.map((cat) => (
+              {visibleCategories.map((cat) => (
                 <div key={cat.id} className="group flex items-center gap-1">
                   {editingCategoryId === cat.id ? (
                     <Input
@@ -313,7 +333,7 @@ export default function LoreView() {
                     <CategoryRow
                       id={cat.id} name={cat.name} color={cat.color}
                       count={countForCategory(cat.id)}
-                      active={activeCategoryId === cat.id}
+                      active={effectiveCategoryId === cat.id}
                       onClick={() => pickCategory(cat.id)}
                     />
                   )}
@@ -425,11 +445,13 @@ export default function LoreView() {
               title={allPages.length === 0 ? 'No lore pages yet' : 'No matches'}
               description={
                 allPages.length === 0
-                  ? "Document your world's history, rules, and mythology — things that don't change with time."
+                  ? gate.active
+                    ? 'Lore pages appear here as you reach them in the book.'
+                    : "Document your world's history, rules, and mythology — things that don't change with time."
                   : 'Try a different search or category.'
               }
               action={
-                allPages.length === 0 ? (
+                allPages.length === 0 && !gate.active ? (
                   <Button onClick={handleNewPage}>
                     <Plus className="h-4 w-4" /> Add Page
                   </Button>
@@ -444,7 +466,7 @@ export default function LoreView() {
                   page={page}
                   categoryColor={page.categoryId ? categoryColorMap.get(page.categoryId) ?? null : null}
                   to={`/worlds/${worldId}/lore/${page.id}`}
-                  onDelete={() => setDeletePageId(page.id)}
+                  onDelete={gate.active ? undefined : () => setDeletePageId(page.id)}
                   revealedAt={revealLabelById.get(page.id) ?? null}
                 />
               ))}

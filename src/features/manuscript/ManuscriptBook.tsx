@@ -237,8 +237,15 @@ export function ManuscriptBook({ worldId, book, readingMode, scrollRef, target =
     restoredRef.current = true
     // After layout, and instant rather than smooth: this is where the book
     // already was, not a movement the reader made.
+    //
+    // When the cursor sits on a chapter's opening scene, land on the chapter
+    // section rather than the scene body — otherwise the `Ch. N — Title`
+    // heading starts scrolled above the top of the reading pane.
+    const chapterSection = cursorScene.closest<HTMLElement>('[data-chapter-id]')
+    const firstSceneInChapter = chapterSection?.querySelector<HTMLElement>('[data-scene-event-id]')
+    const scrollTarget = firstSceneInChapter === cursorScene && chapterSection ? chapterSection : cursorScene
     const frame = requestAnimationFrame(() => {
-      cursorScene.scrollIntoView({ block: 'start', behavior: 'auto' })
+      scrollTarget.scrollIntoView({ block: 'start', behavior: 'auto' })
       settledRef.current = true
     })
     return () => cancelAnimationFrame(frame)
@@ -513,7 +520,7 @@ export function ManuscriptBook({ worldId, book, readingMode, scrollRef, target =
               return (
                 <section
                   key={ch.id}
-                  className="mb-12"
+                  className="mb-12 scroll-mt-8"
                   data-chapter-number={ch.number}
                   data-chapter-id={ch.id}
                   data-chapter-words={ch.wordCount}

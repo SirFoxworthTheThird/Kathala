@@ -397,7 +397,7 @@ export function SceneXRay({
           underneath — and a control you cannot press is worse than one that is
           not there.
         */
-        className="fixed bottom-24 right-3 z-[1001] flex h-10 w-10 items-center justify-center rounded-full border border-[hsl(var(--border))] bg-[hsl(var(--background))] text-[hsl(var(--muted-foreground))] shadow-md transition-colors hover:text-[hsl(var(--foreground))] xl:hidden"
+        className="fixed bottom-24 right-2 z-[1001] flex h-10 w-10 items-center justify-center rounded-full border border-[hsl(var(--border))] bg-[hsl(var(--card))]/85 text-[hsl(var(--muted-foreground))] shadow-md backdrop-blur-sm transition-colors hover:text-[hsl(var(--foreground))] xl:hidden"
       >
         <CardIcon className="h-4 w-4" aria-hidden="true" />
       </button>
