@@ -1,30 +1,31 @@
-import { lazy, Suspense } from 'react'
+import { Suspense } from 'react'
+import { lazyRetry } from '@/lib/lazyRetry'
 import { RouteError } from '@/components/RouteError'
 import { createHashRouter, Navigate, useLocation, useParams } from 'react-router-dom'
 import { AppShell } from '@/components/AppShell'
 import { useWorld } from '@/db/hooks/useWorlds'
 import { navItems } from '@/components/navItems'
 
-const WorldSelectorView = lazy(() => import('@/features/worlds/WorldSelectorView'))
-const WorldDashboardView = lazy(() => import('@/features/worlds/WorldDashboardView'))
-const MapExplorerView = lazy(() => import('@/features/maps/MapExplorerView'))
-const CharacterRosterView = lazy(() => import('@/features/characters/CharacterRosterView'))
-const CharacterDetailView = lazy(() => import('@/features/characters/CharacterDetailView'))
-const ItemRosterView = lazy(() => import('@/features/items/ItemRosterView'))
-const ItemDetailView = lazy(() => import('@/features/items/ItemDetailView'))
-const RelationshipGraphView = lazy(() => import('@/features/relationships/RelationshipGraphView'))
-const TimelineView = lazy(() => import('@/features/timeline/TimelineView'))
-const TimelineScreen = lazy(() => import('@/features/timeline/TimelineScreen'))
-const CharacterArcView = lazy(() => import('@/features/arc/CharacterArcView'))
-const WorldSettingsView = lazy(() => import('@/features/worlds/WorldSettingsView'))
-const LoreView = lazy(() => import('@/features/lore/LoreView'))
-const LorePageEditor = lazy(() => import('@/features/lore/LorePageEditor'))
-const FactionsView = lazy(() => import('@/features/factions/FactionsView'))
-const KnowledgeView = lazy(() => import('@/features/knowledge/KnowledgeView'))
-const CalendarView = lazy(() => import('@/features/calendar/CalendarView'))
-const StructureView = lazy(() => import('@/features/structure/StructureView'))
-const ResearchView = lazy(() => import('@/features/research/ResearchView'))
-const FamilyTreeView = lazy(() => import('@/features/family/FamilyTreeView'))
+const WorldSelectorView = lazyRetry(() => import('@/features/worlds/WorldSelectorView'))
+const WorldDashboardView = lazyRetry(() => import('@/features/worlds/WorldDashboardView'))
+const MapExplorerView = lazyRetry(() => import('@/features/maps/MapExplorerView'))
+const CharacterRosterView = lazyRetry(() => import('@/features/characters/CharacterRosterView'))
+const CharacterDetailView = lazyRetry(() => import('@/features/characters/CharacterDetailView'))
+const ItemRosterView = lazyRetry(() => import('@/features/items/ItemRosterView'))
+const ItemDetailView = lazyRetry(() => import('@/features/items/ItemDetailView'))
+const RelationshipGraphView = lazyRetry(() => import('@/features/relationships/RelationshipGraphView'))
+const TimelineView = lazyRetry(() => import('@/features/timeline/TimelineView'))
+const TimelineScreen = lazyRetry(() => import('@/features/timeline/TimelineScreen'))
+const CharacterArcView = lazyRetry(() => import('@/features/arc/CharacterArcView'))
+const WorldSettingsView = lazyRetry(() => import('@/features/worlds/WorldSettingsView'))
+const LoreView = lazyRetry(() => import('@/features/lore/LoreView'))
+const LorePageEditor = lazyRetry(() => import('@/features/lore/LorePageEditor'))
+const FactionsView = lazyRetry(() => import('@/features/factions/FactionsView'))
+const KnowledgeView = lazyRetry(() => import('@/features/knowledge/KnowledgeView'))
+const CalendarView = lazyRetry(() => import('@/features/calendar/CalendarView'))
+const StructureView = lazyRetry(() => import('@/features/structure/StructureView'))
+const ResearchView = lazyRetry(() => import('@/features/research/ResearchView'))
+const FamilyTreeView = lazyRetry(() => import('@/features/family/FamilyTreeView'))
 
 function Loading() {
   return (

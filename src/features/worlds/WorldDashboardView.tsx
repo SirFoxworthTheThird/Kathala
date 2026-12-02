@@ -29,7 +29,7 @@ import { useFactions } from '@/db/hooks/useFactions'
 import { Button } from '@/components/ui/button'
 import { PortraitImage } from '@/components/PortraitImage'
 import { useAppStore, useActiveEventId } from '@/store'
-import { castAliveSplit, firstRecordOf } from '@/lib/castAtCursor'
+import { castAliveSplit, firstRecordOf, coveredSceneCount } from '@/lib/castAtCursor'
 import { recentlyEdited } from '@/lib/recentlyEdited'
 import { cn } from '@/lib/utils'
 import { EXPORTED_EVENT, lastExported } from '@/lib/backupStanding'
@@ -219,11 +219,11 @@ export default function WorldDashboardView() {
     const holding = new Set(allEvents.map((e) => e.chapterId))
     return chapters.filter((c) => holding.has(c.id)).length
   }, [allEvents, chapters])
-  // Events that have at least one snapshot recorded
-  const eventsWithSnap = useMemo(() => {
-    const eventIds = new Set(snapshots.map((s) => s.eventId))
-    return allEvents.filter((e) => eventIds.has(e.id)).length
-  }, [snapshots, allEvents])
+  // Scenes with a state recorded here, or whose entire cast carries state forward from earlier.
+  const eventsWithSnap = useMemo(
+    () => coveredSceneCount(allEvents, snapshots, story),
+    [allEvents, snapshots, story],
+  )
   const coveragePct = totalEvents > 0 ? Math.round((eventsWithSnap / totalEvents) * 100) : 0
 
   // 5 most recently updated events. Suppressed for a reader: "recently edited"

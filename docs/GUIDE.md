@@ -4048,7 +4048,7 @@ The pin is something a place **gains**, not something it is.
 ways in, each once and under one name: **Add a place**, **Upload Map**, **Start
 a blank map** and **Generate locations with AI**. **Add a place** names one that
 is on no map — so a book set in a kitchen and an office can be recorded before
-a single picture exists. A place made that way starts with no type, rather than
+a single picture exists, with **Add another place** to enter several in a row. A place made that way starts with no type, rather than
 *City*, a map's word; choose one, or name your own with **Custom**. (The screen
 used to say the opposite, and sent people looking for a route that was in front
 of them.)

@@ -96,6 +96,12 @@ describe('the cast, recorded where the header says the scene is', () => {
     expect(await at('sab', 'e2')).toMatchObject({ currentLocationMarkerId: 'quay' })
   })
 
+  it('at a scene that already had its place, a character never placed anywhere yet (e.g. from onboarding) is placed there', async () => {
+    await state('mira', 'e1', null)
+    await placeCastAtScene('w', 'e1', ['mira'], 'chapel', 'chapel')
+    expect(await at('mira', 'e1')).toMatchObject({ currentLocationMarkerId: 'chapel', currentMapLayerId: 'city' })
+  })
+
   it('a place made from the header note records the scene’s people there, as one named in the header does', async () => {
     await db.events.update('e2', { involvedCharacterIds: ['sab', 'pell'] })
     await state('sab', 'e1', 'quay')

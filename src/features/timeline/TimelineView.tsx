@@ -1,4 +1,4 @@
-import { useState, useRef, useMemo, useEffect, useCallback, lazy, Suspense } from 'react'
+import { useState, useRef, useMemo, useEffect, useCallback, Suspense } from 'react'
 import { Menu, MenuItem } from '@/components/ui/menu'
 import { timelineDeleteSays } from '@/lib/timelineDelete'
 import { BlockingReason } from '@/components/BlockingReason'
@@ -57,7 +57,8 @@ import { chapterTimelines, isReadersBook } from '@/lib/readersBook'
   Loaded when a writer first chooses Page, so the Cards view — every reader,
   and every writer who never opens it — does not pay for the editor.
 */
-const DraftBook = lazy(() => import('./DraftBook'))
+import { lazyRetry } from '@/lib/lazyRetry'
+const DraftBook = lazyRetry(() => import('./DraftBook'))
 
 // ── Chronological (in-world) order ──────────────────────────────────────────
 // Events flattened across chapters and ordered by their effective in-world day,
@@ -483,6 +484,15 @@ export default function TimelineView() {
   const [readAloud, setReadAloud] = useState(false)
   // Off the Read layout there is no book to read from: coming back to it does not start speaking again.
   useEffect(() => { if (!showRead) { setReadAloud(false); setReadNotesOpen(false) } }, [showRead])
+  // Arriving from a Continuity Checker prose-craft note opens Read with the Prose pass already active.
+  useEffect(() => {
+    const state = location.state as { prosePass?: boolean } | null
+    if (!state?.prosePass || gate.active) return
+    if (worldId) setTimelineLayout(worldId, 'read')
+    setProsePass(true)
+    setSpoilerPass(false)
+    setReadNotesOpen(false)
+  }, [location.key, location.pathname])  // eslint-disable-line react-hooks/exhaustive-deps
   // A beta reader reacting as they read (R7).
   const [reacting, setReacting] = useState(false)
   const [newTimelineOpen, setNewTimelineOpen] = useState(false)

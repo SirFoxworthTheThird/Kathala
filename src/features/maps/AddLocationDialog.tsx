@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, useRef } from 'react'
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog'
 import { BlockingReason } from '@/components/BlockingReason'
 import { Button } from '@/components/ui/button'
@@ -52,10 +52,10 @@ export function AddLocationDialog({
   const [iconType, setIconType] = useState<LocationIconType>(firstType)
   const [customType, setCustomType] = useState('')
   const [saving, setSaving] = useState(false)
+  const nameRef = useRef<HTMLInputElement>(null)
   const places = useAllLocationMarkers(worldId)
 
-  async function handleSubmit(e: React.FormEvent) {
-    e.preventDefault()
+  async function save(keepOpen: boolean) {
     if (!name.trim()) return
     setSaving(true)
     const marker = await createLocationMarker({
@@ -75,8 +75,18 @@ export function AddLocationDialog({
     setDescription('')
     setIconType(firstType)
     setCustomType('')
+    if (keepOpen) {
+      onCreated?.(marker)
+      requestAnimationFrame(() => nameRef.current?.focus())
+      return
+    }
     onOpenChange(false)
     onCreated?.(marker)
+  }
+
+  function handleSubmit(e: React.FormEvent) {
+    e.preventDefault()
+    void save(false)
   }
 
   return (
@@ -92,6 +102,7 @@ export function AddLocationDialog({
           <Field label={<>Name <span className="text-[hsl(var(--muted-foreground))]">(required)</span></>} className="flex flex-col gap-1.5">
             {/* OP-6: three fields, one of them required, and nothing said which. */}
             <Input
+              ref={nameRef}
               placeholder="e.g. Thornwall City"
               value={name}
               onChange={(e) => setName(e.target.value)}
@@ -140,6 +151,12 @@ export function AddLocationDialog({
           <DialogFooter className="items-center">
             <BlockingReason className="mr-auto" checks={[{ met: !!name.trim(), need: 'a name' }]} />
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>Cancel</Button>
+            {/* Unmapped places are often entered in a batch (just like characters and items); pinned places belong to one (x, y). */}
+            {!mapLayerId && (
+              <Button type="button" variant="outline" disabled={!name.trim() || saving} onClick={() => void save(true)}>
+                Add another place
+              </Button>
+            )}
             <Button type="submit" disabled={!name.trim() || saving}>
               {/* Says what the title says: it read *Add Location* under *Add a place* (UX-3-23). */}
               {saving ? 'Saving...' : mapLayerId ? 'Add Location' : 'Add a place'}
