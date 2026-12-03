@@ -1095,11 +1095,13 @@ A laptop window narrower than about 1024 pixels is laid out the same way.
 **An empty section tells you what to do about it.** Wherever a list or panel has
 nothing in it yet, it says what belongs there and offers the way to put it there
 — the control itself if the thing can be made from where you are, or a button to
-the screen that makes it if it cannot. A character with no scenes, for instance,
-offers **Open Manuscript**, because a character joins a scene from the scene. The
-exception is when the control is already sitting right beside the empty list: a
-*+ Add character…* picker under an empty cast says both that it is empty and what
-to do, so nothing repeats it.
+the screen that makes it if it cannot. Empty **Story tools** screens also show a
+small schematic preview of how the screen lays out once populated (hidden while
+reading, and omitted on a search with no matches). A character with no scenes,
+for instance, offers **Open Manuscript**, because a character joins a scene from
+the scene. The exception is when the control is already sitting right beside the
+empty list: a *+ Add character…* picker under an empty cast says both that it is
+empty and what to do, so nothing repeats it.
 
 **A greyed-out button tells you why.** Where an action needs more than one thing
 before it can run — *Save route* wants a name *and* two points, the relationship

@@ -7,6 +7,8 @@ interface EmptyStateProps {
   title: string
   description?: string
   action?: React.ReactNode
+  /** Optional static miniature preview shown above the copy while authoring (suppressed in Reading Mode). */
+  preview?: React.ReactNode
   className?: string
 }
 
@@ -34,18 +36,23 @@ interface EmptyStateProps {
  * It is a field reading empty, not a section with nothing to do, and it is left
  * alone.
  */
-export function EmptyState({ icon: Icon, title, description, action, className }: EmptyStateProps) {
+export function EmptyState({ icon: Icon, title, description, action, preview, className }: EmptyStateProps) {
   // As with PageHeader, the call to action on an empty section is an authoring
   // control — Add, New, Generate. A reader who lands on an empty section has
-  // nothing to do there, so the prompt is dropped rather than offered.
+  // nothing to do there, so the prompt and authoring preview are dropped.
   const gate = useGate()
   const showAction = action && !gate.active
+  const showPreview = preview && !gate.active
 
   return (
-    <div className={cn('flex flex-col items-center justify-center gap-3 py-16 text-center', className)}>
-      <div className="rounded-full bg-[hsl(var(--muted))] p-4">
-        <Icon className="h-8 w-8 text-[hsl(var(--muted-foreground))]" />
-      </div>
+    <div className={cn('flex flex-col items-center justify-center gap-3 text-center', showPreview ? 'py-10' : 'py-16', className)}>
+      {showPreview ? (
+        preview
+      ) : (
+        <div className="rounded-full bg-[hsl(var(--muted))] p-4">
+          <Icon className="h-8 w-8 text-[hsl(var(--muted-foreground))]" />
+        </div>
+      )}
       <div>
         <p className="text-sm font-medium text-[hsl(var(--foreground))]">{title}</p>
         {description && (
