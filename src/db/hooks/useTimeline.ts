@@ -503,11 +503,18 @@ export async function deleteEvent(id: string) {
   await journalGroup(async () => {
     await relocateNameScenes(event.worldId, [id])
     await detachEverywhere('scene', [id])
+    // Goals scoped to this event lose that bound rather than dangling — journalled
+    // so undoing the delete (or an AI chapter update that replaces the scene) restores both bounds.
+    const starting = await db.characterGoals.where('startEventId').equals(id).toArray()
+    const ending = await db.characterGoals.where('endEventId').equals(id).toArray()
+    const goalPatches = new Map<string, { startEventId?: null; endEventId?: null }>()
+    for (const g of starting) goalPatches.set(g.id, { ...goalPatches.get(g.id), startEventId: null })
+    for (const g of ending) goalPatches.set(g.id, { ...goalPatches.get(g.id), endEventId: null })
+    for (const [goalId, patch] of goalPatches) {
+      await journalUpdate('characterGoal', db.characterGoals, goalId, { ...patch, updatedAt: Date.now() })
+    }
     await journalDelete('event', db.events, id, async () => {
       await db.events.delete(id)
-      // Goals scoped to this event lose that bound rather than dangling.
-      await db.characterGoals.where('startEventId').equals(id).modify({ startEventId: null })
-      await db.characterGoals.where('endEventId').equals(id).modify({ endEventId: null })
       await db.characterSnapshots.where('eventId').equals(id).delete()
       await db.itemPlacements.where('eventId').equals(id).delete()
       await db.locationSnapshots.where('eventId').equals(id).delete()
@@ -523,7 +530,6 @@ export async function deleteEvent(id: string) {
       db.characterSnapshots, db.itemPlacements,
       db.locationSnapshots, db.itemSnapshots, db.itemCustody, db.fieldValues, db.characterMovements,
       db.relationshipSnapshots, db.mapRegionSnapshots, db.sceneTexts, db.sceneRevisions,
-      db.characterGoals,
     ])
   })
 }

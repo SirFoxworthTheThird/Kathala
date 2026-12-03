@@ -3,6 +3,7 @@ import { describe, it, expect, beforeEach, afterAll } from 'vitest'
 import { db } from '@/db/database'
 import { createWorld } from '@/db/hooks/useWorlds'
 import { createCharacter, updateCharacter } from '@/db/hooks/useCharacters'
+import { createCharacterGoal } from '@/db/hooks/useCharacterGoals'
 import { createItem } from '@/db/hooks/useItems'
 import { createRelationship } from '@/db/hooks/useRelationships'
 import { createChapter, createEvent, createTimeline } from '@/db/hooks/useTimeline'
@@ -240,8 +241,16 @@ describe('applyChapterAIImport', () => {
     expect(await db.relationshipSnapshots.where('eventId').equals(ev2aId).count()).toBe(1)
   })
 
-  it('updates an existing chapter via journalled singles and Undo restores previous title, scenes, prose, snapshots, and custody', async () => {
+  it('updates an existing chapter via journalled singles and Undo restores previous title, scenes, prose, snapshots, custody, and bounded goals', async () => {
     const { world, tl, alice, bob, key, rel, ch1, e1 } = await seedWorld()
+    const goal = await createCharacterGoal({
+      worldId: world.id,
+      characterId: alice.id,
+      type: 'want',
+      text: 'Guard the gate',
+      startEventId: e1.id,
+      endEventId: e1.id,
+    })
 
     const now = Date.now()
     const newEvId = 'ai-ev-1-new'
@@ -297,14 +306,16 @@ describe('applyChapterAIImport', () => {
 
     await applyChapterAIImport(payload, true)
 
-    // Updated state is live.
+    // Updated state is live, and the bounded goal's scene pointers were cleared rather than left dangling.
     expect((await db.chapters.get(ch1.id))?.title).toBe('Rewritten Dawn')
     expect(await db.events.get(e1.id)).toBeUndefined()
     expect((await db.events.get(newEvId))?.title).toBe('The Courtyard')
     expect(await custodyOf(world.id, key.id, newEvId)).toEqual({ holderId: bob.id, placeId: null })
+    expect((await db.characterGoals.get(goal.id))?.startEventId).toBeNull()
+    expect((await db.characterGoals.get(goal.id))?.endEventId).toBeNull()
     expect((await pendingUndo(world.id))[0].groupLabel).toBe('Updated Ch. 1 — “Rewritten Dawn”')
 
-    // Single Undo restores previous chapter, old scene, old prose, old snapshots, old custody, and old relationship snapshot.
+    // Single Undo restores previous chapter, old scene, old prose, old snapshots, old custody, old relationship snapshot, AND bounded goal pointers.
     await undoLast(world.id)
     expect((await db.chapters.get(ch1.id))?.title).toBe('Opening')
     expect((await db.events.get(e1.id))?.title).toBe('The Gate')
@@ -313,11 +324,15 @@ describe('applyChapterAIImport', () => {
     expect(await custodyOf(world.id, key.id, e1.id)).toEqual({ holderId: alice.id, placeId: null })
     expect(await db.characterSnapshots.where('eventId').equals(e1.id).count()).toBe(2)
     expect(await db.relationshipSnapshots.where('relationshipId').equals(rel.id).count()).toBe(1)
+    expect((await db.characterGoals.get(goal.id))?.startEventId).toBe(e1.id)
+    expect((await db.characterGoals.get(goal.id))?.endEventId).toBe(e1.id)
 
-    // Redo re-applies the AI rewrite cleanly.
+    // Redo re-applies the AI rewrite cleanly (and clears the goal bounds again).
     await redoLast(world.id)
     expect((await db.chapters.get(ch1.id))?.title).toBe('Rewritten Dawn')
     expect(await db.events.get(e1.id)).toBeUndefined()
     expect((await db.events.get(newEvId))?.title).toBe('The Courtyard')
+    expect((await db.characterGoals.get(goal.id))?.startEventId).toBeNull()
+    expect((await db.characterGoals.get(goal.id))?.endEventId).toBeNull()
   })
 })
