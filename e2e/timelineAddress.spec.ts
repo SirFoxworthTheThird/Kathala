@@ -1,6 +1,6 @@
 import { test, expect, type Page } from '@playwright/test'
 import { resetDB } from './helpers/reset'
-import { dismissFirstRunGuide } from './helpers/nav'
+import { dismissFirstRunGuide, openStoryTools } from './helpers/nav'
 import { settle } from './helpers/settle'
 
 /**
@@ -74,7 +74,8 @@ test.describe('the Timeline’s addresses land in the Manuscript', () => {
     await expect(page.getByRole('main').getByRole('group', { name: 'Layout', exact: true })).toBeVisible({ timeout: 30_000 })
     expect(hash(page)).toBe(`#/worlds/${worldId}/manuscript`)
     await expect(nav(page).getByRole('link', { name: 'Corkboard' })).toHaveCount(0)
-    // Paired: the navigation is there, and still offers its neighbour.
+    // Paired: the navigation is there, and still offers its neighbour inside Story tools.
+    await openStoryTools(page)
     await expect(nav(page).getByRole('link', { name: 'Structure' })).toBeVisible()
   })
 

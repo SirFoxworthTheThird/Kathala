@@ -1,6 +1,7 @@
 import { test, expect, type Page } from '@playwright/test'
 import { readFile } from 'fs/promises'
 import { resetDB } from './helpers/reset'
+import { openStoryTools } from './helpers/nav'
 import { settle } from './helpers/settle'
 import { parkCursor } from './helpers/cursor'
 
@@ -194,6 +195,7 @@ test.describe('research', () => {
     await page.goto(`/#/worlds/${worldId}/characters/mira`)
     await settle(page)
     await expect(page.getByRole('region', { name: 'Research' }).getByRole('article', { name: 'Research: Tide tables' })).toBeVisible({ timeout: 20_000 })
+    await openStoryTools(page)
     await expect(page.getByRole('link', { name: 'Research', exact: true }).first()).toBeVisible()
     /** Search for the link's note, once the palette has shown it can find Mira: its answer is in before the research is looked for. */
     const searchNote = async () => {
@@ -220,6 +222,7 @@ test.describe('research', () => {
     await settle(page)
     await expect(page.getByRole('main').getByRole('heading', { name: 'Mira' }).first()).toBeVisible({ timeout: 20_000 })
     await expect(page.getByRole('region', { name: 'Research' })).toHaveCount(0)
+    await openStoryTools(page)
     await expect(page.getByRole('link', { name: 'Research', exact: true })).toHaveCount(0)
     await expect(page.getByText('Tide tables')).toHaveCount(0)
     found = await searchNote()

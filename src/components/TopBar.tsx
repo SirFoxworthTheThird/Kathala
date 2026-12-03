@@ -1,16 +1,16 @@
 import { useEffect, useRef, useState } from 'react'
 import { useOverlayFocus } from '@/lib/useOverlayFocus'
-import { Search, ScrollText, ShieldAlert, HelpCircle, Menu, X, Undo2, Redo2, History } from 'lucide-react'
+import { Search, ScrollText, ShieldAlert, HelpCircle, Menu, X, Undo2, Redo2, History, ChevronDown, Pin } from 'lucide-react'
 import faviconUrl from '/logo-128.png'
 import { useActiveWorldId, useActiveMapLayerId, useAppStore } from '@/store'
 import { useWorld } from '@/db/hooks/useWorlds'
 import { useMapLayer, useMapLayers } from '@/db/hooks/useMapLayers'
 import { layerTitle } from '@/lib/mapLevels'
-import { useNavigate, NavLink, useMatch } from 'react-router-dom'
+import { useLocation, useNavigate, NavLink, useMatch } from 'react-router-dom'
 import { cn } from '@/lib/utils'
 import { TimeCursor } from './TimeCursor'
 import { FolderSyncIndicator } from './FolderSyncIndicator'
-import { visibleNavItems } from './navItems'
+import { activeNavSegment, partitionNavItems } from './navItems'
 import { useUndoNext } from '@/features/history/useUndo'
 import { scaleLabel } from '@/lib/mapScale'
 
@@ -22,8 +22,12 @@ import { scaleLabel } from '@/lib/mapScale'
  */
 function MobileNavDrawer({ worldId, open, onClose }: { worldId: string; open: boolean; onClose: () => void }) {
   const world = useWorld(worldId)
+  const { pathname } = useLocation()
   const readingMode = !!world?.readingMode
-  const { setBriefOpen, setCheckerOpen, setHelpOpen, setHistoryOpen } = useAppStore()
+  const {
+    setBriefOpen, setCheckerOpen, setHelpOpen, setHistoryOpen,
+    storyToolsOpen, setStoryToolsOpen, pinnedNavTools, togglePinnedNavTool,
+  } = useAppStore()
 
   // Close on Escape, and lock body scroll while open.
   useEffect(() => {
@@ -39,6 +43,14 @@ function MobileNavDrawer({ worldId, open, onClose }: { worldId: string; open: bo
   useOverlayFocus(rootRef, open)
 
   if (!open) return null
+
+  const pinnedSet = new Set(pinnedNavTools)
+  const { core, allStoryTools, shownStoryTools, footer } = partitionNavItems({
+    readingMode,
+    storyToolsOpen,
+    pinnedNavTools,
+    activeSegment: activeNavSegment(pathname),
+  })
 
   const tools: { label: string; icon: typeof ScrollText; action: () => void }[] = [
     // Undo has no keyboard shortcut on a phone, so the history list is its only
@@ -79,12 +91,70 @@ function MobileNavDrawer({ worldId, open, onClose }: { worldId: string; open: bo
         </div>
 
         <div className="flex-1 overflow-y-auto py-1">
-          {visibleNavItems({ readingMode }).map(({ to, label, icon: Icon, end }) => (
+          {core.map(({ to, label, icon: Icon, end }) => (
             <NavLink key={to} to={`/worlds/${worldId}/${to}`} end={end} onClick={onClose} className={itemClass}>
               <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
               {label}
             </NavLink>
           ))}
+
+          {allStoryTools.length > 0 && (
+            <>
+              <div className="my-1 border-t border-[hsl(var(--border))]" />
+              <button
+                type="button"
+                onClick={() => setStoryToolsOpen(!storyToolsOpen)}
+                aria-expanded={storyToolsOpen}
+                aria-controls="mobile-nav-story-tools"
+                className="flex w-full items-center gap-3 px-4 py-2.5 text-left text-xs font-medium uppercase tracking-wider text-[hsl(var(--muted-foreground))] transition-colors hover:bg-[hsl(var(--accent))] hover:text-[hsl(var(--foreground))]"
+              >
+                <ChevronDown
+                  className={cn('h-4 w-4 shrink-0 transition-transform duration-150', !storyToolsOpen && '-rotate-90')}
+                  aria-hidden="true"
+                />
+                Story tools
+              </button>
+              <div id="mobile-nav-story-tools">
+                {shownStoryTools.map(({ to, label, icon: Icon, end }) => {
+                  const pinned = pinnedSet.has(to)
+                  return (
+                    <div key={to} className="flex items-center">
+                      <NavLink to={`/worlds/${worldId}/${to}`} end={end} onClick={onClose} className={(state) => cn(itemClass(state), 'min-w-0 flex-1')}>
+                        <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
+                        <span className="truncate">{label}</span>
+                      </NavLink>
+                      {(storyToolsOpen || pinned) && (
+                        <button
+                          type="button"
+                          onClick={() => togglePinnedNavTool(to)}
+                          aria-label={pinned ? `Unpin ${label}` : `Pin ${label}`}
+                          aria-pressed={pinned}
+                          className={cn(
+                            'mr-2 flex h-9 w-9 shrink-0 items-center justify-center rounded-md transition-colors hover:bg-[hsl(var(--accent))]',
+                            pinned ? 'text-[hsl(var(--foreground))]' : 'text-[hsl(var(--muted-foreground))]'
+                          )}
+                        >
+                          <Pin className={cn('h-3.5 w-3.5', pinned && 'fill-current')} aria-hidden="true" />
+                        </button>
+                      )}
+                    </div>
+                  )
+                })}
+              </div>
+            </>
+          )}
+
+          {footer.length > 0 && (
+            <>
+              <div className="my-1 border-t border-[hsl(var(--border))]" />
+              {footer.map(({ to, label, icon: Icon, end }) => (
+                <NavLink key={to} to={`/worlds/${worldId}/${to}`} end={end} onClick={onClose} className={itemClass}>
+                  <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  {label}
+                </NavLink>
+              ))}
+            </>
+          )}
 
           <div className="my-1 border-t border-[hsl(var(--border))]" />
 

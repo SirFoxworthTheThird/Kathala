@@ -66,3 +66,13 @@ export async function onCards(page: Page) {
   await expect(page).not.toHaveURL(/view=cards/)
   await settle(page)
 }
+
+/** Expand the collapsible Story tools group in the desktop nav rail if it is collapsed. */
+export async function openStoryTools(page: Page) {
+  const toggle = page.getByRole('navigation', { name: 'Main navigation' }).getByRole('button', { name: 'Story tools', exact: true })
+  await expect(toggle).toBeVisible({ timeout: 20_000 })
+  if ((await toggle.getAttribute('aria-expanded')) !== 'true') {
+    await toggle.click()
+    await expect(toggle).toHaveAttribute('aria-expanded', 'true')
+  }
+}

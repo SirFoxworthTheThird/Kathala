@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test'
-import { onCards } from './helpers/nav'
+import { onCards, openStoryTools } from './helpers/nav'
 import { resetDB } from './helpers/reset'
 
 // Character goals across their three surfaces: the Goals tab (CRUD + time
@@ -133,6 +133,7 @@ test('the Arc View Goals overlay lists a character\'s goals', async ({ page }) =
     })
   })
 
+  await openStoryTools(page)
   await page.getByRole('link', { name: /^arc$/i }).first().click()
   await settleNav(page)
   await page.getByRole('button', { name: 'Goals', exact: true }).click()

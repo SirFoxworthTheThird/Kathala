@@ -1076,9 +1076,11 @@ tile to jump straight to that area.
 
 Every screen in a world shares a **left navigation rail**. By default it's a slim
 strip of icons to keep your workspace wide; **hover** it to slide out the full
-labels, or click the **pin** at the bottom to keep it expanded. The everyday
-screens (Dashboard, Manuscript, Characters, Maps) sit above a **More**
-divider, with the rest below.
+labels, or click the **pin** at the bottom to keep it expanded. The four everyday
+screens (**Dashboard**, **Manuscript**, **Characters**, **Maps**) sit at the top,
+**Story tools** opens the remaining worldbuilding and analysis screens in a fixed
+order (with a pin button beside any tool you want to keep visible while Story tools
+is collapsed), and **Settings** stays at the bottom above **Pin open**.
 
 ![Navigation rail](images/37-navigation.png)
 

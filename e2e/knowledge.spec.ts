@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test'
 import { resetDB } from './helpers/reset'
+import { openStoryTools } from './helpers/nav'
 
 // Covers the knowledge feature (facts / dramatic irony), which had no e2e:
 // creating a fact from the empty state and opening its detail (reader-clock).
@@ -13,6 +14,7 @@ test.describe('Knowledge', () => {
     await page.getByRole('button', { name: 'Create World' }).last().click()
     await expect(page).toHaveURL(/#\/worlds\//)
 
+    await openStoryTools(page)
     await page.getByRole('link', { name: 'Knowledge' }).click()
     await expect(page.getByText('No facts yet')).toBeVisible()
 
@@ -40,6 +42,7 @@ test.describe('Knowledge', () => {
     await page.getByLabel('Name').fill('Serial Facts')
     await page.getByRole('button', { name: 'Create World' }).last().click()
     await expect(page).toHaveURL(/#\/worlds\//)
+    await openStoryTools(page)
     await page.getByRole('link', { name: 'Knowledge' }).click()
 
     const field = page.getByPlaceholder('What is the fact or secret?')

@@ -3,7 +3,7 @@ import {
   Package, Network, Spline, BookMarked, Shield, KeyRound, Settings, ListChecks, Library, GitFork,
 } from 'lucide-react'
 
-export type NavTier = 'core' | 'extended'
+export type NavTier = 'core' | 'extended' | 'footer'
 
 export interface NavItem {
   to: string
@@ -28,7 +28,8 @@ export interface NavItem {
 }
 
 /** The world-scoped navigation destinations, shared by the desktop rail and the
- *  mobile drawer. `core` items are the everyday screens; `extended` are the rest. */
+ *  mobile drawer. `core` items are the everyday screens; `extended` are the
+ *  collapsible Story tools; `footer` stays always reachable at the bottom. */
 export const navItems: NavItem[] = [
   { to: '',              label: 'Dashboard',  icon: LayoutDashboard, end: true,  tier: 'core' },
   { to: 'manuscript',    label: 'Manuscript', icon: BookOpen,        end: false, tier: 'core', readingLabel: 'Book' },
@@ -44,7 +45,7 @@ export const navItems: NavItem[] = [
   { to: 'factions',      label: 'Factions',   icon: Shield,          end: false, tier: 'extended' },
   { to: 'knowledge',     label: 'Knowledge',  icon: KeyRound,        end: false, tier: 'extended' },
   { to: 'research',      label: 'Research',   icon: Library,         end: false, tier: 'extended', writingOnly: true },
-  { to: 'settings',      label: 'Settings',   icon: Settings,        end: false, tier: 'extended' },
+  { to: 'settings',      label: 'Settings',   icon: Settings,        end: false, tier: 'footer' },
 ]
 
 /**
@@ -59,4 +60,47 @@ export function visibleNavItems({ readingMode }: { readingMode: boolean }): NavI
   return navItems
     .filter((n) => !n.writingOnly)
     .map((n) => (n.readingLabel ? { ...n, label: n.readingLabel } : n))
+}
+
+/** Extract the top-level world route segment (`'lore'`, `'arc'`, `''`, …) from a router pathname. */
+export function activeNavSegment(pathname: string): string | null {
+  const m = pathname.match(/^\/worlds\/[^/]+(?:\/([^/]+))?/)
+  if (!m) return null
+  return m[1] ?? ''
+}
+
+export interface PartitionedNav {
+  core: NavItem[]
+  /** Every Story tool available in this mode, in fixed `navItems` order. */
+  allStoryTools: NavItem[]
+  /** Story tools rendered right now: all when open; otherwise pinned + currently active, still in fixed order. */
+  shownStoryTools: NavItem[]
+  /** Utility links that remain always visible outside Story tools (Settings). */
+  footer: NavItem[]
+}
+
+/**
+ * Splits visible destinations into core, collapsible Story tools (preserving
+ * fixed order regardless of pin order), and footer links.
+ */
+export function partitionNavItems({
+  readingMode,
+  storyToolsOpen,
+  pinnedNavTools,
+  activeSegment,
+}: {
+  readingMode: boolean
+  storyToolsOpen: boolean
+  pinnedNavTools: readonly string[]
+  activeSegment: string | null
+}): PartitionedNav {
+  const visible = visibleNavItems({ readingMode })
+  const core = visible.filter((n) => n.tier === 'core')
+  const allStoryTools = visible.filter((n) => n.tier === 'extended')
+  const footer = visible.filter((n) => n.tier === 'footer')
+  const pinnedSet = new Set(pinnedNavTools)
+  const shownStoryTools = storyToolsOpen
+    ? allStoryTools
+    : allStoryTools.filter((n) => pinnedSet.has(n.to) || n.to === activeSegment)
+  return { core, allStoryTools, shownStoryTools, footer }
 }

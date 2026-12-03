@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { navItems, visibleNavItems } from '../navItems'
+import { activeNavSegment, navItems, partitionNavItems, visibleNavItems } from '../navItems'
 
 const paths = (readingMode: boolean) => visibleNavItems({ readingMode }).map((n) => n.to)
 
@@ -41,5 +41,52 @@ describe('visibleNavItems', () => {
   it('does not mutate the shared list while renaming', () => {
     visibleNavItems({ readingMode: true })
     expect(navItems.find((n) => n.to === 'manuscript')?.label).toBe('Manuscript')
+  })
+})
+
+describe('activeNavSegment', () => {
+  it('extracts the top-level world screen segment from nested paths', () => {
+    expect(activeNavSegment('/worlds/w1')).toBe('')
+    expect(activeNavSegment('/worlds/w1/')).toBe('')
+    expect(activeNavSegment('/worlds/w1/lore/page-3')).toBe('lore')
+    expect(activeNavSegment('/worlds/w1/manuscript/c2')).toBe('manuscript')
+    expect(activeNavSegment('/')).toBeNull()
+  })
+})
+
+describe('partitionNavItems', () => {
+  it('shows only core and footer (Settings) when Story tools is collapsed with nothing pinned', () => {
+    const p = partitionNavItems({ readingMode: false, storyToolsOpen: false, pinnedNavTools: [], activeSegment: '' })
+    expect(p.core.map((n) => n.to)).toEqual(['', 'manuscript', 'characters', 'maps'])
+    expect(p.shownStoryTools).toEqual([])
+    expect(p.allStoryTools.map((n) => n.to)).not.toContain('settings')
+    expect(p.footer.map((n) => n.to)).toEqual(['settings'])
+  })
+
+  it('keeps pinned tools and the currently active tool visible in fixed order when collapsed', () => {
+    // Pin in reverse order ('knowledge' then 'items') and activate 'lore': fixed rail order must hold.
+    const p = partitionNavItems({
+      readingMode: false,
+      storyToolsOpen: false,
+      pinnedNavTools: ['knowledge', 'items'],
+      activeSegment: 'lore',
+    })
+    expect(p.shownStoryTools.map((n) => n.to)).toEqual(['items', 'lore', 'knowledge'])
+  })
+
+  it('shows every Story tool in fixed order when open, and still hides writing-only tools in reading mode even if pinned', () => {
+    const open = partitionNavItems({ readingMode: false, storyToolsOpen: true, pinnedNavTools: [], activeSegment: '' })
+    expect(open.shownStoryTools.map((n) => n.to)).toEqual(open.allStoryTools.map((n) => n.to))
+    expect(open.shownStoryTools.map((n) => n.to)).toContain('structure')
+    expect(open.shownStoryTools.map((n) => n.to)).toContain('research')
+
+    const reading = partitionNavItems({
+      readingMode: true,
+      storyToolsOpen: false,
+      pinnedNavTools: ['structure', 'research', 'lore'],
+      activeSegment: '',
+    })
+    expect(reading.shownStoryTools.map((n) => n.to)).toEqual(['lore'])
+    expect(reading.footer.map((n) => n.to)).toEqual(['settings'])
   })
 })
