@@ -42,6 +42,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { GenerateRelationshipsDialog } from './GenerateRelationshipsDialog'
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog'
 import { EmptyState } from '@/components/EmptyState'
+import { ScreenMiniPreview } from '@/components/ScreenMiniPreview'
 import { useFactions, useFactionMemberships } from '@/db/hooks/useFactions'
 import { cn } from '@/lib/utils'
 import type { Character, Relationship, RelationshipSentiment, RelationshipStrength, RelationshipSnapshot } from '@/types'
@@ -644,6 +645,7 @@ export default function RelationshipGraphView() {
     return (
       <EmptyState
         icon={Network}
+        preview={<ScreenMiniPreview kind="relations" />}
         title="No relationships yet"
         description="Define how characters know and feel about each other."
         action={

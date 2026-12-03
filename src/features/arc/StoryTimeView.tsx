@@ -10,6 +10,7 @@ import { useAllLocationMarkers } from '@/db/hooks/useLocationMarkers'
 import { useStory } from '@/db/hooks/useStory'
 import { useShowMoment } from '@/db/hooks/useShowMoment'
 import { EmptyState } from '@/components/EmptyState'
+import { ScreenMiniPreview } from '@/components/ScreenMiniPreview'
 import { dayLabel, dayNumberToDate, formatYear } from '@/lib/calendar'
 import { charColor } from '@/lib/characterColor'
 import { plural } from '@/lib/plural'
@@ -258,7 +259,7 @@ export default function StoryTimeView() {
     return (
       <div className="flex h-full flex-col overflow-hidden">
         {header}
-        <EmptyState icon={BookOpen} title="No scenes yet" description="Story time lays the book's scenes out by when they happen. Add scenes first." className="flex-1" />
+        <EmptyState icon={BookOpen} preview={<ScreenMiniPreview kind="arc" />} title="No scenes yet" description="Story time lays the book's scenes out by when they happen. Add scenes first." className="flex-1" />
       </div>
     )
   }

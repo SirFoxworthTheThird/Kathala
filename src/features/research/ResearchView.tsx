@@ -3,6 +3,7 @@ import { useParams } from 'react-router-dom'
 import { Library, Plus } from 'lucide-react'
 import { PageHeader } from '@/components/PageHeader'
 import { EmptyState } from '@/components/EmptyState'
+import { ScreenMiniPreview } from '@/components/ScreenMiniPreview'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
@@ -79,7 +80,7 @@ export default function ResearchView() {
       <div className="flex-1 overflow-auto p-4">
         {problem && <p role="alert" className="mb-3 text-xs text-[hsl(var(--error-ink))]">{problem}</p>}
         {shown.length === 0 ? (
-          <EmptyState icon={Library} title={items.length === 0 ? 'No research yet' : 'No matches'}
+          <EmptyState icon={Library} preview={items.length === 0 ? <ScreenMiniPreview kind="research" /> : undefined} title={items.length === 0 ? 'No research yet' : 'No matches'}
             description={items.length === 0
               ? 'Keep reference pictures, PDFs, links and clippings here, attached to the scenes, places, characters and items they inform.'
               : 'Try a different search or filter.'}

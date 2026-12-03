@@ -7,6 +7,7 @@ import { useItems } from '@/db/hooks/useItems'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { EmptyState } from '@/components/EmptyState'
+import { ScreenMiniPreview } from '@/components/ScreenMiniPreview'
 import { PageHeader } from '@/components/PageHeader'
 import { ItemCard } from './ItemCard'
 import { useFirstElsewhere } from '@/features/worlds'
@@ -92,6 +93,7 @@ export default function ItemRosterView() {
         {filtered.length === 0 ? (
           <EmptyState
             icon={Package}
+            preview={items.length === 0 ? <ScreenMiniPreview kind="items" /> : undefined}
             title={items.length === 0 ? 'No items yet' : 'No matches'}
             description={items.length === 0 ? 'Track objects that characters carry, use, or lose over time.' : 'Try a different search or filter.'}
             action={

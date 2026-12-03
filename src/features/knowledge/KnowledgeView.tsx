@@ -22,6 +22,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { PageHeader } from '@/components/PageHeader'
 import { useGate } from '@/db/hooks/ReadingGateContext'
 import { EmptyState } from '@/components/EmptyState'
+import { ScreenMiniPreview } from '@/components/ScreenMiniPreview'
 import { ConfirmDialog } from '@/components/ConfirmDialog'
 import { GenerateKnowledgeDialog } from './GenerateKnowledgeDialog'
 import { ReaderSchedule } from './ReaderSchedule'
@@ -275,6 +276,7 @@ export default function KnowledgeView() {
           ) : facts.length === 0 ? (
             <EmptyState
               icon={KeyRound}
+              preview={<ScreenMiniPreview kind="knowledge" />}
               title="No facts yet"
               description="Add a secret or piece of information, then record which characters learn it and when."
               action={<Button onClick={() => setCreating(true)}><Plus className="h-4 w-4" /> Add Fact</Button>}

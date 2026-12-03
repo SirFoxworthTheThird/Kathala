@@ -17,6 +17,7 @@ import { useAppStore } from '@/store'
 import { useGate } from '@/db/hooks/ReadingGateContext'
 import { cn } from '@/lib/utils'
 import { EmptyState } from '@/components/EmptyState'
+import { ScreenMiniPreview } from '@/components/ScreenMiniPreview'
 import { BookOpen } from 'lucide-react'
 import type { EventStatus, WorldEvent } from '@/types'
 import { EVENT_STATUSES, eventStatusConfig } from '@/lib/eventStatus'
@@ -434,6 +435,7 @@ function TellingOrderArc() {
     return (
       <EmptyState
         icon={BookOpen}
+        preview={<ScreenMiniPreview kind="arc" />}
         title="Nothing to visualize"
         description="The Arc view shows character states across every chapter. Add characters and scenes first."
         action={
@@ -451,7 +453,7 @@ function TellingOrderArc() {
   // A custom field said over time is an arc too (issue #699): a book with only those has a grid to show.
   if (snapshots.length === 0 && fieldRowsHere.length === 0) {
     return (
-      <EmptyState icon={BookOpen} title="No snapshots yet" description="Select a scene and save character state to start tracking the arc. Story time needs only scenes." action={<TimeSwitch />} className="h-full" />
+      <EmptyState icon={BookOpen} preview={<ScreenMiniPreview kind="arc" />} title="No snapshots yet" description="Select a scene and save character state to start tracking the arc. Story time needs only scenes." action={<TimeSwitch />} className="h-full" />
     )
   }
 
