@@ -1066,6 +1066,14 @@ recorded against it — including scenes whose whole cast carries state forward
 from earlier — and opens the [Character Arc grid](#character-arc-grid),
 which is where you fill the gaps in.
 
+**Suggested next steps** above the tiles surface Story tools when a draft
+reaches the point where they pay off — such as **Calendar** once you record day
+counts on scenes, **Structure** once you have three or more chapters, **Arc**
+once multi-chapter states are ready to compare, and **Knowledge** once a larger
+cast spans several scenes — along with a high-confidence continuity check when a
+deceased character appears in a later non-flashback scene's cast (prose mentions
+alone are never flagged). Every optional nudge is dismissible and disappears
+automatically once acted on.
 
 ![World dashboard](images/03-dashboard.png)
 

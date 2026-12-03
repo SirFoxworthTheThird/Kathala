@@ -41,7 +41,15 @@ import { ThreadCadence } from './ThreadCadence'
 import { MotifCadence } from './MotifCadence'
 import { WritingProgress } from './WritingProgress'
 import { RevisionsSection } from '@/features/revisions'
-import { evaluateSuggestions, anyCharacterInAScene, type WorldSummaryData } from './suggestionRules'
+import { useContinuitySuppressions } from '@/db/hooks/useContinuitySuppressions'
+import {
+  evaluateSuggestions,
+  anyCharacterInAScene,
+  findDeadInLaterCast,
+  suggestionTitle,
+  arcVisitedKey,
+  type WorldSummaryData,
+} from './suggestionRules'
 import { relativeTime } from '@/lib/relativeTime'
 import { isFolderSyncSupported } from '@/lib/folderSync'
 import { loadSyncBinding } from './folderSyncRunner'
@@ -275,6 +283,25 @@ export default function WorldDashboardView() {
   }, [worldId])
 
   // ── Suggestion evaluation ─────────────────────────────────────────────────
+  const { suppressedIds: continuitySuppressedIds } = useContinuitySuppressions(gate.active ? null : (worldId ?? null))
+  const knowledgeFactCount = useLiveQuery(
+    async () => (worldId && !gate.active ? db.knowledgeFacts.where('worldId').equals(worldId).count() : undefined),
+    [worldId, gate.active],
+  )
+  const deadInLaterCast = useMemo(
+    () => (gate.active ? { count: 0 } : findDeadInLaterCast(allEvents, snapshots, allCharacters, story, continuitySuppressedIds)),
+    [gate.active, allEvents, snapshots, allCharacters, story, continuitySuppressedIds],
+  )
+  const datedSceneCount = useMemo(
+    () => allEvents.filter((e) => e.travelDays != null || e.inWorldTime != null).length,
+    [allEvents],
+  )
+  const hasStructureBeat = useMemo(
+    () => allEvents.some((e) => !!e.structureBeat),
+    [allEvents],
+  )
+  const hasVisitedArc = !!worldId && safeRead(arcVisitedKey(worldId)) === '1'
+
   const summaryData: WorldSummaryData = {
     characterCount:        characters.length,
     eventCount:            allEvents.length,
@@ -290,6 +317,14 @@ export default function WorldDashboardView() {
     */
     hasBackupFolder:       backupFolder !== 'none',
     hasExportedCopy:       exportedAt > 0,
+    deadInLaterCast,
+    chapterCount:          chapters.length,
+    snapshotCount:         snapshots.length,
+    hasCalendar:           world ? !!world.calendar : undefined,
+    datedSceneCount,
+    hasStructureBeat,
+    knowledgeFactCount,
+    hasVisitedArc,
   }
   const activeSuggestions = evaluateSuggestions(summaryData, dismissedIds)
 
@@ -595,10 +630,13 @@ export default function WorldDashboardView() {
             {activeSuggestions.map((rule) => (
               <DashboardSuggestion
                 key={rule.id}
-                title={rule.title}
+                title={suggestionTitle(rule, summaryData)}
                 navLabel={rule.navLabel}
                 dismissible={rule.dismissible}
-                onNavigate={() => navigate(rule.navigateTo, rule.navigateSection ? { state: { section: rule.navigateSection } } : undefined)}
+                onNavigate={() => {
+                  if (rule.action === 'continuity') setCheckerOpen(true)
+                  else navigate(rule.navigateTo, rule.navigateSection ? { state: { section: rule.navigateSection } } : undefined)
+                }}
                 onDismiss={rule.dismissible ? () => dismissSuggestion(rule.id) : undefined}
               />
             ))}
