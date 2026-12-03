@@ -299,10 +299,19 @@ you create the first timeline and scene, add a main character, place that
 character at the opening moment, and then continue to the Manuscript. Each optional
 step has **Skip** so you can leave the guide and build the world in any order.
 
+If you would rather start drafting right away without walking through the setup
+steps, click **Start writing** beside **Create and continue** on Step 1 (or on
+an empty Manuscript). Kathala creates a timeline, *Chapter 1*, and an opening
+scene in one undoable step — using any names you have already typed or falling
+back to *Main Timeline* and *Scene 1* — parks the
+[time cursor](#core-concept-the-time-cursor) on that scene, marks the guide
+done, and drops your caret straight onto the Page. You can rename the timeline,
+chapter, or scene whenever you like.
+
 **The guide keeps its place.** Close the tab or reload the page part-way through
 and it comes back on the step you were on, with what the earlier steps made
-still there. And once you have finished it or skipped it, it stays gone — it
-won't reappear on that world.
+still there. And once you have finished it, skipped it, or used **Start
+writing**, it stays gone — it won't reappear on that world.
 
 The four steps are named across the top — *Begin your story*, *Add a character*,
 *When we meet them*, *Done* — so you can see what the guide will ask before
