@@ -9,6 +9,7 @@ import { StepPlace } from './steps/StepPlace'
 import { StepDone } from './steps/StepDone'
 import { useSeriesOf } from '@/db/hooks/useSeries'
 import { useCharacters } from '@/db/hooks/useCharacters'
+import { startBlankNotebook } from '@/db/hooks/useNotebookOpening'
 
 type WizardStep = GuideStep
 
@@ -36,6 +37,7 @@ interface OnboardingWizardProps {
 export function OnboardingWizard({ worldId, onExit }: OnboardingWizardProps) {
   const navigate = useNavigate()
   const setActiveEventId = useAppStore((s) => s.setActiveEventId)
+  const setTimelineLayout = useAppStore((s) => s.setTimelineLayout)
   // A book of a series opens with the series' cast: step 2 says so rather than asking for a first character (D-7).
   const series = useSeriesOf(worldId)
   const cast = useCharacters(worldId)
@@ -148,9 +150,24 @@ export function OnboardingWizard({ worldId, onExit }: OnboardingWizardProps) {
     advance({})
   }
 
+  async function handleStartWriting(opts: { timelineName?: string; sceneTitle?: string }) {
+    const { chapter, event } = await startBlankNotebook(worldId, opts)
+    setActiveEventId(event.id)
+    setTimelineLayout(worldId, 'page')
+    onExit()
+    navigate(`/worlds/${worldId}/manuscript/${chapter.id}`, {
+      state: { reveal: event.id },
+    })
+  }
+
   function handleNavigateToTimeline() {
     onExit()
-    navigate('manuscript')
+    if (state.createdEventId) {
+      setTimelineLayout(worldId, 'page')
+      navigate('manuscript', { state: { reveal: state.createdEventId } })
+    } else {
+      navigate('manuscript')
+    }
   }
 
   return (
@@ -229,6 +246,7 @@ export function OnboardingWizard({ worldId, onExit }: OnboardingWizardProps) {
           worldId={worldId}
           onComplete={handleStep1Complete}
           onSkip={onExit}
+          onStartWriting={handleStartWriting}
           doneTitle={state.createdEventTitle}
           onContinue={() => goTo(2)}
         />

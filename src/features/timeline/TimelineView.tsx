@@ -3,8 +3,10 @@ import { Menu, MenuItem } from '@/components/ui/menu'
 import { timelineDeleteSays } from '@/lib/timelineDelete'
 import { BlockingReason } from '@/components/BlockingReason'
 import { useLocation, useNavigate, useNavigationType, useParams, useSearchParams } from 'react-router-dom'
-import { Plus, BookOpen, Layers, Sparkles, Link2, AlignLeft, Clock, History, ListOrdered, Filter, LayoutList, FileText, BookOpenText, Replace, Download, MoreHorizontal, ChevronRight, BookKey, Archive, GitPullRequestArrow, SpellCheck, Pencil, Trash2, MessagesSquare } from 'lucide-react'
+import { Plus, BookOpen, Layers, Sparkles, Link2, AlignLeft, Clock, History, ListOrdered, Filter, LayoutList, FileText, BookOpenText, Replace, Download, MoreHorizontal, ChevronRight, BookKey, Archive, GitPullRequestArrow, SpellCheck, Pencil, PenLine, Trash2, MessagesSquare } from 'lucide-react'
 import { useTimelines, useChapter, useEvents, useWorldChapters, useWorldEvents, createTimeline, updateTimeline, deleteTimeline, moveTimeline } from '@/db/hooks/useTimeline'
+import { startBlankNotebook } from '@/db/hooks/useNotebookOpening'
+import { guideKey } from '@/lib/guideProgress'
 import { NewTimelineDialog } from './NewTimelineDialog'
 import { usePlotThreads } from '@/db/hooks/usePlotThreads'
 import { useWorldSceneTexts, useHasProse } from '@/db/hooks/useManuscript'
@@ -662,16 +664,33 @@ export default function TimelineView() {
     setActiveTimelineId(tl.id)
   }
 
+  async function handleStartWriting() {
+    if (!worldId) return
+    const { timeline, chapter, event } = await startBlankNotebook(worldId)
+    setActiveTimelineId(timeline.id)
+    setActiveEventId(event.id)
+    setTimelineLayout(worldId, 'page')
+    try { localStorage.setItem(guideKey(worldId), JSON.stringify('done')) } catch { /* private mode */ }
+    navigate(`/worlds/${worldId}/manuscript/${chapter.id}`, {
+      state: { reveal: event.id },
+    })
+  }
+
   if (timelines.length === 0) {
     return (
       <EmptyState
         icon={BookOpen}
         title="No timeline yet"
-        description="Create a timeline to start tracking chapters and scenes."
+        description="Open a blank page in Chapter 1 right away, or create an empty timeline to build chapters yourself."
         action={
-          <Button onClick={handleCreateTimeline}>
-            <Plus className="h-4 w-4" /> Create Timeline
-          </Button>
+          <div className="flex flex-wrap items-center justify-center gap-2">
+            <Button onClick={handleStartWriting}>
+              <PenLine className="h-4 w-4" aria-hidden="true" /> Start writing
+            </Button>
+            <Button variant="outline" onClick={handleCreateTimeline}>
+              <Plus className="h-4 w-4" /> Create Timeline
+            </Button>
+          </div>
         }
         className="h-full"
       />
