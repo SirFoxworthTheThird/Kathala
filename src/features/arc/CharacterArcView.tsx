@@ -26,6 +26,7 @@ import { arcRoster, countAppearances, countRecorded, type ArcOrder } from '@/lib
 import { useRevealAll } from '@/components/useRevealAll'
 import { useCustomFieldDefs, useFieldValueRows } from '@/db/hooks/useCustomFields'
 import { useOpening, withOpening } from '@/db/hooks/useOpening'
+import { arcVisitedKey } from '@/features/worlds'
 import { fieldsAt } from '@/lib/stateAt'
 import { showValue } from '@/lib/customFields'
 import StoryTimeView from './StoryTimeView'
@@ -64,7 +65,12 @@ function InventorySparkline({ counts }: { counts: number[] }) {
 
 /** The Arc screen: its grid in telling order, or story time (issue #703, D-3). */
 export default function CharacterArcView() {
+  const { worldId } = useParams<{ worldId: string }>()
   const [params] = useSearchParams()
+  useEffect(() => {
+    if (!worldId) return
+    try { localStorage.setItem(arcVisitedKey(worldId), '1') } catch { /* private mode */ }
+  }, [worldId])
   return arcTimeOf(params.get('time')) === 'story' ? <StoryTimeView /> : <TellingOrderArc />
 }
 

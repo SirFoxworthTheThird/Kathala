@@ -3,8 +3,11 @@ import {
   SUGGESTION_RULES,
   MAX_SUGGESTIONS,
   evaluateSuggestions,
+  findDeadInLaterCast,
+  suggestionTitle,
   type WorldSummaryData,
 } from '../suggestionRules'
+import type { Story } from '@/lib/stateEngine'
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
@@ -277,7 +280,9 @@ describe('SUGG-12 — priority order preserved', () => {
     const ruleOrder = SUGGESTION_RULES.map((r) => r.id)
     expect(ruleOrder).toEqual([
       'add-character', 'add-first-event', 'place-character',
-      'back-up', 'export-copy', 'add-relationships', 'add-map', 'document-lore', 'add-factions',
+      'back-up', 'export-copy', 'dead-in-cast',
+      'add-relationships', 'add-map', 'document-lore', 'add-factions',
+      'set-up-calendar', 'track-structure', 'explore-arc', 'track-knowledge',
     ])
   })
 
@@ -509,5 +514,109 @@ describe('anyCharacterInAScene (P-6)', () => {
     const { anyCharacterInAScene } = await import('../suggestionRules')
     expect(anyCharacterInAScene([{ involvedCharacterIds: [] }], 3)).toBe(true)
     expect(anyCharacterInAScene([{ involvedCharacterIds: [] }], 0)).toBe(false)
+  })
+})
+
+function makeStory(order: string[], timelineOf: Record<string, string> = {}, sameEraFn = (a: string, b: string) => a === b): Story {
+  const pos = new Map(order.map((id, i) => [id, i]))
+  return {
+    position: (id: string) => pos.get(id) ?? -1,
+    timelineOf: (id: string) => timelineOf[id] ?? 'tl1',
+    sameEra: (a: string, b: string) => sameEraFn(a, b),
+    // Unused by findDeadInLaterCast; satisfies Story interface shape.
+    chapterOf: () => undefined,
+  } as unknown as Story
+}
+
+describe('findDeadInLaterCast — high-confidence dead-character continuity nudge', () => {
+  const chars = [{ id: 'lucy', name: 'Lucy Westenra' }, { id: 'mina', name: 'Mina Murray' }]
+
+  it('flags a deceased character appearing in a later non-flashback scene cast (present, remote, or POV)', () => {
+    const story = makeStory(['e1', 'e2', 'e3'])
+    const events = [
+      { id: 'e1', title: 'The Deathbed', involvedCharacterIds: ['lucy', 'mina'] },
+      { id: 'e2', title: 'The Tomb', involvedCharacterIds: ['lucy'] },
+      { id: 'e3', title: 'The Call', involvedCharacterIds: ['mina'], remoteCharacterIds: ['lucy'] },
+    ]
+    const snaps = [{ characterId: 'lucy', eventId: 'e1', isAlive: false }]
+    const res = findDeadInLaterCast(events, snaps, chars, story)
+    expect(res).toEqual({
+      count: 2,
+      first: { characterName: 'Lucy Westenra', sceneTitle: 'The Tomb' },
+    })
+    const rule = SUGGESTION_RULES.find((r) => r.id === 'dead-in-cast')!
+    expect(suggestionTitle(rule, world({ deadInLaterCast: res })))
+      .toBe('Lucy Westenra is in the cast of “The Tomb” after dying (+1 more)')
+  })
+
+  it('ignores the death scene itself, mentions-only scenes, flashbacks, revivals, other eras, and suppressed findings', () => {
+    const story = makeStory(['e1', 'e2', 'e3', 'e4', 'e5', 'e6'], { e5: 'tl2' })
+    const events = [
+      // e1: death scene itself — never flagged
+      { id: 'e1', title: 'Death', involvedCharacterIds: ['lucy'] },
+      // e2: mentioned only (e.g. "the late Miss Westenra" / reading a will) — never flagged
+      { id: 'e2', title: 'The Will', involvedCharacterIds: ['mina'] },
+      // e3: flashback — never flagged
+      { id: 'e3', title: 'Memory', isFlashback: true, involvedCharacterIds: ['lucy'] },
+      // e4: suppressed finding — skipped
+      { id: 'e4', title: 'Ghost Visit', involvedCharacterIds: ['lucy'] },
+      // e5: different era — skipped
+      { id: 'e5', title: 'Earlier Era', involvedCharacterIds: ['lucy'] },
+      // e6: after revival snapshot at e4 — alive again, not flagged
+      { id: 'e6', title: 'After Revival', involvedCharacterIds: ['lucy'] },
+    ]
+    const snaps = [
+      { characterId: 'lucy', eventId: 'e1', isAlive: false },
+      { characterId: 'lucy', eventId: 'e4', isAlive: true },
+    ]
+    expect(findDeadInLaterCast(events, snaps, chars, story, new Set(['dead-in-event-lucy-e4']))).toEqual({ count: 0 })
+  })
+})
+
+describe('moment-of-need Story tools nudges', () => {
+  const mature = (overrides: Partial<WorldSummaryData> = {}) => world({
+    characterCount: 3,
+    eventCount: 5,
+    hasCharacterAtAnyEvent: true,
+    relationshipCount: 1,
+    mapLayerCount: 1,
+    lorePageCount: 1,
+    factionCount: 1,
+    ...overrides,
+  })
+
+  it('dead-in-cast fires ahead of richness rules and is dismissible', () => {
+    const res = evaluateSuggestions(mature({
+      deadInLaterCast: { count: 1, first: { characterName: 'Lucy', sceneTitle: 'The Tomb' } },
+      datedSceneCount: 2,
+      hasCalendar: false,
+    }), [])
+    expect(ids(res)[0]).toBe('dead-in-cast')
+    expect(res[0].action).toBe('continuity')
+    expect(res[0].dismissible).toBe(true)
+  })
+
+  it('set-up-calendar fires only when 2+ scenes have day counts and no calendar is set', () => {
+    expect(ids(evaluateSuggestions(mature({ datedSceneCount: 1, hasCalendar: false }), []))).not.toContain('set-up-calendar')
+    expect(ids(evaluateSuggestions(mature({ datedSceneCount: 2, hasCalendar: true }), []))).not.toContain('set-up-calendar')
+    expect(ids(evaluateSuggestions(mature({ datedSceneCount: 2, hasCalendar: false }), []))).toContain('set-up-calendar')
+  })
+
+  it('track-structure fires at 3+ chapters with no structural beats', () => {
+    expect(ids(evaluateSuggestions(mature({ chapterCount: 2, hasStructureBeat: false }), []))).not.toContain('track-structure')
+    expect(ids(evaluateSuggestions(mature({ chapterCount: 3, hasStructureBeat: true }), []))).not.toContain('track-structure')
+    expect(ids(evaluateSuggestions(mature({ chapterCount: 3, hasStructureBeat: false }), []))).toContain('track-structure')
+  })
+
+  it('explore-arc fires once multi-chapter snapshots exist and clears after visiting Arc', () => {
+    expect(ids(evaluateSuggestions(mature({ chapterCount: 2, snapshotCount: 3, hasVisitedArc: false }), []))).not.toContain('explore-arc')
+    expect(ids(evaluateSuggestions(mature({ chapterCount: 2, snapshotCount: 4, hasVisitedArc: true }), []))).not.toContain('explore-arc')
+    expect(ids(evaluateSuggestions(mature({ chapterCount: 2, snapshotCount: 4, hasVisitedArc: false }), []))).toContain('explore-arc')
+  })
+
+  it('track-knowledge fires at 3+ characters and 4+ scenes with 0 knowledge facts', () => {
+    expect(ids(evaluateSuggestions(mature({ characterCount: 2, eventCount: 4, knowledgeFactCount: 0 }), []))).not.toContain('track-knowledge')
+    expect(ids(evaluateSuggestions(mature({ characterCount: 3, eventCount: 4, knowledgeFactCount: 1 }), []))).not.toContain('track-knowledge')
+    expect(ids(evaluateSuggestions(mature({ characterCount: 3, eventCount: 4, knowledgeFactCount: 0 }), []))).toContain('track-knowledge')
   })
 })
