@@ -194,8 +194,8 @@ export function SceneDraftSection({
   const [pastedHeadings, setPastedHeadings] = useState(false)
   /** Where a `:before` typed here went: the first scene (`knownBeforeNote`). */
   const [filedNote, setFiledNote] = useState<string | null>(null)
-  async function handlePick(suggestion: MentionSuggestion, intent: MentionIntent) {
-    const made = await recordMention(eventId, suggestion, intent, { markers, mapLayers, mention: onAddMention })
+  async function handlePick(suggestion: MentionSuggestion, intent: MentionIntent, inHeader = false) {
+    const made = await recordMention(eventId, suggestion, intent, { markers, mapLayers, mention: onAddMention, place: !inHeader })
     if (made) setNewCharacters((all) => [...all.filter((c) => c.id !== made.id), made])
   }
 
@@ -356,7 +356,9 @@ export function SceneDraftSection({
 
   /** The note's answer for a place name several places answer to: set the scene at the one picked, then read the header again. */
   async function pickHeaderPlace(placeId: string) {
+    const before = await db.events.get(eventId)
     await updateEvent(eventId, { locationMarkerId: placeId })
+    if (before) await placeCastAtScene(event.worldId, eventId, before.involvedCharacterIds, placeId, before.locationMarkerId)
     if (await applyHeader(shownHeader)) setHeaderDraft(null)
   }
   /** The note's answer for a fact title: make the fact, then read the header again, so what it says of the fact is written. */
@@ -525,7 +527,7 @@ export function SceneDraftSection({
         candidates={candidates}
         canCreateLocation={canCreateLocation}
         headerRange={shownHeader ? { start: 0, end: shownHeader.length } : null}
-        onPick={(s, intent) => { void handlePick(s, intent) }}
+        onPick={(s, intent, inHeader) => { void handlePick(s, intent, inHeader) }}
         placeholder={`Write or paste this scene's prose… (@ names a character${canCreateLocation ? ', item or place' : ' or item'}; @@ says who is here)`}
         ariaLabel="Scene prose"
         rows={5}

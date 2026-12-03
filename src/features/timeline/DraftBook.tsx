@@ -1383,7 +1383,7 @@ export default function DraftBook({ worldId, timelineId, target, open = null, on
   */
   const warnedRemembered = useRef(false)
   useEffect(() => {
-    if (warnedRemembered.current || !events) return
+    if (warnedRemembered.current || !events || !ready) return
     warnedRemembered.current = true
     // Not a line kept only because the tab closed on it: that one has nothing to say until it is left.
     const kept = events.filter((e) => remembered[e.id] && !planIsClean({ unknown: remembered[e.id].unknown }))
@@ -1397,7 +1397,7 @@ export default function DraftBook({ worldId, timelineId, target, open = null, on
           already had (writer run 11).
         */
         const plan = await planHeaderFromStore(worldId, e.id, remembered[e.id].line, e)
-        if (planIsClean(plan)) continue
+        if (planIsClean(plan)) { void applyHeader(e.id); continue }
         // Every one that still waits is marked; the note speaks for the first (round-trip-plan.md, T4).
         setWaiting((all) => (all.has(e.id) ? all : new Set([...all, e.id])))
         if (!first) continue
@@ -1407,12 +1407,14 @@ export default function DraftBook({ worldId, timelineId, target, open = null, on
         setHeaderPlace(unknown.place ? { sceneId: e.id, name: unknown.place, names: unknown.names } : null)
       }
     })()
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, when the book's scenes are in; `planHeaderNow` reads only the store
-  }, [events, remembered])
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, when the page and its scenes are in; `planHeaderFromStore` reads only the store
+  }, [events, remembered, ready])
 
   /** The note's answer for a place name several places answer to: set the scene at the one picked, then read the header again. */
   async function pickHeaderPlace(sceneId: string, placeId: string) {
+    const before = await db.events.get(sceneId)
     await updateEvent(sceneId, { locationMarkerId: placeId })
+    if (before) await placeCastAtScene(worldId, sceneId, before.involvedCharacterIds, placeId, before.locationMarkerId)
     await applyHeader(sceneId)
   }
   /** The note's answer for a fact title: make the fact, then read the header again, so what it says of the fact is written. */
@@ -1488,7 +1490,7 @@ export default function DraftBook({ worldId, timelineId, target, open = null, on
     view.dispatch({ changes: { from: m.start, to: m.end, insert }, selection: { anchor: m.start + caret }, userEvent: 'input.complete' })
     autoSpaceRef.current = autoSpace === null ? null : m.start + autoSpace
     showMention(null)
-    void recordMention(m.sceneId, suggestion, m.inHeader ? 'present' : m.intent, placesRef.current)
+    void recordMention(m.sceneId, suggestion, m.inHeader ? 'present' : m.intent, { ...placesRef.current, place: !m.inHeader })
       .then((made) => { if (made) setNewCharacters((all) => [...all.filter((c) => c.id !== made.id), made]) })
   }
 
