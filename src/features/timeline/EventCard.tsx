@@ -13,6 +13,8 @@ import {
 import type { WorldEvent, EventStatus, WorldCalendar } from '@/types'
 import { nextTension, parseInWorldDay, parseTravelDays } from '@/lib/sceneFields'
 import { deleteEvent, updateEvent } from '@/db/hooks/useTimeline'
+import { journalGroup } from '@/db/hooks/useOperations'
+import { placeCastAtScene } from '@/db/hooks/useSnapshots'
 import { useCharacters } from '@/db/hooks/useCharacters'
 import { useItems } from '@/db/hooks/useItems'
 import { useAllLocationMarkers } from '@/db/hooks/useLocationMarkers'
@@ -295,13 +297,17 @@ export function EventCard({
   const offerable = optionalSections.filter((s) => s.available && !s.filled && !revealed.has(s.id))
 
   async function saveEdit() {
-    await updateEvent(event.id, {
-      title: title.trim(),
-      description: description.trim(),
-      involvedCharacterIds: involvedIds,
-      involvedItemIds,
-      locationMarkerId,
-      tags,
+    const previousPlaceId = event.locationMarkerId
+    await journalGroup(async () => {
+      await updateEvent(event.id, {
+        title: title.trim(),
+        description: description.trim(),
+        involvedCharacterIds: involvedIds,
+        involvedItemIds,
+        locationMarkerId,
+        tags,
+      })
+      if (locationMarkerId) await placeCastAtScene(event.worldId, event.id, involvedIds, locationMarkerId, previousPlaceId)
     })
     setEditing(false)
   }
@@ -374,7 +380,10 @@ export function EventCard({
     if (involvedIds.includes(characterId)) return
     const newIds = [...involvedIds, characterId]
     if (editing) { setDraftInvolvedIds(newIds); return }
-    await updateEvent(event.id, { involvedCharacterIds: newIds })
+    await journalGroup(async () => {
+      await updateEvent(event.id, { involvedCharacterIds: newIds })
+      if (event.locationMarkerId) await placeCastAtScene(event.worldId, event.id, [characterId], event.locationMarkerId, event.locationMarkerId)
+    })
   }
 
   async function removeCharacter(characterId: string) {
@@ -445,8 +454,14 @@ export function EventCard({
 
   // ── Location helpers ───────────────────────────────────────────────────────
   async function changeLocation(val: string | null) {
+    const previousPlaceId = event.locationMarkerId
     setLocationMarkerId(val)
-    if (!editing) await updateEvent(event.id, { locationMarkerId: val })
+    if (!editing) {
+      await journalGroup(async () => {
+        await updateEvent(event.id, { locationMarkerId: val })
+        if (val) await placeCastAtScene(event.worldId, event.id, involvedIds, val, previousPlaceId)
+      })
+    }
   }
 
   // ── Tag helpers ────────────────────────────────────────────────────────────

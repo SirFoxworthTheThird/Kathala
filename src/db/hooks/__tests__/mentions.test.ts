@@ -110,6 +110,55 @@ describe('recording what "@" named', () => {
     expect(asked).toEqual(['marn'])
     expect((await scene(eventId)).mentionedCharacterIds ?? []).toEqual([])
   })
+
+  it('@@ on a scene with a setting records the character snapshot at that place, in one undo group', async () => {
+    const { worldId, eventId } = await seed()
+    const layer = await createMapLayer({
+      worldId, parentMapId: null, name: 'City', description: '', imageId: 'img',
+      imageWidth: 1000, imageHeight: 800, scalePixelsPerUnit: null, scaleUnit: null,
+    })
+    const quay = await createLocationMarker({ worldId, name: 'Quay', description: '', iconType: 'landmark', mapLayerId: layer.id })
+    await db.events.update(eventId, { locationMarkerId: quay.id })
+
+    // Plain @ mention does NOT place the character there.
+    await recordMention(eventId, { type: 'existing', kind: 'character', id: 'marn', name: 'Marn', insert: 'Marn' }, 'mention', none)
+    expect(await db.characterSnapshots.where('eventId').equals(eventId).count()).toBe(0)
+
+    // @@ (present) places an existing character at the scene's setting.
+    await recordMention(eventId, { type: 'existing', kind: 'character', id: 'marn', name: 'Marn', insert: 'Marn' }, 'present', none)
+    const marnSnap = await db.characterSnapshots.where('[characterId+eventId]').equals(['marn', eventId]).first()
+    expect(marnSnap).toMatchObject({ currentLocationMarkerId: quay.id, currentMapLayerId: layer.id })
+
+    // Both the scene cast update and snapshot share one undo group.
+    const ops = (await db.operations.orderBy('seq').toArray()).slice(-2)
+    expect(ops).toHaveLength(2)
+    expect(ops[0].groupId).toBeTruthy()
+    expect(ops[0].groupId).toBe(ops[1].groupId)
+
+    // Creating a new character as present also places them at the scene's setting.
+    const made = await recordMention(eventId, { type: 'create', kind: 'character', name: 'Sable' }, 'present', none)
+    expect(made).not.toBeNull()
+    const sableSnap = await db.characterSnapshots.where('[characterId+eventId]').equals([made!.id, eventId]).first()
+    expect(sableSnap).toMatchObject({ currentLocationMarkerId: quay.id, currentMapLayerId: layer.id })
+
+    // Header-line autocomplete passes place: false so :phone / :dead elsewhere modifiers can still be typed before leaving the line.
+    await recordMention(eventId, { type: 'existing', kind: 'character', id: 'edmund', name: 'Edmund', insert: 'Edmund' }, 'present', { ...none, place: false })
+    expect(await db.characterSnapshots.where('[characterId+eventId]').equals(['edmund', eventId]).first()).toBeUndefined()
+  })
+
+  it('@ on an existing or new place records already-present cast snapshots at that place', async () => {
+    const { worldId, eventId } = await seed({ involved: ['marn'] })
+    const quay = await createLocationMarker({ worldId, name: 'Quay', description: '', iconType: 'landmark', mapLayerId: null })
+    await recordMention(eventId, { type: 'existing', kind: 'location', id: quay.id, name: 'Quay', insert: 'Quay' }, 'mention', none)
+    expect(await db.characterSnapshots.where('[characterId+eventId]').equals(['marn', eventId]).first())
+      .toMatchObject({ currentLocationMarkerId: quay.id, currentMapLayerId: null })
+
+    const second = await seed({ involved: ['vey'] })
+    await recordMention(second.eventId, { type: 'create', kind: 'location', name: 'The Foundry' }, 'mention', none)
+    const foundry = (await db.locationMarkers.where('worldId').equals(second.worldId).toArray()).find((m) => m.name === 'The Foundry')!
+    expect(await db.characterSnapshots.where('[characterId+eventId]').equals(['vey', second.eventId]).first())
+      .toMatchObject({ currentLocationMarkerId: foundry.id, currentMapLayerId: null })
+  })
 })
 
 describe('a place the scene header names, made from its warning', () => {
