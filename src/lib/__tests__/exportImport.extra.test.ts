@@ -4,7 +4,7 @@ import { importWorld, importWorldFromJson, serializeWorldForSync, type WorldExpo
 import { createWorld, deleteWorld } from '@/db/hooks/useWorlds'
 import { createCharacter, updateCharacter, deleteCharacter } from '@/db/hooks/useCharacters'
 import { applyWorldImport } from '@/lib/exportImport'
-import { addCharactersToWorld } from '@/lib/sectionImport'
+import { markJournalDiscontinuity } from '@/db/hooks/useOperations'
 import { db } from '@/db/database'
 import { wholeRecords } from '@/lib/personState'
 import { loadStory } from '@/db/hooks/useStory'
@@ -1336,7 +1336,7 @@ describe('deletions survive a merge (#116 follow-up)', () => {
     expect(await db.tombstones.where('entityId').equals(c.id).count()).toBe(0)
   })
 
-  it('a bulk import no longer wipes the record of deletions', async () => {
+  it('a discontinuity no longer wipes the record of deletions', async () => {
     const world = await createWorld({ name: 'Discontinuity', description: '' })
     const doomed = await createCharacter({ worldId: world.id, name: 'Doomed', description: '' })
     await deleteCharacter(doomed.id)
@@ -1344,7 +1344,7 @@ describe('deletions survive a merge (#116 follow-up)', () => {
 
     // markJournalDiscontinuity resets the journal, but a tombstone is world
     // state — clearing it would bring the record back on the next merge.
-    await addCharactersToWorld(world.id, [{ name: 'Imported' }] as never)
+    await markJournalDiscontinuity(world.id)
     expect(await db.operations.where('worldId').equals(world.id).count()).toBe(0)
     expect(await db.tombstones.where('worldId').equals(world.id).count()).toBe(1)
   })
