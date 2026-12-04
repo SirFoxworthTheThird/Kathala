@@ -308,6 +308,8 @@ back to *Main Timeline* and *Scene 1* — parks the
 done, and drops your caret straight onto the Page. You can rename the timeline,
 chapter, or scene whenever you like.
 
+![Step 1 of the blank-world setup guide, with Start writing beside Create and continue](images/163-start-writing.png)
+
 **The guide keeps its place.** Close the tab or reload the page part-way through
 and it comes back on the step you were on, with what the earlier steps made
 still there. And once you have finished it, skipped it, or used **Start
@@ -1084,7 +1086,7 @@ deceased character appears in a later non-flashback scene's cast (prose mentions
 alone are never flagged). Every optional nudge is dismissible and disappears
 automatically once acted on.
 
-![World dashboard](images/03-dashboard.png)
+![World dashboard with contextual Suggested next steps above the tiles and the slim collapsible navigation rail](images/03-dashboard.png)
 
 The tiles are links — click **Manuscript**, **Characters**, **Maps**, or any other
 tile to jump straight to that area.
@@ -1099,7 +1101,7 @@ screens (**Dashboard**, **Manuscript**, **Characters**, **Maps**) sit at the top
 order (with a pin button beside any tool you want to keep visible while Story tools
 is collapsed), and **Settings** stays at the bottom above **Pin open**.
 
-![Navigation rail](images/37-navigation.png)
+![Pinned navigation rail with Story tools expanded below the four core screens and Settings at the foot](images/37-navigation.png)
 
 On a phone the rail is replaced by a **☰ menu** in the top bar. The top bar
 itself keeps the [time cursor](#core-concept-the-time-cursor) and its steppers,
@@ -1119,6 +1121,8 @@ for instance, offers **Open Manuscript**, because a character joins a scene from
 the scene. The exception is when the control is already sitting right beside the
 empty list: a *+ Add character…* picker under an empty cast says both that it is
 empty and what to do, so nothing repeats it.
+
+![An empty Character Arc screen showing its schematic miniature preview and Go to Manuscript call to action](images/164-empty-story-tool-preview.png)
 
 **A greyed-out button tells you why.** Where an action needs more than one thing
 before it can run — *Save route* wants a name *and* two points, the relationship
@@ -2222,6 +2226,8 @@ editor: characters mentioned in the scene's prose float first, you can pick
 cast, a place, or timing (`+1 day`, `same day`, `day 3`…) and click **Add to
 header** to insert the native scene header block and apply it, or click
 **Ignore** (remembered per scene on this device) and keep writing.
+
+![The ignorable Scene wrap-up strip above the Page after leaving a drafted scene, with prose-mentioned characters floated first](images/165-scene-wrap-up.png)
 
 **It also puts them there.** When the header is applied, each of the cast is
 recorded at the scene's place, at that scene — which is what the
