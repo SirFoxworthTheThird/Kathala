@@ -81,6 +81,8 @@ import { useAppStore } from '@/store'
 import { useSaveNow } from '@/lib/saveNow'
 import { SprintControl } from '@/features/sprints'
 import { ADD_KEY, DISMISS_KEY, SUGGESTION_THEME, dismissSuggestion, dismissedIn, setSuggestion, suggestionField, type ProseSuggestion } from './proseSuggestion'
+import { SceneWrapUpCard } from './SceneWrapUpCard'
+import { dismissWrapUp, needsSceneWrapUp, readDismissedWrapUps } from '@/lib/sceneWrapUp'
 
 /*
   The Timeline's Page view: the whole of one timeline as a single document —
@@ -471,6 +473,71 @@ export default function DraftBook({ worldId, timelineId, target, open = null, on
   const dismissSuggestedRef = useRef<() => boolean>(() => false)
   const suggestions = useRef(suggestionField({ add: () => addSuggestedRef.current(), dismiss: () => dismissSuggestedRef.current() }))
   const suggestTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+
+  /*
+    Ignorable scene wrap-up card: shown above the Page when the writer leaves a
+    freshly drafted scene (>= 25 words) that still has no cast, setting, timing,
+    or header block, without stealing focus from the editor.
+  */
+  const [dismissedWrapUps, setDismissedWrapUps] = useState(() => readDismissedWrapUps(worldId))
+  const [wrapUpSceneId, setWrapUpSceneId] = useState<string | null>(null)
+  const prevCaretSceneRef = useRef<string | null>(null)
+  useEffect(() => {
+    setDismissedWrapUps(readDismissedWrapUps(worldId))
+    setWrapUpSceneId(null)
+    prevCaretSceneRef.current = null
+  }, [worldId])
+  const wrapUpEvent = useMemo(
+    () => (wrapUpSceneId ? events?.find((e) => e.id === wrapUpSceneId) ?? null : null),
+    [wrapUpSceneId, events],
+  )
+  const wrapUpMarkers = useMemo(
+    () => markers.map((m) => ({ id: m.id, name: labelOf(m.id) ?? m.name })),
+    [markers, labelOf],
+  )
+  useEffect(() => {
+    const prev = prevCaretSceneRef.current
+    prevCaretSceneRef.current = caretScene
+    if (!prev || prev === caretScene) return
+    const view = viewRef.current
+    const prevEvent = events?.find((e) => e.id === prev)
+    if (!view || !prevEvent) return
+    const headings = view.state.field(headingsField)
+    const i = headings.findIndex((h) => h.kind === 'scene' && h.id === prev)
+    if (i < 0) return
+    const region = regionOf(view.state, i)
+    if (needsSceneWrapUp({
+      event: prevEvent,
+      prose: region.text,
+      hasHeader: region.header !== null,
+      hasCastOrPlaces: characters.length > 0 || markers.length > 0,
+      dismissedIds: dismissedWrapUps,
+    })) {
+      setWrapUpSceneId(prev)
+    }
+  }, [caretScene, events, characters.length, markers.length, dismissedWrapUps])
+  useEffect(() => {
+    if (!wrapUpSceneId) return
+    if (wrapUpSceneId === caretScene || !wrapUpEvent) {
+      setWrapUpSceneId(null)
+      return
+    }
+    const view = viewRef.current
+    const headings = view?.state.field(headingsField) ?? []
+    const i = headings.findIndex((h) => h.kind === 'scene' && h.id === wrapUpSceneId)
+    const hasHeader = view && i >= 0 ? regionOf(view.state, i).header !== null : false
+    if (
+      hasHeader
+      || wrapUpEvent.involvedCharacterIds.length > 0
+      || (wrapUpEvent.remoteCharacterIds?.length ?? 0) > 0
+      || wrapUpEvent.locationMarkerId != null
+      || wrapUpEvent.travelDays != null
+      || wrapUpEvent.inWorldTime != null
+      || dismissedWrapUps.has(wrapUpSceneId)
+    ) {
+      setWrapUpSceneId(null)
+    }
+  }, [wrapUpSceneId, caretScene, wrapUpEvent, dismissedWrapUps])
 
   /*
     A fact's spoiler words typed before the scene where the reader is set to
@@ -1631,6 +1698,31 @@ export default function DraftBook({ worldId, timelineId, target, open = null, on
     clearSuggestion()
     return true
   }
+  /** Insert the wrap-up card's header block into the finished scene and apply it through the native header pipeline. */
+  function applyWrapUp(sceneId: string, headerBlock: string) {
+    const view = viewRef.current
+    if (!view || busy.current) return
+    const headings = view.state.field(headingsField)
+    const i = headings.findIndex((h) => h.kind === 'scene' && h.id === sceneId)
+    if (i < 0) return
+    const region = regionOf(view.state, i)
+    const lineEnd = view.state.doc.lineAt(headings[i].pos).to
+    const changes = region.header !== null
+      ? { from: region.headerFrom!, to: region.headerTo!, insert: headerBlock }
+      : region.text !== ''
+        ? { from: lineEnd, to: region.bodyFrom, insert: `\n\n${headerBlock}\n\n` }
+        : { from: lineEnd, insert: `\n\n${headerBlock}` }
+    view.dispatch({ changes, filter: false, annotations: Transaction.addToHistory.of(false) })
+    setWrapUpSceneId(null)
+    void applyHeader(sceneId)
+    view.focus()
+  }
+  /** Dismiss the wrap-up card for `sceneId` on this device and return focus to the Page. */
+  function ignoreWrapUp(sceneId: string) {
+    setDismissedWrapUps(dismissWrapUp(worldId, sceneId))
+    setWrapUpSceneId(null)
+    viewRef.current?.focus()
+  }
   useEffect(() => {
     const order = positionLookup(bookEvents, bookChapters)
     const sceneById = new Map(bookEvents.map((e) => [e.id, e]))
@@ -2434,6 +2526,27 @@ export default function DraftBook({ worldId, timelineId, target, open = null, on
         characters={characters}
         onDone={(ids) => setNewCharacters((all) => all.filter((n) => !ids.includes(n.id)))}
       />
+      {wrapUpEvent && (() => {
+        const view = viewRef.current
+        let prose = texts?.find((t) => t.eventId === wrapUpEvent.id)?.text ?? ''
+        if (view) {
+          const headings = view.state.field(headingsField)
+          const i = headings.findIndex((h) => h.kind === 'scene' && h.id === wrapUpEvent.id)
+          if (i >= 0) prose = regionOf(view.state, i).text
+        }
+        return (
+          <SceneWrapUpCard
+            key={wrapUpEvent.id}
+            className="px-4 pb-1"
+            sceneTitle={wrapUpEvent.title}
+            prose={prose}
+            characters={characters}
+            markers={wrapUpMarkers}
+            onApply={(headerBlock) => applyWrapUp(wrapUpEvent.id, headerBlock)}
+            onIgnore={() => ignoreWrapUp(wrapUpEvent.id)}
+          />
+        )
+      })()}
       <div ref={hostRef} className="min-h-0 flex-1" />
       {mention && (() => {
         const rows = mentionRows(mention)
