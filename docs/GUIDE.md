@@ -2214,6 +2214,15 @@ the block once you leave it. It is the one way to say a character is in the
 room **without their name appearing in the prose** — someone on the stairs,
 deliberately unmentioned — which no amount of writing around it could express.
 
+**Scene wrap-up.** On the Page, if you draft a scene of at least 25 words
+without adding a header, cast, place, or timing yet, moving the caret into
+another scene surfaces a compact **Scene wrap-up** strip above the Page (when
+the world has at least one character or place). It never steals focus from the
+editor: characters mentioned in the scene's prose float first, you can pick
+cast, a place, or timing (`+1 day`, `same day`, `day 3`…) and click **Add to
+header** to insert the native scene header block and apply it, or click
+**Ignore** (remembered per scene on this device) and keep writing.
+
 **It also puts them there.** When the header is applied, each of the cast is
 recorded at the scene's place, at that scene — which is what the
 [map](#maps) and the Writer's Brief read — carrying what they hold from their
