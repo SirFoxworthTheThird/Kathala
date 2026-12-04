@@ -5256,6 +5256,10 @@ back one *action*, which is not always one record:
 - **Joining or splitting scenes, and starting or joining a chapter,** is one
   action, and the Undo button names it as one — *Undo: Joined “Rain” into
   “Opening”* — rather than by the last record it happened to touch.
+- **Importing or updating a chapter with Generate with AI** is applied as one
+  undoable action — *Undo: Imported Ch. 2 — “The Crossing”* or *Undo: Updated
+  Ch. 2 — “The Crossing”* — keeping your prior Undo history intact instead of
+  clearing it.
 
 When you delete something, a message appears at the bottom of the screen naming
 what went, with **Undo** beside it. It's the fastest way back, and on a phone

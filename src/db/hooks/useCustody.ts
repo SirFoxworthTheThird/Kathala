@@ -1,5 +1,5 @@
 import { useEffect, useMemo } from 'react'
-import { useOpening, withOpening } from './useOpening'
+import { openingOf, useOpening, withOpening } from './useOpening'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db, bibleOf, inBook } from '@/db/database'
 import { journalCreate, journalDelete, journalUpdate } from './useOperations'
@@ -118,7 +118,11 @@ export async function sharesOf(worldId: string, itemId: string, eventId: string)
 
 /** What `characterId` holds at scene `eventId`, as the statements read there: unique items in their hands, collective ones they have some of. */
 export async function inventoryOf(worldId: string, characterId: string, eventId: string): Promise<string[]> {
-  const [rows, story, items] = await Promise.all([db.itemCustody.where('worldId').equals(worldId).toArray(), loadStory(worldId), db.items.where('worldId').equals(bibleOf(worldId)).toArray()])
+  const ownRows = await db.itemCustody.where('worldId').equals(worldId).toArray()
+  const opening = await openingOf(worldId, ['custody'])
+  const story = await loadStory(worldId)
+  const items = await db.items.where('worldId').equals(bibleOf(worldId)).toArray()
+  const rows = withOpening(ownRows, opening.custody)
   return inventoryAt(rows, characterId, eventId, story, new Set(items.filter((i) => i.isCollective).map((i) => i.id))).sort()
 }
 
