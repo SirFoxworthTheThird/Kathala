@@ -16,14 +16,14 @@ export function DashboardSuggestion({
   onDismiss,
 }: DashboardSuggestionProps) {
   return (
-    <div className="flex items-center justify-between gap-3 rounded-lg border border-[hsl(var(--border))] bg-[hsl(var(--card))] px-4 py-3 transition-colors hover:border-[hsl(var(--ring)/0.4)]">
-      <div className="flex flex-1 items-center justify-between gap-4 min-w-0">
-        <span className="text-sm font-medium text-[hsl(var(--foreground))] truncate">
+    <div className="flex items-start sm:items-center justify-between gap-2 sm:gap-3 rounded-lg border border-[hsl(var(--border))] bg-[hsl(var(--card))] px-4 py-3 transition-colors hover:border-[hsl(var(--ring)/0.4)]">
+      <div className="flex flex-1 flex-col sm:flex-row sm:items-center justify-between gap-1.5 sm:gap-4 min-w-0">
+        <span className="text-sm font-medium leading-snug text-[hsl(var(--foreground))] sm:truncate">
           {title}
         </span>
         <button
           onClick={onNavigate}
-          className="flex shrink-0 items-center gap-1 text-xs text-[hsl(var(--muted-foreground))] hover:text-[hsl(var(--foreground))] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--ring))] rounded pointer-coarse:min-h-11"
+          className="flex shrink-0 self-start sm:self-auto items-center gap-1 text-xs text-[hsl(var(--muted-foreground))] hover:text-[hsl(var(--foreground))] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--ring))] rounded pointer-coarse:min-h-11"
           aria-label={`${title} — ${navLabel}`}
         >
           {navLabel}

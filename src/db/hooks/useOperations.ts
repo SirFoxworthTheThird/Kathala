@@ -12,6 +12,7 @@ import {
   planJournalPrune,
   shouldCoalesce,
   undoableBatch,
+  undoStackEntries,
   redoableBatch,
 } from '@/lib/operations'
 import { ENTITY_TABLE } from '@/lib/entityTables'
@@ -621,10 +622,7 @@ export function useUndoStack(worldId: string | null, limit = 30) {
     async () => {
       if (!worldId) return []
       const all = await db.operations.where('worldId').equals(worldId).toArray()
-      return all
-        .filter((op) => !op.undoOf && !op.undoneBy)
-        .sort((a, b) => b.seq - a.seq)
-        .slice(0, limit)
+      return undoStackEntries(all, limit)
     },
     [worldId, limit],
     [],

@@ -398,6 +398,31 @@ export function undoableBatch(ops: Operation[]): Operation[] {
 }
 
 /**
+ * Recent undoable acts, newest first, collapsing operations that share a
+ * `groupId` to one representative entry (their newest operation).
+ *
+ * `undoableBatch` always takes back a whole `groupId` together, so listing
+ * every record of a group in Recent changes repeated the group's label once
+ * per write and crowded earlier acts off the list.
+ */
+export function undoStackEntries(ops: Operation[], limit = 30): Operation[] {
+  const candidates = ops
+    .filter((op) => !op.undoOf && !op.undoneBy)
+    .sort((a, b) => b.seq - a.seq)
+  const out: Operation[] = []
+  const seenGroups = new Set<string>()
+  for (const op of candidates) {
+    if (op.groupId) {
+      if (seenGroups.has(op.groupId)) continue
+      seenGroups.add(op.groupId)
+    }
+    out.push(op)
+    if (out.length >= limit) break
+  }
+  return out
+}
+
+/**
  * The operations a redo would put back, or empty when there is nothing.
  *
  * Redo survives only while nothing new has been done since the undo — the rule
