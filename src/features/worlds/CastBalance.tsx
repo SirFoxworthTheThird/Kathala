@@ -81,7 +81,7 @@ export function CastBalance({ worldId, characters, chapters, events }: {
               </div>
               {warn && (
                 <span className="mt-0.5 flex items-center gap-1 text-[10px] text-[hsl(var(--warning))]">
-                  <AlertTriangle className="h-2.5 w-2.5" /> {warn}
+                  <AlertTriangle className="h-2.5 w-2.5 shrink-0" /> {warn}
                 </span>
               )}
               {!warn && m.diedInChapter !== null && (

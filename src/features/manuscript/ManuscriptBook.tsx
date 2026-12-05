@@ -102,7 +102,7 @@ function measureScenes(root: HTMLElement): SceneExtent[] {
  * says so when a scroll skips chapters. Writing the book is Page's
  * (`DraftBook`); this is never edited in place.
  */
-export function ManuscriptBook({ worldId, book, readingMode, scrollRef, target = null, timelineOf = null, spoilerPass = false, prosePass = false, notesOpen = false, onNotesOpenChange, reacting = false, readAloud = false, onReadAloudEnd }: {
+export function ManuscriptBook({ worldId, book, readingMode, scrollRef, target = null, timelineOf = null, spoilerPass = false, prosePass = false, notesOpen = false, onNotesOpenChange, reacting = false, readAloud = false, onReadAloudEnd, sceneSheetOpen, onSceneSheetOpenChange, hideFloatingSceneTrigger = false }: {
   worldId: string
   book: ManuscriptBookData
   readingMode: boolean
@@ -128,6 +128,10 @@ export function ManuscriptBook({ worldId, book, readingMode, scrollRef, target =
   /** Reading the prose aloud (`ReadAloud.tsx`, issue #704): on from the press of *Read aloud* until stopped or done. */
   readAloud?: boolean
   onReadAloudEnd?: () => void
+  /** Controlled `< xl` In-this-scene bottom sheet state when triggered from `ReaderRow`. */
+  sceneSheetOpen?: boolean
+  onSceneSheetOpenChange?: (open: boolean) => void
+  hideFloatingSceneTrigger?: boolean
 }) {
   const { manuscript, proseByScene, eventById, chapterNumberById } = book
   const pass = useSpoilerPass(spoilerPass && !readingMode ? worldId : null, manuscript)
@@ -608,6 +612,9 @@ export function ManuscriptBook({ worldId, book, readingMode, scrollRef, target =
           scrollRef={scrollRef}
           sceneCount={manuscript.totalScenes}
           pass={prose ? prose.side : pass ? { name: 'Spoiler pass', icon: BookKey, list: pass.list } : null}
+          sheetOpen={sceneSheetOpen}
+          onSheetOpenChange={onSceneSheetOpenChange}
+          hideFloatingTrigger={hideFloatingSceneTrigger}
         />
       )}
       {showNotes && (

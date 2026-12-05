@@ -3,7 +3,7 @@ import { Menu, MenuItem } from '@/components/ui/menu'
 import { timelineDeleteSays } from '@/lib/timelineDelete'
 import { BlockingReason } from '@/components/BlockingReason'
 import { useLocation, useNavigate, useNavigationType, useParams, useSearchParams } from 'react-router-dom'
-import { Plus, BookOpen, Layers, Sparkles, Link2, AlignLeft, Clock, History, ListOrdered, Filter, LayoutList, FileText, BookOpenText, Replace, Download, MoreHorizontal, ChevronRight, BookKey, Archive, GitPullRequestArrow, SpellCheck, Pencil, PenLine, Trash2, MessagesSquare } from 'lucide-react'
+import { Plus, BookOpen, Layers, Sparkles, Link2, AlignLeft, Clock, History, ListOrdered, Filter, LayoutList, FileText, BookOpenText, Replace, Download, MoreHorizontal, ChevronRight, BookKey, Archive, GitPullRequestArrow, SpellCheck, Pencil, PenLine, Trash2, MessagesSquare, Users } from 'lucide-react'
 import { useTimelines, useChapter, useEvents, useWorldChapters, useWorldEvents, createTimeline, updateTimeline, deleteTimeline, moveTimeline } from '@/db/hooks/useTimeline'
 import { startBlankNotebook } from '@/db/hooks/useNotebookOpening'
 import { guideKey } from '@/lib/guideProgress'
@@ -500,6 +500,7 @@ export default function TimelineView() {
   }, [location.key, location.pathname])  // eslint-disable-line react-hooks/exhaustive-deps
   // A beta reader reacting as they read (R7).
   const [reacting, setReacting] = useState(false)
+  const [sceneSheetOpen, setSceneSheetOpen] = useState(false)
   const [newTimelineOpen, setNewTimelineOpen] = useState(false)
   // The tab being dragged to a new place among the others.
   const [draggingTab, setDraggingTab] = useState<string | null>(null)
@@ -1080,6 +1081,16 @@ export default function TimelineView() {
           {readingMode && book.manuscript.writtenScenes > 0 && (
             <div data-read-chrome hidden={chromeHidden} className="border-b border-[hsl(var(--border))] px-4 py-2">
               <ReaderRow book={book} scrollRef={readScrollRef}>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="mr-auto lg:mr-0 xl:hidden"
+                  aria-label="Show who is in this scene"
+                  title="Show who is in this scene"
+                  onClick={() => setSceneSheetOpen(true)}
+                >
+                  <Users className="h-4 w-4" aria-hidden="true" />
+                </Button>
                 <ReaderNotesControls worldId={worldId!} worldName={world?.name ?? ''} book={book} reacting={reacting} onReacting={setReacting} />
                 <ReadAloudButton on={readAloud} onToggle={() => setReadAloud((on) => !on)} />
               </ReaderRow>
@@ -1099,6 +1110,9 @@ export default function TimelineView() {
             reacting={reacting && readingMode}
             readAloud={readAloud}
             onReadAloudEnd={() => setReadAloud(false)}
+            sceneSheetOpen={readingMode && book.manuscript.writtenScenes > 0 ? sceneSheetOpen : undefined}
+            onSceneSheetOpenChange={readingMode && book.manuscript.writtenScenes > 0 ? setSceneSheetOpen : undefined}
+            hideFloatingSceneTrigger={readingMode && book.manuscript.writtenScenes > 0}
           />
         </>
       ) : showPage ? (

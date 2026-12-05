@@ -13,6 +13,7 @@
 @layer base {
   /* ── Default (Dark Slate) ── */
   :root {
+    color-scheme: dark;
     /*
       A warning's ink: amber, which every dark theme carries at 8:1 or so. On
       Paper's pale card the same amber-500 measured 2.10:1 at 10px (UX-2-10), so
@@ -899,6 +900,7 @@
     tokens already allowed for.
   */
   .theme-paper {
+    color-scheme: light;
     --warning: 26 90% 37%;
     --danger-ink: 0 74% 42%;
     --error-ink: 0 74% 42%;
@@ -1118,6 +1120,11 @@
 
   [data-book-scroller] {
     overscroll-behavior-y: contain;
+  }
+
+  input[type="checkbox"],
+  input[type="radio"] {
+    accent-color: hsl(var(--ring));
   }
 }
 
@@ -1609,11 +1616,11 @@
   .tl-step { min-width: 44px !important; min-height: 30px !important; }
   .tl-edge { min-width: 44px; justify-content: center; }
 }
-/* The wider buttons are taken from the strip of chapters beside them, which on
-   a phone they left a sliver of. There, the scene's name gives up the room —
-   it truncates already — and the strip keeps room for a few chapters. */
-@media (pointer: coarse) and (max-width: 480px) {
-  .tl-panel { flex-basis: 10rem !important; }
+/* On a narrow phone the scene panel gives up extra width — its title truncates
+   already — so the chapter strip beside it stays wide enough to scrub even
+   while map playback adds Pause, Stop and speed controls. */
+@media (max-width: 480px) {
+  .tl-panel { flex-basis: 8.5rem !important; }
 }
 
 /*
