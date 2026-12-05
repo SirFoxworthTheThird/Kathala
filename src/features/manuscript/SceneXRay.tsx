@@ -191,6 +191,9 @@ export function SceneXRay({
   scrollRef,
   sceneCount,
   pass = null,
+  sheetOpen,
+  onSheetOpenChange,
+  hideFloatingTrigger = false,
 }: {
   worldId: string
   /** The book's own chapters and scenes — one timeline's, or every timeline's in reading mode. */
@@ -206,6 +209,11 @@ export function SceneXRay({
    * left as.
    */
   pass?: ScenePass | null
+  /** Controlled open state for the `< xl` bottom sheet (used when the trigger lives in `ReaderRow`). */
+  sheetOpen?: boolean
+  onSheetOpenChange?: (open: boolean) => void
+  /** Omit the floating bottom-right trigger when the parent toolbar provides it. */
+  hideFloatingTrigger?: boolean
 }) {
   const [castOpen, setCastOpen] = useState(readOpen)
   const [passOpen, setPassOpen] = useState(true)
@@ -215,7 +223,9 @@ export function SceneXRay({
   const hideLabel = pass ? `Hide the ${pass.name.toLowerCase()}` : 'Hide who is in this scene'
   const showLabel = pass ? `Show the ${pass.name.toLowerCase()}` : 'Show who is in this scene'
   const CardIcon = pass ? pass.icon : Users
-  const [drawer, setDrawer] = useState(false)
+  const [localDrawer, setLocalDrawer] = useState(false)
+  const drawer = sheetOpen ?? localDrawer
+  const setDrawer = onSheetOpenChange ?? setLocalDrawer
   const eventId = useSceneInView(scrollRef, sceneCount)
 
   const characters = useCharacters(worldId)
@@ -387,20 +397,22 @@ export function SceneXRay({
         320px, and crowding it is what produced the dangling separator and the
         vanished line-spacing buttons a blind reader run found.
       */}
-      <button
-        type="button"
-        onClick={() => setDrawer(true)}
-        aria-label={showLabel}
-        /*
-          Above the chapter bar, which is fixed to the bottom at `z-1000`. The
-          button clears it by height today, but a shorter viewport would put it
-          underneath — and a control you cannot press is worse than one that is
-          not there.
-        */
-        className="fixed bottom-24 right-2 z-[1001] flex h-10 w-10 items-center justify-center rounded-full border border-[hsl(var(--border))] bg-[hsl(var(--card))]/85 text-[hsl(var(--muted-foreground))] shadow-md backdrop-blur-sm transition-colors hover:text-[hsl(var(--foreground))] xl:hidden"
-      >
-        <CardIcon className="h-4 w-4" aria-hidden="true" />
-      </button>
+      {!hideFloatingTrigger && (
+        <button
+          type="button"
+          onClick={() => setDrawer(true)}
+          aria-label={showLabel}
+          /*
+            Above the chapter bar, which is fixed to the bottom at `z-1000`. The
+            button clears it by height today, but a shorter viewport would put it
+            underneath — and a control you cannot press is worse than one that is
+            not there.
+          */
+          className="fixed bottom-24 right-2 z-[1001] flex h-10 w-10 items-center justify-center rounded-full border border-[hsl(var(--border))] bg-[hsl(var(--card))]/85 text-[hsl(var(--muted-foreground))] shadow-md backdrop-blur-sm transition-colors hover:text-[hsl(var(--foreground))] xl:hidden"
+        >
+          <CardIcon className="h-4 w-4" aria-hidden="true" />
+        </button>
+      )}
 
       {drawer && (
         /*

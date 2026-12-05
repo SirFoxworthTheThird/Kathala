@@ -589,4 +589,30 @@ describe('leaving the map pauses playback (D-4, UX-5-1)', () => {
     useAppStore.getState().leaveMapPlayback()
     expect(useAppStore.getState()).toMatchObject({ activeEventId: null, heldPlace: null })
   })
+
+  it('playback stepping while holding a reader’s place never overwrites eventByWorld and restores on reload', async () => {
+    useAppStore.setState({ activeWorldId: 'dracula', activeEventId: null, eventByWorld: {}, heldPlace: null })
+    useAppStore.getState().setActiveEventId('ch3')
+    useAppStore.getState().setHeldPlace({ eventId: 'ch3' })
+    useAppStore.getState().setIsPlayingStory(true)
+    useAppStore.getState().setActiveEventId('ch1')
+
+    expect(useAppStore.getState().activeEventId).toBe('ch1')
+    expect(useAppStore.getState().eventByWorld.dracula).toBe('ch3')
+    const stored = JSON.parse(localStorage.getItem('kathala-ui') ?? '{}')
+    expect(stored.state.eventByWorld.dracula).toBe('ch3')
+
+    // Simulating a page reload while paused on ch1 restores the saved reading place (ch3).
+    useAppStore.setState({ heldPlace: null, isPlayingStory: false })
+    await useAppStore.persist.rehydrate()
+    expect(useAppStore.getState().activeEventId).toBe('ch3')
+
+    // Releasing the held place (e.g. reader manually scrubs while paused) commits the live cursor.
+    useAppStore.getState().setHeldPlace({ eventId: 'ch3' })
+    useAppStore.getState().setActiveEventId('ch2')
+    useAppStore.getState().setHeldPlace(null)
+    expect(useAppStore.getState().eventByWorld.dracula).toBe('ch2')
+    const afterRelease = JSON.parse(localStorage.getItem('kathala-ui') ?? '{}')
+    expect(afterRelease.state.eventByWorld.dracula).toBe('ch2')
+  })
 })

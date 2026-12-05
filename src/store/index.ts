@@ -250,6 +250,10 @@ export const useAppStore = create<AppStore>()(
       setActiveEventId: (id) => set((state) => {
         const worldId = state.activeWorldId
         if (!worldId) return { activeEventId: id }
+        // While holding a reader's place during map playback (D-4), keep their
+        // saved reading position (`eventByWorld`) intact so a reload, tab close,
+        // or shelf progress read never loses where they actually read to.
+        if (state.heldPlace) return { activeEventId: id }
         // Recorded either way, including null: choosing "all chapters" is a
         // decision, and the next visit should honour it rather than quietly
         // putting the reader back at the start.
@@ -354,13 +358,19 @@ export const useAppStore = create<AppStore>()(
       playbackSpeed: 'normal' as PlaybackSpeed,
       setIsPlayingStory: (v) => set({ isPlayingStory: v }),
       heldPlace: null,
-      setHeldPlace: (held) => set({ heldPlace: held }),
+      setHeldPlace: (held) => set((state) => {
+        if (held !== null || !state.heldPlace || !state.activeWorldId) return { heldPlace: held }
+        return {
+          heldPlace: null,
+          eventByWorld: { ...state.eventByWorld, [state.activeWorldId]: state.activeEventId },
+        }
+      }),
       leaveMapPlayback: () => {
         const { heldPlace, isPlayingStory, setActiveEventId } = get()
         if (isPlayingStory) set({ isPlayingStory: false })
         if (heldPlace) {
-          setActiveEventId(heldPlace.eventId)
           set({ heldPlace: null })
+          setActiveEventId(heldPlace.eventId)
         }
       },
       setPlaybackSpeed: (speed) => set({ playbackSpeed: speed }),
@@ -450,11 +460,20 @@ export const useAppStore = create<AppStore>()(
       name: 'kathala-ui',
       merge: (persisted, current) => {
         const p = (persisted ?? {}) as Partial<typeof current>
+        const worldId = p.activeWorldId
+        const byWorld = p.eventByWorld
+        // A reload or closed tab during map playback (D-4) leaves `activeEventId`
+        // at the playback frame while `eventByWorld[worldId]` still holds the
+        // reader's saved place; restore from the saved place on boot.
+        const activeEventId = worldId && byWorld && Object.prototype.hasOwnProperty.call(byWorld, worldId)
+          ? byWorld[worldId]
+          : (p.activeEventId !== undefined ? p.activeEventId : current.activeEventId)
         // Anything else is taken as stored; the type preference is repaired,
         // because it is the one persisted value that reaches CSS directly.
         return {
           ...current,
           ...p,
+          activeEventId,
           readingType: coerceReadingType(p.readingType),
           layoutByWorld: coerceLayouts(p.layoutByWorld),
           pinnedNavTools: Array.isArray(p.pinnedNavTools)
@@ -465,7 +484,9 @@ export const useAppStore = create<AppStore>()(
       partialize: (state) => ({
         activeWorldId: state.activeWorldId,
         activeEventId: state.activeEventId,
-        eventByWorld: state.eventByWorld,
+        eventByWorld: state.heldPlace && state.activeWorldId
+          ? { ...state.eventByWorld, [state.activeWorldId]: state.heldPlace.eventId }
+          : state.eventByWorld,
         openingByWorld: state.openingByWorld,
         sidebarOpen: state.sidebarOpen,
         navPinned: state.navPinned,
