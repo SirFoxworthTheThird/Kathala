@@ -230,6 +230,7 @@ export function RemoteField({ remote, available, onAdd, onRemove }: {
   onAdd: (characterId: string) => void
   onRemove: (characterId: string) => void
 }) {
+  if (remote.length === 0 && available.length === 0) return null
   return (
     <div className="flex flex-col gap-1.5">
       <FieldLabel icon={<Phone className="h-3 w-3" />}>On the phone</FieldLabel>
