@@ -527,11 +527,11 @@ export function SearchPalette() {
                       <Icon className={cn('h-4 w-4 shrink-0', color)} aria-hidden="true" />
                       <span className="min-w-0 flex-1">
                         <span className="flex items-baseline gap-2 min-w-0">
-                          <span data-search-result-label className="truncate font-medium">
+                          <span data-search-result-label className="min-w-0 truncate font-medium">
                             {highlight(result.label, query.trim(), wholeWord)}
                           </span>
                           {result.meta && (
-                            <span data-search-result-meta className="shrink-0 truncate text-xs text-[hsl(var(--muted-foreground))]">
+                            <span data-search-result-meta className="min-w-0 max-w-[45%] shrink truncate text-xs text-[hsl(var(--muted-foreground))]">
                               {result.meta}
                             </span>
                           )}

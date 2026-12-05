@@ -2,6 +2,7 @@ import { test, expect } from '@playwright/test'
 import { resetDB } from './helpers/reset'
 import { settle } from './helpers/settle'
 
+const LONG_CH_TITLE = 'The Very Long Night at the Eastern Lighthouse on the Northern Coast'
 const SAMPLE_MD = [
   '# The Salt Clock',
   '',
@@ -12,6 +13,10 @@ const SAMPLE_MD = [
   '## Chapter 2: The Glass Ledger',
   '',
   'She weighed the ledger down with the same silver compass before the clerk returned.',
+  '',
+  `## Chapter 3: ${LONG_CH_TITLE}`,
+  '',
+  'By midnight the silver compass needle spun wildly inside the lantern room.',
 ].join('\n')
 
 test.describe('Manuscript importer and reviser polish fixes', () => {
@@ -21,11 +26,11 @@ test.describe('Manuscript importer and reviser polish fixes', () => {
     await page.setViewportSize({ width: 1280, height: 800 })
     await resetDB(page)
 
-    // 1. Import a 2-chapter markdown manuscript via the UI.
+    // 1. Import a 3-chapter markdown manuscript via the UI.
     await page.getByRole('button', { name: 'Import Manuscript' }).click()
     const dialog = page.getByRole('dialog')
     await dialog.getByLabel('Manuscript text').fill(SAMPLE_MD)
-    await dialog.getByRole('button', { name: /Import 2 chapters/i }).click()
+    await dialog.getByRole('button', { name: /Import 3 chapters/i }).click()
     await expect(page).toHaveURL(/#\/worlds\//)
     await settle(page)
 
@@ -38,18 +43,28 @@ test.describe('Manuscript importer and reviser polish fixes', () => {
     await page.keyboard.press('Escape')
     await expect(history).toBeHidden()
 
-    // 2. Global Search (Ctrl+K) distinguishes identically named Scene 1 hits by chapter context.
-    await page.getByTitle('Search (Ctrl+K)').click()
+    // 2. Global Search (Ctrl+K) distinguishes identically named Scene 1 hits by chapter context
+    //    and bounds long chapter titles on narrow viewports so scene labels stay visible.
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.getByRole('button', { name: 'Search', exact: true }).click()
     const searchBox = page.getByPlaceholder(/^Search /)
     await expect(searchBox).toBeVisible()
     await searchBox.fill('silver compass')
     const metas = page.locator('[data-search-result-meta]')
-    await expect(metas).toHaveCount(2)
+    await expect(metas).toHaveCount(3)
     expect((await metas.allTextContents()).map((s) => s.trim()).sort()).toEqual([
       'Ch. 1 · Low Tide',
       'Ch. 2 · The Glass Ledger',
+      `Ch. 3 · ${LONG_CH_TITLE}`,
     ])
+    const longRow = page.locator('button[data-idx]').filter({ hasText: LONG_CH_TITLE }).first()
+    const rowBox = (await longRow.boundingBox())!
+    const labelBox = (await longRow.locator('[data-search-result-label]').boundingBox())!
+    const metaBox = (await longRow.locator('[data-search-result-meta]').boundingBox())!
+    expect(labelBox.width, 'scene label remains visible beside a long chapter title').toBeGreaterThanOrEqual(36)
+    expect(metaBox.x + metaBox.width, 'chapter metadata stays inside the result row').toBeLessThanOrEqual(rowBox.x + rowBox.width + 1)
     await page.keyboard.press('Escape')
+    await page.setViewportSize({ width: 1280, height: 800 })
 
     // 3. Cards view with Binder and Chapter 1 panel open keeps Ch. 2 title on the same row as its icons.
     const worldId = page.url().split('/worlds/')[1].split('/')[0]
