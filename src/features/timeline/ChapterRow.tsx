@@ -332,14 +332,16 @@ export function ChapterRow({
           aria-expanded={synopsisHidden ? undefined : effectiveExpanded}
           className="flex flex-wrap items-center gap-x-2 basis-full min-w-0 text-left sm:basis-auto sm:flex-1"
         >
-          {synopsisHidden
-            ? <BookLock className="h-4 w-4 shrink-0 text-[hsl(var(--muted-foreground))]" aria-hidden="true" />
-            : effectiveExpanded
-            ? <ChevronDown className="h-4 w-4 shrink-0 text-[hsl(var(--muted-foreground))]" />
-            : <ChevronRight className="h-4 w-4 shrink-0 text-[hsl(var(--muted-foreground))]" />}
-          <BookOpen className="h-4 w-4 shrink-0 text-[hsl(var(--muted-foreground))]" />
-          <span className="truncate text-sm font-medium text-[hsl(var(--foreground))] lg:shrink-0">
-            Ch. {chapter.number} — {chapter.title}
+          <span className="flex min-w-0 items-center gap-2">
+            {synopsisHidden
+              ? <BookLock className="h-4 w-4 shrink-0 text-[hsl(var(--muted-foreground))]" aria-hidden="true" />
+              : effectiveExpanded
+              ? <ChevronDown className="h-4 w-4 shrink-0 text-[hsl(var(--muted-foreground))]" />
+              : <ChevronRight className="h-4 w-4 shrink-0 text-[hsl(var(--muted-foreground))]" />}
+            <BookOpen className="h-4 w-4 shrink-0 text-[hsl(var(--muted-foreground))]" />
+            <span className="truncate text-sm font-medium text-[hsl(var(--foreground))]">
+              Ch. {chapter.number} — {chapter.title}
+            </span>
           </span>
           {timeline && (
             <span className="flex shrink-0 items-center gap-1 text-[11px] uppercase tracking-wide text-[hsl(var(--muted-foreground))]">

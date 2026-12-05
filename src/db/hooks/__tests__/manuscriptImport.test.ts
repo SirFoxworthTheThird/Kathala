@@ -64,6 +64,9 @@ describe('createWorldFromManuscript', () => {
     // Every scene event has prose; totals line up.
     const allScenes = await db.sceneTexts.where('worldId').equals(worldId).toArray()
     expect(allScenes).toHaveLength(3)
+
+    // Importing a manuscript starts a fresh history (GUIDE.md): no per-chapter/scene import ops left in the journal.
+    expect(await db.operations.where('worldId').equals(worldId).count()).toBe(0)
   })
 
   it('falls back to the parsed title, then a default, when no name is given', async () => {

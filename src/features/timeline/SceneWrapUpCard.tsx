@@ -1,10 +1,11 @@
 import { useMemo, useState } from 'react'
-import { Check, MapPin, Clock, Users, X } from 'lucide-react'
+import { Check, MapPin, Clock, Plus, Users, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { cn } from '@/lib/utils'
 import { buildWrapUpHeader, suggestWrapUpCharacters } from '@/lib/sceneWrapUp'
+import { looksLikeTime } from '@/lib/sceneTime'
 
 const INITIAL_CAST_LIMIT = 10
 const NONE_PLACE = '__none__'
@@ -72,6 +73,7 @@ export function SceneWrapUpCard({
     () => buildWrapUpHeader({ place: selectedPlaceName, characters: selectedNames, when: whenText }),
     [selectedPlaceName, selectedNames, whenText],
   )
+  const timingHint = whenText.trim().length > 0 && !looksLikeTime(whenText.trim())
 
   return (
     <div className={className}>
@@ -118,11 +120,15 @@ export function SceneWrapUpCard({
                       picked
                         ? 'border-[hsl(var(--ring))] bg-[hsl(var(--accent))] font-medium text-[hsl(var(--foreground))]'
                         : mentioned
-                          ? 'border-[hsl(var(--ring)/0.45)] bg-[hsl(var(--muted)/0.5)] text-[hsl(var(--foreground))] hover:bg-[hsl(var(--accent)/0.6)]'
+                          ? 'border-dashed border-[hsl(var(--border))] bg-transparent text-[hsl(var(--foreground))] hover:bg-[hsl(var(--accent)/0.6)]'
                           : 'border-[hsl(var(--border))] bg-transparent text-[hsl(var(--muted-foreground))] hover:bg-[hsl(var(--accent)/0.5)] hover:text-[hsl(var(--foreground))]',
                     )}
                   >
-                    {picked && <Check className="h-2.5 w-2.5" aria-hidden="true" />}
+                    {picked
+                      ? <Check className="h-2.5 w-2.5" aria-hidden="true" />
+                      : mentioned
+                        ? <Plus className="h-2.5 w-2.5 text-[hsl(var(--muted-foreground))]" aria-hidden="true" />
+                        : null}
                     {ch.name}
                   </button>
                 )
@@ -186,6 +192,11 @@ export function SceneWrapUpCard({
               </Button>
             </div>
           </div>
+          {timingHint && (
+            <p role="status" className="text-[11px] text-[hsl(var(--warning))]">
+              Unrecognized timing — try “+1 day”, “same day”, or “day 3”.
+            </p>
+          )}
         </div>
       </section>
     </div>

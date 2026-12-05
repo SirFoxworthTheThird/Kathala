@@ -12,6 +12,11 @@ import { describeInverse, describeOperation } from '@/lib/operations'
 import { useAppStore } from '@/store'
 import type { Operation } from '@/types/operation'
 
+import { DELETE_TOAST_ID } from './UndoToastBridge'
+
+/** Stable id so rapid Undo/Redo replaces one toast instead of stacking. */
+const UNDO_FEEDBACK_TOAST_ID = 'undo-feedback'
+
 /**
  * The undo action on its own, with no subscription to the journal.
  *
@@ -22,43 +27,55 @@ import type { Operation } from '@/types/operation'
  */
 export function useUndoAction(worldId: string | null) {
   const pushToast = useAppStore((s) => s.pushToast)
+  const dismissToast = useAppStore((s) => s.dismissToast)
 
   return useCallback(async () => {
     if (!worldId) return
+    dismissToast(DELETE_TOAST_ID)
     const undone = await undoLast(worldId)
     if (undone.length === 0) {
-      pushToast({ message: 'Nothing to undo' })
+      pushToast({ id: UNDO_FEEDBACK_TOAST_ID, message: 'Nothing to undo' })
       return
     }
     // Named after the fact, not before: undoing an update leaves the record in
     // place, and an update is the only kind whose payload cannot name itself.
     const subjects = await resolveSubjects(undone)
+    const groupLabel = undone[0].groupLabel
     pushToast({
-      message: undone.length > 1
-        ? `Undid ${undone.length} changes`
-        : `Undid: ${describeOperation(undone[0], subjects.get(undone[0].id))}`,
+      id: UNDO_FEEDBACK_TOAST_ID,
+      message: groupLabel
+        ? `Undid: ${groupLabel}`
+        : undone.length > 1
+          ? `Undid ${undone.length} changes`
+          : `Undid: ${describeOperation(undone[0], subjects.get(undone[0].id))}`,
     })
-  }, [worldId, pushToast])
+  }, [worldId, pushToast, dismissToast])
 }
 
 /** The redo action, likewise without subscribing to the journal. */
 export function useRedoAction(worldId: string | null) {
   const pushToast = useAppStore((s) => s.pushToast)
+  const dismissToast = useAppStore((s) => s.dismissToast)
 
   return useCallback(async () => {
     if (!worldId) return
+    dismissToast(DELETE_TOAST_ID)
     const redone = await redoLast(worldId)
     if (redone.length === 0) {
-      pushToast({ message: 'Nothing to redo' })
+      pushToast({ id: UNDO_FEEDBACK_TOAST_ID, message: 'Nothing to redo' })
       return
     }
     const subjects = await resolveSubjects(redone)
+    const groupLabel = redone[0].groupLabel
     pushToast({
-      message: redone.length > 1
-        ? `Redid ${redone.length} changes`
-        : `Redid: ${describeInverse(redone[0], subjects.get(redone[0].id))}`,
+      id: UNDO_FEEDBACK_TOAST_ID,
+      message: groupLabel
+        ? `Redid: ${groupLabel}`
+        : redone.length > 1
+          ? `Redid ${redone.length} changes`
+          : `Redid: ${describeInverse(redone[0], subjects.get(redone[0].id))}`,
     })
-  }, [worldId, pushToast])
+  }, [worldId, pushToast, dismissToast])
 }
 
 /**

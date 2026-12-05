@@ -28,6 +28,7 @@ interface SearchResult {
   id: string
   type: ResultType
   label: string
+  meta?: string
   sublabel?: string
   path: string
 }
@@ -253,15 +254,19 @@ export function SearchPalette() {
       is what a scene result already does. It inherits the gate with it: prose
       belongs to a scene, and a scene the reader has not reached is not searched.
     */
+    const chapterById = new globalThis.Map((chapters ?? []).map((c) => [c.id, c]))
     const proseByEvent = new globalThis.Map((sceneTexts ?? []).map((t): [string, string] => [t.eventId, t.text]))
     for (const ev of (events ?? []).filter((e) => gate.hasReached(e.id))) {
       const prose = proseByEvent.get(ev.id)
       const inProse = !!prose && hit(prose)
       if (hit(ev.title) || hit(ev.description) || inProse) {
+        const ch = chapterById.get(ev.chapterId)
+        const meta = ch ? `Ch. ${ch.number}${ch.title ? ` · ${ch.title}` : ''}` : undefined
         out.push({
           id: ev.id,
           type: 'event',
           label: ev.title,
+          meta,
           // Show the line that matched, not the opening of the scene.
           sublabel: inProse ? snippetAround(prose, q, undefined, wholeWord) : snippet(ev.description),
           path: `/worlds/${worldId}/manuscript/${ev.chapterId}`,
@@ -521,8 +526,15 @@ export function SearchPalette() {
                     >
                       <Icon className={cn('h-4 w-4 shrink-0', color)} aria-hidden="true" />
                       <span className="min-w-0 flex-1">
-                        <span data-search-result-label className="block truncate font-medium">
-                          {highlight(result.label, query.trim(), wholeWord)}
+                        <span className="flex items-baseline gap-2 min-w-0">
+                          <span data-search-result-label className="truncate font-medium">
+                            {highlight(result.label, query.trim(), wholeWord)}
+                          </span>
+                          {result.meta && (
+                            <span data-search-result-meta className="shrink-0 truncate text-xs text-[hsl(var(--muted-foreground))]">
+                              {result.meta}
+                            </span>
+                          )}
                         </span>
                         {result.sublabel && (
                           <span className="block truncate text-xs text-[hsl(var(--muted-foreground))]">{result.sublabel}</span>
