@@ -126,7 +126,7 @@ export function MapToolbar({
   const run = (fn: () => void) => () => { keys.close(); fn() }
 
   return (
-    <div className={cn('pointer-events-auto flex items-center gap-0.5 p-1', FLOAT_PANEL)}>
+    <div className={cn('pointer-events-auto flex max-w-full flex-wrap items-center gap-0.5 p-1', FLOAT_PANEL)}>
       {authoring && (
         <>
           <ToolButton icon={Plus} label="Location" title="Add a location marker" onClick={onAddLocation} />

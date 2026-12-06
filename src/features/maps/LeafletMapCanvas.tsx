@@ -261,9 +261,42 @@ function MapInstanceTracker({ onReady }: { onReady: (map: L.Map) => void }) {
   useEffect(() => {
     // A desktop detail panel changes the canvas width without a window resize.
     // Leaflet's window listener cannot observe that layout change itself.
-    const observer = new ResizeObserver(() => map.invalidateSize({ animate: false }))
+    let raf = 0
+    let activePopup: L.Popup | null = null
+    const keepPopupInView = () => {
+      const popupEl = activePopup?.getElement()
+      if (!popupEl) return
+      // Settle any pre-resize autoPan animation so getBoundingClientRect reads
+      // the final position and no PosAnimation overwrites our adjustment later.
+      map.panTo(map.getCenter(), { animate: false })
+      const c = map.getContainer().getBoundingClientRect()
+      const p = popupEl.getBoundingClientRect()
+      const pad = Math.min(8, Math.max(0, Math.floor((c.width - p.width) / 2)))
+      const dx = p.left < c.left + pad
+        ? Math.floor(p.left - (c.left + pad))
+        : p.right > c.right - pad
+          ? Math.ceil(p.right - (c.right - pad))
+          : 0
+      if (dx !== 0) {
+        map.panTo(map.unproject(map.project(map.getCenter()).add([dx, 0])), { animate: false })
+      }
+    }
+    const onPopupOpen = (e: L.PopupEvent) => { activePopup = e.popup }
+    const onPopupClose = (e: L.PopupEvent) => { if (activePopup === e.popup) activePopup = null }
+    map.on('popupopen', onPopupOpen)
+    map.on('popupclose', onPopupClose)
+    const observer = new ResizeObserver(() => {
+      map.invalidateSize({ animate: false })
+      cancelAnimationFrame(raf)
+      raf = requestAnimationFrame(keepPopupInView)
+    })
     observer.observe(map.getContainer())
-    return () => observer.disconnect()
+    return () => {
+      cancelAnimationFrame(raf)
+      map.off('popupopen', onPopupOpen)
+      map.off('popupclose', onPopupClose)
+      observer.disconnect()
+    }
   }, [map])
   return null
 }
@@ -363,9 +396,15 @@ function FitBounds({ bounds, initialCenter, initialZoom, playbackFocus, onReady 
       */
       const scale = map.getZoomScale(minZoom, 0)
       const headroom = scale > 0 ? inset / scale : 0
+      // Horizontal room for a centred location popup (maxWidth 200 + chrome ≈ 240px)
+      // on a pin sitting near the left or right edge of the map image.
+      const sideroom = scale > 0 ? 120 / scale : 0
       const box = L.latLngBounds(bounds as L.LatLngTuple[])
-      map.setMaxBounds(headroom > 0
-        ? L.latLngBounds(box.getSouthWest(), L.latLng(box.getNorth() + headroom, box.getEast()))
+      map.setMaxBounds(headroom > 0 || sideroom > 0
+        ? L.latLngBounds(
+            L.latLng(box.getSouth(), box.getWest() - sideroom),
+            L.latLng(box.getNorth() + headroom, box.getEast() + sideroom),
+          )
         : box)
       map.options.zoomSnap = prevSnap ?? 0.25
       const focus = playbackFocusRef.current
@@ -562,6 +601,8 @@ interface LeafletMapCanvasProps {
   onAnnotationClick?: (annotationId: string) => void
   /** ID of the currently selected annotation */
   selectedAnnotationId?: string | null
+  /** True while drawing a route or region — overlays and pins let clicks pass straight to the map. */
+  drawingMode?: boolean
 }
 
 // ── Component ─────────────────────────────────────────────────────────────────
@@ -574,7 +615,7 @@ export function LeafletMapCanvas({
   pinAnimation, onAnimationEnd, initialCenter, initialZoom, onViewChange, measureLine, ghostPins,
   echoMarkers, onEchoRingClick, showLocationLabels = true, journeyLines = [],
   mapRoutes = [], routeMarkerPositions, mapRegions = [], regionStatuses, drawRegionVertices,
-  directMapClick = false, drawRoutePoints,
+  directMapClick = false, drawingMode = false, drawRoutePoints,
   onRouteClick, onRegionClick, selectedRouteId, selectedRegionId,
   onRegionDrillDown,
   onContextAddLabel, onContextStartRoute, onContextStartRegion,
@@ -1062,7 +1103,7 @@ export function LeafletMapCanvas({
       // On the wrapper, not on MapContainer: react-leaflet hands `className` to
       // the container div when it creates the map and never again, so a class
       // that has to come and go cannot live there.
-      className={`relative h-full w-full${scaleMode ? ' pw-measuring' : ''}`}
+      className={`relative h-full w-full${scaleMode || drawingMode ? ' pw-measuring' : ''}`}
       onDragOver={(e) => { if (isDraggingCharacter) e.preventDefault() }}
       onDrop={(e) => {
         e.preventDefault()
@@ -1309,7 +1350,7 @@ export function LeafletMapCanvas({
             zIndexOffset={markersAreTargets ? 2000 : -100}
             // A marker under the measuring point must not take the click or be
             // shoved aside by the drag that places it.
-            draggable={!readOnly && !scaleMode}
+            draggable={!readOnly && !scaleMode && !drawingMode}
             eventHandlers={{
               click: () => onMarkerClickRef.current(marker.id),
               dragend: (e) => {
@@ -1322,7 +1363,7 @@ export function LeafletMapCanvas({
               },
             }}
           >
-            <Popup>
+            <Popup maxWidth={200} autoPanPaddingTopLeft={L.point(8, 72)} autoPanPaddingBottomRight={L.point(8, 16)}>
               <div className="min-w-32">
                 <p className="font-semibold">{marker.name}</p>
                 {locationTypeLabel(marker) && (

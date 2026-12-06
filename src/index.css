@@ -1198,6 +1198,22 @@
   display: none;
 }
 
+.region-label-tooltip {
+  background: hsl(var(--leaflet-card) / 0.85);
+  color: hsl(var(--leaflet-fg));
+  border: 1px solid hsl(var(--leaflet-border));
+  border-radius: 4px;
+  font-size: 11px;
+  font-family: var(--font-body);
+  padding: 1px 6px;
+  white-space: nowrap;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+  pointer-events: none;
+}
+.region-label-tooltip::before {
+  display: none;
+}
+
 /* ── Timeline animations ── */
 @keyframes tl-pulse {
   0%, 100% { box-shadow: 0 0 0 0 var(--tl-glow), 0 0 6px 1px var(--tl-glow); }
