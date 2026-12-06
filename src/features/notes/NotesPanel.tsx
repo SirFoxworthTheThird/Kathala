@@ -122,7 +122,7 @@ export function NotesPanel(p: NotesPanelProps) {
 
       {p.draft && <NewNote key={`${p.draft.anchor.eventId}:${p.draft.anchor.quote}`} {...p} draft={p.draft} signer={signer} onSignerChange={updateSigner} />}
 
-      <div className="grid grid-cols-[minmax(0,0.74fr)_minmax(0,1.26fr)_minmax(0,1fr)] gap-1 border-b border-[hsl(var(--border))] px-3 py-2 text-xs">
+      <div className="grid grid-cols-[minmax(5.5rem,0.95fr)_minmax(0,1.15fr)_minmax(0,0.9fr)] gap-1 border-b border-[hsl(var(--border))] px-3 py-2 text-xs">
         <Field label="Show">
           <Select value={filter.status} onValueChange={(v) => setFilter({ ...filter, status: v as NoteFilter['status'], fromFile: undefined })}>
             <SelectTrigger className="h-8 px-1.5 text-xs"><SelectValue /></SelectTrigger>
