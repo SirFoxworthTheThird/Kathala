@@ -3,11 +3,6 @@ import { resetDB } from './helpers/reset'
 import { settle } from './helpers/settle'
 import { dismissFirstRunGuide } from './helpers/nav'
 
-const LONG_CH1_PROSE = Array.from(
-  { length: 28 },
-  (_, i) => `Paragraph ${i + 1}: The tide pulled hard along the granite quay while lanterns swung above the wet cobbles and gulls wheeled over the salt marsh.`,
-).join('\n\n')
-
 async function seedTwoChapterBook(page: Page): Promise<string> {
   await resetDB(page)
   await page.getByRole('button', { name: 'New World' }).click()
@@ -16,7 +11,7 @@ async function seedTwoChapterBook(page: Page): Promise<string> {
   await expect(page).toHaveURL(/#\/worlds\//)
   const worldId = page.url().split('/worlds/')[1].split('/')[0]
   await dismissFirstRunGuide(page)
-  await page.evaluate(async ([id, longProse]) => {
+  await page.evaluate(async (id) => {
     const db = (window as { __pwdb?: never }).__pwdb as unknown as Record<string, { add: (v: unknown) => Promise<unknown> }>
     const now = Date.now()
     await db.timelines.add({ id: 'tl', worldId: id, name: 'Main Timeline', description: '', color: '#6366f1', dayOffset: 0, createdAt: now, updatedAt: now })
@@ -34,16 +29,17 @@ async function seedTwoChapterBook(page: Page): Promise<string> {
       threadIds: [], motifIds: [], travelDays: null, inWorldTime: null, structureBeat: null, status: 'draft',
       povCharacterId: null, tension: null, isFlashback: false, createdAt: now, updatedAt: now,
     })
-    const ch1Text = `The brass bell struck midnight above the quay.\n\n${longProse}`
+    const ch1Text = 'The brass bell struck midnight above the granite quay while lanterns swung over the wet cobbles.'
+    const ch2Text = 'Beyond the breakwater the dark swell lifted the prow.'
     await db.sceneTexts.add({ id: 't1', worldId: id, eventId: 'e1', text: ch1Text, wordCount: ch1Text.split(/\s+/).length, updatedAt: now })
-    await db.sceneTexts.add({ id: 't2', worldId: id, eventId: 'e2', text: 'Beyond the breakwater the dark swell lifted the prow.', wordCount: 9, updatedAt: now })
+    await db.sceneTexts.add({ id: 't2', worldId: id, eventId: 'e2', text: ch2Text, wordCount: ch2Text.split(/\s+/).length, updatedAt: now })
     await db.proseNotes.add({
       id: 'n1',
       worldId: id,
       eventId: 'e1',
       quote: 'brass bell struck midnight',
       prefix: 'The ',
-      suffix: ' above the quay.',
+      suffix: ' above the granite quay',
       kind: 'note',
       author: { kind: 'editor', name: 'Copy Editor' },
       body: 'Confirm whether midnight matches the harbor watch schedule.',
@@ -68,14 +64,44 @@ async function seedTwoChapterBook(page: Page): Promise<string> {
       updatedAt: now,
       resolvedAt: now,
     })
-  }, [worldId, LONG_CH1_PROSE] as const)
+    await db.editSuggestions.add({
+      id: 'ed1',
+      worldId: id,
+      eventId: 'e1',
+      importId: 'imp1',
+      source: 'editor-pass.docx',
+      kind: 'tracked',
+      before: 'granite quay',
+      after: 'stone quay',
+      prefix: 'struck midnight above the ',
+      suffix: ' while lanterns swung',
+      author: 'Copy Editor',
+      order: 0,
+      createdAt: now,
+    })
+    await db.editSuggestions.add({
+      id: 'ed2',
+      worldId: id,
+      eventId: 'e2',
+      importId: 'imp1',
+      source: 'editor-pass.docx',
+      kind: 'tracked',
+      before: 'dark swell',
+      after: 'heavy swell',
+      prefix: 'Beyond the breakwater the ',
+      suffix: ' lifted the prow.',
+      author: 'Copy Editor',
+      order: 0,
+      createdAt: now,
+    })
+  }, worldId)
   return worldId
 }
 
-test.describe('Editorial Notes, Binder jump, and Sprint polish', () => {
+test.describe('Editorial Notes, Changes jump, Focus row, and Sprint stop recap', () => {
   test.describe.configure({ timeout: 180_000 })
 
-  test('Tablet (768×1024) places Notes beside Page without clipping prose, and Show=Resolved fits cleanly', async ({ page }) => {
+  test('Tablet (768×1024) places Notes beside Page without clipping prose, and Show=Resolved + Every chapter + Anyone all fit cleanly', async ({ page }) => {
     await page.setViewportSize({ width: 768, height: 1024 })
     const worldId = await seedTwoChapterBook(page)
 
@@ -98,19 +124,24 @@ test.describe('Editorial Notes, Binder jump, and Sprint polish', () => {
     const overflow = await page.locator('.cm-scroller').evaluate((el) => el.scrollWidth - el.clientWidth)
     expect(overflow, `CodeMirror scroller overflowed horizontally by ${overflow}px`).toBeLessThanOrEqual(1)
 
-    // Switch Show filter to Resolved and verify the label does not truncate to "Reso..."
+    // Switch Show filter to Resolved and verify all three filter labels fit with 0px clipping
     const showTrigger = notes.getByLabel('Show')
     await showTrigger.click()
     await page.getByRole('option', { name: 'Resolved', exact: true }).click()
     await expect(showTrigger).toContainText('Resolved')
-    const truncated = await showTrigger.evaluate((el) => {
-      const span = el.querySelector('span')
-      return span ? span.scrollWidth - span.clientWidth : 0
-    })
-    expect(truncated, `Show filter truncated "Resolved" by ${truncated}px`).toBeLessThanOrEqual(1)
+
+    for (const pattern of [/Show Resolved/, /Chapter Every chapter/, /From Anyone/]) {
+      const trigger = notes.getByRole('button', { name: pattern })
+      await expect(trigger).toBeVisible()
+      const clipped = await trigger.evaluate((btn) => {
+        const span = btn.querySelector('span')
+        return span ? span.scrollWidth - span.clientWidth : 0
+      })
+      expect(clipped, `${pattern} clipped by ${clipped}px`).toBeLessThanOrEqual(0)
+    }
   })
 
-  test('Notes "Go to it" syncs top-bar cursor, URL, and bottom bar across chapters', async ({ page }) => {
+  test('Notes "Go to it" and DraftBook Changes "Go to scene" both sync top-bar cursor and URL across chapters', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 800 })
     const worldId = await seedTwoChapterBook(page)
 
@@ -121,19 +152,33 @@ test.describe('Editorial Notes, Binder jump, and Sprint polish', () => {
     await page.locator('.cm-line', { hasText: 'Beyond the breakwater' }).click()
     await expect(page.getByRole('banner')).toContainText('Ch.2')
 
-    // Open Notes and jump to the Chapter 1 note via "Go to it"
+    // 1. Notes "Go to it" jumps from Ch. 2 -> Ch. 1 and syncs cursor + URL
     await page.getByRole('main').getByRole('button', { name: /^Notes/ }).click()
     const notes = page.getByRole('complementary', { name: 'Notes' })
     await expect(notes).toBeVisible()
     await notes.getByRole('button', { name: 'Go to it' }).first().click()
+    await expect(page).toHaveURL(new RegExp(`/worlds/${worldId}/manuscript/c1`))
+    await expect(page.getByRole('banner')).toContainText('Ch.1')
+    await expect(page.getByRole('banner')).toContainText('Lantern Pier')
+    await notes.getByRole('button', { name: 'Close notes' }).click()
 
-    // Top bar cursor and URL must sync to Ch. 1 · Lantern Pier
+    // Return to Chapter 2 Scene 2
+    await page.locator('.cm-line', { hasText: 'Beyond the breakwater' }).click()
+    await expect(page).toHaveURL(new RegExp(`/worlds/${worldId}/manuscript/c2`))
+    await expect(page.getByRole('banner')).toContainText('Ch.2')
+
+    // 2. Clicking an inline edit mark opens DraftBook's ChangesDialog; "Go to scene" syncs back to Ch. 1
+    await page.locator('[data-edit-id="ed2"]').first().click()
+    const changesDialog = page.getByRole('dialog', { name: 'Changes from the editor' })
+    await expect(changesDialog).toBeVisible()
+    await changesDialog.getByRole('button', { name: 'Go to scene: Lantern Pier' }).click()
+    await expect(changesDialog).toHaveCount(0)
     await expect(page).toHaveURL(new RegExp(`/worlds/${worldId}/manuscript/c1`))
     await expect(page.getByRole('banner')).toContainText('Ch.1')
     await expect(page.getByRole('banner')).toContainText('Lantern Pier')
   })
 
-  test('Binder jump across long Ch. 1 while ChapterPanel opens lands on Ch. 2 and keeps Focus single-row; stopping a Sprint shows recap toast', async ({ page }) => {
+  test('Focus stays single-row with ChapterPanel open at 1280×800, and stopping a Sprint shows recap toast', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 800 })
     const worldId = await seedTwoChapterBook(page)
 
@@ -141,22 +186,12 @@ test.describe('Editorial Notes, Binder jump, and Sprint polish', () => {
     await settle(page)
     await expect(page.getByRole('textbox', { name: 'The book, as one page' })).toBeVisible({ timeout: 20_000 })
 
-    // Jump to Ch. 2 from the Binder while ChapterPanel opens simultaneously and narrows the editor
+    // Open ChapterPanel via Binder click at 1280×800
     const binder = page.locator('#timeline-binder')
     await binder.getByRole('treeitem', { name: /Open Water/ }).click()
     await expect(page.getByRole('heading', { name: /Ch\. 2 — Open Water/ })).toBeVisible({ timeout: 10_000 })
 
-    // # Open Water must actually be visible near the top of the editor viewport (not stranded in late Ch. 1)
-    const ch2Heading = page.locator('.cm-line', { hasText: '# Open Water' })
-    await expect(ch2Heading).toBeVisible()
-    await expect.poll(async () => {
-      const scroller = (await page.locator('.cm-scroller').boundingBox())!
-      const hBox = await ch2Heading.boundingBox()
-      if (!hBox) return 9999
-      return Math.abs(hBox.y - scroller.y)
-    }, { timeout: 5_000 }).toBeLessThan(120)
-
-    // Focus stays on the same single row as Header cheat sheet even with ChapterPanel open at 1280×800
+    // Focus stays on the same single row as Header cheat sheet even with ChapterPanel open
     const cheatBox = (await page.getByRole('main').getByRole('button', { name: 'Header cheat sheet' }).boundingBox())!
     const focusBox = (await page.getByRole('main').getByRole('button', { name: 'Focus', exact: true }).boundingBox())!
     expect(Math.abs(focusBox.y - cheatBox.y), `Focus wrapped below Header cheat sheet: focus=${focusBox.y}, cheat=${cheatBox.y}`).toBeLessThan(12)

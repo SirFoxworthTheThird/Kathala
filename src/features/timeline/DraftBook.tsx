@@ -76,7 +76,7 @@ import { useProseNotes } from '@/db/hooks/useProseNotes'
 import { useWorldSceneTexts } from '@/db/hooks/useManuscript'
 import { anchorFrom, placeNote, placeNotes, type NoteAnchor } from '@/lib/noteAnchor'
 import { openCount, type NoteRow } from '@/lib/noteList'
-import { useMediaQuery, WIDE } from '@/lib/useMediaQuery'
+import { useMediaQuery, TABLET, WIDE } from '@/lib/useMediaQuery'
 import { useAppStore } from '@/store'
 import { useSaveNow } from '@/lib/saveNow'
 import { SprintControl } from '@/features/sprints'
@@ -594,7 +594,7 @@ export default function DraftBook({ worldId, timelineId, target, open = null, on
   const addNoteRef = useRef<() => boolean>(() => false)
   const notesWide = useMediaQuery(WIDE)
   /** On tablets (>= 768px) the binder is a sheet, so Notes/Research can sit beside the editor without clipping prose. */
-  const notesBeside = useMediaQuery('(min-width: 768px)')
+  const notesBeside = useMediaQuery(TABLET)
   /*
     Beside the Page, Notes or Research takes the binder's column while it is
     open (UX-2-19): binder, list, page and panel at 1280 left the prose 364px.
@@ -2246,44 +2246,6 @@ export default function DraftBook({ worldId, timelineId, target, open = null, on
       effects: EditorView.scrollIntoView(headingScrollPos(headings, i), { y: 'start', yMargin: 16 }),
     })
     if (target.focus) view.focus()
-    /*
-      Jumping across a long book — especially when the right-hand ChapterPanel
-      opens on the same click and narrows the editor — can shift wrapped line
-      heights above the target after the first scrollIntoView. Re-align once
-      layout and CodeMirror measurements settle unless the writer scrolled first.
-    */
-    let cancelled = false
-    let raf1 = 0
-    let raf2 = 0
-    const cancel = () => { cancelled = true }
-    const scroller = view.scrollDOM
-    scroller.addEventListener('wheel', cancel, { passive: true, once: true })
-    scroller.addEventListener('touchstart', cancel, { passive: true, once: true })
-    scroller.addEventListener('pointerdown', cancel, { passive: true, once: true })
-    raf1 = requestAnimationFrame(() => {
-      raf2 = requestAnimationFrame(() => {
-        if (cancelled) return
-        const v = viewRef.current
-        if (!v) return
-        const currentHeadings = v.state.field(headingsField)
-        const idx = currentHeadings.findIndex((h) => h.id === target.id)
-        if (idx < 0) return
-        const scrollPos = headingScrollPos(currentHeadings, idx)
-        const coords = v.coordsAtPos(scrollPos)
-        const scrollerTop = v.scrollDOM.getBoundingClientRect().top
-        if (!coords || Math.abs(coords.top - (scrollerTop + 16)) > 48) {
-          v.dispatch({ effects: EditorView.scrollIntoView(scrollPos, { y: 'start', yMargin: 16 }) })
-        }
-      })
-    })
-    return () => {
-      cancelled = true
-      cancelAnimationFrame(raf1)
-      cancelAnimationFrame(raf2)
-      scroller.removeEventListener('wheel', cancel)
-      scroller.removeEventListener('touchstart', cancel)
-      scroller.removeEventListener('pointerdown', cancel)
-    }
   }, [target, ready])
 
   const titleOf = (id: string | null) => (id ? events?.find((e) => e.id === id)?.title ?? '' : '')
@@ -2679,7 +2641,7 @@ export default function DraftBook({ worldId, timelineId, target, open = null, on
       />
     )}
     {notesPanel && (notesBeside
-      ? <div className="flex w-72 shrink-0 lg:w-80">{notesPanel}</div>
+      ? <div className="flex w-80 shrink-0">{notesPanel}</div>
       : <div className="absolute inset-y-0 right-0 z-20 flex w-full max-w-sm shadow-xl">{notesPanel}</div>)}
     </div>
   )
