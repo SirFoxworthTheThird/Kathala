@@ -5,8 +5,10 @@ import { useOpenSprint, startSprint, pauseSprint, resumeSprint, stopSprint } fro
 import { SPRINT_MINUTES, MAX_SPRINT_MINUTES, chosenMinutes, clock, remainingMs } from '@/lib/sprints'
 import { saveEverythingNow } from '@/lib/saveNow'
 import { useKeepOnScreen } from '@/lib/onScreen'
+import { useAppStore } from '@/store'
 import { cn } from '@/lib/utils'
 import { keepMinutes, lastMinutes, setSound, soundOn } from './sprintSettings'
+import { sprintSummary } from './SprintWatcher'
 import { useNow } from './useNow'
 
 /*
@@ -18,6 +20,7 @@ import { useNow } from './useNow'
 
 export function SprintControl({ worldId, className }: { worldId: string; className?: string }) {
   const sprint = useOpenSprint(worldId)
+  const pushToast = useAppStore((s) => s.pushToast)
   const now = useNow(sprint !== null && sprint.pausedAt === null)
   const [open, setOpen] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -79,7 +82,11 @@ export function SprintControl({ worldId, className }: { worldId: string; classNa
         </Button>
       )}
       <Button size="sm" variant="outline" className="h-6 px-1.5 pointer-coarse:h-11" aria-label="Stop sprint" title="Stop" disabled={busy}
-        onClick={() => act(async () => { await saveEverythingNow(); await stopSprint(sprint.id) })}>
+        onClick={() => act(async () => {
+          await saveEverythingNow()
+          const stopped = await stopSprint(sprint.id)
+          if (stopped) pushToast({ message: `Sprint stopped: ${sprintSummary(stopped)}.` })
+        })}>
         <Square className="h-3 w-3" aria-hidden="true" />
       </Button>
     </div>

@@ -76,7 +76,7 @@ import { useProseNotes } from '@/db/hooks/useProseNotes'
 import { useWorldSceneTexts } from '@/db/hooks/useManuscript'
 import { anchorFrom, placeNote, placeNotes, type NoteAnchor } from '@/lib/noteAnchor'
 import { openCount, type NoteRow } from '@/lib/noteList'
-import { useMediaQuery, WIDE } from '@/lib/useMediaQuery'
+import { useMediaQuery, TABLET, WIDE } from '@/lib/useMediaQuery'
 import { useAppStore } from '@/store'
 import { useSaveNow } from '@/lib/saveNow'
 import { SprintControl } from '@/features/sprints'
@@ -593,6 +593,8 @@ export default function DraftBook({ worldId, timelineId, target, open = null, on
   const notesExt = useRef(noteMarks(noteInfo))
   const addNoteRef = useRef<() => boolean>(() => false)
   const notesWide = useMediaQuery(WIDE)
+  /** On tablets (>= 768px) the binder is a sheet, so Notes/Research can sit beside the editor without clipping prose. */
+  const notesBeside = useMediaQuery(TABLET)
   /*
     Beside the Page, Notes or Research takes the binder's column while it is
     open (UX-2-19): binder, list, page and panel at 1280 left the prose 364px.
@@ -1630,12 +1632,18 @@ export default function DraftBook({ worldId, timelineId, target, open = null, on
     if (i < 0) return
     const region = regionOf(view.state, i)
     const here = placeNote({ ...row.note, eventId: headings[i].id }, [{ eventId: headings[i].id, text: region.text }]) ?? row.place
+    const targetPos = region.bodyFrom + here.from
     view.dispatch({
-      selection: { anchor: region.bodyFrom + here.from, head: region.bodyFrom + here.to },
-      effects: EditorView.scrollIntoView(region.bodyFrom + here.from, { y: 'center' }),
+      selection: { anchor: targetPos, head: region.bodyFrom + here.to },
+      effects: EditorView.scrollIntoView(targetPos, { y: 'center' }),
     })
     view.focus()
     setFocusedNote(row.note.id)
+    const place = placeInBook(view.state, targetPos)
+    if (place) {
+      if (place.sceneId) enteredScene.current = place.sceneId
+      onPlaceRef.current?.(place)
+    }
   }
 
   /** The suggestion for the caret's scene as the page reads now: see `suggestCast`. */
@@ -2483,7 +2491,7 @@ export default function DraftBook({ worldId, timelineId, target, open = null, on
         </p>
         {/* The keys a scene card shows under its draft, for the same reason: keys nobody can see are keys nobody uses. */}
         {/* And to the Notes panel: beside it the row is narrower than the window says, and the hints stood twelve lines tall again. */}
-        <span className={cn('hidden min-w-0 truncate text-[10px] text-[hsl(var(--muted-foreground))]', !(notice ?? headerWarning) && !notesOpen && !researchOpen && 'lg:inline')}>
+        <span className={cn('hidden min-w-0 truncate text-[10px] text-[hsl(var(--muted-foreground))]', !(notice ?? headerWarning) && !notesOpen && !researchOpen && (open ? '2xl:inline' : 'lg:inline'))}>
           @ names someone · @@ says who is here
           <span className="hidden 2xl:inline">
             {' · '}<kbd className="font-sans">{MOD}{ALT}↓ ↑</kbd> next or previous scene
@@ -2624,10 +2632,15 @@ export default function DraftBook({ worldId, timelineId, target, open = null, on
             effects: EditorView.scrollIntoView(headingScrollPos(headings, i), { y: 'start', yMargin: 16 }),
           })
           view.focus()
+          const place = placeInBook(view.state, view.state.selection.main.head)
+          if (place) {
+            if (place.sceneId) enteredScene.current = place.sceneId
+            onPlaceRef.current?.(place)
+          }
         }}
       />
     )}
-    {notesPanel && (notesWide
+    {notesPanel && (notesBeside
       ? <div className="flex w-80 shrink-0">{notesPanel}</div>
       : <div className="absolute inset-y-0 right-0 z-20 flex w-full max-w-sm shadow-xl">{notesPanel}</div>)}
     </div>

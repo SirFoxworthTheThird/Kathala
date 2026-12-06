@@ -1178,7 +1178,8 @@ A **sprint** is writing for a set time and seeing what you wrote in it.
   and never over it, with **Pause** and **Stop**.
   - Paused, the clock stands still, and words you write then aren't in the
     sprint. **Resume** carries on, and the end moves on by the time you paused.
-  - **Stop** ends it early; it is kept with the time it ran.
+  - **Stop** ends it early; it is kept with the time it ran, and a notice says
+    what it was (*Sprint stopped: 148 words added, 12 cut in 9 minutes.*).
   - Words you have just typed are saved and counted before it pauses or stops.
 
   ![A sprint running: 24:58 left, with pause and stop, in the Page's toolbar](images/151-sprint-running.png)
@@ -3071,8 +3072,10 @@ is about, on the **Page** or on **Read**.
   panel. **Notes · 2** above the page (or beside **Prose pass** on Read) says
   how many are open, and opens or closes the panel.
 - **On a phone**, **Notes** is under **Book tools** (the **⋯** in the header),
-  there being no room above the page. Choose some words, open Notes, and press
-  **Add a note on the chosen words**.
+  there being no room above the page, and opens over the page. Choose some
+  words, open Notes, and press **Add a note on the chosen words**.
+- **On a tablet**, Notes and Research sit beside the page so the prose reflows
+  cleanly alongside them instead of being covered.
 - **On a laptop**, the panel takes the binder's column while it is open, so the
   page keeps its width; close Notes and the binder is back. Press **Binder** with
   Notes open and the binder comes back in its place, closing Notes. Research
