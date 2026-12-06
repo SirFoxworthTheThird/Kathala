@@ -289,10 +289,31 @@ const shots = [
   },
   {
     name: '10-relationships', book: ILIAD, reading: false,
-    go: (page, id) => page.goto(`${BASE}/#/worlds/${id}/relationships`, { waitUntil: 'load' }),
-    // ReactFlow draws a canvas with no headings; a node is the screen arriving.
-    ready: (page) => page.locator('.react-flow__node'),
-    settle: 3000,
+    go: async (page, id) => {
+      // Advance to Chapter 24 so relationships formed across the poem are active and drawn,
+      // then zoom in onto the main connected web so names and edge labels are legible.
+      await setCursor(page, id, 24)
+      await page.goto(`${BASE}/#/worlds/${id}/relationships`, { waitUntil: 'load' })
+      await page.locator('.react-flow__edge').first().waitFor({ state: 'visible', timeout: 30_000 })
+      await page.waitForTimeout(1500)
+      const zoomIn = page.locator('.react-flow__controls-zoomin')
+      const zoomHint = page.getByText('Zoom in to read the relationship labels')
+      for (let i = 0; i < 8 && (await zoomHint.isVisible().catch(() => false)); i++) {
+        await zoomIn.click()
+        await page.waitForTimeout(250)
+      }
+      // Pan slightly toward the main Trojan/Achaean cluster so it sits centred with labels visible.
+      const pane = await page.locator('.react-flow__pane').boundingBox()
+      if (pane) {
+        await page.mouse.move(pane.x + pane.width * 0.5, pane.y + pane.height * 0.5)
+        await page.mouse.down()
+        await page.mouse.move(pane.x + pane.width * 0.65, pane.y + pane.height * 0.38, { steps: 10 })
+        await page.mouse.up()
+      }
+    },
+    // ReactFlow draws a canvas with no headings; an edge is the graph arriving.
+    ready: (page) => page.locator('.react-flow__edge'),
+    settle: 2500,
   },
   {
     name: '11-arc', book: ILIAD, reading: false,
@@ -394,11 +415,32 @@ const shots = [
   {
     name: '53-recent-changes', book: ILIAD, reading: false,
     go: async (page, id) => {
-      await page.goto(`${BASE}/#/worlds/${id}/manuscript`, { waitUntil: 'load' })
+      // Make three ordinary edits on Chapter 2 (leaving Ch. 1 untouched for later shots)
+      // so the panel shows real entries, Undo on the newest, and the stack note.
+      const ch2 = await page.evaluate(async (worldId) => {
+        const all = await window.__pwdb.chapters.where('worldId').equals(worldId).toArray()
+        return all.sort((a, b) => a.number - b.number)[1].id
+      }, id)
+      await page.goto(`${BASE}/#/worlds/${id}/manuscript/${ch2}?view=page`, { waitUntil: 'load' })
+      await page.getByRole('textbox', { name: 'The book, as one page' }).waitFor({ state: 'visible', timeout: 30_000 })
+      // Edit 1: raise the opening scene's dramatic tension
+      await page.getByRole('button', { name: '5', exact: true }).click()
+      await page.waitForTimeout(300)
+      // Edit 2: switch the opening scene's status to Revised
+      await page.getByRole('button', { name: 'Revised', exact: true }).click()
+      await page.waitForTimeout(300)
+      // Edit 3: set a chapter word goal on Chapter 2
+      const goalInput = page.getByRole('spinbutton').first()
+      if (await goalInput.isVisible().catch(() => false)) {
+        await goalInput.fill('8000')
+        await goalInput.blur()
+        await page.waitForTimeout(300)
+      }
+      await page.goto(`${BASE}/#/worlds/${id}/manuscript?view=cards`, { waitUntil: 'load' })
       await page.getByRole('main').getByText('The Quarrel').first().waitFor({ state: 'visible', timeout: 30_000 })
       await page.getByRole('button', { name: 'Recent changes' }).click()
     },
-    ready: (page) => page.getByRole('dialog'),
+    ready: (page) => page.getByRole('dialog').getByRole('button', { name: 'Undo' }).first(),
   },
   {
     name: '17-writers-brief', book: ILIAD, reading: false,
@@ -717,6 +759,7 @@ const shots = [
     go: async (page, id) => {
       await page.evaluate(async (worldId) => {
         const db = window.__pwdb
+        await db.sprints.where('worldId').equals(worldId).delete()
         const texts = await db.sceneTexts.where('worldId').equals(worldId).toArray()
         const scene = texts.find((t) => t.text.includes('This is Inspector Newcomen of Scotland Yard'))
         await db.sceneTexts.update(scene.id, { text: scene.text.replace('This is Inspector Newcomen of Scotland Yard', 'This is Inspector Newcomin of Scotland Yard') })
@@ -1412,19 +1455,22 @@ const shots = [
   {
     name: '56-relationship-focus', book: ILIAD, reading: false,
     go: async (page, id) => {
+      // Advance to Chapter 24 so relationships across the poem are active and drawn.
+      await setCursor(page, id, 24)
       await page.goto(`${BASE}/#/worlds/${id}/relationships`, { waitUntil: 'load' })
       await page.locator('.react-flow__node').first().waitFor({ state: 'visible', timeout: 40_000 })
       await page.waitForTimeout(2500)
       /*
         A <select>, not a button — which is why clicking a
         `button[aria-label=...]` timed out on a control that was on screen.
-        Choosing somebody is also the point of the shot: the section is about
-        keeping a large cast readable by drawing less of it.
+        Focusing Menelaus at two hops ("and who those know") shows both
+        sentiments and the hop picker with every edge label clear of other cards.
       */
-      await page.selectOption('select[aria-label="Focus on one character"]', { label: 'Achilles' })
+      await page.selectOption('select[aria-label="Focus on one character"]', { label: 'Menelaus' })
+      await page.selectOption('select[aria-label="How far from them to show"]', '2')
     },
-    ready: (page) => page.locator('.react-flow__node').first(),
-    settle: 2000,
+    ready: (page) => page.locator('.react-flow__edge').first(),
+    settle: 2500,
   },
   {
     name: '63-calendar-presets', book: ILIAD, reading: false,
