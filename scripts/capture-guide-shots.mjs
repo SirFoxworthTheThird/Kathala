@@ -289,9 +289,13 @@ const shots = [
   },
   {
     name: '10-relationships', book: ILIAD, reading: false,
-    go: (page, id) => page.goto(`${BASE}/#/worlds/${id}/relationships`, { waitUntil: 'load' }),
-    // ReactFlow draws a canvas with no headings; a node is the screen arriving.
-    ready: (page) => page.locator('.react-flow__node'),
+    go: async (page, id) => {
+      // Advance to Chapter 24 so relationships formed across the poem are active and drawn.
+      await setCursor(page, id, 24)
+      await page.goto(`${BASE}/#/worlds/${id}/relationships`, { waitUntil: 'load' })
+    },
+    // ReactFlow draws a canvas with no headings; an edge is the graph arriving.
+    ready: (page) => page.locator('.react-flow__edge'),
     settle: 3000,
   },
   {
@@ -717,6 +721,7 @@ const shots = [
     go: async (page, id) => {
       await page.evaluate(async (worldId) => {
         const db = window.__pwdb
+        await db.sprints.where('worldId').equals(worldId).delete()
         const texts = await db.sceneTexts.where('worldId').equals(worldId).toArray()
         const scene = texts.find((t) => t.text.includes('This is Inspector Newcomen of Scotland Yard'))
         await db.sceneTexts.update(scene.id, { text: scene.text.replace('This is Inspector Newcomen of Scotland Yard', 'This is Inspector Newcomin of Scotland Yard') })
@@ -1412,6 +1417,8 @@ const shots = [
   {
     name: '56-relationship-focus', book: ILIAD, reading: false,
     go: async (page, id) => {
+      // Advance to Chapter 24 so Achilles' relationships across the poem are active and drawn.
+      await setCursor(page, id, 24)
       await page.goto(`${BASE}/#/worlds/${id}/relationships`, { waitUntil: 'load' })
       await page.locator('.react-flow__node').first().waitFor({ state: 'visible', timeout: 40_000 })
       await page.waitForTimeout(2500)
@@ -1423,8 +1430,8 @@ const shots = [
       */
       await page.selectOption('select[aria-label="Focus on one character"]', { label: 'Achilles' })
     },
-    ready: (page) => page.locator('.react-flow__node').first(),
-    settle: 2000,
+    ready: (page) => page.locator('.react-flow__edge').first(),
+    settle: 2500,
   },
   {
     name: '63-calendar-presets', book: ILIAD, reading: false,
