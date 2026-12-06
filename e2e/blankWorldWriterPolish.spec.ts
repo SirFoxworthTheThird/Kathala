@@ -149,7 +149,7 @@ test.describe('Blank-world writer polish', () => {
 
     // 4. Even from Chronological order on Manuscript, following a prose-craft finding restores
     // narrative order and opens Read with Prose pass active and the sample detail shown.
-    await page.goto(`/#/worlds/${worldId}/manuscript/c1`, { waitUntil: 'load' })
+    await page.goto(`/#/worlds/${worldId}/manuscript/c1?view=cards`, { waitUntil: 'load' })
     await settle(page)
     await page.getByRole('button', { name: 'Chronological', exact: true }).click()
     await expect(page.getByRole('button', { name: 'Chronological', exact: true })).toHaveAttribute('aria-pressed', 'true')

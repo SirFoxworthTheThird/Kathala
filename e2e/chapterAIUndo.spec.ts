@@ -135,7 +135,8 @@ test.describe('Reviewed AI chapter import preserves Undo', () => {
     await expect(dialog).toHaveCount(0, { timeout: 15_000 })
 
     // Verify new chapter landed AND top-bar Undo button is enabled (NOT cleared!).
-    await expect(page.getByText('The Crossing').first()).toBeVisible({ timeout: 15_000 })
+    const main = page.getByRole('main')
+    await expect(main.getByText('The Crossing').first()).toBeVisible({ timeout: 15_000 })
     const undoBtn = page.getByRole('button', { name: /^Undo/ })
     await expect(undoBtn).toBeEnabled()
 
@@ -144,15 +145,15 @@ test.describe('Reviewed AI chapter import preserves Undo', () => {
     await settle(page)
     await page.goto(`/#/worlds/${worldId}/manuscript?view=cards`, { waitUntil: 'load' })
     await settle(page)
-    await expect(page.getByText('The Crossing')).toHaveCount(0)
-    await expect(page.getByText('Original Dawn').first()).toBeVisible()
+    await expect(main.getByText('The Crossing')).toHaveCount(0)
+    await expect(main.getByText('Original Dawn').first()).toBeVisible()
     await expect(undoBtn).toBeEnabled()
 
     // 3. Click Redo once -> imported chapter comes back!
     const redoBtn = page.getByRole('button', { name: /^Redo/ })
     await expect(redoBtn).toBeEnabled()
     await redoBtn.click()
-    await expect(page.getByText('The Crossing').first()).toBeVisible({ timeout: 15_000 })
+    await expect(main.getByText('The Crossing').first()).toBeVisible({ timeout: 15_000 })
 
     // 4. Now test Update Existing on Chapter 1 ("Original Dawn" -> "Rewritten Dawn") and verify Undo restores "Original Dawn"!
     await page.getByRole('button', { name: /Generate with AI/i }).click()
@@ -213,13 +214,13 @@ test.describe('Reviewed AI chapter import preserves Undo', () => {
 
     await page.goto(`/#/worlds/${worldId}/manuscript?view=cards`, { waitUntil: 'load' })
     await settle(page)
-    await expect(page.getByText('Rewritten Dawn').first()).toBeVisible({ timeout: 15_000 })
-    await expect(page.getByText('Original Dawn')).toHaveCount(0)
+    await expect(main.getByText('Rewritten Dawn').first()).toBeVisible({ timeout: 15_000 })
+    await expect(main.getByText('Original Dawn')).toHaveCount(0)
 
     // Single Undo restores "Original Dawn"!
     await expect(undoBtn).toBeEnabled()
     await undoBtn.click()
-    await expect(page.getByText('Original Dawn').first()).toBeVisible({ timeout: 15_000 })
-    await expect(page.getByText('Rewritten Dawn')).toHaveCount(0)
+    await expect(main.getByText('Original Dawn').first()).toBeVisible({ timeout: 15_000 })
+    await expect(main.getByText('Rewritten Dawn')).toHaveCount(0)
   })
 })
