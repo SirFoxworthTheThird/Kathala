@@ -107,7 +107,7 @@ describe('layoutRelationshipGraph', () => {
         closest = Math.min(closest, Math.hypot(points[i].x - points[j].x, points[i].y - points[j].y))
       }
     }
-    expect(closest).toBeGreaterThan(130)
+    expect(closest).toBeGreaterThan(190)
   })
 
   it('holds a relationship shorter than the gap to a stranger', () => {

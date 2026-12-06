@@ -1198,6 +1198,22 @@
   display: none;
 }
 
+.region-label-tooltip {
+  background: hsl(var(--leaflet-card) / 0.85);
+  color: hsl(var(--leaflet-fg));
+  border: 1px solid hsl(var(--leaflet-border));
+  border-radius: 4px;
+  font-size: 11px;
+  font-family: var(--font-body);
+  padding: 1px 6px;
+  white-space: nowrap;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+  pointer-events: none;
+}
+.region-label-tooltip::before {
+  display: none;
+}
+
 /* ── Timeline animations ── */
 @keyframes tl-pulse {
   0%, 100% { box-shadow: 0 0 0 0 var(--tl-glow), 0 0 6px 1px var(--tl-glow); }
@@ -1571,6 +1587,15 @@
 /* Leaflet marks every clickable path and marker with this and sets pointer
    events on the element itself, so the pane alone is not enough. */
 .pw-measuring .leaflet-interactive {
+  pointer-events: none !important;
+}
+
+/* Route drawing: regions, routes, tooltips, character pins, and annotations let
+   clicks through to the map, while location markers stay clickable so clicking
+   anywhere on a place's pin or label pill adds it as a named stop. */
+.pw-drawing-route .leaflet-overlay-pane,
+.pw-drawing-route .leaflet-tooltip-pane,
+.pw-drawing-route .leaflet-interactive:not(.pw-location-marker) {
   pointer-events: none !important;
 }
 

@@ -115,15 +115,47 @@ const SENTIMENT_COLORS: Record<RelationshipSentiment, string> = {
 const LABEL_MIN_ZOOM = 0.55
 
 function RelationshipEdge({
-  id, sourceX, sourceY, targetX, targetY, data, markerEnd,
+  id, source, target, sourceX, sourceY, targetX, targetY, data, markerEnd,
 }: {
   id: string
+  source: string; target: string
   sourceX: number; sourceY: number; targetX: number; targetY: number
   data?: { label: string; sentiment: RelationshipSentiment; isInherited: boolean; onSelect: (id: string) => void }
   markerEnd?: string
 }) {
   const zoom = useStore((s) => s.transform[2])
-  const [edgePath, labelX, labelY] = getStraightPath({ sourceX, sourceY, targetX, targetY })
+  const sourceNode = useStore((s) => s.nodeInternals.get(source))
+  const targetNode = useStore((s) => s.nodeInternals.get(target))
+  let sx = sourceX
+  let sy = sourceY
+  let tx = targetX
+  let ty = targetY
+  if (sourceNode && targetNode) {
+    const aw = sourceNode.width ?? 120
+    const ah = sourceNode.height ?? 90
+    const bw = targetNode.width ?? 120
+    const bh = targetNode.height ?? 90
+    const posA = sourceNode.positionAbsolute ?? sourceNode.position
+    const posB = targetNode.positionAbsolute ?? targetNode.position
+    const ax = posA.x + aw / 2
+    const ay = posA.y + ah / 2
+    const bx = posB.x + bw / 2
+    const by = posB.y + bh / 2
+    const dx = bx - ax
+    const dy = by - ay
+    if (Math.abs(dx) > 0.01 || Math.abs(dy) > 0.01) {
+      // Connect facing card borders so edges do not cut across cards and midpoint labels sit in the open gap.
+      const tA = Math.min(Math.abs(dx) > 0.01 ? (aw / 2) / Math.abs(dx) : Infinity, Math.abs(dy) > 0.01 ? (ah / 2) / Math.abs(dy) : Infinity)
+      const tB = Math.min(Math.abs(dx) > 0.01 ? (bw / 2) / Math.abs(dx) : Infinity, Math.abs(dy) > 0.01 ? (bh / 2) / Math.abs(dy) : Infinity)
+      if (tA + tB < 1) {
+        sx = ax + dx * tA
+        sy = ay + dy * tA
+        tx = bx - dx * tB
+        ty = by - dy * tB
+      }
+    }
+  }
+  const [edgePath, labelX, labelY] = getStraightPath({ sourceX: sx, sourceY: sy, targetX: tx, targetY: ty })
   const color = SENTIMENT_COLORS[data!.sentiment] ?? SENTIMENT_COLORS.neutral
   // Inherited edges are dashed to signal "carrying forward from a previous chapter"
   const strokeDasharray = data!.isInherited ? '6 3' : undefined
