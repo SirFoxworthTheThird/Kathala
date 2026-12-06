@@ -145,9 +145,9 @@ test.describe('Atlas route drawing, 1024px toolbar, region tooltips, popup resiz
     await page.locator('[title="Captain Veyra Solis"]').first().click()
     await expect(page.getByRole('button', { name: 'Hide journey' })).toBeVisible({ timeout: 10_000 })
 
-    // Record positions of Stormspire Citadel (occupied by Veyra & inside Tidewarden Admiralty) and Sunspire Lighthouse
+    // Record positions of Stormspire Citadel (occupied by Veyra & inside Tidewarden Admiralty) and Ashfall Forge
     const m1Box = (await page.locator('[title="Stormspire Citadel"]').first().boundingBox())!
-    const m2Box = (await page.locator('[title="Sunspire Lighthouse"]').first().boundingBox())!
+    const m3Box = (await page.locator('[title="Ashfall Forge"]').first().boundingBox())!
 
     // Start drawing a new route from the Routes sidebar section
     await page.getByRole('button', { name: /^Routes/i }).first().click()
@@ -161,14 +161,20 @@ test.describe('Atlas route drawing, 1024px toolbar, region tooltips, popup resiz
     const [hudBox, inspBox] = [(await hudCard.boundingBox())!, (await inspector.boundingBox())!]
     expect(hudBox.x + hudBox.width, `RouteDrawHud right (${hudBox.x + hudBox.width}) overlapped right inspector (${inspBox.x})`).toBeLessThanOrEqual(inspBox.x + 1)
 
-    // Click directly on Stormspire Citadel (under Veyra + inside Tidewarden Admiralty) and Sunspire Lighthouse pin anchor
-    await page.mouse.click(m1Box.x + 10, m1Box.y + m1Box.height / 2)
-    await page.mouse.click(m2Box.x + 10, m2Box.y + m2Box.height / 2)
+    // Click Stormspire Citadel (occupied by Veyra + inside Tidewarden Admiralty) and 12px inside the right end of
+    // Ashfall Forge's label pill (well beyond SNAP_PX from the anchor) to verify location markers stay clickable
+    // as named stops while character pins and regions pass clicks through.
+    const labelClickX = m3Box.x + m3Box.width - 12
+    expect(labelClickX - m3Box.x, 'click point should land on the label pill well past SNAP_PX from the anchor').toBeGreaterThan(80)
+    await page.mouse.click(m1Box.x + m1Box.width / 2, m1Box.y + m1Box.height / 2)
+    await page.mouse.click(labelClickX, m3Box.y + m3Box.height / 2)
 
-    // Both points must register without opening Location/Region inspector over the map
+    // Both points must register as named stops without opening a Location/Region inspector or Leaflet popup
     await expect(hudCard).toContainText('2 points')
     await expect(hudCard).toContainText('Stormspire Citadel')
-    await expect(hudCard).toContainText('Sunspire Lighthouse')
+    await expect(hudCard).toContainText('Ashfall Forge')
+    await expect(hudCard).not.toContainText('Point')
+    await expect(page.locator('.leaflet-popup')).toHaveCount(0)
 
     // Name and click Save route (verifies not intercepted by Leaflet zoom controls or Journey strip)
     await hudCard.getByPlaceholder('Route name…').fill('Tideway Crossing')
@@ -177,11 +183,11 @@ test.describe('Atlas route drawing, 1024px toolbar, region tooltips, popup resiz
     await saveBtn.click()
     await expect(hudCard).toHaveCount(0, { timeout: 10_000 })
 
-    // Confirm route persisted to IndexedDB with snapped location waypoints
+    // Confirm route persisted to IndexedDB with named location waypoints
     await expect.poll(async () => page.evaluate(async () => {
       const db = (window as { __pwdb?: never }).__pwdb as unknown as { mapRoutes: { toArray: () => Promise<Array<{ name: string; waypoints: unknown[] }>> } }
       return (await db.mapRoutes.toArray()).find((r) => r.name === 'Tideway Crossing')?.waypoints ?? null
-    }), { timeout: 10_000 }).toEqual(['m1', 'm2'])
+    }), { timeout: 10_000 }).toEqual(['m1', 'm3'])
   })
 
   test('Atlas at 1024×700 keeps MapToolbar inside map viewport beside right inspector and recenters open Leaflet popups on resize', async ({ page }) => {

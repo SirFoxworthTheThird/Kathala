@@ -1056,7 +1056,8 @@ function MapView({ worldId, layerId }: { worldId: string; layerId: string }) {
             mapRef={mapRef}
             scaleMode={scaleMode || measureMode}
             directMapClick={drawingRegion || drawingRoute || annotateMode || placingCharacterId != null}
-            drawingMode={drawingRoute || drawingRegion}
+            drawingRoute={drawingRoute}
+            drawingRegion={drawingRegion}
             onScalePoints={measureMode ? handleMeasurePoints : handleScalePoints}
             selectedRouteId={selectedRouteId}
             selectedRegionId={selectedRegionId}

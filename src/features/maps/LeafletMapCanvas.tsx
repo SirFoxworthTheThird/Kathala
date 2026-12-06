@@ -109,7 +109,7 @@ function makeLocationIcon(
     const dot = `<div style="width:${r * 2}px;height:${r * 2}px;border-radius:50%;background:${innerBg};border:1.5px solid ${V.frame};"></div>`
     const html = `<div style="display:inline-block;filter:${glowFilter};">${dot}</div>`
     return L.divIcon({
-      html, className: '',
+      html, className: 'pw-location-marker',
       iconSize:    [r * 2, r * 2],
       iconAnchor:  [r, r],
       popupAnchor: [0, -r],
@@ -149,7 +149,7 @@ function makeLocationIcon(
   const totalH = pillH + 2
 
   return L.divIcon({
-    html, className: '',
+    html, className: 'pw-location-marker',
     iconSize:    [totalW, totalH],
     iconAnchor:  [1 + Math.round(iconW / 2), Math.round(totalH / 2)],
     popupAnchor: [totalW / 2 - Math.round(iconW / 2), -Math.round(totalH / 2)],
@@ -601,8 +601,10 @@ interface LeafletMapCanvasProps {
   onAnnotationClick?: (annotationId: string) => void
   /** ID of the currently selected annotation */
   selectedAnnotationId?: string | null
-  /** True while drawing a route or region — overlays and pins let clicks pass straight to the map. */
-  drawingMode?: boolean
+  /** True while drawing a route — character pins, regions, routes, and annotations let clicks pass through while location markers stay clickable for named stops. */
+  drawingRoute?: boolean
+  /** True while drawing a region — all overlays and pins let clicks pass straight to the map. */
+  drawingRegion?: boolean
 }
 
 // ── Component ─────────────────────────────────────────────────────────────────
@@ -615,7 +617,7 @@ export function LeafletMapCanvas({
   pinAnimation, onAnimationEnd, initialCenter, initialZoom, onViewChange, measureLine, ghostPins,
   echoMarkers, onEchoRingClick, showLocationLabels = true, journeyLines = [],
   mapRoutes = [], routeMarkerPositions, mapRegions = [], regionStatuses, drawRegionVertices,
-  directMapClick = false, drawingMode = false, drawRoutePoints,
+  directMapClick = false, drawingRoute = false, drawingRegion = false, drawRoutePoints,
   onRouteClick, onRegionClick, selectedRouteId, selectedRegionId,
   onRegionDrillDown,
   onContextAddLabel, onContextStartRoute, onContextStartRegion,
@@ -1103,7 +1105,7 @@ export function LeafletMapCanvas({
       // On the wrapper, not on MapContainer: react-leaflet hands `className` to
       // the container div when it creates the map and never again, so a class
       // that has to come and go cannot live there.
-      className={`relative h-full w-full${scaleMode || drawingMode ? ' pw-measuring' : ''}`}
+      className={`relative h-full w-full${scaleMode || drawingRegion ? ' pw-measuring' : drawingRoute ? ' pw-drawing-route' : ''}`}
       onDragOver={(e) => { if (isDraggingCharacter) e.preventDefault() }}
       onDrop={(e) => {
         e.preventDefault()
@@ -1348,9 +1350,9 @@ export function LeafletMapCanvas({
             // The dot is a button; its title names it. Twenty-one on Fellowship's map had no name (UX-3-8).
             title={marker.name}
             zIndexOffset={markersAreTargets ? 2000 : -100}
-            // A marker under the measuring point must not take the click or be
-            // shoved aside by the drag that places it.
-            draggable={!readOnly && !scaleMode && !drawingMode}
+            // A marker under the measuring point or route/region draw must not be
+            // shoved aside by a drag while placing points.
+            draggable={!readOnly && !scaleMode && !drawingRoute && !drawingRegion}
             eventHandlers={{
               click: () => onMarkerClickRef.current(marker.id),
               dragend: (e) => {
@@ -1363,20 +1365,22 @@ export function LeafletMapCanvas({
               },
             }}
           >
-            <Popup maxWidth={200} autoPanPaddingTopLeft={L.point(8, 72)} autoPanPaddingBottomRight={L.point(8, 16)}>
-              <div className="min-w-32">
-                <p className="font-semibold">{marker.name}</p>
-                {locationTypeLabel(marker) && (
-                  <p className="text-xs opacity-70 mb-1">{kindLabel(locationTypeLabel(marker)!)}</p>
-                )}
-                {marker.description && <p className="text-xs mb-2">{marker.description}</p>}
-                {marker.linkedMapLayerId && (
-                  <button onClick={() => onDrillDown(marker.linkedMapLayerId!)} className="text-xs text-blue-400 hover:underline">
-                    Open sub-map →
-                  </button>
-                )}
-              </div>
-            </Popup>
+            {!drawingRoute && !drawingRegion && (
+              <Popup maxWidth={200} autoPanPaddingTopLeft={L.point(8, 72)} autoPanPaddingBottomRight={L.point(8, 16)}>
+                <div className="min-w-32">
+                  <p className="font-semibold">{marker.name}</p>
+                  {locationTypeLabel(marker) && (
+                    <p className="text-xs opacity-70 mb-1">{kindLabel(locationTypeLabel(marker)!)}</p>
+                  )}
+                  {marker.description && <p className="text-xs mb-2">{marker.description}</p>}
+                  {marker.linkedMapLayerId && (
+                    <button onClick={() => onDrillDown(marker.linkedMapLayerId!)} className="text-xs text-blue-400 hover:underline">
+                      Open sub-map →
+                    </button>
+                  )}
+                </div>
+              </Popup>
+            )}
           </Marker>
         ))}
 

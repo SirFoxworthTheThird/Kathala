@@ -4301,7 +4301,10 @@ bar's **Undo** brings it back too, as it does a map's other edits.
   ![Drawing a route on a phone: the map clear, and the route's bar small along the bottom](images/159-route-phone.png)
 - While you're placing or drawing — a location, a label, a route or region's
   vertices, a scale calibration — the floating controls fade and stop taking
-  clicks, so the whole canvas underneath them stays reachable. Press
+  clicks, so the whole canvas underneath them stays reachable. While you're
+  drawing a route or a region, character pins, existing regions, routes and
+  labels do not open their panels either; clicking a location while drawing a
+  route adds it as a named stop rather than opening its panel. Press
   **Escape** to back out of any of these modes.
 - Routes can be roads, rivers, trails, sea routes, borders, or custom paths. Open
   a route to edit its name, type and notes; its panel also counts the waypoints,
