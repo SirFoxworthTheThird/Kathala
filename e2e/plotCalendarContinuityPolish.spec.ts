@@ -20,7 +20,7 @@ async function seedClockworkWorld(page: Page): Promise<string> {
     const now = Date.now()
     // 12×30 + 5 festival days = 365 days/year, Start year 812 GE
     const months = [
-      { name: 'Brasswind', days: 30 },
+      { name: 'Clockwright', days: 30 },
       { name: 'Cinderturn', days: 30 },
       { name: 'Gearfall', days: 30 },
       { name: 'Fourth', days: 30 },
@@ -71,10 +71,10 @@ async function seedClockworkWorld(page: Page): Promise<string> {
     })
 
     // Present Investigation:
-    // - e1 on Day 0 (1 Brasswind, 812 GE), Elias dies
-    // - e2 on Day 6 (7 Brasswind, 812 GE)
-    // - e3 on Day 3 (4 Brasswind, 812 GE) -> intentionally out of order after e2 to trigger time-backwards
-    // - e4 flashback dated 12 Brasswind, 802 GE (day -3639) where Elias is alive
+    // - e1 on Day 0 (1 Clockwright, 812 GE), Elias dies
+    // - e2 on Day 6 (7 Clockwright, 812 GE)
+    // - e3 on Day 3 (4 Clockwright, 812 GE) -> intentionally out of order after e2 to trigger time-backwards
+    // - e4 pinned flashback dated 12 Clockwright, 805 GE (day -2544) — stays separate from Ten Years Prior's 802 GE span
     await db.events.add({
       id: 'e1', worldId: id, chapterId: 'c1', timelineId: 'tl-present', title: 'The Stopped Pendulum',
       description: '', sortOrder: 0, tags: [], locationMarkerId: null, involvedCharacterIds: ['elias'],
@@ -98,14 +98,15 @@ async function seedClockworkWorld(page: Page): Promise<string> {
     })
     await db.events.add({
       id: 'e4', worldId: id, chapterId: 'c2', timelineId: 'tl-present', title: 'Memory of the Foundry',
-      description: '', sortOrder: 2, tags: [], locationMarkerId: null, involvedCharacterIds: ['elias'],
+      description: '', sortOrder: 2, tags: [], locationMarkerId: null, involvedCharacterIds: [],
       mentionedCharacterIds: [], involvedItemIds: [], threadIds: [], motifIds: [],
-      travelDays: null, inWorldTime: -3639, tension: 2, structureBeat: null, status: 'draft',
+      travelDays: null, inWorldTime: -2544, tension: 2, structureBeat: null, status: 'draft',
       povCharacterId: null, isFlashback: true, createdAt: now, updatedAt: now,
     })
 
-    // Ten Years Prior:
-    // - e5 on 3 Brasswind, 802 GE (day -3648) where Elias is alive (10 years BEFORE death in Ch. 1)
+    // Ten Years Prior (disjoint earlier era, 802 GE):
+    // - e5 pinned on 3 Clockwright, 802 GE (day -3648) where Elias is alive
+    // - e5b unpinned (+7 travelDays -> derived day -3641 = 10 Clockwright, 802 GE) to exercise unpinned negative-day pill
     // - e6 undated (to verify singular "1 scene has no timing yet — ... before it landed on")
     await db.events.add({
       id: 'e5', worldId: id, chapterId: 'c3', timelineId: 'tl-past', title: 'The Master Blueprint',
@@ -115,23 +116,25 @@ async function seedClockworkWorld(page: Page): Promise<string> {
       povCharacterId: null, isFlashback: false, createdAt: now, updatedAt: now,
     })
     await db.events.add({
-      id: 'e6', worldId: id, chapterId: 'c3', timelineId: 'tl-past', title: 'An Undated Fragment',
+      id: 'e5b', worldId: id, chapterId: 'c3', timelineId: 'tl-past', title: 'Sabotage in the Belltower',
       description: '', sortOrder: 1, tags: [], locationMarkerId: null, involvedCharacterIds: [],
+      mentionedCharacterIds: [], involvedItemIds: [], threadIds: [], motifIds: [],
+      travelDays: 7, inWorldTime: null, tension: 4, structureBeat: null, status: 'draft',
+      povCharacterId: null, isFlashback: false, createdAt: now, updatedAt: now,
+    })
+    await db.events.add({
+      id: 'e6', worldId: id, chapterId: 'c3', timelineId: 'tl-past', title: 'An Undated Fragment',
+      description: '', sortOrder: 2, tags: [], locationMarkerId: null, involvedCharacterIds: [],
       mentionedCharacterIds: [], involvedItemIds: [], threadIds: [], motifIds: [],
       travelDays: null, inWorldTime: null, tension: null, structureBeat: null, status: 'draft',
       povCharacterId: null, isFlashback: false, createdAt: now, updatedAt: now,
     })
 
-    // Elias dies in Ch. 1 (812 GE), is alive in 802 GE flashback (e4) and 802 GE prequel (e5)
+    // Elias dies in Ch. 1 (Present, 812 GE) and is alive in Ch. 3 (Ten Years Prior, 802 GE)
     await db.characterSnapshots.add({
       id: 'sn1', worldId: id, characterId: 'elias', eventId: 'e1', isAlive: false,
       currentLocationMarkerId: null, currentMapLayerId: null, inventoryItemIds: [],
       inventoryNotes: '', statusNotes: 'Found dead', travelModeId: null, createdAt: now, updatedAt: now,
-    })
-    await db.characterSnapshots.add({
-      id: 'sn4', worldId: id, characterId: 'elias', eventId: 'e4', isAlive: true,
-      currentLocationMarkerId: null, currentMapLayerId: null, inventoryItemIds: [],
-      inventoryNotes: '', statusNotes: '', travelModeId: null, createdAt: now, updatedAt: now,
     })
     await db.characterSnapshots.add({
       id: 'sn5', worldId: id, characterId: 'elias', eventId: 'e5', isAlive: true,
@@ -157,24 +160,25 @@ test.describe('Plot, Calendar & Continuity Polish', () => {
     await expect(manuscriptTile).toContainText(/1\s*link\b/, { timeout: 15_000 })
     await expect(manuscriptTile).not.toContainText(/1\s*links\b/)
 
-    // 2. Narrative Cards view shows Day 0 (1 Brasswind, 812 GE) and 802 GE flashback date pills
+    // 2. Narrative Cards view shows Day 0 (1 Clockwright, 812 GE) and pinned flashback (12 Clockwright, 805 GE)
     await page.goto(`/#/worlds/${worldId}/manuscript?view=cards`, { waitUntil: 'load' })
     await settle(page)
     await page.getByRole('tab', { name: 'Present Investigation' }).click()
     await page.getByText('Ch. 1 — The Stopped Pendulum').click()
     await page.getByText('Ch. 2 — The Guild Vault').click()
-    await expect(page.getByText('1 Brasswind, 812 GE').first()).toBeVisible({ timeout: 10_000 })
-    await expect(page.getByText('12 Brasswind, 802 GE').first()).toBeVisible({ timeout: 10_000 })
+    await expect(page.getByText('1 Clockwright, 812 GE').first()).toBeVisible({ timeout: 10_000 })
+    await expect(page.getByText('12 Clockwright, 805 GE').first()).toBeVisible({ timeout: 10_000 })
 
-    // Switch to prequel timeline -> negative-day scene shows 3 Brasswind, 802 GE
+    // Switch to prequel timeline -> both pinned (3 Clockwright, 802 GE) and unpinned derived (10 Clockwright, 802 GE) show
     await page.getByRole('tab', { name: 'Ten Years Prior' }).click()
     await page.getByText('Ch. 3 — Before the Fracture').click()
-    await expect(page.getByText('3 Brasswind, 802 GE').first()).toBeVisible({ timeout: 10_000 })
+    await expect(page.getByText('3 Clockwright, 802 GE').first()).toBeVisible({ timeout: 10_000 })
+    await expect(page.getByText('10 Clockwright, 802 GE').first()).toBeVisible({ timeout: 10_000 })
 
-    // 3. All timelines Chronological date cell keeps "3 Brasswind, 802 GE" on a single line (no orphan "GE")
+    // 3. All timelines Chronological date cell keeps "10 Clockwright, 802 GE" on a single line (no orphan "GE")
     await page.getByRole('tab', { name: 'All timelines' }).click()
     await page.getByRole('button', { name: 'Chronological', exact: true }).click()
-    const chronoDate = page.getByText('3 Brasswind, 802 GE').first()
+    const chronoDate = page.getByText('10 Clockwright, 802 GE').first()
     await expect(chronoDate).toBeVisible({ timeout: 10_000 })
     const dateBox = (await chronoDate.boundingBox())!
     expect(dateBox.height, `Date "${await chronoDate.innerText()}" wrapped onto multiple lines (${dateBox.height}px)`).toBeLessThan(28)
@@ -188,14 +192,14 @@ test.describe('Plot, Calendar & Continuity Polish', () => {
     await expect(linkDialog).toHaveCount(0)
 
     // 5. Continuity Checker:
-    //    - NO false positive "Alive again after dying" for Elias in 802 GE prequel/flashback
+    //    - NO false positive "Alive again after dying" for Elias in 802 GE prequel era
     //    - Out-of-order scene warning formats Calendar dates (not raw "day 3" / "day 6")
     await page.getByRole('button', { name: /Continuity/i }).click()
     const checker = page.getByRole('dialog')
     await expect(checker).toBeVisible({ timeout: 10_000 })
     await expect(checker).toContainText('Docks Confrontation')
-    await expect(checker).toContainText('4 Brasswind, 812 GE')
-    await expect(checker).toContainText('7 Brasswind, 812 GE')
+    await expect(checker).toContainText('4 Clockwright, 812 GE')
+    await expect(checker).toContainText('7 Clockwright, 812 GE')
     await expect(checker).not.toContainText('on day 3')
     await expect(checker).not.toContainText('on day 6')
     await expect(checker).not.toContainText('alive again')

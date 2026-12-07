@@ -213,8 +213,6 @@ function computeIssuesNow(input: ContinuityInput): Issue[] {
     */
     const inWorldDay = computeInWorldDays(allEvents, chapters, timelines, { pinsSetClock: world?.pinsSetClock })
     const story = storyOf(allEvents, chapters, timelines, { pinsSetClock: world?.pinsSetClock })
-    const undated = provisionallyDatedEvents(allEvents, chapters)
-    const timelineOffsetById = new Map(timelines.map((t) => [t.id, t.dayOffset]))
 
     // Global event order comes from the shared book-position helper.
     const chapNumById = new Map(chapters.map((c) => [c.id, c.number]))
@@ -222,6 +220,12 @@ function computeIssuesNow(input: ContinuityInput): Issue[] {
       const ev = eventById.get(eventId)
       if (!ev) return -1
       return bookPosition(chapNumById.get(ev.chapterId) ?? 0, ev.sortOrder)
+    }
+    let openingEra: string | null = null
+    let firstOrder = Infinity
+    for (const ev of allEvents) {
+      const o = eventOrder(ev.id)
+      if (o < firstOrder) { firstOrder = o; openingEra = story.eraOf(ev.id) }
     }
 
     /*
@@ -535,38 +539,27 @@ function computeIssuesNow(input: ContinuityInput): Issue[] {
         suppression is keyed on a derived issue id, so moving the scene orphans
         it and the warning returns, and it says nothing to any other screen.
       */
-      const byEra = new Map<string | null, Array<{ sn: (typeof charSnaps)[number]; order: number; day: number | null }>>()
+      const byEra = new Map<string | null, Array<{ sn: (typeof charSnaps)[number]; order: number }>>()
       for (const sn of charSnaps) {
         const era = story.eraOf(sn.eventId)
-        const ev = eventById.get(sn.eventId)
-        const hasRealDay = !!ev && (!undated.has(sn.eventId) || timelineOffsetById.get(ev.timelineId) != null)
-        const day = hasRealDay ? (inWorldDay.get(sn.eventId) ?? null) : null
-        const entry = { sn, order: eventOrder(sn.eventId), day }
+        const entry = { sn, order: eventOrder(sn.eventId) }
         const list = byEra.get(era)
         if (list) list.push(entry); else byEra.set(era, [entry])
       }
 
-      // Dead when the book before ended (issue #698): this book's life is read on from there.
+      // Dead when the book before ended (issue #698): read on from there in the opening era.
       const endedDead = input.opening?.people.find((p) => p.characterId === charId && p.isAlive === false)
-      for (const eraHistory of byEra.values()) {
-        const allDated = eraHistory.every((h) => h.day !== null)
-        eraHistory.sort((a, b) =>
-          allDated && a.day !== b.day
-            ? (a.day as number) - (b.day as number)
-            : a.order - b.order,
-        )
-        let wasDead: { order: number; eventId: string; day: number | null } | null = endedDead
-          ? { order: -Infinity, eventId: endedDead.eventId, day: null }
+      for (const [era, eraHistory] of byEra) {
+        eraHistory.sort((a, b) => a.order - b.order)
+        let wasDead: { order: number; eventId: string } | null = endedDead && era === openingEra
+          ? { order: -Infinity, eventId: endedDead.eventId }
           : null
-        for (const { sn, order, day } of eraHistory) {
-          if (!sn.isAlive) { wasDead = { order, eventId: sn.eventId, day }; continue }
+        for (const { sn, order } of eraHistory) {
+          if (!sn.isAlive) { wasDead = { order, eventId: sn.eventId }; continue }
           if (!wasDead) continue
           if (sn.revived) { wasDead = null; continue }
 
           const ev = eventById.get(sn.eventId)
-          if (ev?.isFlashback) continue
-          if (wasDead.day !== null && day !== null && day < wasDead.day) continue
-
           const ch = ev ? chapById.get(ev.chapterId) : undefined
           const before = wasDead.order === -Infinity ? input.opening?.book : undefined
           const deathEv = before ? undefined : eventById.get(wasDead.eventId)
@@ -2098,6 +2091,7 @@ function computeIssuesNow(input: ContinuityInput): Issue[] {
       over the 47 library books and the writer-run books, it found two, both
       real (docs/records/run-10-part-4-measurement.md).
     */
+    const undated = provisionallyDatedEvents(allEvents, chapters)
     const gapCalendar = world?.calendar
       ? { daysPerYear: daysPerYear(world.calendar), monthsPerYear: world.calendar.months.filter((m) => !m.intercalary).length }
       : undefined
