@@ -31,6 +31,7 @@ async function seedHouseOfGlass(page: Page): Promise<string> {
       ['aurelius', 'Aurelius Vane'],
       ['seraphina', 'Seraphina Cinder'],
       ['isolde', 'Isolde Vane'],
+      ['vespera', 'Vespera Moon'],
       ['caelum', 'Caelum Vane'],
     ] as const) {
       await db.characters.add({
@@ -60,7 +61,9 @@ async function seedHouseOfGlass(page: Page): Promise<string> {
       customFields: {}, createdAt: now + 1, updatedAt: now + 1,
     })
 
-    // Two marriages for Aurelius (Seraphina and Isolde) + Caelum as child of Aurelius & Isolde.
+    // Three marriages for Aurelius (Seraphina, Isolde, Vespera) + Caelum as child of Aurelius & Isolde.
+    // Isolde (co-parent of Caelum) sits left of Aurelius, Seraphina sits immediately right, and Vespera's
+    // marriage line arches over Seraphina rather than cutting behind her card.
     await db.relationships.add({
       id: 'rel-m1', worldId: id, characterAId: 'aurelius', characterBId: 'seraphina',
       type: 'married', label: 'Married', description: '', startEventId: null,
@@ -72,14 +75,19 @@ async function seedHouseOfGlass(page: Page): Promise<string> {
       kinship: { kind: 'partner', partner: 'married' }, createdAt: now + 1, updatedAt: now + 1,
     })
     await db.relationships.add({
+      id: 'rel-m3', worldId: id, characterAId: 'aurelius', characterBId: 'vespera',
+      type: 'married', label: 'Married', description: '', startEventId: null,
+      kinship: { kind: 'partner', partner: 'married' }, createdAt: now + 2, updatedAt: now + 2,
+    })
+    await db.relationships.add({
       id: 'rel-p1', worldId: id, characterAId: 'aurelius', characterBId: 'caelum',
       type: 'parent', label: 'Parent', description: '', startEventId: null,
-      kinship: { kind: 'parent', parentId: 'aurelius', parent: 'birth', order: 0 }, createdAt: now + 2, updatedAt: now + 2,
+      kinship: { kind: 'parent', parentId: 'aurelius', parent: 'birth', order: 0 }, createdAt: now + 3, updatedAt: now + 3,
     })
     await db.relationships.add({
       id: 'rel-p2', worldId: id, characterAId: 'isolde', characterBId: 'caelum',
       type: 'parent', label: 'Parent', description: '', startEventId: null,
-      kinship: { kind: 'parent', parentId: 'isolde', parent: 'birth', order: 0 }, createdAt: now + 3, updatedAt: now + 3,
+      kinship: { kind: 'parent', parentId: 'isolde', parent: 'birth', order: 0 }, createdAt: now + 4, updatedAt: now + 4,
     })
 
     await db.factions.add({
@@ -105,11 +113,12 @@ async function seedHouseOfGlass(page: Page): Promise<string> {
 test.describe('Lore & Lineage Polish', () => {
   test.describe.configure({ timeout: 180_000 })
 
-  test('Family tree multi-spouse layout & responsive succession, living-witness death facts, Lore faction link & unmount flush, Arc overlay & PNG crop, Faction row expand, and tablet WorldCard actions', async ({ page }) => {
+  test('Family tree multi-spouse layout & responsive succession, living-witness death facts, Lore faction link & blur/unmount flush, Arc overlay & PNG crop, Faction row expand, and tablet WorldCard actions', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 800 })
     const worldId = await seedHouseOfGlass(page)
 
-    // 1. Family Tree: multi-spouse hub sits between spouses (no line behind middle spouse), collapsible Succession at 1280px, stacked below with zero clipping at 1024px & 768px
+    // 1. Family Tree: multi-spouse hub sits between Isolde (left, co-parent) and Seraphina (right);
+    // third spouse Vespera's marriage line arches above Seraphina rather than cutting behind her card.
     await page.goto(`/#/worlds/${worldId}/family`, { waitUntil: 'load' })
     await settle(page)
     await page.getByRole('button', { name: 'Whole family' }).click()
@@ -123,6 +132,12 @@ test.describe('Lore & Lineage Polish', () => {
     const rightSpouseMid = Math.max(seraphinaBox.x + seraphinaBox.width / 2, isoldeBox.x + isoldeBox.width / 2)
     expect(aureliusMid).toBeGreaterThan(leftSpouseMid)
     expect(aureliusMid).toBeLessThan(rightSpouseMid)
+
+    // Non-adjacent partner edge (Aurelius ↔ Vespera) arches above the intervening card (Seraphina).
+    const archEdgePath = page.locator('.react-flow__edge[aria-label="Aurelius Vane and Vespera Moon, married"] path.react-flow__edge-path')
+    await expect(archEdgePath).toBeVisible({ timeout: 10_000 })
+    const archBox = (await archEdgePath.boundingBox())!
+    expect(archBox.y, '3rd-spouse marriage edge should arch above intervening spouse card').toBeLessThan(seraphinaBox.y)
 
     // Collapsible Succession sidebar at 1280px
     const treeRegion = page.getByRole('region', { name: 'Family tree' })
@@ -143,7 +158,7 @@ test.describe('Lore & Lineage Polish', () => {
       const tBox = (await treeRegion.boundingBox())!
       const aBox = (await aside.boundingBox())!
       expect(aBox.y, `Aside should stack below tree at ${vp.width}px`).toBeGreaterThanOrEqual(tBox.y + tBox.height - 2)
-      for (const person of ['Aurelius Vane', 'Seraphina Cinder', 'Isolde Vane', 'Caelum Vane']) {
+      for (const person of ['Aurelius Vane', 'Seraphina Cinder', 'Isolde Vane', 'Vespera Moon', 'Caelum Vane']) {
         const cBox = (await page.locator(`[data-person="${person}"]`).boundingBox())!
         expect(cBox.x, `${person} left edge clipped at ${vp.width}px`).toBeGreaterThanOrEqual(tBox.x - 1)
         expect(cBox.x + cBox.width, `${person} right edge clipped at ${vp.width}px`).toBeLessThanOrEqual(tBox.x + tBox.width + 1)
@@ -156,13 +171,13 @@ test.describe('Lore & Lineage Polish', () => {
     await page.goto(`/#/worlds/${worldId}/knowledge`, { waitUntil: 'load' })
     await settle(page)
     await page.getByRole('button', { name: /Aurelius Vane is dead/ }).click()
-    await expect(page.getByText('known by 1 / 4')).toBeVisible({ timeout: 10_000 })
+    await expect(page.getByText('known by 1 / 5')).toBeVisible({ timeout: 10_000 })
     // Open detail panel already selected on click: Caelum is listed in Known by, Aurelius is not
     const knownList = page.getByText(/Known by \(1\)/i).locator('xpath=following-sibling::div[1]')
     await expect(knownList).toContainText('Caelum Vane')
     await expect(knownList).not.toContainText('Aurelius Vane')
 
-    // 3. Lore Link entities includes Factions + flushes pending autosave immediately on sidebar navigation
+    // 3. Lore Link entities includes Factions + independent blur flush and unmount-without-blur flush
     await page.goto(`/#/worlds/${worldId}/lore/lore-1`, { waitUntil: 'load' })
     await settle(page)
     await page.getByRole('button', { name: 'Link entities' }).click()
@@ -171,20 +186,24 @@ test.describe('Lore & Lineage Polish', () => {
     await factionOption.click()
     await expect(page.getByRole('button', { name: /1 linked/ })).toBeVisible()
 
-    const factionsLink = page.getByRole('link', { name: 'Factions' })
-    if (!(await factionsLink.isVisible())) {
-      await page.getByRole('button', { name: /Story tools/i }).click()
-      await expect(factionsLink).toBeVisible({ timeout: 5_000 })
-    }
-
+    // 3a. Blur flush: blurring Title persists immediately (well before the 800ms autosave debounce)
     const titleInput = page.getByLabel('Title')
+    await titleInput.fill('The Blurred Kiln Pact')
+    await titleInput.blur()
+    await expect(page.getByText('Saved', { exact: true })).toBeVisible({ timeout: 300 })
+    const afterBlur = await page.evaluate(async () => {
+      const db = (window as { __pwdb?: never }).__pwdb as unknown as { lorePages: { get: (k: string) => Promise<{ title: string } | undefined> } }
+      return (await db.lorePages.get('lore-1'))?.title
+    })
+    expect(afterBlur).toBe('The Blurred Kiln Pact')
+
+    // 3b. Unmount flush (without blur): fill Title keeping focus inside input, then change hash directly so onBlur never fires
     await titleInput.fill('The Amended Kiln Pact')
-    // Immediately click Factions in the sidebar before the 800ms debounce could fire
-    await factionsLink.click()
+    await page.evaluate((id) => { window.location.hash = `#/worlds/${id}/factions` }, worldId)
     await expect(page).toHaveURL(/\/factions/)
     await settle(page)
 
-    // 4. Factions: linked Lore page with flushed title appears in detail panel, and clicking member name expands the row
+    // 4. Factions: linked Lore page with unmount-flushed title appears in detail panel, and clicking member name expands the row
     await page.getByRole('main').getByText('The Prism Court', { exact: true }).first().click()
     await expect(page.getByText('The Amended Kiln Pact')).toBeVisible({ timeout: 10_000 })
     const memberToggle = page.getByRole('button', { name: 'Caelum Vane’s membership' })

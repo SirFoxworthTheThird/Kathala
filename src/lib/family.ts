@@ -247,20 +247,27 @@ export function familyLayout(fam: FamilyAt, opts: LayoutOptions = {}): FamilyLay
   for (const [id, g] of gen) gen.set(id, g - top)
 
   // Order: a walk from the eldest roots, each person beside their partners, then their children in birth order.
-  // When someone has two or more same-generation partners, seat one on their left and the rest on their right
-  // so both marriage lines meet their own edges without passing behind another spouse's card.
+  // When someone has two or more same-generation partners, sort them by their earliest shared child's birth order
+  // and seat the first on the left and the rest on the right so marriage lines stay adjacent and match children's order.
   const order: string[] = []
   const placed = new Set<string>()
   const visit = (id: string) => {
     if (placed.has(id)) return
-    const sameGenPartners = partnersOf(id).filter((p) => !placed.has(p) && gen.get(p) === gen.get(id))
+    const kids = childrenOf2(id)
+    const kidRank = (partnerId: string) => {
+      const idx = kids.findIndex((c) => parentsOf(c).includes(partnerId))
+      return idx === -1 ? Infinity : idx
+    }
+    const sameGenPartners = partnersOf(id)
+      .filter((p) => !placed.has(p) && gen.get(p) === gen.get(id))
+      .sort((a, b) => kidRank(a) - kidRank(b))
     const leftPartners = sameGenPartners.length >= 2 ? [sameGenPartners[0]] : []
     const rightPartners = sameGenPartners.length >= 2 ? sameGenPartners.slice(1) : sameGenPartners
     for (const p of leftPartners) { placed.add(p); order.push(p) }
     placed.add(id)
     order.push(id)
     for (const p of rightPartners) { placed.add(p); order.push(p) }
-    for (const c of childrenOf2(id)) visit(c)
+    for (const c of kids) visit(c)
     for (const p of sameGenPartners) for (const c of childrenOf2(p)) visit(c)
   }
   const roots = [...shown].filter((id) => !parentsOf(id).length).sort((a, b) => gen.get(a)! - gen.get(b)! || (fam.people.get(a)!.name).localeCompare(fam.people.get(b)!.name))
@@ -302,6 +309,14 @@ export function familyLayout(fam: FamilyAt, opts: LayoutOptions = {}): FamilyLay
         x.set(id, Math.max(x.get(id)!, partner ? mid - W / 2 : mid))
       }
       settle(ids)
+      // Keep an unpinned childless left partner beside their spouse if the spouse shifted right over children.
+      for (let i = ids.length - 2; i >= 0; i--) {
+        const p = ids[i]
+        const right = ids[i + 1]
+        if (childrenOf2(p).length === 0 && parentsOf(p).length === 0 && partnersOf(right).includes(p)) {
+          x.set(p, Math.max(x.get(p)!, x.get(right)! - W))
+        }
+      }
     }
   }
 

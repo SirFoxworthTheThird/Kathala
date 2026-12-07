@@ -4897,8 +4897,10 @@ line between the two, dashed once it has ended. Everything is as of the scene un
 the [time cursor](#core-concept-the-time-cursor): the dead are marked †, and someone
 not born yet has a dashed outline, their name in the lighter ink. The arrow on a person folds their descendants away and says
 how many, a person's **name** goes to their page, and the pencil opens their **Family** beside
-the tree, to change it there. On a phone the tree takes most of the screen and
-the panel is below it, with the succession; the pencil scrolls down to it.
+the tree, to change it there. On a wide screen, **Succession** in the header
+hides or shows the side panel so the tree can take the full width; on a tablet
+or phone (under 1120px) the tree takes the full width and the panel sits below
+it, with the succession, and the pencil scrolls down to it.
 
 ![The family tree on a phone: the tree has the screen, and its panel is below it](images/158-family-phone.png)
 
@@ -5119,9 +5121,10 @@ world are linked (unknown names are ignored, and no characters are created), so
 generate your cast first.
 
 Regions and location markers can name an **owning faction**. Those assignments
-appear under **Territories** on the faction detail panel. Turn on the Factions
-overlay in the Relationships graph or Character Arc to colour characters by
-their active membership at the selected scene.
+appear under **Territories** on the faction detail panel, and any Lore pages
+linked to the faction appear in its **Related Lore** section below. Turn on the
+Factions overlay in the Relationships graph or Character Arc to colour
+characters by their active membership at the selected scene.
 
 ---
 

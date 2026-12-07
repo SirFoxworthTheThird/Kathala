@@ -207,6 +207,47 @@ describe('the layout (D-7)', () => {
     expect(n.get('caelum')!.x).toBe((xa + xi) / 2)
   })
 
+  it('seats the spouse whose child comes first in birth order on the left so children stay under their own parents', () => {
+    // Relationship list names Seraphina first, Isolde second — but Isolde's child Caelum is born before Seraphina's child Sela.
+    const people = ['aurelius', 'seraphina', 'isolde', 'caelum', 'sela'].map((id) => ({ id, name: id }))
+    const rels: Rel[] = [
+      partners('aurelius', 'seraphina'),
+      partners('aurelius', 'isolde'),
+      parent('aurelius', 'caelum', 'birth', null, 0),
+      parent('isolde', 'caelum', 'birth', null, 0),
+      parent('aurelius', 'sela', 'birth', null, 1),
+      parent('seraphina', 'sela', 'birth', null, 1),
+    ]
+    const fam = familyAt({ people, relationships: rels, reached: () => true, alive: () => true, partnerState: () => undefined })
+    const n = byId(familyLayout(fam, { focusId: 'aurelius' }).nodes)
+    const xi = n.get('isolde')!.x
+    const xa = n.get('aurelius')!.x
+    const xs = n.get('seraphina')!.x
+    expect(xi).toBeLessThan(xa)
+    expect(xa).toBeLessThan(xs)
+    expect(n.get('caelum')!.x).toBe((xi + xa) / 2)
+    expect(n.get('sela')!.x).toBe((xa + xs) / 2)
+  })
+
+  it('centers a parent over their solo child rather than shifting toward a childless right partner, and keeps a childless left partner adjacent', () => {
+    const people = ['aurelius', 'w1', 'w2', 'caelum', 'g1', 'g2', 'g3', 'g4'].map((id) => ({ id, name: id }))
+    const rels: Rel[] = [
+      partners('aurelius', 'w1'),
+      partners('aurelius', 'w2'),
+      parent('aurelius', 'caelum'),
+      parent('caelum', 'g1', 'birth', null, 0),
+      parent('caelum', 'g2', 'birth', null, 1),
+      parent('caelum', 'g3', 'birth', null, 2),
+      parent('caelum', 'g4', 'birth', null, 3),
+    ]
+    const fam = familyAt({ people, relationships: rels, reached: () => true, alive: () => true, partnerState: () => undefined })
+    const n = byId(familyLayout(fam, { focusId: 'aurelius' }).nodes)
+    // Aurelius sits directly over Caelum (not mid - W/2 toward childless right partner w2).
+    expect(n.get('aurelius')!.x).toBe(n.get('caelum')!.x)
+    // Childless left partner w1 moves right with Aurelius instead of staying stranded at x = 0.
+    expect(n.get('aurelius')!.x - n.get('w1')!.x).toBe(180)
+  })
+
   it('lays out 200 people quickly', () => {
     // Ten generations of couples with two children each, until there are 200.
     const rels: Rel[] = []

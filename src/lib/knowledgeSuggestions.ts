@@ -82,10 +82,9 @@ export function suggestDeathFacts({
     const ev = eventById.get(death.eventId)
     if (!ev) continue
     const evOrder = order.get(death.eventId) ?? 0
-    // Only living witnesses learn of the death: neither the deceased nor anyone
-    // already dead at or before this scene can witness it.
+    // Only living witnesses learn of the death — the deceased and anyone already
+    // dead at or before this scene have deathOrder <= evOrder and are excluded.
     const witnesses = presentAt(ev).filter((id) => {
-      if (id === charId) return false
       const d = deathOrder.get(id)
       return d === undefined || d > evOrder
     })
