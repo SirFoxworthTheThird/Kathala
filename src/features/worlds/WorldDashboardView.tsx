@@ -358,7 +358,7 @@ export default function WorldDashboardView() {
         */
         { label: totalEvents === 1 ? 'scene' : 'scenes', value: totalEvents },
         ...(timelines.length > 1 ? [{ label: 'timelines', value: timelines.length }] : []),
-        ...(timelineRelationships.length > 0 ? [{ label: 'links', value: timelineRelationships.length }] : []),
+        ...(timelineRelationships.length > 0 ? [{ label: timelineRelationships.length === 1 ? 'link' : 'links', value: timelineRelationships.length }] : []),
       ],
       description: gate.active
         ? (chaptersReached === 1 ? 'chapter so far' : 'chapters so far')

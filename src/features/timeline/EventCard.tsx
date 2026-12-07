@@ -564,6 +564,7 @@ export function EventCard({
         <EventCardBadges
           sceneWords={sceneWords}
           inWorldDay={inWorldDay}
+          hasExplicitDate={inWorldTime !== null}
           calendar={calendar}
           isFlashback={isFlashback}
           status={status}

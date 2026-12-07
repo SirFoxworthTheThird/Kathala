@@ -213,6 +213,8 @@ function computeIssuesNow(input: ContinuityInput): Issue[] {
     */
     const inWorldDay = computeInWorldDays(allEvents, chapters, timelines, { pinsSetClock: world?.pinsSetClock })
     const story = storyOf(allEvents, chapters, timelines, { pinsSetClock: world?.pinsSetClock })
+    const undated = provisionallyDatedEvents(allEvents, chapters)
+    const timelineOffsetById = new Map(timelines.map((t) => [t.id, t.dayOffset]))
 
     // Global event order comes from the shared book-position helper.
     const chapNumById = new Map(chapters.map((c) => [c.id, c.number]))
@@ -533,43 +535,63 @@ function computeIssuesNow(input: ContinuityInput): Issue[] {
         suppression is keyed on a derived issue id, so moving the scene orphans
         it and the warning returns, and it says nothing to any other screen.
       */
-      const lifeHistory = charSnaps
-        .map((sn) => ({ sn, order: eventOrder(sn.eventId) }))
-        .sort((a, b) => a.order - b.order)
+      const byEra = new Map<string | null, Array<{ sn: (typeof charSnaps)[number]; order: number; day: number | null }>>()
+      for (const sn of charSnaps) {
+        const era = story.eraOf(sn.eventId)
+        const ev = eventById.get(sn.eventId)
+        const hasRealDay = !!ev && (!undated.has(sn.eventId) || timelineOffsetById.get(ev.timelineId) != null)
+        const day = hasRealDay ? (inWorldDay.get(sn.eventId) ?? null) : null
+        const entry = { sn, order: eventOrder(sn.eventId), day }
+        const list = byEra.get(era)
+        if (list) list.push(entry); else byEra.set(era, [entry])
+      }
 
       // Dead when the book before ended (issue #698): this book's life is read on from there.
       const endedDead = input.opening?.people.find((p) => p.characterId === charId && p.isAlive === false)
-      let wasDead: { order: number; eventId: string } | null = endedDead ? { order: -Infinity, eventId: endedDead.eventId } : null
-      for (const { sn, order } of lifeHistory) {
-        if (!sn.isAlive) { wasDead = { order, eventId: sn.eventId }; continue }
-        if (!wasDead) continue
-        if (sn.revived) { wasDead = null; continue }
+      for (const eraHistory of byEra.values()) {
+        const allDated = eraHistory.every((h) => h.day !== null)
+        eraHistory.sort((a, b) =>
+          allDated && a.day !== b.day
+            ? (a.day as number) - (b.day as number)
+            : a.order - b.order,
+        )
+        let wasDead: { order: number; eventId: string; day: number | null } | null = endedDead
+          ? { order: -Infinity, eventId: endedDead.eventId, day: null }
+          : null
+        for (const { sn, order, day } of eraHistory) {
+          if (!sn.isAlive) { wasDead = { order, eventId: sn.eventId, day }; continue }
+          if (!wasDead) continue
+          if (sn.revived) { wasDead = null; continue }
 
-        const ev = eventById.get(sn.eventId)
-        const ch = ev ? chapById.get(ev.chapterId) : undefined
-        const before = wasDead.order === -Infinity ? input.opening?.book : undefined
-        const deathEv = before ? undefined : eventById.get(wasDead.eventId)
-        const deathCh = chapById.get(deathEv?.chapterId ?? '')
-        const sameChapter = !before && !!ch && !!deathCh && ch.id === deathCh.id
-        const where = before ? `at the end of ${before}` : `in Ch. ${deathCh?.number ?? '?'}`
-        out.push({
-          id: `dead-then-alive-${charId}-${sn.eventId}`,
-          kind: 'dead-then-alive',
-          severity: 'warning',
-          category: 'character',
-          message: sameChapter
-            ? `${char.name} is alive again in Ch. ${ch.number} (“${ev?.title || 'Untitled'}”) after dying in “${deathEv?.title || 'Untitled'}”`
-            : `${char.name} is alive again in Ch. ${ch?.number ?? '?'} after dying ${where}`,
-          detail: before
-            ? `${before}, the book before this one in the series, ends with ${char.name} dead. Tick "They came back in this scene" if they were revived, or correct one of the two records.`
-            : sameChapter && deathEv?.title
-              ? `Death recorded in Ch. ${deathCh.number} — ${deathEv.title}. Tick "They came back in this scene" if they were revived, or correct one of the two records.`
-              : `Death recorded in Ch. ${deathCh?.number ?? '?'} — ${deathCh?.title ?? ''}. Tick "They came back in this scene" if they were revived, or correct one of the two records.`,
-          navigatePath: `/worlds/${worldId}/manuscript/${ev?.chapterId ?? sn.eventId}`,
-          eventId: sn.eventId,
-        })
-        // The return is the news. After it, being alive is simply being alive.
-        wasDead = null
+          const ev = eventById.get(sn.eventId)
+          if (ev?.isFlashback) continue
+          if (wasDead.day !== null && day !== null && day < wasDead.day) continue
+
+          const ch = ev ? chapById.get(ev.chapterId) : undefined
+          const before = wasDead.order === -Infinity ? input.opening?.book : undefined
+          const deathEv = before ? undefined : eventById.get(wasDead.eventId)
+          const deathCh = chapById.get(deathEv?.chapterId ?? '')
+          const sameChapter = !before && !!ch && !!deathCh && ch.id === deathCh.id
+          const where = before ? `at the end of ${before}` : `in Ch. ${deathCh?.number ?? '?'}`
+          out.push({
+            id: `dead-then-alive-${charId}-${sn.eventId}`,
+            kind: 'dead-then-alive',
+            severity: 'warning',
+            category: 'character',
+            message: sameChapter
+              ? `${char.name} is alive again in Ch. ${ch.number} (“${ev?.title || 'Untitled'}”) after dying in “${deathEv?.title || 'Untitled'}”`
+              : `${char.name} is alive again in Ch. ${ch?.number ?? '?'} after dying ${where}`,
+            detail: before
+              ? `${before}, the book before this one in the series, ends with ${char.name} dead. Tick "They came back in this scene" if they were revived, or correct one of the two records.`
+              : sameChapter && deathEv?.title
+                ? `Death recorded in Ch. ${deathCh.number} — ${deathEv.title}. Tick "They came back in this scene" if they were revived, or correct one of the two records.`
+                : `Death recorded in Ch. ${deathCh?.number ?? '?'} — ${deathCh?.title ?? ''}. Tick "They came back in this scene" if they were revived, or correct one of the two records.`,
+            navigatePath: `/worlds/${worldId}/manuscript/${ev?.chapterId ?? sn.eventId}`,
+            eventId: sn.eventId,
+          })
+          // The return is the news. After it, being alive is simply being alive.
+          wasDead = null
+        }
       }
 
       // Snapshot referencing a deleted event
@@ -2076,7 +2098,6 @@ function computeIssuesNow(input: ContinuityInput): Issue[] {
       over the 47 library books and the writer-run books, it found two, both
       real (docs/records/run-10-part-4-measurement.md).
     */
-    const undated = provisionallyDatedEvents(allEvents, chapters)
     const gapCalendar = world?.calendar
       ? { daysPerYear: daysPerYear(world.calendar), monthsPerYear: world.calendar.months.filter((m) => !m.intercalary).length }
       : undefined
@@ -2085,6 +2106,7 @@ function computeIssuesNow(input: ContinuityInput): Issue[] {
       const list = byTimelineOrdered.get(ev.timelineId)
       if (list) list.push(ev); else byTimelineOrdered.set(ev.timelineId, [ev])
     }
+    const fmtDay = (d: number) => (world?.calendar ? formatInWorldDate(world.calendar, d) : `day ${d}`)
     for (const list of byTimelineOrdered.values()) {
       const ordered = [...list].sort((a, b) => eventOrder(a.id) - eventOrder(b.id))
       let prev: { ev: (typeof ordered)[number]; day: number } | null = null
@@ -2106,7 +2128,7 @@ function computeIssuesNow(input: ContinuityInput): Issue[] {
               on day 4, and Ch. 3 ("…") on day 6", where both were scenes of
               chapter 3 (writer run 2026-11-09, W-E; round-trip-plan.md, T6).
             */
-            detail: `"${ev.title || 'untitled'}" (Ch. ${ch?.number ?? '?'}) is set on day ${day}, and the scene before it, "${prev.ev.title || 'untitled'}" (Ch. ${prevCh?.number ?? '?'}), on day ${prev.day}. Mark it a flashback, or correct the in-world time.`,
+            detail: `"${ev.title || 'untitled'}" (Ch. ${ch?.number ?? '?'}) is set on ${fmtDay(day)}, and the scene before it, "${prev.ev.title || 'untitled'}" (Ch. ${prevCh?.number ?? '?'}), on ${fmtDay(prev.day)}. Mark it a flashback, or correct the in-world time.`,
             navigatePath: `/worlds/${worldId}/manuscript/${ev.chapterId}`,
             eventId: ev.id,
             // What the detail says to do, done from here: the checker sent the writer away to do it (the HB-1a pattern).

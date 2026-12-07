@@ -114,7 +114,7 @@ function ChronologicalList({ events, chapters, timelines, rules, calendar, activ
                 : 'border-[hsl(var(--border))] bg-[hsl(var(--card))] hover:border-[hsl(var(--ring)/0.4)]'
             )}
           >
-            <div className={cn('shrink-0 text-right', calendar ? 'w-36' : 'w-16')}>
+            <div className={cn('shrink-0 text-right', calendar ? 'w-44 whitespace-nowrap' : 'w-16')}>
               {pinnedFlashback ? (
                 <span className="text-[10px] font-medium uppercase tracking-wide text-[hsl(var(--muted-foreground))]">flashback</span>
               ) : (
@@ -170,7 +170,7 @@ function CombinedList({ rows, calendar, activeEventId, onSelect }: {
                 : 'border-[hsl(var(--border))] bg-[hsl(var(--card))] hover:border-[hsl(var(--ring)/0.4)]'
             )}
           >
-            <div className={cn('shrink-0 text-right', calendar ? 'w-36' : 'w-16')}>
+            <div className={cn('shrink-0 text-right', calendar ? 'w-44 whitespace-nowrap' : 'w-16')}>
               {pinnedFlashback ? (
                 <span className="text-[10px] font-medium uppercase tracking-wide text-[hsl(var(--muted-foreground))]">flashback</span>
               ) : (

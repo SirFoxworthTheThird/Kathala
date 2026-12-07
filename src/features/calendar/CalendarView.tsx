@@ -131,7 +131,7 @@ export default function CalendarView() {
             <CircleDashed className="h-3 w-3 shrink-0" aria-hidden="true" />
             <span>
               {plural(provisionalCount, 'scene has', 'scenes have')} no timing yet — shown dashed,
-              on the day the scene before them landed on. Set <em>Elapsed Time</em> on a scene,
+              on the day the scene before {provisionalCount === 1 ? 'it' : 'them'} landed on. Set <em>Elapsed Time</em> on a scene,
               or drag it onto a day here.
             </span>
           </p>
