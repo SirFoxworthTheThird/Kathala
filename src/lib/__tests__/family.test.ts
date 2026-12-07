@@ -185,6 +185,28 @@ describe('the layout (D-7)', () => {
     expect(edges.filter((e) => e.kind === 'partner')).toHaveLength(3)
   })
 
+  it('seats a person with two spouses between them so neither marriage line crosses behind another spouse', () => {
+    const people = ['aurelius', 'seraphina', 'isolde', 'caelum'].map((id) => ({ id, name: id }))
+    const rels: Rel[] = [
+      partners('aurelius', 'seraphina'),
+      partners('aurelius', 'isolde'),
+      parent('aurelius', 'caelum'),
+      parent('isolde', 'caelum'),
+    ]
+    const fam = familyAt({ people, relationships: rels, reached: () => true, alive: () => true, partnerState: () => undefined })
+    const n = byId(familyLayout(fam, { focusId: 'aurelius' }).nodes)
+    const xa = n.get('aurelius')!.x
+    const xs = n.get('seraphina')!.x
+    const xi = n.get('isolde')!.x
+    // Aurelius sits directly between Seraphina and Isolde, adjacent to both.
+    expect(xa).toBeGreaterThan(Math.min(xs, xi))
+    expect(xa).toBeLessThan(Math.max(xs, xi))
+    expect(Math.abs(xa - xs)).toBe(180)
+    expect(Math.abs(xa - xi)).toBe(180)
+    // Caelum is centered beneath co-parents Aurelius and Isolde.
+    expect(n.get('caelum')!.x).toBe((xa + xi) / 2)
+  })
+
   it('lays out 200 people quickly', () => {
     // Ten generations of couples with two children each, until there are 200.
     const rels: Rel[] = []

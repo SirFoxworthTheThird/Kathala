@@ -5070,8 +5070,8 @@ than duplicated — same flow as
 Each page has a Markdown editor with an **Edit / Preview** toggle. The preview
 draws headings, quotes and lists, and `**bold**`, `*emphasis*` and `` `code` ``
 within a line; the excerpt on the page's card is the same text with the marks
-taken off. **Link entities** associates the page with characters, items, or
-locations (**Escape** closes its list); the page
+taken off. **Link entities** associates the page with characters, factions,
+items, or locations (**Escape** closes its list); the page
 then appears in those entities' Lore sections and in Writer's Brief when it is
 relevant. Use **Revealed at** to choose the first scene at which the page becomes
 visible — its list opens with a **Filter scenes…** box, since it holds every

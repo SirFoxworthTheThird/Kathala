@@ -114,7 +114,11 @@ export function WorldCard({ world }: WorldCardProps) {
           on the hover's own ground, so a long title runs under them only while
           they are shown.
         */}
-        <div className="absolute right-3 top-3 flex items-center gap-1 rounded-md bg-[hsl(var(--accent))] opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100">
+        <div
+          className={`absolute right-3 top-3 flex items-center gap-1 rounded-md bg-[hsl(var(--card)/0.92)] transition-opacity group-hover:bg-[hsl(var(--accent))] group-hover:opacity-100 focus-within:opacity-100 pointer-coarse:opacity-100 max-[1024px]:opacity-100 ${
+            menuOpen ? 'opacity-100' : 'opacity-0'
+          }`}
+        >
           {/* Export split-button */}
           <div ref={menuRef} className="relative" onClick={(e) => e.stopPropagation()}>
             <div className="flex">

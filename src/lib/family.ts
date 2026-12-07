@@ -246,16 +246,22 @@ export function familyLayout(fam: FamilyAt, opts: LayoutOptions = {}): FamilyLay
   const top = Math.min(...[...gen.values()], 0)
   for (const [id, g] of gen) gen.set(id, g - top)
 
-  // Order: a walk from the eldest roots, each person then their partners, then their children in birth order.
+  // Order: a walk from the eldest roots, each person beside their partners, then their children in birth order.
+  // When someone has two or more same-generation partners, seat one on their left and the rest on their right
+  // so both marriage lines meet their own edges without passing behind another spouse's card.
   const order: string[] = []
   const placed = new Set<string>()
   const visit = (id: string) => {
     if (placed.has(id)) return
+    const sameGenPartners = partnersOf(id).filter((p) => !placed.has(p) && gen.get(p) === gen.get(id))
+    const leftPartners = sameGenPartners.length >= 2 ? [sameGenPartners[0]] : []
+    const rightPartners = sameGenPartners.length >= 2 ? sameGenPartners.slice(1) : sameGenPartners
+    for (const p of leftPartners) { placed.add(p); order.push(p) }
     placed.add(id)
     order.push(id)
-    for (const p of partnersOf(id)) if (!placed.has(p) && gen.get(p) === gen.get(id)) { placed.add(p); order.push(p) }
+    for (const p of rightPartners) { placed.add(p); order.push(p) }
     for (const c of childrenOf2(id)) visit(c)
-    for (const p of partnersOf(id)) for (const c of childrenOf2(p)) visit(c)
+    for (const p of sameGenPartners) for (const c of childrenOf2(p)) visit(c)
   }
   const roots = [...shown].filter((id) => !parentsOf(id).length).sort((a, b) => gen.get(a)! - gen.get(b)! || (fam.people.get(a)!.name).localeCompare(fam.people.get(b)!.name))
   // The focus's eldest line leads, so their branch is not pushed to the far side.
@@ -289,7 +295,10 @@ export function familyLayout(fam: FamilyAt, opts: LayoutOptions = {}): FamilyLay
         const kids = childrenOf2(id)
         if (!kids.length) continue
         const mid = (Math.min(...kids.map((c) => x.get(c)!)) + Math.max(...kids.map((c) => x.get(c)!))) / 2
-        const partner = partnersOf(id).find((p) => gen.get(p) === g && ids.indexOf(p) === ids.indexOf(id) + 1)
+        const rightNeighbor = ids[ids.indexOf(id) + 1]
+        const partner = rightNeighbor && partnersOf(id).includes(rightNeighbor) && kids.some((c) => parentsOf(c).includes(rightNeighbor))
+          ? rightNeighbor
+          : undefined
         x.set(id, Math.max(x.get(id)!, partner ? mid - W / 2 : mid))
       }
       settle(ids)

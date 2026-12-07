@@ -236,16 +236,17 @@ function TellingOrderArc() {
     return own ? resolveCharacterSnapshot(own, eventId, story) : undefined
   }
 
-  // Faction color lookup: active membership at a given event position
+  // Faction lookup: active membership at a given event position
   const factionById = new Map(allFactions.map((f) => [f.id, f]))
-  function getFactionColor(charId: string, targetPos: number): string | null {
+  function getFactionAt(charId: string, targetPos: number): { name: string; color: string } | null {
     if (!showFactionOverlay) return null
     const charMemberships = allMemberships.filter((m) => m.characterId === charId)
     for (const m of charMemberships) {
       const start = m.startEventId ? (eventPosition.get(m.startEventId) ?? 0) : 0
       const end   = m.endEventId   ? (eventPosition.get(m.endEventId) ?? Infinity) : Infinity
       if (start <= targetPos && targetPos < end) {
-        return factionById.get(m.factionId)?.color ?? null
+        const faction = factionById.get(m.factionId)
+        if (faction) return { name: faction.name, color: faction.color }
       }
     }
     return null
@@ -415,13 +416,16 @@ function TellingOrderArc() {
   const handleExport = useCallback(async () => {
     const el = tableRef.current
     if (!el) return
+    const target = el.querySelector('table') ?? el
     const prevOverflow = el.style.overflow
     el.style.overflow = 'visible'
     try {
-      const dataUrl = await toPng(el, {
+      const bg = getComputedStyle(document.body).backgroundColor || undefined
+      const dataUrl = await toPng(target, {
         pixelRatio: 2,
-        width: el.scrollWidth,
-        height: el.scrollHeight,
+        width: target.scrollWidth,
+        height: target.scrollHeight,
+        backgroundColor: bg,
       })
       const link = document.createElement('a')
       link.download = 'character-arc.png'
@@ -600,19 +604,28 @@ function TellingOrderArc() {
     straight into the parent's tree, where there is no component identity to
     change. Each carries its own `key` for the same reason.
   */
-  function snapCell({ snap, isActive, charId, colId, factionColor, isInherited, row, col }: {
+  function snapCell({ snap, isActive, charId, colId, faction, isInherited, row, col }: {
     snap: typeof snapshots[0] | undefined
     isActive: boolean
     charId: string
     colId: string
-    factionColor: string | null
+    faction: { name: string; color: string } | null
     isInherited: boolean
     row: number
     col: number
   }) {
     const key = `${charId}:${colId}`
     const isExpanded = expandedKey === key
-    const factionStyle = factionColor ? { borderTop: `2px solid ${factionColor}` } : {}
+    // Draw the faction stripe inside the cell's own left edge (inset from top/bottom borders)
+    // rather than on border-top, which sat on the shared row seam and looked like the row above.
+    const factionBar = faction ? (
+      <span
+        aria-hidden="true"
+        data-faction-indicator={faction.name}
+        className="pointer-events-none absolute inset-y-0.5 left-0 w-[3px] rounded-r"
+        style={{ backgroundColor: faction.color }}
+      />
+    ) : null
 
     if (!snap) {
       return (
@@ -621,14 +634,15 @@ function TellingOrderArc() {
           {...cellProps(row, col, gate.active ? undefined : () => recordStateAt(charId, colId))}
           aria-label={gate.active ? 'No state recorded' : 'No state recorded — record it'}
           onClick={gate.active ? undefined : () => recordStateAt(charId, colId)}
-          style={{ minWidth: colWidth, maxWidth: colWidth, ...factionStyle }}
+          style={{ minWidth: colWidth, maxWidth: colWidth }}
           className={cn(
-            'border-b border-r border-[hsl(var(--border))] px-2 py-1.5 text-center',
+            'relative border-b border-r border-[hsl(var(--border))] px-2 py-1.5 text-center',
             FOCUS_RING,
             isActive && 'bg-[hsl(var(--accent)/0.15)]',
             !gate.active && 'cursor-pointer hover:bg-[hsl(var(--accent)/0.08)]'
           )}
         >
+          {factionBar}
           <Minus className="mx-auto h-3 w-3 text-[hsl(var(--border))]" />
         </td>
       )
@@ -646,9 +660,9 @@ function TellingOrderArc() {
           ? () => toggleExpand(charId, colId)
           : (gate.active ? undefined : () => recordStateAt(charId, colId)))}
         aria-expanded={hasNotes ? isExpanded : undefined}
-        style={{ minWidth: colWidth, maxWidth: colWidth, ...factionStyle }}
+        style={{ minWidth: colWidth, maxWidth: colWidth }}
         className={cn(
-          'border-b border-r border-[hsl(var(--border))] px-2 py-1.5',
+          'relative border-b border-r border-[hsl(var(--border))] px-2.5 py-1.5',
           FOCUS_RING,
           isActive && 'bg-[hsl(var(--accent)/0.15)]',
           (hasNotes || !gate.active) && 'cursor-pointer hover:bg-[hsl(var(--accent)/0.08)]'
@@ -660,6 +674,7 @@ function TellingOrderArc() {
         }}
         title={hasNotes && !isExpanded ? snap.statusNotes : undefined}
       >
+        {factionBar}
         {/*
           ARC-2: a carried-forward cell was marked only by a small glyph in the
           corner while its text read at full strength, so eleven inherited
@@ -1250,17 +1265,17 @@ function TellingOrderArc() {
                     const lastEvId = lastEventByChapter.get(ch.id)
                     const targetPos = lastEvId !== undefined ? (eventPosition.get(lastEvId) ?? -1) : -1
                     const snap = lastEvId !== undefined ? getBestSnap(char.id, lastEvId) : undefined
-                    const fc = targetPos >= 0 ? getFactionColor(char.id, targetPos) : null
+                    const faction = targetPos >= 0 ? getFactionAt(char.id, targetPos) : null
                     const isInh = !!snap && chapterByEvent.get(snap.eventId) !== ch.id
-                    return snapCell({ colId: ch.id, charId: char.id, snap, isActive: ch.id === activeChapterId, factionColor: fc, isInherited: isInh, row: rowIdx + 1, col: colIdx + 1 })
+                    return snapCell({ colId: ch.id, charId: char.id, snap, isActive: ch.id === activeChapterId, faction, isInherited: isInh, row: rowIdx + 1, col: colIdx + 1 })
                   })}
 
                   {viewMode === 'event' && sortedEvents.map((ev, colIdx) => {
                     const targetPos = eventPosition.get(ev.id) ?? -1
                     const snap = getBestSnap(char.id, ev.id)
-                    const fc = targetPos >= 0 ? getFactionColor(char.id, targetPos) : null
+                    const faction = targetPos >= 0 ? getFactionAt(char.id, targetPos) : null
                     const isInh = !!snap && snap.eventId !== ev.id
-                    return snapCell({ colId: ev.id, charId: char.id, snap, isActive: ev.id === activeEventId, factionColor: fc, isInherited: isInh, row: rowIdx + 1, col: colIdx + 1 })
+                    return snapCell({ colId: ev.id, charId: char.id, snap, isActive: ev.id === activeEventId, faction, isInherited: isInh, row: rowIdx + 1, col: colIdx + 1 })
                   })}
                 </tr>
               )
