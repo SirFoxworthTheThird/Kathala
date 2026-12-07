@@ -1,26 +1,32 @@
 import { useState } from 'react'
-import { NavLink, useParams } from 'react-router-dom'
-import { PanelLeftClose, PanelLeftOpen } from 'lucide-react'
+import { NavLink, useLocation, useParams } from 'react-router-dom'
+import { ChevronDown, PanelLeftClose, PanelLeftOpen, Pin } from 'lucide-react'
 import { useAppStore } from '@/store'
 import { cn } from '@/lib/utils'
-import { visibleNavItems, type NavItem } from './navItems'
+import { activeNavSegment, partitionNavItems, type NavItem } from './navItems'
 import { useReadingMode } from '@/db/hooks/useReading'
 
-function RailLink({ item, worldId, expanded }: {
+function RailLink({ item, worldId, expanded, pinned, showPin, onTogglePin, onNavigate }: {
   item: NavItem
   worldId: string
   expanded: boolean
+  pinned?: boolean
+  showPin?: boolean
+  onTogglePin?: () => void
+  onNavigate?: () => void
 }) {
   const { to, label, icon: Icon, end } = item
-  return (
+  const link = (
     <NavLink
       to={`/worlds/${worldId}/${to}`}
       end={end}
+      onClick={onNavigate}
       aria-label={label}
       title={expanded ? undefined : label}
       className={({ isActive }) =>
         cn(
-          'mx-1.5 flex h-9 items-center gap-3 rounded-md px-2.5 transition-colors',
+          'flex h-9 items-center gap-3 rounded-md px-2.5 transition-colors',
+          onTogglePin ? 'min-w-0 flex-1' : 'mx-1.5',
           isActive
             ? 'bg-[hsl(var(--accent))] text-[hsl(var(--foreground))]'
             : cn(
@@ -37,6 +43,31 @@ function RailLink({ item, worldId, expanded }: {
       </span>
     </NavLink>
   )
+
+  if (!onTogglePin) return link
+
+  return (
+    <div className="group relative mx-1.5 flex items-center">
+      {link}
+      {expanded && showPin && (
+        <button
+          type="button"
+          onClick={onTogglePin}
+          aria-label={pinned ? `Unpin ${label}` : `Pin ${label}`}
+          aria-pressed={!!pinned}
+          title={pinned ? `Unpin ${label}` : `Pin ${label} so it stays visible when Story tools is collapsed`}
+          className={cn(
+            'absolute right-1 flex h-6 w-6 items-center justify-center rounded transition-opacity hover:bg-[hsl(var(--background))/0.6] hover:text-[hsl(var(--foreground))] focus-visible:pointer-events-auto focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[hsl(var(--ring))]',
+            pinned
+              ? 'text-[hsl(var(--foreground))] opacity-90'
+              : 'pointer-events-none text-[hsl(var(--muted-foreground))] opacity-0 group-hover:pointer-events-auto group-hover:opacity-100 group-focus-within:pointer-events-auto group-focus-within:opacity-100 pointer-coarse:pointer-events-auto pointer-coarse:opacity-100'
+          )}
+        >
+          <Pin className={cn('h-3 w-3', pinned && 'fill-current')} aria-hidden="true" />
+        </button>
+      )}
+    </div>
+  )
 }
 
 /**
@@ -49,17 +80,26 @@ function RailLink({ item, worldId, expanded }: {
  */
 export function NavRail() {
   const { worldId } = useParams<{ worldId: string }>()
+  const { pathname } = useLocation()
   const navPinned = useAppStore((s) => s.navPinned)
   const setNavPinned = useAppStore((s) => s.setNavPinned)
+  const storyToolsOpen = useAppStore((s) => s.storyToolsOpen)
+  const setStoryToolsOpen = useAppStore((s) => s.setStoryToolsOpen)
+  const pinnedNavTools = useAppStore((s) => s.pinnedNavTools)
+  const togglePinnedNavTool = useAppStore((s) => s.togglePinnedNavTool)
   const [hovered, setHovered] = useState(false)
   const readingMode = useReadingMode(worldId ?? null)
 
   if (!worldId) return null
   const expanded = navPinned || hovered
-
-  const visible = visibleNavItems({ readingMode })
-  const core = visible.filter((n) => n.tier === 'core')
-  const extended = visible.filter((n) => n.tier === 'extended')
+  const collapseHover = () => setHovered(false)
+  const pinnedSet = new Set(pinnedNavTools)
+  const { core, allStoryTools, shownStoryTools, footer } = partitionNavItems({
+    readingMode,
+    storyToolsOpen,
+    pinnedNavTools,
+    activeSegment: activeNavSegment(pathname),
+  })
 
   return (
     <nav
@@ -78,26 +118,58 @@ export function NavRail() {
     >
       <div className="flex-1 overflow-y-auto overflow-x-hidden py-2">
         {core.map((item) => (
-          <RailLink key={item.to} item={item} worldId={worldId} expanded={expanded} />
+          <RailLink key={item.to} item={item} worldId={worldId} expanded={expanded} onNavigate={collapseHover} />
         ))}
 
-        {/* Tier divider. Collapsed, the "More" text is hidden and only the
-            hairline is left, so the break between everyday screens and the rest
-            barely registered — give it room to read as a grouping on its own. */}
-        <div className="my-3 flex items-center px-2.5">
-          <span className="h-px flex-1 bg-[hsl(var(--border))]" />
-          <span className={cn('overflow-hidden text-[10px] font-medium uppercase tracking-wider text-[hsl(var(--muted-foreground))] transition-all duration-150', expanded ? 'ml-2 max-w-[6rem] opacity-100' : 'max-w-0 opacity-0')}>
-            More
-          </span>
-        </div>
-
-        {extended.map((item) => (
-          <RailLink key={item.to} item={item} worldId={worldId} expanded={expanded} />
-        ))}
+        {/* Collapsible Story tools tier: keeps day-1 rail calm while preserving
+            each tool's fixed position when expanded or pinned. */}
+        {allStoryTools.length > 0 && (
+          <>
+            <div className="my-2 px-2.5">
+              <div className="h-px bg-[hsl(var(--border))]" />
+            </div>
+            <button
+              type="button"
+              onClick={() => setStoryToolsOpen(!storyToolsOpen)}
+              aria-expanded={storyToolsOpen}
+              aria-controls="nav-story-tools"
+              title={expanded ? undefined : 'Story tools'}
+              className="mx-1.5 flex h-9 w-[calc(100%-0.75rem)] items-center gap-3 rounded-md px-2.5 text-[hsl(var(--muted-foreground))] transition-colors hover:bg-[hsl(var(--accent))] hover:text-[hsl(var(--foreground))]"
+            >
+              <ChevronDown
+                className={cn('h-4 w-4 shrink-0 transition-transform duration-150', !storyToolsOpen && '-rotate-90')}
+                aria-hidden="true"
+              />
+              <span className={cn('truncate text-xs font-medium uppercase tracking-wider transition-opacity duration-150', expanded ? 'opacity-100' : 'opacity-0')}>
+                Story tools
+              </span>
+            </button>
+            <div id="nav-story-tools">
+              {shownStoryTools.map((item) => {
+                const pinned = pinnedSet.has(item.to)
+                return (
+                  <RailLink
+                    key={item.to}
+                    item={item}
+                    worldId={worldId}
+                    expanded={expanded}
+                    pinned={pinned}
+                    showPin={storyToolsOpen || pinned}
+                    onTogglePin={() => togglePinnedNavTool(item.to)}
+                    onNavigate={collapseHover}
+                  />
+                )
+              })}
+            </div>
+          </>
+        )}
       </div>
 
-      {/* Pin toggle */}
+      {/* Footer: Settings stays always reachable above the rail pin toggle. */}
       <div className="border-t border-[hsl(var(--border))] py-1.5">
+        {footer.map((item) => (
+          <RailLink key={item.to} item={item} worldId={worldId} expanded={expanded} onNavigate={collapseHover} />
+        ))}
         <button
           onClick={() => setNavPinned(!navPinned)}
           aria-label={navPinned ? 'Collapse navigation' : 'Pin navigation open'}

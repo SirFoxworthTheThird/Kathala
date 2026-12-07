@@ -10,10 +10,9 @@ import {
   moveEventOnBoard,
 } from '@/db/hooks/useTimeline'
 import { upsertSnapshot } from '@/db/hooks/useSnapshots'
-import { addCharactersToWorld } from '@/lib/sectionImport'
 import {
   listOperations, operationsForEntity, listTombstones, isDeleted, pruneJournal, clearJournal,
-  latestSeq,
+  latestSeq, markJournalDiscontinuity,
 } from '@/db/hooks/useOperations'
 import { replay, invertOperation } from '@/lib/operations'
 import { getDeviceId } from '@/lib/deviceId'
@@ -278,17 +277,17 @@ describe('the widened seam', () => {
 })
 
 describe('journal discontinuities', () => {
-  it('a bulk AI import resets the journal rather than leaving a partial one', async () => {
+  it('a discontinuity resets the journal rather than leaving a partial one', async () => {
     const world = await createWorld({ name: 'AI', description: '' })
     await createCharacter({ worldId: world.id, name: 'Vela', description: '' })
     expect((await listOperations(world.id)).length).toBeGreaterThan(0)
 
-    await addCharactersToWorld(world.id, [{ name: 'Imported One' }, { name: 'Imported Two' }] as never)
+    await markJournalDiscontinuity(world.id)
 
     // The store changed wholesale, so the journal no longer explains it — and
     // says so by being empty instead of half-right.
     expect(await listOperations(world.id)).toHaveLength(0)
-    expect(await db.characters.where('worldId').equals(world.id).count()).toBe(3)
+    expect(await db.characters.where('worldId').equals(world.id).count()).toBe(1)
   })
 
   it('leaves other worlds journals alone', async () => {
@@ -297,7 +296,7 @@ describe('journal discontinuities', () => {
     await createCharacter({ worldId: w1.id, name: 'A', description: '' })
     await createCharacter({ worldId: w2.id, name: 'B', description: '' })
 
-    await addCharactersToWorld(w1.id, [{ name: 'Imported' }] as never)
+    await markJournalDiscontinuity(w1.id)
     expect(await listOperations(w1.id)).toHaveLength(0)
     expect(await listOperations(w2.id)).toHaveLength(1)
   })
@@ -427,7 +426,7 @@ describe('latestSeq (folder sync uses this to spot local edits)', () => {
     await createCharacter({ worldId: world.id, name: 'B', description: '' })
     expect(await latestSeq(world.id)).toBe(2)
 
-    await addCharactersToWorld(world.id, [{ name: 'Imported' }] as never)
+    await markJournalDiscontinuity(world.id)
     // The journal was reset, so seq drops — resolveFolderSyncState treats a
     // seq below the last synced value as "everything changed", not "clean".
     expect(await latestSeq(world.id)).toBe(0)

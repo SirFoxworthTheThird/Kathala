@@ -21,7 +21,7 @@
     node scripts/capture-guide-shots.mjs [name ...]
 */
 import { chromium } from '@playwright/test'
-import { mkdirSync } from 'fs'
+import { existsSync, mkdirSync } from 'fs'
 
 const BASE = process.env.SHOT_BASE ?? 'http://localhost:4173'
 const OUT = process.env.SHOT_OUT ?? 'docs/images'
@@ -246,7 +246,7 @@ const shots = [
   },
   {
     name: '04-timeline', book: ILIAD, reading: false,
-    go: (page, id) => page.goto(`${BASE}/#/worlds/${id}/manuscript`, { waitUntil: 'load' }),
+    go: (page, id) => page.goto(`${BASE}/#/worlds/${id}/manuscript?view=cards`, { waitUntil: 'load' }),
     // The Manuscript has no heading of its own — it is chapters all the way down.
     ready: (page) => page.getByRole('main').getByText('The Quarrel').first(),
   },
@@ -289,10 +289,31 @@ const shots = [
   },
   {
     name: '10-relationships', book: ILIAD, reading: false,
-    go: (page, id) => page.goto(`${BASE}/#/worlds/${id}/relationships`, { waitUntil: 'load' }),
-    // ReactFlow draws a canvas with no headings; a node is the screen arriving.
-    ready: (page) => page.locator('.react-flow__node'),
-    settle: 3000,
+    go: async (page, id) => {
+      // Advance to Chapter 24 so relationships formed across the poem are active and drawn,
+      // then zoom in onto the main connected web so names and edge labels are legible.
+      await setCursor(page, id, 24)
+      await page.goto(`${BASE}/#/worlds/${id}/relationships`, { waitUntil: 'load' })
+      await page.locator('.react-flow__edge').first().waitFor({ state: 'visible', timeout: 30_000 })
+      await page.waitForTimeout(1500)
+      const zoomIn = page.locator('.react-flow__controls-zoomin')
+      const zoomHint = page.getByText('Zoom in to read the relationship labels')
+      for (let i = 0; i < 8 && (await zoomHint.isVisible().catch(() => false)); i++) {
+        await zoomIn.click()
+        await page.waitForTimeout(250)
+      }
+      // Pan slightly toward the main Trojan/Achaean cluster so it sits centred with labels visible.
+      const pane = await page.locator('.react-flow__pane').boundingBox()
+      if (pane) {
+        await page.mouse.move(pane.x + pane.width * 0.5, pane.y + pane.height * 0.5)
+        await page.mouse.down()
+        await page.mouse.move(pane.x + pane.width * 0.65, pane.y + pane.height * 0.38, { steps: 10 })
+        await page.mouse.up()
+      }
+    },
+    // ReactFlow draws a canvas with no headings; an edge is the graph arriving.
+    ready: (page) => page.locator('.react-flow__edge'),
+    settle: 2500,
   },
   {
     name: '11-arc', book: ILIAD, reading: false,
@@ -394,11 +415,32 @@ const shots = [
   {
     name: '53-recent-changes', book: ILIAD, reading: false,
     go: async (page, id) => {
-      await page.goto(`${BASE}/#/worlds/${id}/manuscript`, { waitUntil: 'load' })
+      // Make three ordinary edits on Chapter 2 (leaving Ch. 1 untouched for later shots)
+      // so the panel shows real entries, Undo on the newest, and the stack note.
+      const ch2 = await page.evaluate(async (worldId) => {
+        const all = await window.__pwdb.chapters.where('worldId').equals(worldId).toArray()
+        return all.sort((a, b) => a.number - b.number)[1].id
+      }, id)
+      await page.goto(`${BASE}/#/worlds/${id}/manuscript/${ch2}?view=page`, { waitUntil: 'load' })
+      await page.getByRole('textbox', { name: 'The book, as one page' }).waitFor({ state: 'visible', timeout: 30_000 })
+      // Edit 1: raise the opening scene's dramatic tension
+      await page.getByRole('button', { name: '5', exact: true }).click()
+      await page.waitForTimeout(300)
+      // Edit 2: switch the opening scene's status to Revised
+      await page.getByRole('button', { name: 'Revised', exact: true }).click()
+      await page.waitForTimeout(300)
+      // Edit 3: set a chapter word goal on Chapter 2
+      const goalInput = page.getByRole('spinbutton').first()
+      if (await goalInput.isVisible().catch(() => false)) {
+        await goalInput.fill('8000')
+        await goalInput.blur()
+        await page.waitForTimeout(300)
+      }
+      await page.goto(`${BASE}/#/worlds/${id}/manuscript?view=cards`, { waitUntil: 'load' })
       await page.getByRole('main').getByText('The Quarrel').first().waitFor({ state: 'visible', timeout: 30_000 })
       await page.getByRole('button', { name: 'Recent changes' }).click()
     },
-    ready: (page) => page.getByRole('dialog'),
+    ready: (page) => page.getByRole('dialog').getByRole('button', { name: 'Undo' }).first(),
   },
   {
     name: '17-writers-brief', book: ILIAD, reading: false,
@@ -717,6 +759,7 @@ const shots = [
     go: async (page, id) => {
       await page.evaluate(async (worldId) => {
         const db = window.__pwdb
+        await db.sprints.where('worldId').equals(worldId).delete()
         const texts = await db.sceneTexts.where('worldId').equals(worldId).toArray()
         const scene = texts.find((t) => t.text.includes('This is Inspector Newcomen of Scotland Yard'))
         await db.sceneTexts.update(scene.id, { text: scene.text.replace('This is Inspector Newcomen of Scotland Yard', 'This is Inspector Newcomin of Scotland Yard') })
@@ -941,9 +984,13 @@ const shots = [
   {
     name: '37-navigation', book: ILIAD, reading: false,
     go: async (page, id) => {
-      await page.goto(`${BASE}/#/worlds/${id}/manuscript`, { waitUntil: 'load' })
+      await page.goto(`${BASE}/#/worlds/${id}/manuscript?view=read`, { waitUntil: 'load' })
       await page.getByRole('main').getByText('The Quarrel').first().waitFor({ state: 'visible', timeout: 30_000 })
-      await page.getByRole('button', { name: 'Pin navigation open' }).click()
+      const nav = page.getByRole('navigation', { name: 'Main navigation' })
+      const pinBtn = nav.getByRole('button', { name: 'Pin navigation open' })
+      if (await pinBtn.isVisible().catch(() => false)) await pinBtn.click()
+      const storyTools = nav.getByRole('button', { name: 'Story tools' })
+      if ((await storyTools.getAttribute('aria-expanded')) !== 'true') await storyTools.click()
     },
     ready: (page) => page.getByRole('link', { name: 'Knowledge' }),
   },
@@ -1408,19 +1455,22 @@ const shots = [
   {
     name: '56-relationship-focus', book: ILIAD, reading: false,
     go: async (page, id) => {
+      // Advance to Chapter 24 so relationships across the poem are active and drawn.
+      await setCursor(page, id, 24)
       await page.goto(`${BASE}/#/worlds/${id}/relationships`, { waitUntil: 'load' })
       await page.locator('.react-flow__node').first().waitFor({ state: 'visible', timeout: 40_000 })
       await page.waitForTimeout(2500)
       /*
         A <select>, not a button — which is why clicking a
         `button[aria-label=...]` timed out on a control that was on screen.
-        Choosing somebody is also the point of the shot: the section is about
-        keeping a large cast readable by drawing less of it.
+        Focusing Menelaus at two hops ("and who those know") shows both
+        sentiments and the hop picker with every edge label clear of other cards.
       */
-      await page.selectOption('select[aria-label="Focus on one character"]', { label: 'Achilles' })
+      await page.selectOption('select[aria-label="Focus on one character"]', { label: 'Menelaus' })
+      await page.selectOption('select[aria-label="How far from them to show"]', '2')
     },
-    ready: (page) => page.locator('.react-flow__node').first(),
-    settle: 2000,
+    ready: (page) => page.locator('.react-flow__edge').first(),
+    settle: 2500,
   },
   {
     name: '63-calendar-presets', book: ILIAD, reading: false,
@@ -1480,13 +1530,91 @@ const shots = [
     ready: (page) => page.locator('.leaflet-container'),
     settle: 4000,
   },
+
+  // ── Blank-world Start writing, empty Story tools preview, Scene wrap-up ───
+  {
+    name: '163-start-writing', book: ILIAD, reading: false, fresh: true,
+    go: async (page) => {
+      await page.getByRole('button', { name: 'New World' }).click()
+      await page.getByLabel('Name').fill('The Salt Ledger')
+      await page.getByRole('button', { name: 'Create World' }).last().click()
+      await page.waitForURL(/#\/worlds\//)
+    },
+    ready: (page) => page.getByRole('button', { name: 'Start writing' }),
+  },
+  {
+    name: '164-empty-story-tool-preview', book: ILIAD, reading: false, fresh: true,
+    go: async (page) => {
+      await page.getByRole('button', { name: 'New World' }).click()
+      await page.getByLabel('Name').fill('The Salt Ledger')
+      await page.getByRole('button', { name: 'Create World' }).last().click()
+      await page.waitForURL(/#\/worlds\//)
+      const id = page.url().split('/worlds/')[1].split('/')[0]
+      await page.getByRole('main').getByRole('button', { name: /Skip/i }).click()
+      await page.goto(`${BASE}/#/worlds/${id}/arc`, { waitUntil: 'load' })
+    },
+    ready: (page) => page.locator('[data-empty-preview="arc"]'),
+  },
+  {
+    name: '165-scene-wrap-up', book: ILIAD, reading: false, fresh: true,
+    go: async (page) => {
+      await page.getByRole('button', { name: 'New World' }).click()
+      await page.getByLabel('Name').fill('The Salt Ledger')
+      await page.getByRole('button', { name: 'Create World' }).last().click()
+      await page.waitForURL(/#\/worlds\//)
+      const id = page.url().split('/worlds/')[1].split('/')[0]
+      await page.getByRole('main').getByRole('button', { name: /Skip/i }).click()
+      await page.evaluate(async (worldId) => {
+        const db = window.__pwdb
+        const now = Date.now()
+        await db.characters.bulkAdd([
+          { id: 'c-maren', worldId, name: 'Maren Holt', aliases: [], description: 'Customs inspector.', portraitImageId: null, tags: [], isAlive: true, color: null, createdAt: now, updatedAt: now },
+          { id: 'c-ines', worldId, name: 'Ines Varga', aliases: ['Ines'], description: 'Weighing-house clerk.', portraitImageId: null, tags: [], isAlive: true, color: null, createdAt: now, updatedAt: now },
+          { id: 'c-tomas', worldId, name: 'Tomas Brell', aliases: ['Tomas'], description: 'Harbourmaster.', portraitImageId: null, tags: [], isAlive: true, color: null, createdAt: now, updatedAt: now },
+        ])
+        await db.mapLayers.add({
+          id: 'm-harbor', worldId, parentMapId: null, name: 'Harbor', description: '', imageId: 'img',
+          imageWidth: 1000, imageHeight: 800, scalePixelsPerUnit: null, scaleUnit: null, createdAt: now, updatedAt: now,
+        })
+        await db.locationMarkers.bulkAdd([
+          { id: 'p-house', worldId, mapLayerId: 'm-harbor', linkedMapLayerId: null, name: 'The Weighing House', description: '', x: 200, y: 200, imageId: null, iconType: 'building', tags: [], factionId: null, createdAt: now, updatedAt: now },
+          { id: 'p-quay', worldId, mapLayerId: 'm-harbor', linkedMapLayerId: null, name: 'The Quay', description: '', x: 450, y: 320, imageId: null, iconType: 'landmark', tags: [], factionId: null, createdAt: now, updatedAt: now },
+        ])
+        await db.timelines.add({ id: 'tl-main', worldId, name: 'Main', description: '', color: '#6366f1', dayOffset: 0, createdAt: now, updatedAt: now })
+        await db.chapters.add({ id: 'ch-1', worldId, timelineId: 'tl-main', number: 1, title: 'Low Water', synopsis: '', notes: '', wordGoal: null, createdAt: now, updatedAt: now })
+        const draft1 = 'The weighing house opened before the tide turned. Ines laid the salt-stained ledger beside the brass scales while Tomas counted the iron weights twice and listened for carts coming up the cobbles from the quay.'
+        await db.events.bulkAdd([
+          { id: 'ev-1', worldId, chapterId: 'ch-1', timelineId: 'tl-main', title: 'Opening the Shutters', description: '', sortOrder: 1, tags: [], locationMarkerId: null, involvedCharacterIds: [], mentionedCharacterIds: [], involvedItemIds: [], threadIds: [], motifIds: [], travelDays: null, inWorldTime: null, structureBeat: null, status: 'draft', povCharacterId: null, tension: null, isFlashback: false, createdAt: now, updatedAt: now },
+          { id: 'ev-2', worldId, chapterId: 'ch-1', timelineId: 'tl-main', title: 'The First Cart', description: '', sortOrder: 2, tags: [], locationMarkerId: null, involvedCharacterIds: [], mentionedCharacterIds: [], involvedItemIds: [], threadIds: [], motifIds: [], travelDays: null, inWorldTime: null, structureBeat: null, status: 'draft', povCharacterId: null, tension: null, isFlashback: false, createdAt: now, updatedAt: now },
+        ])
+        await db.sceneTexts.bulkAdd([
+          { id: 't-ev-1', worldId, eventId: 'ev-1', text: draft1, wordCount: draft1.split(/\s+/).length, updatedAt: now },
+          { id: 't-ev-2', worldId, eventId: 'ev-2', text: 'Lanterns hung low over the wet planks as the first salt cart rolled onto the quay.', wordCount: 16, updatedAt: now },
+        ])
+      }, id)
+      await page.goto(`${BASE}/#/worlds/${id}/manuscript/ch-1?view=page`, { waitUntil: 'load' })
+      await page.getByRole('textbox', { name: 'The book, as one page' }).waitFor({ state: 'visible', timeout: 20_000 })
+      await page.locator('.cm-line', { hasText: 'The weighing house opened' }).first().click()
+      await page.locator('.cm-line', { hasText: 'Lanterns hung low' }).first().click()
+    },
+    ready: (page) => page.getByRole('region', { name: 'Scene wrap-up' }),
+  },
 ]
 
 const only = process.argv.slice(2)
 const wanted = only.length ? shots.filter((s) => only.includes(s.name)) : shots
 
 mkdirSync(OUT, { recursive: true })
-const browser = await chromium.launch({ executablePath: process.env.SHOT_CHROMIUM ?? '/opt/pw-browsers/chromium-1194/chrome-linux/chrome' })
+const candidates = [
+  process.env.SHOT_CHROMIUM,
+  process.env.PW_CHROMIUM_PATH,
+  '/opt/pw-browsers/chromium',
+  '/opt/pw-browsers/chromium-1194/chrome-linux/chrome',
+  '/usr/bin/chromium',
+  '/usr/bin/chromium-browser',
+].filter(Boolean)
+const executablePath = candidates.find((p) => existsSync(p))
+const browser = await chromium.launch(executablePath ? { executablePath } : {})
 
 /*
   One context for every shot, because a context is where IndexedDB lives.

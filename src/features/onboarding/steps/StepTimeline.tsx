@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from 'react'
+import { PenLine } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -11,6 +12,12 @@ interface StepTimelineProps {
   onComplete: (eventId: string, sceneTitle: string) => void
   onSkip: () => void
   /**
+   * Direct blank-notebook opening reconciled with step 1: creates a ready-to-write
+   * opening chapter/scene (using any names already typed, or sensible defaults)
+   * and opens the Page immediately, bypassing the rest of the guide.
+   */
+  onStartWriting?: (opts: { timelineName?: string; sceneTitle?: string }) => Promise<void> | void
+  /**
    * The opening scene this step already made, when the guide has been stepped
    * back into it (**NEW-5**). Set means the form is done with: offering it
    * again would build a second timeline, chapter and scene.
@@ -19,7 +26,7 @@ interface StepTimelineProps {
   onContinue?: () => void
 }
 
-export function StepTimeline({ worldId, onComplete, onSkip, doneTitle, onContinue }: StepTimelineProps) {
+export function StepTimeline({ worldId, onComplete, onSkip, onStartWriting, doneTitle, onContinue }: StepTimelineProps) {
   const [name, setName]       = useState('')
   const [scene, setScene]     = useState('')
   // Which field is complaining, so the message and `aria-invalid` land on the
@@ -57,6 +64,17 @@ export function StepTimeline({ worldId, onComplete, onSkip, doneTitle, onContinu
         sortOrder: 0,
       })
       onComplete(event.id, scene.trim())
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  async function handleStartWriting() {
+    if (!onStartWriting || loading) return
+    setError(null)
+    setLoading(true)
+    try {
+      await onStartWriting({ timelineName: name, sceneTitle: scene })
     } finally {
       setLoading(false)
     }
@@ -155,22 +173,42 @@ export function StepTimeline({ worldId, onComplete, onSkip, doneTitle, onContinu
         )}
       </div>
 
-      <div className="flex flex-col items-start gap-2">
-        <Button type="submit" disabled={loading} aria-busy={loading}>
-          {/*
-            NEW-3: this read "Begin", which is what the wizard has already done.
-            It makes the timeline the field above names and moves the guide on,
-            so it says both.
+      <div className="flex flex-col items-start gap-2.5">
+        <div className="flex flex-wrap items-center gap-2">
+          <Button type="submit" disabled={loading} aria-busy={loading}>
+            {/*
+              NEW-3: this read "Begin", which is what the wizard has already done.
+              It makes the timeline the field above names and moves the guide on,
+              so it says both.
 
-            Deliberately not "Create timeline": the Timeline screen's own empty
-            state already has a "Create Timeline" button, and re-using the name
-            made the two indistinguishable to any lookup that is not screen-
-            scoped — `getByRole` matches names case-insensitively. Two specs
-            began failing intermittently, clicking the wizard's button while a
-            navigation to the Timeline was still settling.
-          */}
-          {loading ? 'Creating…' : 'Create and continue'}
-        </Button>
+              Deliberately not "Create timeline": the Timeline screen's own empty
+              state already has a "Create Timeline" button, and re-using the name
+              made the two indistinguishable to any lookup that is not screen-
+              scoped — `getByRole` matches names case-insensitively. Two specs
+              began failing intermittently, clicking the wizard's button while a
+              navigation to the Timeline was still settling.
+            */}
+            {loading ? 'Creating…' : 'Create and continue'}
+          </Button>
+          {onStartWriting && (
+            <Button
+              type="button"
+              variant="outline"
+              disabled={loading}
+              aria-busy={loading}
+              onClick={handleStartWriting}
+            >
+              <PenLine className="h-4 w-4" aria-hidden="true" />
+              Start writing
+            </Button>
+          )}
+        </div>
+        {onStartWriting && (
+          <p className="text-xs text-[hsl(var(--muted-foreground))]">
+            Prefer to jump straight in? <strong className="font-medium text-[hsl(var(--foreground))]">Start writing</strong> opens
+            a blank page in Chapter 1 right away — you can name everything later.
+          </p>
+        )}
         <button
           type="button"
           onClick={onSkip}

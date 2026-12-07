@@ -134,6 +134,12 @@ interface UISlice {
   /** Whether the desktop nav rail is pinned open (labels always shown). */
   navPinned: boolean
   setNavPinned: (pinned: boolean) => void
+  /** Whether the collapsible Story tools group in navigation is expanded. */
+  storyToolsOpen: boolean
+  setStoryToolsOpen: (open: boolean) => void
+  /** NavItem.to segments pinned to stay visible when Story tools is collapsed. */
+  pinnedNavTools: string[]
+  togglePinnedNavTool: (to: string) => void
   /** Whether the chapter screen's binder — the chapters-and-scenes tree — is showing. */
   binderOpen: boolean
   /**
@@ -244,6 +250,10 @@ export const useAppStore = create<AppStore>()(
       setActiveEventId: (id) => set((state) => {
         const worldId = state.activeWorldId
         if (!worldId) return { activeEventId: id }
+        // While holding a reader's place during map playback (D-4), keep their
+        // saved reading position (`eventByWorld`) intact so a reload, tab close,
+        // or shelf progress read never loses where they actually read to.
+        if (state.heldPlace) return { activeEventId: id }
         // Recorded either way, including null: choosing "all chapters" is a
         // decision, and the next visit should honour it rather than quietly
         // putting the reader back at the start.
@@ -348,13 +358,19 @@ export const useAppStore = create<AppStore>()(
       playbackSpeed: 'normal' as PlaybackSpeed,
       setIsPlayingStory: (v) => set({ isPlayingStory: v }),
       heldPlace: null,
-      setHeldPlace: (held) => set({ heldPlace: held }),
+      setHeldPlace: (held) => set((state) => {
+        if (held !== null || !state.heldPlace || !state.activeWorldId) return { heldPlace: held }
+        return {
+          heldPlace: null,
+          eventByWorld: { ...state.eventByWorld, [state.activeWorldId]: state.activeEventId },
+        }
+      }),
       leaveMapPlayback: () => {
         const { heldPlace, isPlayingStory, setActiveEventId } = get()
         if (isPlayingStory) set({ isPlayingStory: false })
         if (heldPlace) {
-          setActiveEventId(heldPlace.eventId)
           set({ heldPlace: null })
+          setActiveEventId(heldPlace.eventId)
         }
       },
       setPlaybackSpeed: (speed) => set({ playbackSpeed: speed }),
@@ -377,6 +393,14 @@ export const useAppStore = create<AppStore>()(
       toggleSidebar: () => set((s) => ({ sidebarOpen: !s.sidebarOpen })),
       navPinned: false,
       setNavPinned: (pinned) => set({ navPinned: pinned }),
+      storyToolsOpen: false,
+      setStoryToolsOpen: (open) => set({ storyToolsOpen: open }),
+      pinnedNavTools: [],
+      togglePinnedNavTool: (to) => set((state) => ({
+        pinnedNavTools: state.pinnedNavTools.includes(to)
+          ? state.pinnedNavTools.filter((t) => t !== to)
+          : [...state.pinnedNavTools, to],
+      })),
       binderOpen: true,
       setBinderOpen: (open) => set({ binderOpen: open }),
       pageAside: false,
@@ -436,17 +460,38 @@ export const useAppStore = create<AppStore>()(
       name: 'kathala-ui',
       merge: (persisted, current) => {
         const p = (persisted ?? {}) as Partial<typeof current>
+        const worldId = p.activeWorldId
+        const byWorld = p.eventByWorld
+        // A reload or closed tab during map playback (D-4) leaves `activeEventId`
+        // at the playback frame while `eventByWorld[worldId]` still holds the
+        // reader's saved place; restore from the saved place on boot.
+        const activeEventId = worldId && byWorld && Object.prototype.hasOwnProperty.call(byWorld, worldId)
+          ? byWorld[worldId]
+          : (p.activeEventId !== undefined ? p.activeEventId : current.activeEventId)
         // Anything else is taken as stored; the type preference is repaired,
         // because it is the one persisted value that reaches CSS directly.
-        return { ...current, ...p, readingType: coerceReadingType(p.readingType), layoutByWorld: coerceLayouts(p.layoutByWorld) }
+        return {
+          ...current,
+          ...p,
+          activeEventId,
+          readingType: coerceReadingType(p.readingType),
+          layoutByWorld: coerceLayouts(p.layoutByWorld),
+          pinnedNavTools: Array.isArray(p.pinnedNavTools)
+            ? p.pinnedNavTools.filter((x): x is string => typeof x === 'string')
+            : current.pinnedNavTools,
+        }
       },
       partialize: (state) => ({
         activeWorldId: state.activeWorldId,
         activeEventId: state.activeEventId,
-        eventByWorld: state.eventByWorld,
+        eventByWorld: state.heldPlace && state.activeWorldId
+          ? { ...state.eventByWorld, [state.activeWorldId]: state.heldPlace.eventId }
+          : state.eventByWorld,
         openingByWorld: state.openingByWorld,
         sidebarOpen: state.sidebarOpen,
         navPinned: state.navPinned,
+        storyToolsOpen: state.storyToolsOpen,
+        pinnedNavTools: state.pinnedNavTools,
         binderOpen: state.binderOpen,
         layoutByWorld: state.layoutByWorld,
         tabByWorld: state.tabByWorld,

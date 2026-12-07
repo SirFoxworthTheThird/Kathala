@@ -2,6 +2,7 @@ import { db, bibleOf } from '@/db/database'
 import { createCharacter } from '@/db/hooks/useCharacters'
 import { createItem } from '@/db/hooks/useItems'
 import { createLocationMarker } from '@/db/hooks/useLocationMarkers'
+import { journalGroup } from '@/db/hooks/useOperations'
 import { updateEvent } from '@/db/hooks/useTimeline'
 import { placeCastAtScene } from '@/db/hooks/useSnapshots'
 import type { LocationMarker, MapLayer } from '@/types'
@@ -36,8 +37,16 @@ export async function recordMention(
     markers: LocationMarker[]
     mapLayers: MapLayer[]
     mention?: (characterId: string) => void | Promise<void>
+    /**
+     * Place the character/cast at the scene's setting (`placeCastAtScene`).
+     * Defaults to true; header-line autocomplete passes false so modifiers
+     * typed right after the name (`:phone`, `:dead elsewhere`) decide before
+     * leaving the line applies the final cast.
+     */
+    place?: boolean
   },
 ): Promise<{ id: string; name: string } | null> {
+  const shouldPlace = opts.place !== false
   const event = await db.events.get(eventId)
   if (!event) return null
   const mention = opts.mention ?? (async (characterId: string) => {
@@ -54,8 +63,8 @@ export async function recordMention(
       is the weaker claim, so the stronger one replaces it rather than sitting
       beside it.
 
-      One `updateEvent`, so one journal operation — a mistyped `@@` is a
-      single undo rather than two.
+      Grouped with placing them at the scene's setting, so a mistyped `@@` is
+      still a single undo rather than two.
 
       **From the toolbar, though, not from Ctrl+Z.** `AppShell` hands the
       shortcut back to the browser inside an `INPUT` or `TEXTAREA`, on the
@@ -64,11 +73,16 @@ export async function recordMention(
       the keystroke is inert. This comment claimed the keystroke until a
       writer measured it.
     */
-    await updateEvent(eventId, {
-      involvedCharacterIds: [...new Set([...event.involvedCharacterIds, suggestion.id])],
-      mentionedCharacterIds: (event.mentionedCharacterIds ?? []).filter((id) => id !== suggestion.id),
-      // And no longer on the phone: in the room is where `@@` puts them.
-      ...((event.remoteCharacterIds ?? []).includes(suggestion.id) ? { remoteCharacterIds: (event.remoteCharacterIds ?? []).filter((id) => id !== suggestion.id) } : {}),
+    await journalGroup(async () => {
+      await updateEvent(eventId, {
+        involvedCharacterIds: [...new Set([...event.involvedCharacterIds, suggestion.id])],
+        mentionedCharacterIds: (event.mentionedCharacterIds ?? []).filter((id) => id !== suggestion.id),
+        // And no longer on the phone: in the room is where `@@` puts them.
+        ...((event.remoteCharacterIds ?? []).includes(suggestion.id) ? { remoteCharacterIds: (event.remoteCharacterIds ?? []).filter((id) => id !== suggestion.id) } : {}),
+      })
+      if (shouldPlace && event.locationMarkerId) {
+        await placeCastAtScene(event.worldId, eventId, [suggestion.id], event.locationMarkerId, event.locationMarkerId)
+      }
     })
     return null
   }
@@ -83,8 +97,13 @@ export async function recordMention(
         wrong, and never wrong at all if the writer closes the tab first.
       */
       if (intent === 'present') {
-        await updateEvent(eventId, {
-          involvedCharacterIds: [...new Set([...event.involvedCharacterIds, created.id])],
+        await journalGroup(async () => {
+          await updateEvent(eventId, {
+            involvedCharacterIds: [...new Set([...event.involvedCharacterIds, created.id])],
+          })
+          if (shouldPlace && event.locationMarkerId) {
+            await placeCastAtScene(event.worldId, eventId, [created.id], event.locationMarkerId, event.locationMarkerId)
+          }
         })
       } else {
         await mention(created.id)
@@ -124,7 +143,12 @@ export async function recordMention(
       the scene somewhere else on the strength of a word in the prose. Naming a
       second place in a scene is ordinary; relocating the scene is not.
     */
-    if (!event.locationMarkerId) await updateEvent(eventId, { locationMarkerId: created.id })
+    if (!event.locationMarkerId) {
+      await journalGroup(async () => {
+        await updateEvent(eventId, { locationMarkerId: created.id })
+        await placeCastAtScene(event.worldId, eventId, event.involvedCharacterIds, created.id, null)
+      })
+    }
     return null
   }
 
@@ -133,7 +157,12 @@ export async function recordMention(
     await updateEvent(eventId, { involvedItemIds: [...new Set([...event.involvedItemIds, suggestion.id])] })
     return null
   }
-  if (!event.locationMarkerId) await updateEvent(eventId, { locationMarkerId: suggestion.id })
+  if (!event.locationMarkerId) {
+    await journalGroup(async () => {
+      await updateEvent(eventId, { locationMarkerId: suggestion.id })
+      await placeCastAtScene(event.worldId, eventId, event.involvedCharacterIds, suggestion.id, null)
+    })
+  }
   return null
 }
 

@@ -8,6 +8,7 @@ import 'reactflow/dist/style.css'
 import { ChevronDown, ChevronRight, GitFork, Pencil, X } from 'lucide-react'
 import { PageHeader } from '@/components/PageHeader'
 import { EmptyState } from '@/components/EmptyState'
+import { ScreenMiniPreview } from '@/components/ScreenMiniPreview'
 import { Button } from '@/components/ui/button'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { useGate } from '@/db/hooks/ReadingGateContext'
@@ -276,7 +277,7 @@ export default function FamilyTreeView() {
     return (
       <div className="flex h-full flex-col">
         {header}
-        <EmptyState icon={GitFork} title={gate.active ? 'No family yet' : 'No family recorded'}
+        <EmptyState icon={GitFork} preview={<ScreenMiniPreview kind="family" />} title={gate.active ? 'No family yet' : 'No family recorded'}
           description={gate.active
             ? 'Nobody you have met has a parent, child or partner recorded yet.'
             : 'Say who is whose parent, child or partner on a character’s page, under Family, and the tree draws itself here.'}

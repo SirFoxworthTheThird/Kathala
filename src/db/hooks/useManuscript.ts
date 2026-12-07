@@ -7,6 +7,7 @@ import { wordCount } from '@/lib/manuscript'
 import { logWritingProgress } from '@/db/hooks/useWritingLog'
 import { wordChange } from '@/lib/wordChange'
 import { createWorld } from '@/db/hooks/useWorlds'
+import { clearJournal } from '@/db/hooks/useOperations'
 
 /** Keep at most this many past versions per scene; oldest are pruned. */
 export const MAX_SCENE_REVISIONS = 20
@@ -259,6 +260,11 @@ export async function createWorldFromManuscript(
   }
 
   for (const c of draft.comments ?? []) await noteFromComment(world.id, c, scenes)
+
+  // Importing a whole manuscript starts a fresh history, matching world import
+  // and AI world generation (see docs/GUIDE.md) so Recent changes isn't flooded
+  // with one entry per chapter/scene and Ctrl+Z cannot silently delete the last scene.
+  await clearJournal(world.id)
 
   return world.id
 }

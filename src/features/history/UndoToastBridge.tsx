@@ -5,7 +5,7 @@ import { useAppStore } from '@/store'
 import { useUndoAction } from './useUndo'
 
 /** Stable id, so a run of deletions replaces one toast instead of stacking. */
-const DELETE_TOAST_ID = 'undo-delete'
+export const DELETE_TOAST_ID = 'undo-delete'
 
 /**
  * Offers an undo when something is deleted.

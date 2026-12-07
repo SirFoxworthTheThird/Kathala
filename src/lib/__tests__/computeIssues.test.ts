@@ -719,6 +719,30 @@ describe('a scene set before the one in front of it', () => {
     // Comparing those would be checking the arithmetic rather than the writing.
     expect(computeContinuityIssues(pinned(null)).filter((i) => i.kind === 'time-backwards')).toHaveLength(0)
   })
+
+  it('formats dates with the world calendar instead of raw 0-based day numbers when a calendar is configured', () => {
+    const input = emptyInput()
+    input.world = {
+      id: 'w', name: 'Clockwork', description: '', coverImageId: null, theme: 'default',
+      continuityStaleThreshold: 0, createdAt: 0, updatedAt: 0,
+      calendar: {
+        startYear: 812,
+        yearSuffix: 'GE',
+        months: [{ name: 'Brasswind', days: 30 }, { name: 'Cinderturn', days: 30 }],
+      },
+    }
+    input.chapters = [chapter('c1', 1)]
+    input.allEvents = [
+      event('e1', 'c1', 0, { title: 'Midnight Interrogation', inWorldTime: 6 }),
+      event('e2', 'c1', 1, { title: 'Docks Confrontation', inWorldTime: 3 }),
+    ]
+    const [issue] = computeContinuityIssues(input).filter((i) => i.kind === 'time-backwards')
+    expect(issue).toBeDefined()
+    expect(issue.detail).toContain('4 Brasswind, 812 GE')
+    expect(issue.detail).toContain('7 Brasswind, 812 GE')
+    expect(issue.detail).not.toContain('day 3')
+    expect(issue.detail).not.toContain('day 6')
+  })
 })
 
 // ── Coming back: revived, repaired, rebuilt ──────────────────────────────────
@@ -770,6 +794,74 @@ describe('a character alive again after dying', () => {
 
   it('says nothing when the snapshot records that they came back', () => {
     expect(computeContinuityIssues(revivalInput(true)).filter((i) => i.kind === 'dead-then-alive')).toHaveLength(0)
+  })
+
+  it('does not flag a character alive in an earlier prequel era after dying in Ch. 1, and still catches a return in the same era', () => {
+    const input = emptyInput()
+    input.timelines = [
+      { id: 't-present', name: 'Present' },
+      { id: 't-past', name: 'Ten Years Prior' },
+    ]
+    input.chapters = [
+      { ...chapter('c1', 1), timelineId: 't-present' },
+      { ...chapter('c2', 2), timelineId: 't-present' },
+      { ...chapter('c3', 3), timelineId: 't-past' },
+    ]
+    input.characters = [character('gandalf', 'Gandalf')]
+    input.allEvents = [
+      event('e1', 'c1', 0, { timelineId: 't-present', inWorldTime: 0 }),
+      // Prequel timeline scene in a disjoint earlier era
+      event('e3', 'c3', 0, { timelineId: 't-past', inWorldTime: -3648 }),
+    ]
+    input.snapshots = [
+      alive('s1', 'e1', false),
+      alive('s3', 'e3', true),
+    ]
+    expect(computeContinuityIssues(input).filter((i) => i.kind === 'dead-then-alive')).toHaveLength(0)
+
+    // Still catches a genuine later alive snapshot in the same era
+    input.allEvents.push(event('e2', 'c2', 0, { timelineId: 't-present', inWorldTime: 5 }))
+    input.snapshots.push(alive('s2', 'e2', true))
+    const found = computeContinuityIssues(input).filter((i) => i.kind === 'dead-then-alive')
+    expect(found).toHaveLength(1)
+    expect(found[0].eventId).toBe('e2')
+  })
+
+  it('still warns on an untimed alive snapshot after a pinned death when the timeline has default dayOffset 0', () => {
+    const input = emptyInput()
+    input.timelines = [{ id: 't1', name: 'Main', dayOffset: 0 }]
+    input.chapters = [chapter('c1', 1), chapter('c2', 2)]
+    input.characters = [character('gandalf', 'Gandalf')]
+    input.allEvents = [
+      event('e1', 'c1', 0, { inWorldTime: 10 }),
+      event('e2', 'c2', 0, { inWorldTime: null }),
+    ]
+    input.snapshots = [alive('s1', 'e1', false), alive('s2', 'e2', true)]
+    const found = computeContinuityIssues(input).filter((i) => i.kind === 'dead-then-alive')
+    expect(found).toHaveLength(1)
+    expect(found[0].eventId).toBe('e2')
+  })
+
+  it('applies a previous book death only to the opening era in a multi-era sequel', () => {
+    const input = emptyInput()
+    input.timelines = [
+      { id: 't-present', name: 'Present' },
+      { id: 't-past', name: 'Long Ago' },
+    ]
+    input.chapters = [
+      { ...chapter('c1', 1), timelineId: 't-present' },
+      { ...chapter('c2', 2), timelineId: 't-past' },
+    ]
+    input.characters = [character('gandalf', 'Gandalf')]
+    input.allEvents = [
+      event('e1', 'c1', 0, { timelineId: 't-present', inWorldTime: 100 }),
+      event('e2', 'c2', 0, { timelineId: 't-past', inWorldTime: -3000 }),
+    ]
+    input.snapshots = [alive('s1', 'e1', true), alive('s2', 'e2', true)]
+    input.opening = { book: 'The Fellowship', people: [{ characterId: 'gandalf', eventId: 'opening:two', isAlive: false }] }
+    const found = computeContinuityIssues(input).filter((i) => i.kind === 'dead-then-alive')
+    expect(found).toHaveLength(1)
+    expect(found[0].eventId).toBe('e1')
   })
 
   describe('across the books of a series (issue #698)', () => {

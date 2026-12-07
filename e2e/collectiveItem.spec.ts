@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test'
 import { resetDB } from './helpers/reset'
+import { openStoryTools } from './helpers/nav'
 
 /**
  * Marking an item as a kind of thing rather than one object.
@@ -17,6 +18,7 @@ test('an item can be marked as something there is more than one of', async ({ pa
   await page.getByRole('button', { name: 'Create World' }).last().click()
   await expect(page).toHaveURL(/#\/worlds\//)
 
+  await openStoryTools(page)
   await page.getByRole('link', { name: /items/i }).first().click()
   await page.getByRole('button', { name: 'Add Item' }).first().click()
   await expect(page.getByRole('heading', { name: 'Add Item' })).toBeVisible()

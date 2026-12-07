@@ -486,7 +486,7 @@ export function Binder({
               </Button>
             )}
           </div>
-          <p className="px-2 pt-1 text-[10px] leading-snug text-[hsl(var(--muted-foreground))]">
+          <p className="hidden sm:block px-2 pt-1 text-[10px] leading-snug text-[hsl(var(--muted-foreground))]">
             In the list: Enter adds a scene below, Delete removes one, Alt+↑ ↓ or dragging moves one.
           </p>
           {/*
@@ -494,7 +494,7 @@ export function Binder({
             at its start, and a writer wanting the next one went to the scene
             after and pressed ↑ twelve times (round-trip-plan-3.md, T12.4).
           */}
-          <p className="px-2 pt-1 text-[10px] leading-snug text-[hsl(var(--muted-foreground))]">
+          <p className="hidden sm:block px-2 pt-1 text-[10px] leading-snug text-[hsl(var(--muted-foreground))]">
             In a scene’s prose: {MOD}Enter adds a scene after it, from anywhere in it; {MOD}{ALT}↑ ↓ goes to the scene before or after.
           </p>
         </div>

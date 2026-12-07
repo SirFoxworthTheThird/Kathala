@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test'
 import { resetDB } from './helpers/reset'
+import { openStoryTools } from './helpers/nav'
 
 /**
  * Helper to select a character in the "With Character" Select field.
@@ -63,6 +64,7 @@ test.describe('Relationship graph', () => {
       no lines between them.
     */
     await setupTwoCharacters(page)
+    await openStoryTools(page)
     await page.getByRole('link', { name: 'Relations' }).click()
     // The cards on the graph — the "Focus on one character" picker beside it names them too.
     const nodes = page.locator('.react-flow__node')
@@ -81,6 +83,7 @@ test.describe('Relationship graph', () => {
     await page.getByRole('button', { name: 'Create World' }).last().click()
     await expect(page).toHaveURL(/#\/worlds\//)
 
+    await openStoryTools(page)
     await page.getByRole('link', { name: 'Relations' }).click()
     // With no characters the graph shows its empty state and a way to add.
     await expect(page.getByText('No relationships yet')).toBeVisible()
@@ -109,6 +112,7 @@ test.describe('Relationship graph', () => {
     await fillRelationshipDialog(page, 'Bob', 'Rivals')
 
     // Navigate to graph — edge label renders as a button
+    await openStoryTools(page)
     await page.getByRole('link', { name: 'Relations' }).click()
     await expect(page.getByRole('button', { name: 'Rivals' })).toBeVisible()
   })
@@ -121,6 +125,7 @@ test.describe('Relationship graph', () => {
     await page.getByRole('button', { name: 'Add Relationship' }).click()
     await fillRelationshipDialog(page, 'Bob', 'Allies')
 
+    await openStoryTools(page)
     await page.getByRole('link', { name: 'Relations' }).click()
     // ReactFlow edge interaction path (stroke-opacity:0) sits on top of the
     // EdgeLabelRenderer button in Playwright's hit-test.

@@ -299,10 +299,21 @@ you create the first timeline and scene, add a main character, place that
 character at the opening moment, and then continue to the Manuscript. Each optional
 step has **Skip** so you can leave the guide and build the world in any order.
 
+If you would rather start drafting right away without walking through the setup
+steps, click **Start writing** beside **Create and continue** on Step 1 (or on
+an empty Manuscript). Kathala creates a timeline, *Chapter 1*, and an opening
+scene in one undoable step — using any names you have already typed or falling
+back to *Main Timeline* and *Scene 1* — parks the
+[time cursor](#core-concept-the-time-cursor) on that scene, marks the guide
+done, and drops your caret straight onto the Page. You can rename the timeline,
+chapter, or scene whenever you like.
+
+![Step 1 of the blank-world setup guide, with Start writing beside Create and continue](images/163-start-writing.png)
+
 **The guide keeps its place.** Close the tab or reload the page part-way through
 and it comes back on the step you were on, with what the earlier steps made
-still there. And once you have finished it or skipped it, it stays gone — it
-won't reappear on that world.
+still there. And once you have finished it, skipped it, or used **Start
+writing**, it stays gone — it won't reappear on that world.
 
 The four steps are named across the top — *Begin your story*, *Add a character*,
 *When we meet them*, *Done* — so you can see what the guide will ask before
@@ -1062,11 +1073,20 @@ Motifs & Themes, covered later). Worlds with linked timelines also show a
 ago — so the order reads from the rows rather than from the columns they fall
 into. Writing a scene's prose on the Page counts as changing it, as much as
 editing its details does: a scene you have just written in comes first. The **Snapshot coverage** tile shows how much of the story has state
-recorded against it, and opens the [Character Arc grid](#character-arc-grid),
+recorded against it — including scenes whose whole cast carries state forward
+from earlier — and opens the [Character Arc grid](#character-arc-grid),
 which is where you fill the gaps in.
 
+**Suggested next steps** above the tiles surface Story tools when a draft
+reaches the point where they pay off — such as **Calendar** once you record day
+counts on scenes, **Structure** once you have three or more chapters, **Arc**
+once multi-chapter states are ready to compare, and **Knowledge** once a larger
+cast spans several scenes — along with a high-confidence continuity check when a
+deceased character appears in a later non-flashback scene's cast (prose mentions
+alone are never flagged). Every optional nudge is dismissible and disappears
+automatically once acted on.
 
-![World dashboard](images/03-dashboard.png)
+![World dashboard with contextual Suggested next steps above the tiles and the slim collapsible navigation rail](images/03-dashboard.png)
 
 The tiles are links — click **Manuscript**, **Characters**, **Maps**, or any other
 tile to jump straight to that area.
@@ -1075,11 +1095,13 @@ tile to jump straight to that area.
 
 Every screen in a world shares a **left navigation rail**. By default it's a slim
 strip of icons to keep your workspace wide; **hover** it to slide out the full
-labels, or click the **pin** at the bottom to keep it expanded. The everyday
-screens (Dashboard, Manuscript, Characters, Maps) sit above a **More**
-divider, with the rest below.
+labels, or click the **pin** at the bottom to keep it expanded. The four everyday
+screens (**Dashboard**, **Manuscript**, **Characters**, **Maps**) sit at the top,
+**Story tools** opens the remaining worldbuilding and analysis screens in a fixed
+order (with a pin button beside any tool you want to keep visible while Story tools
+is collapsed), and **Settings** stays at the bottom above **Pin open**.
 
-![Navigation rail](images/37-navigation.png)
+![Pinned navigation rail with Story tools expanded below the four core screens and Settings at the foot](images/37-navigation.png)
 
 On a phone the rail is replaced by a **☰ menu** in the top bar. The top bar
 itself keeps the [time cursor](#core-concept-the-time-cursor) and its steppers,
@@ -1092,11 +1114,15 @@ A laptop window narrower than about 1024 pixels is laid out the same way.
 **An empty section tells you what to do about it.** Wherever a list or panel has
 nothing in it yet, it says what belongs there and offers the way to put it there
 — the control itself if the thing can be made from where you are, or a button to
-the screen that makes it if it cannot. A character with no scenes, for instance,
-offers **Open Manuscript**, because a character joins a scene from the scene. The
-exception is when the control is already sitting right beside the empty list: a
-*+ Add character…* picker under an empty cast says both that it is empty and what
-to do, so nothing repeats it.
+the screen that makes it if it cannot. Empty **Story tools** screens also show a
+small schematic preview of how the screen lays out once populated (hidden while
+reading, and omitted on a search with no matches). A character with no scenes,
+for instance, offers **Open Manuscript**, because a character joins a scene from
+the scene. The exception is when the control is already sitting right beside the
+empty list: a *+ Add character…* picker under an empty cast says both that it is
+empty and what to do, so nothing repeats it.
+
+![An empty Character Arc screen showing its schematic miniature preview and Go to Manuscript call to action](images/164-empty-story-tool-preview.png)
 
 **A greyed-out button tells you why.** Where an action needs more than one thing
 before it can run — *Save route* wants a name *and* two points, the relationship
@@ -1152,7 +1178,8 @@ A **sprint** is writing for a set time and seeing what you wrote in it.
   and never over it, with **Pause** and **Stop**.
   - Paused, the clock stands still, and words you write then aren't in the
     sprint. **Resume** carries on, and the end moves on by the time you paused.
-  - **Stop** ends it early; it is kept with the time it ran.
+  - **Stop** ends it early; it is kept with the time it ran, and a notice says
+    what it was (*Sprint stopped: 148 words added, 12 cut in 9 minutes.*).
   - Words you have just typed are saved and counted before it pauses or stops.
 
   ![A sprint running: 24:58 left, with pause and stop, in the Page's toolbar](images/151-sprint-running.png)
@@ -2192,6 +2219,17 @@ the block once you leave it. It is the one way to say a character is in the
 room **without their name appearing in the prose** — someone on the stairs,
 deliberately unmentioned — which no amount of writing around it could express.
 
+**Scene wrap-up.** On the Page, if you draft a scene of at least 25 words
+without adding a header, cast, place, or timing yet, moving the caret into
+another scene surfaces a compact **Scene wrap-up** strip above the Page (when
+the world has at least one character or place). It never steals focus from the
+editor: characters mentioned in the scene's prose float first, you can pick
+cast, a place, or timing (`+1 day`, `same day`, `day 3`…) and click **Add to
+header** to insert the native scene header block and apply it, or click
+**Ignore** (remembered per scene on this device) and keep writing.
+
+![The ignorable Scene wrap-up strip above the Page after leaving a drafted scene, with prose-mentioned characters floated first](images/165-scene-wrap-up.png)
+
 **It also puts them there.** When the header is applied, each of the cast is
 recorded at the scene's place, at that scene — which is what the
 [map](#maps) and the Writer's Brief read — carrying what they hold from their
@@ -3034,8 +3072,10 @@ is about, on the **Page** or on **Read**.
   panel. **Notes · 2** above the page (or beside **Prose pass** on Read) says
   how many are open, and opens or closes the panel.
 - **On a phone**, **Notes** is under **Book tools** (the **⋯** in the header),
-  there being no room above the page. Choose some words, open Notes, and press
-  **Add a note on the chosen words**.
+  there being no room above the page, and opens over the page. Choose some
+  words, open Notes, and press **Add a note on the chosen words**.
+- **On a tablet**, Notes and Research sit beside the page so the prose reflows
+  cleanly alongside them instead of being covered.
 - **On a laptop**, the panel takes the binder's column while it is open, so the
   page keeps its width; close Notes and the binder is back. Press **Binder** with
   Notes open and the binder comes back in its place, closing Notes. Research
@@ -3466,8 +3506,11 @@ into a [note](#notes-on-the-prose) on its words, for the Page. When the scene in
 view is clean — or while other scenes still have findings — the card says how
 many wait elsewhere in the book and offers **Next scene with findings** to jump
 straight to them. The Continuity
-Checker counts each chapter's findings, as a quiet note, never a warning: none
-of it is wrong, and much of it is a style.
+Checker counts each chapter's findings alongside a sample of what it found, as a
+quiet note, never a warning: none of it is wrong, and much of it is a style.
+Following a note switches the Manuscript to **Read** with **Prose pass** active
+(and remembers **Read** as the layout until you switch back to **Page** or
+**Cards**).
 
 **What is checked, and how strictly**, is in World settings, under **Prose
 checks** (the card's **Change what is checked** link opens it directly): each check can be turned off, and every number changed. **Back to the
@@ -4048,7 +4091,7 @@ The pin is something a place **gains**, not something it is.
 ways in, each once and under one name: **Add a place**, **Upload Map**, **Start
 a blank map** and **Generate locations with AI**. **Add a place** names one that
 is on no map — so a book set in a kitchen and an office can be recorded before
-a single picture exists. A place made that way starts with no type, rather than
+a single picture exists, with **Add another place** to enter several in a row. A place made that way starts with no type, rather than
 *City*, a map's word; choose one, or name your own with **Custom**. (The screen
 used to say the opposite, and sent people looking for a route that was in front
 of them.)
@@ -4258,7 +4301,10 @@ bar's **Undo** brings it back too, as it does a map's other edits.
   ![Drawing a route on a phone: the map clear, and the route's bar small along the bottom](images/159-route-phone.png)
 - While you're placing or drawing — a location, a label, a route or region's
   vertices, a scale calibration — the floating controls fade and stop taking
-  clicks, so the whole canvas underneath them stays reachable. Press
+  clicks, so the whole canvas underneath them stays reachable. While you're
+  drawing a route or a region, character pins, existing regions, routes and
+  labels do not open their panels either; clicking a location while drawing a
+  route adds it as a named stop rather than opening its panel. Press
   **Escape** to back out of any of these modes.
 - Routes can be roads, rivers, trails, sea routes, borders, or custom paths. Open
   a route to edit its name, type and notes; its panel also counts the waypoints,
@@ -5231,6 +5277,11 @@ back one *action*, which is not always one record:
 - **Joining or splitting scenes, and starting or joining a chapter,** is one
   action, and the Undo button names it as one — *Undo: Joined “Rain” into
   “Opening”* — rather than by the last record it happened to touch.
+- **Importing or updating with Generate with AI** (a chapter, or any section —
+  Characters, Items, Factions, Relationships, Lore, Knowledge, or Locations) is
+  applied as one undoable action — *Undo: Imported Ch. 2 — “The Crossing”*,
+  *Undo: Imported 4 characters*, *Undo: Imported locations* — keeping your prior
+  Undo history intact instead of clearing it.
 
 When you delete something, a message appears at the bottom of the screen naming
 what went, with **Undo** beside it. It's the fastest way back, and on a phone
@@ -5433,9 +5484,10 @@ it; Undo brings it back whole.
 
 With a calendar set, in-world dates appear wherever the day clock is shown: the
 active scene's date in the Writer's Brief, and the chip on each scene card in a
-chapter, which reads *5 Thawmonth, 998 AC* instead of *Day 4*. Without a
+chapter, which reads *5 Thawmonth, 998 AC* instead of *Day 4* — including Day 0,
+dates before the story's start, and any flashback with a pinned date. Without a
 calendar that chip stays a day count, and hovering it says what it counts
-from — days since the story's first scene.
+from — days before or after the story's start.
 
 **Character ages.** Give a character an optional **birth date** behind **Edit** on
 the Overview tab of their profile (the month/day/year pickers use your calendar's months).
@@ -5546,12 +5598,13 @@ middle is still reported for that.
 
 Typical catches:
 
-- A character who is **alive again after dying** in an earlier chapter —
-  reported once, where they come back, not on every scene afterwards. If they
-  were revived, say so: with the time cursor on the scene where it happens, set
-  their status to Alive on the **Current State** tab and tick **"They came back
-  in this scene"**. The finding goes, and the revival is recorded in the world
-  rather than dismissed.
+- A character who is **alive again after dying** in an earlier chapter of the
+  same era — reported once, where they come back, not on every scene
+  afterwards (a death stays in its era, so a prequel timeline set years
+  earlier is not flagged). If they were revived, say so: with the time cursor
+  on the scene where it happens, set their status to Alive on the **Current
+  State** tab and tick **"They came back in this scene"**. The finding goes,
+  and the revival is recorded in the world rather than dismissed.
 - A character who **leaves a faction with nothing following it**. Often that is
   the point — they walk away from the family and join nobody — so the finding
   offers *"X leaves for good"*, which records it on the membership. You can also

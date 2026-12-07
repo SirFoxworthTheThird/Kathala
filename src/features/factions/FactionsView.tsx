@@ -5,6 +5,7 @@ import { escapeCloses, somethingAbove } from '@/lib/escapeCloses'
 import { useParams } from 'react-router-dom'
 import { Plus, X, Trash2, Users, ChevronRight, Shield, Map as MapIcon, MapPin, Swords, Handshake, Minus, Sparkles, Upload, Image as ImageIcon } from 'lucide-react'
 import { EmptyState } from '@/components/EmptyState'
+import { ScreenMiniPreview } from '@/components/ScreenMiniPreview'
 import { PageHeader } from '@/components/PageHeader'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db, bibleOf } from '@/db/database'
@@ -858,6 +859,7 @@ export default function FactionsView() {
           {factions.length === 0 ? (
             <EmptyState
               icon={Shield}
+              preview={<ScreenMiniPreview kind="factions" />}
               title="No factions yet"
               description="Factions are organizations characters can belong to — kingdoms, guilds, cults. Optional, but powerful for political stories."
               action={

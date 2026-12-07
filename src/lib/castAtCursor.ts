@@ -1,3 +1,6 @@
+import type { Dated, Story } from './stateEngine'
+import { personRecordAt } from './stateAt'
+
 /** The parts of a character the cast split needs. */
 interface CountableCharacter {
   id: string
@@ -68,4 +71,32 @@ export function firstRecordOf<T extends CountableSnapshot & { eventId: string }>
     if (!had || position(r.eventId) < position(had.eventId)) first.set(r.characterId, r)
   }
   return [...first.values()]
+}
+
+/**
+ * How many scenes have state coverage: either a snapshot recorded directly at
+ * the scene, or a cast whose every member already has a state carried forward
+ * into that scene (`personRecordAt`). Counting only direct snapshots penalized
+ * writers for leaving unchanged scenes without redundant rows.
+ */
+export function coveredSceneCount(
+  events: ReadonlyArray<{ id: string; involvedCharacterIds: readonly string[] }>,
+  snapshots: ReadonlyArray<Dated & { characterId: string }>,
+  story: Story,
+): number {
+  const direct = new Set(snapshots.map((s) => s.eventId))
+  const byChar = new Map<string, Array<Dated & { characterId: string }>>()
+  for (const s of snapshots) {
+    const list = byChar.get(s.characterId)
+    if (list) list.push(s)
+    else byChar.set(s.characterId, [s])
+  }
+  return events.filter((e) => {
+    if (direct.has(e.id)) return true
+    if (e.involvedCharacterIds.length === 0) return false
+    return e.involvedCharacterIds.every((cid) => {
+      const own = byChar.get(cid)
+      return !!own && personRecordAt(own, e.id, story) !== undefined
+    })
+  }).length
 }

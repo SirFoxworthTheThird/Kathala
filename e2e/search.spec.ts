@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test'
 import { resetDB } from './helpers/reset'
+import { openStoryTools } from './helpers/nav'
 
 /**
  * Presses the shortcut until the palette actually opens.
@@ -37,7 +38,8 @@ test.describe('Search palette', () => {
     await expect(page.getByText('Gandalf')).toBeVisible()
 
     // Add an item
-    await page.getByTitle('Items').click()
+    await openStoryTools(page)
+    await page.getByRole('link', { name: 'Items', exact: true }).click()
     await page.getByRole('button', { name: 'Add Item' }).first().click()
     await page.getByPlaceholder('Item name').fill('Staff of Power')
     await page.getByRole('button', { name: 'Add Item' }).last().click()

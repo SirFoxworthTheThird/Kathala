@@ -17,6 +17,7 @@ import { useAppStore } from '@/store'
 import { useGate } from '@/db/hooks/ReadingGateContext'
 import { cn } from '@/lib/utils'
 import { EmptyState } from '@/components/EmptyState'
+import { ScreenMiniPreview } from '@/components/ScreenMiniPreview'
 import { BookOpen } from 'lucide-react'
 import type { EventStatus, WorldEvent } from '@/types'
 import { EVENT_STATUSES, eventStatusConfig } from '@/lib/eventStatus'
@@ -25,6 +26,7 @@ import { arcRoster, countAppearances, countRecorded, type ArcOrder } from '@/lib
 import { useRevealAll } from '@/components/useRevealAll'
 import { useCustomFieldDefs, useFieldValueRows } from '@/db/hooks/useCustomFields'
 import { useOpening, withOpening } from '@/db/hooks/useOpening'
+import { arcVisitedKey } from '@/features/worlds'
 import { fieldsAt } from '@/lib/stateAt'
 import { showValue } from '@/lib/customFields'
 import StoryTimeView from './StoryTimeView'
@@ -63,7 +65,12 @@ function InventorySparkline({ counts }: { counts: number[] }) {
 
 /** The Arc screen: its grid in telling order, or story time (issue #703, D-3). */
 export default function CharacterArcView() {
+  const { worldId } = useParams<{ worldId: string }>()
   const [params] = useSearchParams()
+  useEffect(() => {
+    if (!worldId) return
+    try { localStorage.setItem(arcVisitedKey(worldId), '1') } catch { /* private mode */ }
+  }, [worldId])
   return arcTimeOf(params.get('time')) === 'story' ? <StoryTimeView /> : <TellingOrderArc />
 }
 
@@ -434,6 +441,7 @@ function TellingOrderArc() {
     return (
       <EmptyState
         icon={BookOpen}
+        preview={<ScreenMiniPreview kind="arc" />}
         title="Nothing to visualize"
         description="The Arc view shows character states across every chapter. Add characters and scenes first."
         action={
@@ -451,7 +459,7 @@ function TellingOrderArc() {
   // A custom field said over time is an arc too (issue #699): a book with only those has a grid to show.
   if (snapshots.length === 0 && fieldRowsHere.length === 0) {
     return (
-      <EmptyState icon={BookOpen} title="No snapshots yet" description="Select a scene and save character state to start tracking the arc. Story time needs only scenes." action={<TimeSwitch />} className="h-full" />
+      <EmptyState icon={BookOpen} preview={<ScreenMiniPreview kind="arc" />} title="No snapshots yet" description="Select a scene and save character state to start tracking the arc. Story time needs only scenes." action={<TimeSwitch />} className="h-full" />
     )
   }
 

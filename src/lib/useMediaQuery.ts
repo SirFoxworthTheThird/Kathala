@@ -23,5 +23,8 @@ export function useMediaQuery(query: string): boolean {
   )
 }
 
+/** Tailwind's `md`, where Notes and Research can sit beside the Page on a tablet without clipping prose. */
+export const TABLET = '(min-width: 768px)'
+
 /** Tailwind's `lg`, where the Timeline has room for a column beside the writing. */
 export const WIDE = '(min-width: 1024px)'
