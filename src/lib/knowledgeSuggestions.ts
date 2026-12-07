@@ -35,6 +35,18 @@ function presentAt(ev: WorldEvent): string[] {
   return [...ids]
 }
 
+function firstDeathOrders(snapshots: CharacterSnapshot[], order: Map<string, number>): Map<string, number> {
+  const deathOrder = new Map<string, number>()
+  for (const s of snapshots) {
+    if (s.isAlive) continue
+    const o = order.get(s.eventId)
+    if (o === undefined) continue
+    const prev = deathOrder.get(s.characterId)
+    if (prev === undefined || o < prev) deathOrder.set(s.characterId, o)
+  }
+  return deathOrder
+}
+
 /**
  * Proposes a "<name> is dead" fact for each character's first death, unless a
  * fact already originates at that event. Origin is set so the anachronism check
@@ -53,6 +65,7 @@ export function suggestDeathFacts({
   const eventById = new Map(events.map((e) => [e.id, e]))
   const takenOrigins = new Set(existingFacts.map((f) => f.originEventId).filter(Boolean) as string[])
   const charName = new Map(characters.map((c) => [c.id, c.name]))
+  const deathOrder = firstDeathOrders(snapshots, order)
 
   const snapsByChar = new Map<string, CharacterSnapshot[]>()
   for (const s of snapshots) {
@@ -68,10 +81,17 @@ export function suggestDeathFacts({
     if (!death || takenOrigins.has(death.eventId)) continue
     const ev = eventById.get(death.eventId)
     if (!ev) continue
+    const evOrder = order.get(death.eventId) ?? 0
+    // Only living witnesses learn of the death — the deceased and anyone already
+    // dead at or before this scene have deathOrder <= evOrder and are excluded.
+    const witnesses = presentAt(ev).filter((id) => {
+      const d = deathOrder.get(id)
+      return d === undefined || d > evOrder
+    })
     out.push({
       title: `${charName.get(charId) ?? 'A character'} is dead`,
       originEventId: death.eventId,
-      presentCharacterIds: presentAt(ev),
+      presentCharacterIds: witnesses,
       chapterNumber: chapterNumber.get(ev.chapterId) ?? null,
     })
   }
@@ -110,14 +130,7 @@ export function suggestReveals({
   const { ordered, order, chapterNumber } = orderMap(events, chapters)
 
   /** characterId → the order they are first recorded dead at, if ever. */
-  const deathOrder = new Map<string, number>()
-  for (const s of snapshots) {
-    if (s.isAlive) continue
-    const o = order.get(s.eventId)
-    if (o === undefined) continue
-    const prev = deathOrder.get(s.characterId)
-    if (prev === undefined || o < prev) deathOrder.set(s.characterId, o)
-  }
+  const deathOrder = firstDeathOrders(snapshots, order)
   const deadBy = (characterId: string, at: number) => {
     const d = deathOrder.get(characterId)
     return d !== undefined && d <= at

@@ -29,6 +29,7 @@ import { useGate } from '@/db/hooks/ReadingGateContext'
 import { useWorldEvents } from '@/db/hooks/useTimeline'
 import { useMapLayers } from '@/db/hooks/useMapLayers'
 import { storeBlob } from '@/db/hooks/useBlobs'
+import { RelatedLoreSection } from '@/features/lore'
 import { GenerateFactionsDialog } from './GenerateFactionsDialog'
 import type { Faction, FactionMembership, FactionRelationship, FactionStance } from '@/types'
 import { plural } from '@/lib/plural'
@@ -58,6 +59,20 @@ function MembershipRow({
 
   if (!char) return null
 
+  const summary = (
+    <div className="min-w-0 flex-1">
+      <div className="truncate text-sm font-medium">{char.name}</div>
+      {!expanded && (membership.role || startEv || endEv) && (
+        <div className="truncate text-[10px] text-[hsl(var(--muted-foreground))]">
+          {membership.role && <span>{membership.role}</span>}
+          {(startEv || endEv) && (
+            <span>{membership.role ? ' · ' : ''}{startEv ? startEv.title : '…'} → {endEv ? endEv.title : 'ongoing'}</span>
+          )}
+        </div>
+      )}
+    </div>
+  )
+
   return (
     <div className="rounded border border-[hsl(var(--border))] bg-[hsl(var(--background))]">
       {/*
@@ -66,28 +81,22 @@ function MembershipRow({
         names were 0px wide and the buttons were pushed out of the panel (UX-3-2).
       */}
       <div className="flex items-center gap-2 px-3 py-2">
-        <div className="min-w-0 flex-1">
-          <div className="truncate text-sm font-medium">{char.name}</div>
-          {!expanded && (membership.role || startEv || endEv) && (
-            <div className="truncate text-[10px] text-[hsl(var(--muted-foreground))]">
-              {membership.role && <span>{membership.role}</span>}
-              {(startEv || endEv) && (
-                <span>{membership.role ? ' · ' : ''}{startEv ? startEv.title : '…'} → {endEv ? endEv.title : 'ongoing'}</span>
-              )}
-            </div>
-          )}
-        </div>
-        {!gate.active && (
+        {gate.active ? (
+          summary
+        ) : (
           <>
             <button
+              type="button"
               onClick={() => setExpanded((v) => !v)}
               aria-expanded={expanded}
               aria-label={`${char.name}’s membership`}
-              className="inline-flex shrink-0 items-center justify-center pointer-coarse:h-11 pointer-coarse:w-11 text-[hsl(var(--muted-foreground))] hover:text-[hsl(var(--foreground))] transition-colors"
+              className="flex min-w-0 flex-1 items-center gap-2 text-left pointer-coarse:min-h-11 text-[hsl(var(--foreground))] hover:text-[hsl(var(--foreground))] transition-colors"
             >
-              <ChevronRight className={`h-3.5 w-3.5 transition-transform ${expanded ? 'rotate-90' : ''}`} aria-hidden="true" />
+              {summary}
+              <ChevronRight className={`h-3.5 w-3.5 shrink-0 text-[hsl(var(--muted-foreground))] transition-transform ${expanded ? 'rotate-90' : ''}`} aria-hidden="true" />
             </button>
             <button
+              type="button"
               onClick={() => setConfirmDelete(true)}
               aria-label={`Remove ${char.name} from the faction`}
               className="inline-flex shrink-0 items-center justify-center pointer-coarse:h-11 pointer-coarse:w-11 text-[hsl(var(--muted-foreground))] hover:text-red-400 transition-colors"
@@ -718,6 +727,9 @@ function FactionDetailPanel({
             </div>
           )}
         </div>
+
+        {/* Related Lore */}
+        <RelatedLoreSection worldId={worldId} entityId={faction.id} entityName={faction.name} />
       </div>
 
       {/* Footer */}

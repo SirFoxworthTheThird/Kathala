@@ -246,16 +246,29 @@ export function familyLayout(fam: FamilyAt, opts: LayoutOptions = {}): FamilyLay
   const top = Math.min(...[...gen.values()], 0)
   for (const [id, g] of gen) gen.set(id, g - top)
 
-  // Order: a walk from the eldest roots, each person then their partners, then their children in birth order.
+  // Order: a walk from the eldest roots, each person beside their partners, then their children in birth order.
+  // When someone has two or more same-generation partners, sort them by their earliest shared child's birth order
+  // and seat the first on the left and the rest on the right so marriage lines stay adjacent and match children's order.
   const order: string[] = []
   const placed = new Set<string>()
   const visit = (id: string) => {
     if (placed.has(id)) return
+    const kids = childrenOf2(id)
+    const kidRank = (partnerId: string) => {
+      const idx = kids.findIndex((c) => parentsOf(c).includes(partnerId))
+      return idx === -1 ? Infinity : idx
+    }
+    const sameGenPartners = partnersOf(id)
+      .filter((p) => !placed.has(p) && gen.get(p) === gen.get(id))
+      .sort((a, b) => kidRank(a) - kidRank(b))
+    const leftPartners = sameGenPartners.length >= 2 ? [sameGenPartners[0]] : []
+    const rightPartners = sameGenPartners.length >= 2 ? sameGenPartners.slice(1) : sameGenPartners
+    for (const p of leftPartners) { placed.add(p); order.push(p) }
     placed.add(id)
     order.push(id)
-    for (const p of partnersOf(id)) if (!placed.has(p) && gen.get(p) === gen.get(id)) { placed.add(p); order.push(p) }
-    for (const c of childrenOf2(id)) visit(c)
-    for (const p of partnersOf(id)) for (const c of childrenOf2(p)) visit(c)
+    for (const p of rightPartners) { placed.add(p); order.push(p) }
+    for (const c of kids) visit(c)
+    for (const p of sameGenPartners) for (const c of childrenOf2(p)) visit(c)
   }
   const roots = [...shown].filter((id) => !parentsOf(id).length).sort((a, b) => gen.get(a)! - gen.get(b)! || (fam.people.get(a)!.name).localeCompare(fam.people.get(b)!.name))
   // The focus's eldest line leads, so their branch is not pushed to the far side.
@@ -289,10 +302,21 @@ export function familyLayout(fam: FamilyAt, opts: LayoutOptions = {}): FamilyLay
         const kids = childrenOf2(id)
         if (!kids.length) continue
         const mid = (Math.min(...kids.map((c) => x.get(c)!)) + Math.max(...kids.map((c) => x.get(c)!))) / 2
-        const partner = partnersOf(id).find((p) => gen.get(p) === g && ids.indexOf(p) === ids.indexOf(id) + 1)
+        const rightNeighbor = ids[ids.indexOf(id) + 1]
+        const partner = rightNeighbor && partnersOf(id).includes(rightNeighbor) && kids.some((c) => parentsOf(c).includes(rightNeighbor))
+          ? rightNeighbor
+          : undefined
         x.set(id, Math.max(x.get(id)!, partner ? mid - W / 2 : mid))
       }
       settle(ids)
+      // Keep an unpinned childless left partner beside their spouse if the spouse shifted right over children.
+      for (let i = ids.length - 2; i >= 0; i--) {
+        const p = ids[i]
+        const right = ids[i + 1]
+        if (childrenOf2(p).length === 0 && parentsOf(p).length === 0 && partnersOf(right).includes(p)) {
+          x.set(p, Math.max(x.get(p)!, x.get(right)! - W))
+        }
+      }
     }
   }
 
