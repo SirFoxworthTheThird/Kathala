@@ -5484,9 +5484,10 @@ it; Undo brings it back whole.
 
 With a calendar set, in-world dates appear wherever the day clock is shown: the
 active scene's date in the Writer's Brief, and the chip on each scene card in a
-chapter, which reads *5 Thawmonth, 998 AC* instead of *Day 4*. Without a
+chapter, which reads *5 Thawmonth, 998 AC* instead of *Day 4* — including Day 0,
+dates before the story's start, and any flashback with a pinned date. Without a
 calendar that chip stays a day count, and hovering it says what it counts
-from — days since the story's first scene.
+from — days before or after the story's start.
 
 **Character ages.** Give a character an optional **birth date** behind **Edit** on
 the Overview tab of their profile (the month/day/year pickers use your calendar's months).
@@ -5597,12 +5598,13 @@ middle is still reported for that.
 
 Typical catches:
 
-- A character who is **alive again after dying** in an earlier chapter —
-  reported once, where they come back, not on every scene afterwards. If they
-  were revived, say so: with the time cursor on the scene where it happens, set
-  their status to Alive on the **Current State** tab and tick **"They came back
-  in this scene"**. The finding goes, and the revival is recorded in the world
-  rather than dismissed.
+- A character who is **alive again after dying** in an earlier chapter of the
+  same era — reported once, where they come back, not on every scene
+  afterwards (a death stays in its era, so a prequel timeline set years
+  earlier is not flagged). If they were revived, say so: with the time cursor
+  on the scene where it happens, set their status to Alive on the **Current
+  State** tab and tick **"They came back in this scene"**. The finding goes,
+  and the revival is recorded in the world rather than dismissed.
 - A character who **leaves a faction with nothing following it**. Often that is
   the point — they walk away from the family and join nobody — so the finding
   offers *"X leaves for good"*, which records it on the membership. You can also

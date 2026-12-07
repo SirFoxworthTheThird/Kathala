@@ -12,6 +12,8 @@ const nf = new Intl.NumberFormat()
 interface EventCardBadgesProps {
   sceneWords: number
   inWorldDay?: number
+  /** True when the scene has an explicit in-world date pin (so Day 0 and flashback dates still show). */
+  hasExplicitDate?: boolean
   /** The world's calendar, when it has one — turns the day count into a date. */
   calendar?: WorldCalendar | null
   isFlashback: boolean
@@ -31,10 +33,18 @@ interface EventCardBadgesProps {
  * — every value and action comes from EventCard.
  */
 export function EventCardBadges({
-  sceneWords, inWorldDay, calendar, isFlashback, status, structureBeat, tension, povChar,
+  sceneWords, inWorldDay, hasExplicitDate = false, calendar, isFlashback, status, structureBeat, tension, povChar,
   onChangeStatus, onToggleFlashback, onExpand,
 }: EventCardBadgesProps) {
   const beat = beatById(structureBeat)
+  const showDate = inWorldDay !== undefined && (hasExplicitDate || (inWorldDay !== 0 && !isFlashback))
+  const relativeDay = inWorldDay === undefined
+    ? ''
+    : inWorldDay === 0
+      ? "the story's start"
+      : inWorldDay < 0
+        ? `${plural(Math.abs(inWorldDay), 'day')} before the story's start`
+        : `${plural(inWorldDay, 'day')} after the story's start`
   return (
     <>
       {/* Scene word-count chip — only when this scene has prose */}
@@ -58,12 +68,12 @@ export function EventCardBadges({
         Without a calendar there is no date to give, so it stays a day count and
         the hover says what it counts from.
       */}
-      {inWorldDay !== undefined && inWorldDay > 0 && !isFlashback && (
+      {showDate && (
         <span
           className="shrink-0 rounded-full bg-[hsl(var(--muted))] px-2 py-0.5 text-[10px] font-medium tabular-nums text-[hsl(var(--muted-foreground))]"
           title={calendar
-            ? `${formatInWorldDate(calendar, inWorldDay)} — ${plural(inWorldDay, 'day')} after the story's start`
-            : `In-world day ${inWorldDay} — ${plural(inWorldDay, 'day')} after the story's start`}
+            ? `${formatInWorldDate(calendar, inWorldDay)} — ${relativeDay}`
+            : `In-world day ${inWorldDay} — ${relativeDay}`}
         >
           {calendar ? formatInWorldDate(calendar, inWorldDay) : `Day ${nf.format(inWorldDay)}`}
         </span>
