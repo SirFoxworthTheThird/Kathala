@@ -221,12 +221,6 @@ function computeIssuesNow(input: ContinuityInput): Issue[] {
       if (!ev) return -1
       return bookPosition(chapNumById.get(ev.chapterId) ?? 0, ev.sortOrder)
     }
-    let openingEra: string | null = null
-    let firstOrder = Infinity
-    for (const ev of allEvents) {
-      const o = eventOrder(ev.id)
-      if (o < firstOrder) { firstOrder = o; openingEra = story.eraOf(ev.id) }
-    }
 
     /*
       A person's state stays in their era (`stateEngine`): a record at scene
@@ -547,11 +541,18 @@ function computeIssuesNow(input: ContinuityInput): Issue[] {
         if (list) list.push(entry); else byEra.set(era, [entry])
       }
 
-      // Dead when the book before ended (issue #698): read on from there in the opening era.
+      /*
+        Dead when the book before ended (issue #698): each era reads on from
+        there. The opening is said before every era, not only the first
+        scene's (\`useOpening\`): a sequel in a frame and the tale inside it,
+        as *The Wise Man's Fear* is, continues both from the book before. So a
+        character the book before ended dead is dead at the start of every era
+        here, and the first record saying otherwise is a return in each.
+      */
       const endedDead = input.opening?.people.find((p) => p.characterId === charId && p.isAlive === false)
-      for (const [era, eraHistory] of byEra) {
+      for (const eraHistory of byEra.values()) {
         eraHistory.sort((a, b) => a.order - b.order)
-        let wasDead: { order: number; eventId: string } | null = endedDead && era === openingEra
+        let wasDead: { order: number; eventId: string } | null = endedDead
           ? { order: -Infinity, eventId: endedDead.eventId }
           : null
         for (const { sn, order } of eraHistory) {

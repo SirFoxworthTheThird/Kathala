@@ -954,10 +954,12 @@ series' cast* rather than making a second one.
   scene on; until then, a correction made in book one shows in book two at once.
   A relationship's state stays in its book, since a new book often opens one
   again. The end of a book is its last scene; in a book of several eras, that
-  scene's era.
+  scene's era. A book of several eras opens on it in each of them, so a frame
+  story and the tale inside it both carry on from the book before.
 - **The Continuity Checker reads on from the book before.** Someone dead at the end
   of book one and alive in book two is a warning that names book one, unless you
-  tick *They came back in this scene* where they return.
+  tick *They came back in this scene* where they return. In a book of several
+  eras that is asked once in each era they are alive in.
 - **Made in a later book, shared by all.** A character, place or item you create
   while writing book two belongs to the series, so book one's lists show it too.
   Its card there says where it first appears, *First in The Second Road*, so a
@@ -5600,8 +5602,9 @@ Typical catches:
 
 - A character who is **alive again after dying** in an earlier chapter of the
   same era — reported once, where they come back, not on every scene
-  afterwards (a death stays in its era, so a prequel timeline set years
-  earlier is not flagged). If they were revived, say so: with the time cursor
+  afterwards (a death in this book stays in its era, so a prequel timeline set
+  years earlier is not flagged; one at the end of the book before is read into
+  every era, as above). If they were revived, say so: with the time cursor
   on the scene where it happens, set their status to Alive on the **Current
   State** tab and tick **"They came back in this scene"**. The finding goes,
   and the revival is recorded in the world rather than dismissed.

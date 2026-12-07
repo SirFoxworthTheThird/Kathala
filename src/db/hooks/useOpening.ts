@@ -24,6 +24,13 @@ import type { FieldValue, ItemCustody, ItemSnapshot, LocationSnapshot, MapRegion
   The end of a book is its last scene in book order. In a book of several
   eras, that is the last scene's era: a character only in another era's
   timeline at the end is not carried.
+
+  It opens every era of this book, not only its first scene's. *The Wise
+  Man's Fear* is a frame (the Waystone) and the tale inside it, two eras, and
+  both carry on from *The Name of the Wind*; read into the first scene's era
+  alone, the tale would open on nothing. The cost is a prequel era set long
+  before, which opens on the book before's end too until its own records say
+  otherwise. The Continuity Checker reads it the same way (\`computeIssues\`).
 */
 
 /** Before every chapter: a stored position the opening records sort by. */
