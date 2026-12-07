@@ -549,8 +549,11 @@ export async function placeCastAtScene(
         const before = resolveCharacterSnapshot(own.filter((s) => s.id !== here.id), eventId, story)
         // Carried: it says no place here (Part B2), or says the one it had already.
         const carried = here.currentLocationMarkerId === undefined || here.currentLocationMarkerId === (before?.currentLocationMarkerId ?? null)
+        // Never given a place anywhere yet (e.g. Wizard Step 3's empty opening record):
+        // saying "nowhere" is not saying "not here", even if the scene already had its place.
+        const nowhereYet = (here.currentLocationMarkerId ?? null) === null && (before?.currentLocationMarkerId ?? null) === null
         const atOldPlace = !!previousPlaceId && previousPlaceId !== placeId && here.currentLocationMarkerId === previousPlaceId
-        if (((carried && !previousPlaceId) || atOldPlace) && here.currentLocationMarkerId !== placeId) {
+        if (((carried && !previousPlaceId) || nowhereYet || atOldPlace) && here.currentLocationMarkerId !== placeId) {
           await sayPerson(worldId, characterId, eventId, { currentLocationMarkerId: placeId, currentMapLayerId: marker.mapLayerId ?? null }, { says: ['place'] })
         }
         continue

@@ -76,11 +76,13 @@ import { useProseNotes } from '@/db/hooks/useProseNotes'
 import { useWorldSceneTexts } from '@/db/hooks/useManuscript'
 import { anchorFrom, placeNote, placeNotes, type NoteAnchor } from '@/lib/noteAnchor'
 import { openCount, type NoteRow } from '@/lib/noteList'
-import { useMediaQuery, WIDE } from '@/lib/useMediaQuery'
+import { useMediaQuery, TABLET, WIDE } from '@/lib/useMediaQuery'
 import { useAppStore } from '@/store'
 import { useSaveNow } from '@/lib/saveNow'
 import { SprintControl } from '@/features/sprints'
 import { ADD_KEY, DISMISS_KEY, SUGGESTION_THEME, dismissSuggestion, dismissedIn, setSuggestion, suggestionField, type ProseSuggestion } from './proseSuggestion'
+import { SceneWrapUpCard } from './SceneWrapUpCard'
+import { dismissWrapUp, needsSceneWrapUp, readDismissedWrapUps } from '@/lib/sceneWrapUp'
 
 /*
   The Timeline's Page view: the whole of one timeline as a single document —
@@ -473,6 +475,71 @@ export default function DraftBook({ worldId, timelineId, target, open = null, on
   const suggestTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   /*
+    Ignorable scene wrap-up card: shown above the Page when the writer leaves a
+    freshly drafted scene (>= 25 words) that still has no cast, setting, timing,
+    or header block, without stealing focus from the editor.
+  */
+  const [dismissedWrapUps, setDismissedWrapUps] = useState(() => readDismissedWrapUps(worldId))
+  const [wrapUpSceneId, setWrapUpSceneId] = useState<string | null>(null)
+  const prevCaretSceneRef = useRef<string | null>(null)
+  useEffect(() => {
+    setDismissedWrapUps(readDismissedWrapUps(worldId))
+    setWrapUpSceneId(null)
+    prevCaretSceneRef.current = null
+  }, [worldId])
+  const wrapUpEvent = useMemo(
+    () => (wrapUpSceneId ? events?.find((e) => e.id === wrapUpSceneId) ?? null : null),
+    [wrapUpSceneId, events],
+  )
+  const wrapUpMarkers = useMemo(
+    () => markers.map((m) => ({ id: m.id, name: labelOf(m.id) ?? m.name })),
+    [markers, labelOf],
+  )
+  useEffect(() => {
+    const prev = prevCaretSceneRef.current
+    prevCaretSceneRef.current = caretScene
+    if (!prev || prev === caretScene) return
+    const view = viewRef.current
+    const prevEvent = events?.find((e) => e.id === prev)
+    if (!view || !prevEvent) return
+    const headings = view.state.field(headingsField)
+    const i = headings.findIndex((h) => h.kind === 'scene' && h.id === prev)
+    if (i < 0) return
+    const region = regionOf(view.state, i)
+    if (needsSceneWrapUp({
+      event: prevEvent,
+      prose: region.text,
+      hasHeader: region.header !== null,
+      hasCastOrPlaces: characters.length > 0 || markers.length > 0,
+      dismissedIds: dismissedWrapUps,
+    })) {
+      setWrapUpSceneId(prev)
+    }
+  }, [caretScene, events, characters.length, markers.length, dismissedWrapUps])
+  useEffect(() => {
+    if (!wrapUpSceneId) return
+    if (wrapUpSceneId === caretScene || !wrapUpEvent) {
+      setWrapUpSceneId(null)
+      return
+    }
+    const view = viewRef.current
+    const headings = view?.state.field(headingsField) ?? []
+    const i = headings.findIndex((h) => h.kind === 'scene' && h.id === wrapUpSceneId)
+    const hasHeader = view && i >= 0 ? regionOf(view.state, i).header !== null : false
+    if (
+      hasHeader
+      || wrapUpEvent.involvedCharacterIds.length > 0
+      || (wrapUpEvent.remoteCharacterIds?.length ?? 0) > 0
+      || wrapUpEvent.locationMarkerId != null
+      || wrapUpEvent.travelDays != null
+      || wrapUpEvent.inWorldTime != null
+      || dismissedWrapUps.has(wrapUpSceneId)
+    ) {
+      setWrapUpSceneId(null)
+    }
+  }, [wrapUpSceneId, caretScene, wrapUpEvent, dismissedWrapUps])
+
+  /*
     A fact's spoiler words typed before the scene where the reader is set to
     learn it, underlined as they are typed (Part E1). Against the whole book,
     every timeline: the reveal may be in another era's chapter.
@@ -526,6 +593,8 @@ export default function DraftBook({ worldId, timelineId, target, open = null, on
   const notesExt = useRef(noteMarks(noteInfo))
   const addNoteRef = useRef<() => boolean>(() => false)
   const notesWide = useMediaQuery(WIDE)
+  /** On tablets (>= 768px) the binder is a sheet, so Notes/Research can sit beside the editor without clipping prose. */
+  const notesBeside = useMediaQuery(TABLET)
   /*
     Beside the Page, Notes or Research takes the binder's column while it is
     open (UX-2-19): binder, list, page and panel at 1280 left the prose 364px.
@@ -1383,7 +1452,7 @@ export default function DraftBook({ worldId, timelineId, target, open = null, on
   */
   const warnedRemembered = useRef(false)
   useEffect(() => {
-    if (warnedRemembered.current || !events) return
+    if (warnedRemembered.current || !events || !ready) return
     warnedRemembered.current = true
     // Not a line kept only because the tab closed on it: that one has nothing to say until it is left.
     const kept = events.filter((e) => remembered[e.id] && !planIsClean({ unknown: remembered[e.id].unknown }))
@@ -1397,7 +1466,7 @@ export default function DraftBook({ worldId, timelineId, target, open = null, on
           already had (writer run 11).
         */
         const plan = await planHeaderFromStore(worldId, e.id, remembered[e.id].line, e)
-        if (planIsClean(plan)) continue
+        if (planIsClean(plan)) { void applyHeader(e.id); continue }
         // Every one that still waits is marked; the note speaks for the first (round-trip-plan.md, T4).
         setWaiting((all) => (all.has(e.id) ? all : new Set([...all, e.id])))
         if (!first) continue
@@ -1407,12 +1476,14 @@ export default function DraftBook({ worldId, timelineId, target, open = null, on
         setHeaderPlace(unknown.place ? { sceneId: e.id, name: unknown.place, names: unknown.names } : null)
       }
     })()
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, when the book's scenes are in; `planHeaderNow` reads only the store
-  }, [events, remembered])
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, when the page and its scenes are in; `planHeaderFromStore` reads only the store
+  }, [events, remembered, ready])
 
   /** The note's answer for a place name several places answer to: set the scene at the one picked, then read the header again. */
   async function pickHeaderPlace(sceneId: string, placeId: string) {
+    const before = await db.events.get(sceneId)
     await updateEvent(sceneId, { locationMarkerId: placeId })
+    if (before) await placeCastAtScene(worldId, sceneId, before.involvedCharacterIds, placeId, before.locationMarkerId)
     await applyHeader(sceneId)
   }
   /** The note's answer for a fact title: make the fact, then read the header again, so what it says of the fact is written. */
@@ -1488,7 +1559,7 @@ export default function DraftBook({ worldId, timelineId, target, open = null, on
     view.dispatch({ changes: { from: m.start, to: m.end, insert }, selection: { anchor: m.start + caret }, userEvent: 'input.complete' })
     autoSpaceRef.current = autoSpace === null ? null : m.start + autoSpace
     showMention(null)
-    void recordMention(m.sceneId, suggestion, m.inHeader ? 'present' : m.intent, placesRef.current)
+    void recordMention(m.sceneId, suggestion, m.inHeader ? 'present' : m.intent, { ...placesRef.current, place: !m.inHeader })
       .then((made) => { if (made) setNewCharacters((all) => [...all.filter((c) => c.id !== made.id), made]) })
   }
 
@@ -1561,12 +1632,18 @@ export default function DraftBook({ worldId, timelineId, target, open = null, on
     if (i < 0) return
     const region = regionOf(view.state, i)
     const here = placeNote({ ...row.note, eventId: headings[i].id }, [{ eventId: headings[i].id, text: region.text }]) ?? row.place
+    const targetPos = region.bodyFrom + here.from
     view.dispatch({
-      selection: { anchor: region.bodyFrom + here.from, head: region.bodyFrom + here.to },
-      effects: EditorView.scrollIntoView(region.bodyFrom + here.from, { y: 'center' }),
+      selection: { anchor: targetPos, head: region.bodyFrom + here.to },
+      effects: EditorView.scrollIntoView(targetPos, { y: 'center' }),
     })
     view.focus()
     setFocusedNote(row.note.id)
+    const place = placeInBook(view.state, targetPos)
+    if (place) {
+      if (place.sceneId) enteredScene.current = place.sceneId
+      onPlaceRef.current?.(place)
+    }
   }
 
   /** The suggestion for the caret's scene as the page reads now: see `suggestCast`. */
@@ -1628,6 +1705,31 @@ export default function DraftBook({ worldId, timelineId, target, open = null, on
     setDismissed(dismissSuggestion(worldId, s.sceneId, s.people.map((p) => p.id)))
     clearSuggestion()
     return true
+  }
+  /** Insert the wrap-up card's header block into the finished scene and apply it through the native header pipeline. */
+  function applyWrapUp(sceneId: string, headerBlock: string) {
+    const view = viewRef.current
+    if (!view || busy.current) return
+    const headings = view.state.field(headingsField)
+    const i = headings.findIndex((h) => h.kind === 'scene' && h.id === sceneId)
+    if (i < 0) return
+    const region = regionOf(view.state, i)
+    const lineEnd = view.state.doc.lineAt(headings[i].pos).to
+    const changes = region.header !== null
+      ? { from: region.headerFrom!, to: region.headerTo!, insert: headerBlock }
+      : region.text !== ''
+        ? { from: lineEnd, to: region.bodyFrom, insert: `\n\n${headerBlock}\n\n` }
+        : { from: lineEnd, insert: `\n\n${headerBlock}` }
+    view.dispatch({ changes, filter: false, annotations: Transaction.addToHistory.of(false) })
+    setWrapUpSceneId(null)
+    void applyHeader(sceneId)
+    view.focus()
+  }
+  /** Dismiss the wrap-up card for `sceneId` on this device and return focus to the Page. */
+  function ignoreWrapUp(sceneId: string) {
+    setDismissedWrapUps(dismissWrapUp(worldId, sceneId))
+    setWrapUpSceneId(null)
+    viewRef.current?.focus()
   }
   useEffect(() => {
     const order = positionLookup(bookEvents, bookChapters)
@@ -2389,11 +2491,13 @@ export default function DraftBook({ worldId, timelineId, target, open = null, on
         </p>
         {/* The keys a scene card shows under its draft, for the same reason: keys nobody can see are keys nobody uses. */}
         {/* And to the Notes panel: beside it the row is narrower than the window says, and the hints stood twelve lines tall again. */}
-        <span className={cn('hidden text-[10px] text-[hsl(var(--muted-foreground))]', !(notice ?? headerWarning) && !notesOpen && !researchOpen && 'lg:inline')}>
+        <span className={cn('hidden min-w-0 truncate text-[10px] text-[hsl(var(--muted-foreground))]', !(notice ?? headerWarning) && !notesOpen && !researchOpen && (open ? '2xl:inline' : 'lg:inline'))}>
           @ names someone · @@ says who is here
-          {' · '}<kbd className="font-sans">{MOD}{ALT}↓ ↑</kbd> next or previous scene
-          {' · '}<kbd className="font-sans">{MOD}Enter</kbd> new scene after
-          {' · '}<kbd className="font-sans">{MOD}{SHIFT}Enter</kbd> split here
+          <span className="hidden 2xl:inline">
+            {' · '}<kbd className="font-sans">{MOD}{ALT}↓ ↑</kbd> next or previous scene
+            {' · '}<kbd className="font-sans">{MOD}Enter</kbd> new scene after
+            {' · '}<kbd className="font-sans">{MOD}{SHIFT}Enter</kbd> split here
+          </span>
         </span>
         {/* Everything the header can say, always within reach: the hints beside it give way to a notice, this does not. */}
         {/* Narrow, the row is kept to what it was: the sheet is under the phone's *Book tools* instead. */}
@@ -2432,6 +2536,27 @@ export default function DraftBook({ worldId, timelineId, target, open = null, on
         characters={characters}
         onDone={(ids) => setNewCharacters((all) => all.filter((n) => !ids.includes(n.id)))}
       />
+      {wrapUpEvent && (() => {
+        const view = viewRef.current
+        let prose = texts?.find((t) => t.eventId === wrapUpEvent.id)?.text ?? ''
+        if (view) {
+          const headings = view.state.field(headingsField)
+          const i = headings.findIndex((h) => h.kind === 'scene' && h.id === wrapUpEvent.id)
+          if (i >= 0) prose = regionOf(view.state, i).text
+        }
+        return (
+          <SceneWrapUpCard
+            key={wrapUpEvent.id}
+            className="px-4 pb-1"
+            sceneTitle={wrapUpEvent.title}
+            prose={prose}
+            characters={characters}
+            markers={wrapUpMarkers}
+            onApply={(headerBlock) => applyWrapUp(wrapUpEvent.id, headerBlock)}
+            onIgnore={() => ignoreWrapUp(wrapUpEvent.id)}
+          />
+        )
+      })()}
       <div ref={hostRef} className="min-h-0 flex-1" />
       {mention && (() => {
         const rows = mentionRows(mention)
@@ -2507,10 +2632,15 @@ export default function DraftBook({ worldId, timelineId, target, open = null, on
             effects: EditorView.scrollIntoView(headingScrollPos(headings, i), { y: 'start', yMargin: 16 }),
           })
           view.focus()
+          const place = placeInBook(view.state, view.state.selection.main.head)
+          if (place) {
+            if (place.sceneId) enteredScene.current = place.sceneId
+            onPlaceRef.current?.(place)
+          }
         }}
       />
     )}
-    {notesPanel && (notesWide
+    {notesPanel && (notesBeside
       ? <div className="flex w-80 shrink-0">{notesPanel}</div>
       : <div className="absolute inset-y-0 right-0 z-20 flex w-full max-w-sm shadow-xl">{notesPanel}</div>)}
     </div>

@@ -29,12 +29,12 @@ export interface Point {
 /** Roughly a character card, plus breathing room. */
 const NODE_W = 150
 const NODE_H = 120
-/** How far apart a relationship wants to hold the two characters it joins. */
-const EDGE_LENGTH = 170
+/** How far apart a relationship wants to hold the two characters it joins (card width + room for the edge label). */
+const EDGE_LENGTH = 230
 /** No two cards end up closer than this, whatever the forces want. */
-const MIN_SEPARATION = 140
+const MIN_SEPARATION = 200
 /** Gap between one group's bounding box and the next. */
-const GROUP_GAP = 90
+const GROUP_GAP = 120
 
 /** Groups of ids connected to each other, in first-appearance order. */
 export function connectedGroups(ids: string[], edges: LayoutEdge[]): string[][] {

@@ -65,11 +65,12 @@ and durable backup. It is entirely local: no network work is required for a muta
   relationshipSnapshot, mapRegionSnapshot). Snapshots are only written by a direct
   user edit — chapter-to-chapter inheritance is resolved at read time, so there is no bulk
   snapshot write.
-- **A partial journal is worse than none.** If a path writes a journalled table directly — bulk AI
-  generation, chapter AI import, world import — it must call `markJournalDiscontinuity(worldId)`,
+- **A partial journal is worse than none.** If a path writes a journalled table directly — whole-world AI
+  generation, world import, manuscript import — it must call `markJournalDiscontinuity(worldId)`,
   which resets the journal rather than leaving one that claims to be complete and isn't. Bulk
-  operations that are ordinary user edits (`bulkDeleteEvents`, `bulkAddTag`, `moveEventOnBoard`)
-  instead route through the journalled singles.
+  operations that are ordinary user edits (`bulkDeleteEvents`, `bulkAddTag`, `moveEventOnBoard`,
+  `applyChapterAIImport`, and the section AI importers in `src/lib/sectionImport.ts`) instead route
+  through journalled single writes inside a `journalGroup`.
 - **Operations** are device-local history and stay out of `.pwk`/`.pwb`. **Tombstones do travel**:
   they are world state, and without them a merge on the other device treats a deleted record as
   merely absent and resurrects it. `markJournalDiscontinuity` therefore clears operations only.

@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import {
   makeOperation, applyOperation, replay, invertOperation, contentFields,
-  planJournalPrune, operationSize,
+  planJournalPrune, operationSize, undoStackEntries,
 } from '@/lib/operations'
 import type { Operation } from '@/types/operation'
 
@@ -224,5 +224,36 @@ describe('operationSize', () => {
     const small = op({ type: 'update', seq: 1, payload: { notes: 'a' } })
     const large = op({ type: 'update', seq: 2, payload: { notes: 'a'.repeat(1000) } })
     expect(operationSize(large)).toBeGreaterThan(operationSize(small) + 900)
+  })
+})
+
+describe('undoStackEntries', () => {
+  it('collapses grouped operations by groupId to their newest member while preserving ungrouped edits', () => {
+    const ops: Operation[] = [
+      { ...op({ type: 'create', seq: 1 }), groupId: 'g-start', groupLabel: 'Start writing' },
+      { ...op({ type: 'create', seq: 2 }), groupId: 'g-start', groupLabel: 'Start writing' },
+      { ...op({ type: 'create', seq: 3 }), groupId: 'g-start', groupLabel: 'Start writing' },
+      op({ type: 'update', seq: 4 }),
+      { ...op({ type: 'create', seq: 5 }), groupId: 'g-ai', groupLabel: 'Imported 2 characters' },
+      { ...op({ type: 'create', seq: 6 }), groupId: 'g-ai', groupLabel: 'Imported 2 characters' },
+      // Undone + inverse pair should be excluded completely.
+      { ...op({ type: 'update', seq: 7 }), undoneBy: 'op-8' },
+      { ...op({ type: 'update', seq: 8 }), undoOf: 'op-7' },
+    ]
+    const stack = undoStackEntries(ops)
+    expect(stack.map((o) => o.seq)).toEqual([6, 4, 3])
+    expect(stack.map((o) => o.groupLabel ?? null)).toEqual(['Imported 2 characters', null, 'Start writing'])
+  })
+
+  it('applies limit to collapsed acts rather than raw underlying operations', () => {
+    const ops: Operation[] = [
+      op({ type: 'create', seq: 1 }),
+      { ...op({ type: 'create', seq: 2 }), groupId: 'g-big', groupLabel: 'Imported 5 characters' },
+      { ...op({ type: 'create', seq: 3 }), groupId: 'g-big', groupLabel: 'Imported 5 characters' },
+      { ...op({ type: 'create', seq: 4 }), groupId: 'g-big', groupLabel: 'Imported 5 characters' },
+      { ...op({ type: 'create', seq: 5 }), groupId: 'g-big', groupLabel: 'Imported 5 characters' },
+    ]
+    const stack = undoStackEntries(ops, 2)
+    expect(stack.map((o) => o.seq)).toEqual([5, 1])
   })
 })

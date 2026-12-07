@@ -10,12 +10,10 @@ import { useItems } from '@/db/hooks/useItems'
 import { useAllLocationMarkers } from '@/db/hooks/useLocationMarkers'
 import { useMapLayers } from '@/db/hooks/useMapLayers'
 import { useEvents } from '@/db/hooks/useTimeline'
-import { sparseAt, useEventSnapshots } from '@/db/hooks/useSnapshots'
+import { useEventSnapshots } from '@/db/hooks/useSnapshots'
 import { useEventRelationshipSnapshots } from '@/db/hooks/useRelationshipSnapshots'
 import { useFactions, useFactionMemberships } from '@/db/hooks/useFactions'
-import { db } from '@/db/database'
-import { markJournalDiscontinuity } from '@/db/hooks/useOperations'
-import { rederiveCustodyAt } from '@/db/hooks/useCustody'
+import { applyChapterAIImport } from '@/db/hooks/useChapterAIImport'
 import { INVALID_JSON_MESSAGE, stripCodeFence } from '@/lib/codeFence'
 import type { Chapter, WorldEvent, CharacterSnapshot, RelationshipSnapshot, Faction, FactionMembership } from '@/types'
 
@@ -372,43 +370,6 @@ export function validateResponse(
   return parsed as unknown as ChapterAIResponse
 }
 
-async function importChapter(data: ChapterAIResponse, replacing: boolean): Promise<string> {
-  // The scenes the import replaces and writes: custody there is what the imported records say (`rederiveCustodyAt`).
-  const scenesTouched = new Set<string>(data.events.map((e) => e.id))
-  await db.transaction('rw', [db.chapters, db.events, db.characterSnapshots, db.relationshipSnapshots], async () => {
-    if (replacing) {
-      // Get existing event IDs for this chapter before deleting them
-      const existingEventIds = (await db.events.where('chapterId').equals(data.chapter.id).toArray()).map((e) => e.id)
-      for (const id of existingEventIds) scenesTouched.add(id)
-      await db.events.where('chapterId').equals(data.chapter.id).delete()
-      // Delete snapshots by eventId — chapterId is no longer indexed on characterSnapshots
-      if (existingEventIds.length > 0) {
-        await db.characterSnapshots.where('eventId').anyOf(existingEventIds).delete()
-        await db.relationshipSnapshots.where('eventId').anyOf(existingEventIds).delete()
-      }
-    }
-    if (data.chapter.wordGoal === undefined) (data.chapter as Chapter).wordGoal = null
-    await db.chapters.put(data.chapter)
-    if (data.events.length) {
-      // Ensure status and povCharacterId are always present — AI JSON may omit fields predating their schema versions
-      const normalised = data.events.map((ev) => {
-        const p = ev as Partial<WorldEvent>
-        return { ...ev, status: p.status ?? ('draft' as const), povCharacterId: p.povCharacterId ?? null, isFlashback: p.isFlashback ?? false, inWorldTime: p.inWorldTime ?? null, tension: p.tension ?? null, structureBeat: p.structureBeat ?? null, mentionedCharacterIds: p.mentionedCharacterIds ?? [], threadIds: p.threadIds ?? [], motifIds: p.motifIds ?? [] }
-      })
-      await db.events.bulkPut(normalised)
-    }
-    if (data.characterSnapshots.length) await db.characterSnapshots.bulkPut(data.characterSnapshots)
-    if (data.relationshipSnapshots?.length) await db.relationshipSnapshots.bulkPut(data.relationshipSnapshots)
-  })
-  await rederiveCustodyAt(data.chapter.worldId, [...scenesTouched])
-  // Whole-state records, as the import writes them: each made to say only what changes, now custody has their inventories (Part B2).
-  await sparseAt(data.chapter.worldId, [...scenesTouched])
-  // A whole chapter written at once is one authorial act, not N operations —
-  // and a partial journal would be worse than none. See markJournalDiscontinuity.
-  await markJournalDiscontinuity(data.chapter.worldId)
-  return data.chapter.id
-}
-
 // ── Review step ───────────────────────────────────────────────────────────────
 
 interface ReviewStepProps {
@@ -417,13 +378,14 @@ interface ReviewStepProps {
   relationships: ReturnType<typeof useRelationships>
   locationMarkers: ReturnType<typeof useAllLocationMarkers>
   isUpdate: boolean
+  previousChapter?: { title: string; eventCount: number }
   importing: boolean
   error: string | null
   onBack: () => void
   onImport: () => void
 }
 
-function ReviewStep({ preview, characters, relationships, locationMarkers, isUpdate, importing, error, onBack, onImport }: ReviewStepProps) {
+function ReviewStep({ preview, characters, relationships, locationMarkers, isUpdate, previousChapter, importing, error, onBack, onImport }: ReviewStepProps) {
   const charById = new Map(characters.map((c) => [c.id, c]))
   const relById = new Map(relationships.map((r) => [r.id, r]))
   const markerById = new Map(locationMarkers.map((m) => [m.id, m]))
@@ -441,7 +403,12 @@ function ReviewStep({ preview, characters, relationships, locationMarkers, isUpd
             <p className="mt-1 text-xs text-[hsl(var(--muted-foreground))]">{preview.chapter.synopsis}</p>
           )}
           <p className="mt-2 text-[10px] text-[hsl(var(--muted-foreground))]">
-            {preview.events.length} event{preview.events.length !== 1 ? 's' : ''} · {preview.characterSnapshots.length} character snapshot{preview.characterSnapshots.length !== 1 ? 's' : ''}{relSnapshots.length > 0 ? ` · ${relSnapshots.length} relationship snapshot${relSnapshots.length !== 1 ? 's' : ''}` : ''}
+            {preview.events.length} scene{preview.events.length !== 1 ? 's' : ''} · {preview.characterSnapshots.length} character snapshot{preview.characterSnapshots.length !== 1 ? 's' : ''}{relSnapshots.length > 0 ? ` · ${relSnapshots.length} relationship snapshot${relSnapshots.length !== 1 ? 's' : ''}` : ''}
+          </p>
+          <p className="mt-1.5 text-[11px] text-[hsl(var(--muted-foreground))]">
+            {isUpdate && previousChapter
+              ? `Replaces “${previousChapter.title}” (${previousChapter.eventCount} ${previousChapter.eventCount === 1 ? 'scene' : 'scenes'}) — undoable in one step.`
+              : 'Applied as one undoable edit — your Undo history stays intact.'}
           </p>
         </div>
 
@@ -655,7 +622,7 @@ export function ChapterAIDialog({
     setImporting(true)
     try {
       const data = validateResponse(pasteValue.trim(), worldId, timelineId, characterIds, itemIds, markerIds, relationshipIds)
-      const chapterId = await importChapter(data, isUpdate)
+      const chapterId = await applyChapterAIImport(data, isUpdate)
       handleClose(false)
       navigate(`/worlds/${worldId}/manuscript/${chapterId}`)
     } catch (err) {
@@ -815,6 +782,7 @@ export function ChapterAIDialog({
             relationships={relationships}
             locationMarkers={locationMarkers}
             isUpdate={isUpdate}
+            previousChapter={selectedChapter ? { title: selectedChapter.title, eventCount: selectedChapterEvents.length } : undefined}
             importing={importing}
             error={error}
             onBack={() => setStep('paste')}

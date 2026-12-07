@@ -13,6 +13,7 @@ import { useAppStore } from '@/store'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { EmptyState } from '@/components/EmptyState'
+import { ScreenMiniPreview } from '@/components/ScreenMiniPreview'
 import { PageHeader } from '@/components/PageHeader'
 import { ConfirmDialog } from '@/components/ConfirmDialog'
 import { GenerateLoreDialog } from './GenerateLoreDialog'
@@ -442,6 +443,7 @@ export default function LoreView() {
           {filteredPages.length === 0 ? (
             <EmptyState
               icon={BookMarked}
+              preview={allPages.length === 0 ? <ScreenMiniPreview kind="lore" /> : undefined}
               title={allPages.length === 0 ? 'No lore pages yet' : 'No matches'}
               description={
                 allPages.length === 0

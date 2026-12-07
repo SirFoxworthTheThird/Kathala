@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/test'
 import { fileURLToPath } from 'url'
 import * as path from 'path'
 import { resetDB } from './helpers/reset'
-import { settleNav, onCards } from './helpers/nav'
+import { settleNav, onCards, openStoryTools } from './helpers/nav'
 import { waitForMapReady } from './helpers/map'
 
 import { IMAGE_URL } from './helpers/imageUrl'
@@ -111,7 +111,8 @@ test.describe('Opening images full size', () => {
   })
 
   test('opens an item image', async ({ page }) => {
-    await page.getByTitle('Items').click()
+    await openStoryTools(page)
+    await page.getByRole('link', { name: 'Items', exact: true }).click()
     await settleNav(page)
     await page.getByRole('button', { name: 'Add Item' }).first().click()
     await page.getByPlaceholder('Item name').fill('Excalibur')

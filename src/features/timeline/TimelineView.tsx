@@ -1,10 +1,12 @@
-import { useState, useRef, useMemo, useEffect, useCallback, lazy, Suspense } from 'react'
+import { useState, useRef, useMemo, useEffect, useCallback, Suspense } from 'react'
 import { Menu, MenuItem } from '@/components/ui/menu'
 import { timelineDeleteSays } from '@/lib/timelineDelete'
 import { BlockingReason } from '@/components/BlockingReason'
 import { useLocation, useNavigate, useNavigationType, useParams, useSearchParams } from 'react-router-dom'
-import { Plus, BookOpen, Layers, Sparkles, Link2, AlignLeft, Clock, History, ListOrdered, Filter, LayoutList, FileText, BookOpenText, Replace, Download, MoreHorizontal, ChevronRight, BookKey, Archive, GitPullRequestArrow, SpellCheck, Pencil, Trash2, MessagesSquare } from 'lucide-react'
+import { Plus, BookOpen, Layers, Sparkles, Link2, AlignLeft, Clock, History, ListOrdered, Filter, LayoutList, FileText, BookOpenText, Replace, Download, MoreHorizontal, ChevronRight, BookKey, Archive, GitPullRequestArrow, SpellCheck, Pencil, PenLine, Trash2, MessagesSquare, Users } from 'lucide-react'
 import { useTimelines, useChapter, useEvents, useWorldChapters, useWorldEvents, createTimeline, updateTimeline, deleteTimeline, moveTimeline } from '@/db/hooks/useTimeline'
+import { startBlankNotebook } from '@/db/hooks/useNotebookOpening'
+import { guideKey } from '@/lib/guideProgress'
 import { NewTimelineDialog } from './NewTimelineDialog'
 import { usePlotThreads } from '@/db/hooks/usePlotThreads'
 import { useWorldSceneTexts, useHasProse } from '@/db/hooks/useManuscript'
@@ -57,7 +59,8 @@ import { chapterTimelines, isReadersBook } from '@/lib/readersBook'
   Loaded when a writer first chooses Page, so the Cards view — every reader,
   and every writer who never opens it — does not pay for the editor.
 */
-const DraftBook = lazy(() => import('./DraftBook'))
+import { lazyRetry } from '@/lib/lazyRetry'
+const DraftBook = lazyRetry(() => import('./DraftBook'))
 
 // ── Chronological (in-world) order ──────────────────────────────────────────
 // Events flattened across chapters and ordered by their effective in-world day,
@@ -111,7 +114,7 @@ function ChronologicalList({ events, chapters, timelines, rules, calendar, activ
                 : 'border-[hsl(var(--border))] bg-[hsl(var(--card))] hover:border-[hsl(var(--ring)/0.4)]'
             )}
           >
-            <div className={cn('shrink-0 text-right', calendar ? 'w-36' : 'w-16')}>
+            <div className={cn('shrink-0 text-right', calendar ? 'w-44 whitespace-nowrap' : 'w-16')}>
               {pinnedFlashback ? (
                 <span className="text-[10px] font-medium uppercase tracking-wide text-[hsl(var(--muted-foreground))]">flashback</span>
               ) : (
@@ -167,7 +170,7 @@ function CombinedList({ rows, calendar, activeEventId, onSelect }: {
                 : 'border-[hsl(var(--border))] bg-[hsl(var(--card))] hover:border-[hsl(var(--ring)/0.4)]'
             )}
           >
-            <div className={cn('shrink-0 text-right', calendar ? 'w-36' : 'w-16')}>
+            <div className={cn('shrink-0 text-right', calendar ? 'w-44 whitespace-nowrap' : 'w-16')}>
               {pinnedFlashback ? (
                 <span className="text-[10px] font-medium uppercase tracking-wide text-[hsl(var(--muted-foreground))]">flashback</span>
               ) : (
@@ -206,6 +209,8 @@ export default function TimelineView() {
   const location = useLocation()
   const navigationType = useNavigationType()
   const wide = useMediaQuery(WIDE)
+  /** Below 360px (e.g. 320px phones), five 44px touch controls wrap the header row; fold Ch. N into Book tools there. */
+  const roomForChapterBtn = useMediaQuery('(min-width: 360px)')
   const timelines = useTimelines(worldId ?? null)
   /*
     The tab lives in the Timeline screen's frame, not here: this page is swapped
@@ -483,8 +488,21 @@ export default function TimelineView() {
   const [readAloud, setReadAloud] = useState(false)
   // Off the Read layout there is no book to read from: coming back to it does not start speaking again.
   useEffect(() => { if (!showRead) { setReadAloud(false); setReadNotesOpen(false) } }, [showRead])
+  // Arriving from a Continuity Checker prose-craft note opens Read with the Prose pass already active,
+  // restoring narrative / chapter order if the writer was in Chronological so Read is actually shown.
+  useEffect(() => {
+    const state = location.state as { prosePass?: boolean } | null
+    if (!state?.prosePass || gate.active) return
+    if (isAll) setBarScope('all-chapter')
+    else setViewMode('narrative')
+    if (worldId) setTimelineLayout(worldId, 'read')
+    setProsePass(true)
+    setSpoilerPass(false)
+    setReadNotesOpen(false)
+  }, [location.key, location.pathname])  // eslint-disable-line react-hooks/exhaustive-deps
   // A beta reader reacting as they read (R7).
   const [reacting, setReacting] = useState(false)
+  const [sceneSheetOpen, setSceneSheetOpen] = useState(false)
   const [newTimelineOpen, setNewTimelineOpen] = useState(false)
   // The tab being dragged to a new place among the others.
   const [draggingTab, setDraggingTab] = useState<string | null>(null)
@@ -556,6 +574,21 @@ export default function TimelineView() {
   }
   const openWords = openEvents.reduce((n, e) => n + (wordsByEvent.get(e.id) ?? 0), 0)
   const chapterHere = openChapter && openChapter.worldId === worldId ? openChapter : null
+  const activeEventChapter = activeEventId
+    ? (() => {
+        const ev = worldEvents.find((e) => e.id === activeEventId)
+        return ev ? chapters.find((c) => c.id === ev.chapterId) ?? null : null
+      })()
+    : null
+  /** On a phone viewing Whole book in Page mode, keep the current/first chapter reachable in the Scene Inspector sheet. */
+  const sheetChapter = chapterHere ?? (showPage && !isAll ? (activeEventChapter ?? chapters[0] ?? null) : null)
+  const sheetWords = sheetChapter
+    ? sheetChapter.id === chapterHere?.id
+      ? openWords
+      : worldEvents
+          .filter((e) => e.chapterId === sheetChapter.id)
+          .reduce((n, e) => n + (wordsByEvent.get(e.id) ?? 0), 0)
+    : 0
   /*
     The scene being written leads the panel on the Page, where its card is not
     on screen to hold its status, cast and the rest. Not on Cards, where it is,
@@ -649,16 +682,33 @@ export default function TimelineView() {
     setActiveTimelineId(tl.id)
   }
 
+  async function handleStartWriting() {
+    if (!worldId) return
+    const { timeline, chapter, event } = await startBlankNotebook(worldId)
+    setActiveTimelineId(timeline.id)
+    setActiveEventId(event.id)
+    setTimelineLayout(worldId, 'page')
+    try { localStorage.setItem(guideKey(worldId), JSON.stringify('done')) } catch { /* private mode */ }
+    navigate(`/worlds/${worldId}/manuscript/${chapter.id}`, {
+      state: { reveal: event.id },
+    })
+  }
+
   if (timelines.length === 0) {
     return (
       <EmptyState
         icon={BookOpen}
         title="No timeline yet"
-        description="Create a timeline to start tracking chapters and scenes."
+        description="Open a blank page in Chapter 1 right away, or create an empty timeline to build chapters yourself."
         action={
-          <Button onClick={handleCreateTimeline}>
-            <Plus className="h-4 w-4" /> Create Timeline
-          </Button>
+          <div className="flex flex-wrap items-center justify-center gap-2">
+            <Button onClick={handleStartWriting}>
+              <PenLine className="h-4 w-4" aria-hidden="true" /> Start writing
+            </Button>
+            <Button variant="outline" onClick={handleCreateTimeline}>
+              <Plus className="h-4 w-4" /> Create Timeline
+            </Button>
+          </div>
         }
         className="h-full"
       />
@@ -672,6 +722,8 @@ export default function TimelineView() {
   */
   // Wide as well as tall: *Page* was 40px and *Read* 42 across on a phone, under the 44 the guide gives (G10).
   const touch = 'pointer-coarse:min-h-11 pointer-coarse:min-w-11 pointer-coarse:justify-center'
+  // On wide desktop screens keep the book tool buttons compact so all actions fit on one row at 1280px.
+  const toolBtn = cn(touch, wide && 'h-7 gap-1 px-1.5 text-[11px] [&_svg]:h-3.5 [&_svg]:w-3.5')
   const titleBlock = (
     <>
       <Layers className="h-4 w-4 text-[hsl(var(--muted-foreground))]" />
@@ -682,7 +734,7 @@ export default function TimelineView() {
             ({plural(timelines.length, 'timeline')} · {plural(worldChapters.length, 'chapter')})
           </span>
           {/* Shared with the bottom bar's scope selector (persisted). */}
-          <div className="ml-2 flex overflow-hidden rounded-md border border-[hsl(var(--border))] text-xs" role="group" aria-label="Combined order">
+          <div className="flex overflow-hidden rounded-md border border-[hsl(var(--border))] text-xs" role="group" aria-label="Combined order">
             <button
               onClick={() => setBarScope('all-chapter')}
               aria-pressed={combinedOrder === 'chapter'}
@@ -714,26 +766,28 @@ export default function TimelineView() {
           <span className="text-xs text-[hsl(var(--muted-foreground))]">
             ({describeChapterSpan(chapters.map((c) => c.number))}{oneBook && ` · ${plural(timelines.length, 'timeline')}`})
           </span>
-          <div className="ml-2 flex overflow-hidden rounded-md border border-[hsl(var(--border))] text-xs" role="group" aria-label="Timeline order">
-            <button
-              onClick={() => setViewMode('narrative')}
-              aria-pressed={viewMode === 'narrative'}
-              className={cn('flex items-center gap-1 px-2 py-1 transition-colors', touch,
-                viewMode === 'narrative' ? 'bg-[hsl(var(--accent))] text-[hsl(var(--foreground))]' : 'text-[hsl(var(--muted-foreground))] hover:bg-[hsl(var(--accent)/0.4)]')}
-              title="Reading order — chapters as written"
-            >
-              <AlignLeft className="h-3.5 w-3.5" /> Narrative
-            </button>
-            <button
-              onClick={() => setViewMode('chronological')}
-              aria-pressed={viewMode === 'chronological'}
-              className={cn('flex items-center gap-1 border-l border-[hsl(var(--border))] px-2 py-1 transition-colors', touch,
-                viewMode === 'chronological' ? 'bg-[hsl(var(--accent))] text-[hsl(var(--foreground))]' : 'text-[hsl(var(--muted-foreground))] hover:bg-[hsl(var(--accent)/0.4)]')}
-              title="In-world order — scenes by when they actually happen"
-            >
-              <Clock className="h-3.5 w-3.5" /> Chronological
-            </button>
-          </div>
+          {!(wide && showPage) && (
+            <div className="flex overflow-hidden rounded-md border border-[hsl(var(--border))] text-xs" role="group" aria-label="Timeline order">
+              <button
+                onClick={() => setViewMode('narrative')}
+                aria-pressed={viewMode === 'narrative'}
+                className={cn('flex items-center gap-1 px-2 py-1 transition-colors', touch,
+                  viewMode === 'narrative' ? 'bg-[hsl(var(--accent))] text-[hsl(var(--foreground))]' : 'text-[hsl(var(--muted-foreground))] hover:bg-[hsl(var(--accent)/0.4)]')}
+                title="Reading order — chapters as written"
+              >
+                <AlignLeft className="h-3.5 w-3.5" /> Narrative
+              </button>
+              <button
+                onClick={() => setViewMode('chronological')}
+                aria-pressed={viewMode === 'chronological'}
+                className={cn('flex items-center gap-1 border-l border-[hsl(var(--border))] px-2 py-1 transition-colors', touch,
+                  viewMode === 'chronological' ? 'bg-[hsl(var(--accent))] text-[hsl(var(--foreground))]' : 'text-[hsl(var(--muted-foreground))] hover:bg-[hsl(var(--accent)/0.4)]')}
+                title="In-world order — scenes by when they actually happen"
+              >
+                <Clock className="h-3.5 w-3.5" /> Chronological
+              </button>
+            </div>
+          )}
         </>
       )}
     </>
@@ -786,30 +840,30 @@ export default function TimelineView() {
     <>
       {toolsOffered && (
         <>
-          <Button size="sm" variant="outline" className={touch} onClick={() => setFindOpen(true)} disabled={!hasWritten}>
+          <Button size="sm" variant="outline" className={toolBtn} onClick={() => setFindOpen(true)} disabled={!hasWritten}>
             <Replace className="h-4 w-4" /> Find &amp; replace
           </Button>
-          <Button size="sm" variant="outline" className={touch} onClick={() => setExportOpen(true)} disabled={!hasWritten}>
+          <Button size="sm" variant="outline" className={toolBtn} onClick={() => setExportOpen(true)} disabled={!hasWritten}>
             <Download className="h-4 w-4" /> Export
           </Button>
           {/* Named drafts of the book (R3): saved, and compared with it later. */}
-          <Button size="sm" variant="outline" className={touch} onClick={() => setDraftsOpen(true)} disabled={!hasWritten}>
+          <Button size="sm" variant="outline" className={toolBtn} onClick={() => setDraftsOpen(true)} disabled={!hasWritten}>
             <Archive className="h-4 w-4" /> Drafts
           </Button>
           {/* An editor's Word file (R4): brought in, and its changes decided. */}
           {worldId && (
             <BringInEdits
               worldId={worldId}
-              className={touch}
+              className={toolBtn}
               onReview={() => setChangesOpen(true)}
               // The replies are shown in the Page's Notes: from Read, the Page is opened for them.
               onShowAnswers={pageOffered ? (from) => { setLayout('page'); setNotesFrom({ ...from, nonce: Date.now() }) } : undefined}
             />
           )}
-          {worldId && <BringInReaderNotes worldId={worldId} className={touch} />}
-          {worldId && <ReadersButton worldId={worldId} className={touch} />}
+          {worldId && <BringInReaderNotes worldId={worldId} className={toolBtn} />}
+          {worldId && <ReadersButton worldId={worldId} className={toolBtn} />}
           {waiting > 0 && (
-            <Button size="sm" variant="outline" className={touch} onClick={() => setChangesOpen(true)}>
+            <Button size="sm" variant="outline" className={toolBtn} onClick={() => setChangesOpen(true)}>
               <GitPullRequestArrow className="h-4 w-4" /> Changes · {waiting}
             </Button>
           )}
@@ -817,27 +871,27 @@ export default function TimelineView() {
       )}
       {showRead && !gate.active && book.manuscript.writtenScenes > 0 && (
         <>
-          <Button size="sm" variant="outline" className={cn(touch, spoilerPass && 'border-[hsl(var(--ring))] bg-[hsl(var(--accent))]')} aria-pressed={spoilerPass} onClick={() => { setSpoilerPass((on) => !on); setProsePass(false); setReadNotesOpen(false) }}>
+          <Button size="sm" variant="outline" className={cn(toolBtn, spoilerPass && 'border-[hsl(var(--ring))] bg-[hsl(var(--accent))]')} aria-pressed={spoilerPass} onClick={() => { setSpoilerPass((on) => !on); setProsePass(false); setReadNotesOpen(false) }}>
             <BookKey className="h-4 w-4" /> Spoiler pass
           </Button>
-          <Button size="sm" variant="outline" className={cn(touch, prosePass && 'border-[hsl(var(--ring))] bg-[hsl(var(--accent))]')} aria-pressed={prosePass} onClick={() => { setProsePass((on) => !on); setSpoilerPass(false); setReadNotesOpen(false) }}>
+          <Button size="sm" variant="outline" className={cn(toolBtn, prosePass && 'border-[hsl(var(--ring))] bg-[hsl(var(--accent))]')} aria-pressed={prosePass} onClick={() => { setProsePass((on) => !on); setSpoilerPass(false); setReadNotesOpen(false) }}>
             <SpellCheck className="h-4 w-4" /> Prose pass
           </Button>
-          <Button size="sm" variant="outline" className={cn(touch, readNotesOpen && 'border-[hsl(var(--ring))] bg-[hsl(var(--accent))]')} aria-pressed={readNotesOpen} onClick={() => { const next = !readNotesOpen; setReadNotesOpen(next); if (next) { setSpoilerPass(false); setProsePass(false) } }}>
+          <Button size="sm" variant="outline" className={cn(toolBtn, readNotesOpen && 'border-[hsl(var(--ring))] bg-[hsl(var(--accent))]')} aria-pressed={readNotesOpen} onClick={() => { const next = !readNotesOpen; setReadNotesOpen(next); if (next) { setSpoilerPass(false); setProsePass(false) } }}>
             <MessagesSquare className="h-4 w-4" aria-hidden="true" /> Notes{readOpenNotes > 0 ? ` · ${readOpenNotes}` : ''}
           </Button>
           {/* On a phone this is under *Book tools*: starting it folds them away, so the sentence being read is on screen (UX-5-19). Left open, they pushed it below the fold. */}
-          <ReadAloudButton className={touch} on={readAloud} onToggle={() => { if (!readAloud) setToolsOpen(false); setReadAloud((on) => !on) }} />
+          <ReadAloudButton className={toolBtn} on={readAloud} onToggle={() => { if (!readAloud) setToolsOpen(false); setReadAloud((on) => !on) }} />
         </>
       )}
       {!gate.active && timelines.length >= 2 && (
-        <Button size="sm" variant="outline" className={touch} onClick={() => setRelPanelOpen(true)}>
+        <Button size="sm" variant="outline" className={toolBtn} onClick={() => setRelPanelOpen(true)}>
           <Link2 className="h-4 w-4" /> Link Timelines
         </Button>
       )}
       {!gate.active && (
         <>
-          <Button size="sm" variant="outline" className={touch} onClick={() => setNewTimelineOpen(true)}>
+          <Button size="sm" variant="outline" className={toolBtn} onClick={() => setNewTimelineOpen(true)}>
             <Layers className="h-4 w-4" /> New Timeline
           </Button>
           {/* X-9, and the least guessable instance of it: a chapter belongs
@@ -853,10 +907,10 @@ export default function TimelineView() {
               need: 'one timeline — pick a tab above, since a chapter belongs to a single timeline',
             }]}
           />
-          <Button size="sm" variant="outline" className={touch} onClick={() => setAiChapterOpen(true)} disabled={!ownTimelineId}>
+          <Button size="sm" variant="outline" className={toolBtn} onClick={() => setAiChapterOpen(true)} disabled={!ownTimelineId}>
             <Sparkles className="h-4 w-4" /> Generate with AI
           </Button>
-          <Button size="sm" className={touch} onClick={() => setAddChapterOpen(true)} disabled={!ownTimelineId}>
+          <Button size="sm" className={toolBtn} onClick={() => setAddChapterOpen(true)} disabled={!ownTimelineId}>
             <Plus className="h-4 w-4" /> Add Chapter
           </Button>
         </>
@@ -864,17 +918,17 @@ export default function TimelineView() {
     </>
   )
   /** On a phone, the open chapter's panel is a sheet over the Page or Read, opened from here. */
-  const sheetable = !wide && (showPage || showRead) && !!chapterHere
-  const chapterButton = sheetable && chapterHere ? (
+  const sheetable = !wide && (showPage || showRead) && !!sheetChapter
+  const chapterButton = sheetable && sheetChapter ? (
     <Button
       variant="outline"
       size="sm"
       className="h-9 shrink-0 gap-1 px-2 pointer-coarse:h-11"
       aria-haspopup="dialog"
-      title={`Ch. ${chapterHere.number} — ${chapterHere.title}: its synopsis, Character States and notes`}
-      onClick={() => setSheetFor(chapterHere.id)}
+      title={`Ch. ${sheetChapter.number} — ${sheetChapter.title}: its synopsis, Character States and notes`}
+      onClick={() => setSheetFor(sheetChapter.id)}
     >
-      <BookOpen className="h-4 w-4 max-[389px]:hidden" aria-hidden="true" /> Ch. {chapterHere.number}
+      <BookOpen className="h-4 w-4 max-[389px]:hidden" aria-hidden="true" /> Ch. {sheetChapter.number}
     </Button>
   ) : null
 
@@ -988,14 +1042,14 @@ export default function TimelineView() {
       )}
 
       {wide ? (
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[hsl(var(--border))] bg-[hsl(var(--card))] px-4 py-2">
-          <div className="flex flex-wrap items-center gap-2">
+        <div data-manuscript-header className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5 border-b border-[hsl(var(--border))] bg-[hsl(var(--card))] px-3 py-1.5">
+          <div className="flex flex-wrap items-center gap-1.5">
             <BinderToggle />
             {titleBlock}
             {layoutGroup}
             {bookSummary}
           </div>
-          <div className="flex flex-wrap items-center gap-2">{bookTools}</div>
+          <div className="flex flex-wrap items-center gap-1">{bookTools}</div>
         </div>
       ) : (
         /*
@@ -1009,7 +1063,7 @@ export default function TimelineView() {
           <div className="flex flex-wrap items-center gap-1 px-2 py-1">
             <BinderToggle />
             {layoutGroup}
-            {chapterButton}
+            {roomForChapterBtn && chapterButton}
             {showPage && <span ref={setFocusSlot} className="contents" />}
             <Button
               variant="ghost"
@@ -1025,10 +1079,13 @@ export default function TimelineView() {
             </Button>
           </div>
           {toolsOpen && (
-            <div id="timeline-tools" className="flex flex-col gap-2 border-t border-[hsl(var(--border))] px-4 py-2">
-              <div className="flex flex-wrap items-center gap-2">{titleBlock}</div>
-              {bookSummary && <div className="flex flex-wrap items-center gap-2">{bookSummary}</div>}
-              <div className="flex flex-wrap items-center gap-2">
+            <div id="timeline-tools" className="flex flex-col gap-1.5 border-t border-[hsl(var(--border))] px-3 py-1.5">
+              <div className="flex flex-wrap items-center gap-1.5">
+                {titleBlock}
+                {!roomForChapterBtn && chapterButton}
+              </div>
+              {bookSummary && <div className="flex flex-wrap items-center gap-1.5">{bookSummary}</div>}
+              <div className="flex flex-wrap items-center gap-1.5">
                 {bookTools}
                 {/* The Page's own row has no room for it on a phone: see `DraftBook`. */}
                 {showPage && <HeaderCheatSheet asButton className={touch} />}
@@ -1048,6 +1105,16 @@ export default function TimelineView() {
           {readingMode && book.manuscript.writtenScenes > 0 && (
             <div data-read-chrome hidden={chromeHidden} className="border-b border-[hsl(var(--border))] px-4 py-2">
               <ReaderRow book={book} scrollRef={readScrollRef}>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="mr-auto lg:mr-0 xl:hidden"
+                  aria-label="Show who is in this scene"
+                  title="Show who is in this scene"
+                  onClick={() => setSceneSheetOpen(true)}
+                >
+                  <Users className="h-4 w-4" aria-hidden="true" />
+                </Button>
                 <ReaderNotesControls worldId={worldId!} worldName={world?.name ?? ''} book={book} reacting={reacting} onReacting={setReacting} />
                 <ReadAloudButton on={readAloud} onToggle={() => setReadAloud((on) => !on)} />
               </ReaderRow>
@@ -1067,6 +1134,9 @@ export default function TimelineView() {
             reacting={reacting && readingMode}
             readAloud={readAloud}
             onReadAloudEnd={() => setReadAloud(false)}
+            sceneSheetOpen={readingMode && book.manuscript.writtenScenes > 0 ? sceneSheetOpen : undefined}
+            onSceneSheetOpenChange={readingMode && book.manuscript.writtenScenes > 0 ? setSceneSheetOpen : undefined}
+            hideFloatingSceneTrigger={readingMode && book.manuscript.writtenScenes > 0}
           />
         </>
       ) : showPage ? (
@@ -1272,14 +1342,14 @@ export default function TimelineView() {
       )}
       </div>
 
-      {sheetable && chapterHere && (
-        <Sheet open={sheetFor === chapterHere.id} onClose={closeSheet} label="The open chapter" side="bottom">
+      {sheetable && sheetChapter && (
+        <Sheet open={sheetFor === sheetChapter.id} onClose={closeSheet} label="The open chapter" side="bottom">
           <div data-follows-scene className="min-h-0 flex-1 overflow-y-auto">
           <ChapterPanel
-            key={chapterHere.id}
-            chapter={chapterHere}
+            key={sheetChapter.id}
+            chapter={sheetChapter}
             onClose={closeSheet}
-            words={openWords}
+            words={sheetWords}
             sceneDetails={sceneDetails}
             closeAs={{ label: 'Close', title: showPage ? 'Back to the page' : 'Back to the book' }}
           />

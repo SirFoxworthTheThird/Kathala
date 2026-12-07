@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react'
+import { useState, useMemo, useEffect } from 'react'
 import { BlockingReason } from '@/components/BlockingReason'
 import { X, Link2, Plus, Trash2, ChevronDown, ChevronRight, ArrowRight } from 'lucide-react'
 import {
@@ -17,6 +17,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { ConfirmDialog } from '@/components/ConfirmDialog'
 import { MODAL_BACKDROP } from '@/components/ui/dialog'
 import { cn } from '@/lib/utils'
+import { escapeCloses, somethingAbove } from '@/lib/escapeCloses'
 import type {
   Timeline, TimelineRelationship, TimelineAnchor, TimelineSyncPoint, TimelineRelationshipType,
 } from '@/types'
@@ -563,6 +564,16 @@ export function TimelineRelationshipPanel({
   const items = useItems(worldId)
   const [showNewForm, setShowNewForm] = useState(false)
 
+  useEffect(() => {
+    if (!open) return
+    function onKey(e: KeyboardEvent) {
+      if (!escapeCloses(e) || somethingAbove()) return
+      onOpenChange(false)
+    }
+    window.addEventListener('keydown', onKey, true)
+    return () => window.removeEventListener('keydown', onKey, true)
+  }, [open, onOpenChange])
+
   if (!open) return null
 
   return (
@@ -571,12 +582,19 @@ export function TimelineRelationshipPanel({
         className={cn('fixed inset-0 z-[3000]', MODAL_BACKDROP)}
         onClick={() => onOpenChange(false)}
       />
-      <div className="fixed right-0 top-0 z-[3001] flex h-[100dvh] w-96 max-w-[92vw] flex-col border-l border-[hsl(var(--border))] bg-[hsl(var(--card))] shadow-2xl">
+      <div
+        role="dialog"
+        aria-label="Timeline Relationships"
+        className="fixed right-0 top-0 z-[3001] flex h-[100dvh] w-96 max-w-[92vw] flex-col border-l border-[hsl(var(--border))] bg-[hsl(var(--card))] shadow-2xl"
+      >
         {/* Header */}
         <div className="flex items-center gap-2 border-b border-[hsl(var(--border))] px-4 py-3">
           <Link2 className="h-4 w-4 text-[hsl(var(--muted-foreground))]" />
           <span className="text-sm font-semibold">Timeline Relationships</span>
           <button
+            type="button"
+            aria-label="Close Timeline Relationships"
+            title="Close"
             className="ml-auto text-[hsl(var(--muted-foreground))] hover:text-[hsl(var(--foreground))] transition-colors"
             onClick={() => onOpenChange(false)}
           >

@@ -29,7 +29,7 @@ import { useFactions } from '@/db/hooks/useFactions'
 import { Button } from '@/components/ui/button'
 import { PortraitImage } from '@/components/PortraitImage'
 import { useAppStore, useActiveEventId } from '@/store'
-import { castAliveSplit, firstRecordOf } from '@/lib/castAtCursor'
+import { castAliveSplit, firstRecordOf, coveredSceneCount } from '@/lib/castAtCursor'
 import { recentlyEdited } from '@/lib/recentlyEdited'
 import { cn } from '@/lib/utils'
 import { EXPORTED_EVENT, lastExported } from '@/lib/backupStanding'
@@ -41,7 +41,15 @@ import { ThreadCadence } from './ThreadCadence'
 import { MotifCadence } from './MotifCadence'
 import { WritingProgress } from './WritingProgress'
 import { RevisionsSection } from '@/features/revisions'
-import { evaluateSuggestions, anyCharacterInAScene, type WorldSummaryData } from './suggestionRules'
+import { useContinuitySuppressions } from '@/db/hooks/useContinuitySuppressions'
+import {
+  evaluateSuggestions,
+  anyCharacterInAScene,
+  findDeadInLaterCast,
+  suggestionTitle,
+  arcVisitedKey,
+  type WorldSummaryData,
+} from './suggestionRules'
 import { relativeTime } from '@/lib/relativeTime'
 import { isFolderSyncSupported } from '@/lib/folderSync'
 import { loadSyncBinding } from './folderSyncRunner'
@@ -219,11 +227,11 @@ export default function WorldDashboardView() {
     const holding = new Set(allEvents.map((e) => e.chapterId))
     return chapters.filter((c) => holding.has(c.id)).length
   }, [allEvents, chapters])
-  // Events that have at least one snapshot recorded
-  const eventsWithSnap = useMemo(() => {
-    const eventIds = new Set(snapshots.map((s) => s.eventId))
-    return allEvents.filter((e) => eventIds.has(e.id)).length
-  }, [snapshots, allEvents])
+  // Scenes with a state recorded here, or whose entire cast carries state forward from earlier.
+  const eventsWithSnap = useMemo(
+    () => coveredSceneCount(allEvents, snapshots, story),
+    [allEvents, snapshots, story],
+  )
   const coveragePct = totalEvents > 0 ? Math.round((eventsWithSnap / totalEvents) * 100) : 0
 
   // 5 most recently updated events. Suppressed for a reader: "recently edited"
@@ -275,6 +283,25 @@ export default function WorldDashboardView() {
   }, [worldId])
 
   // ── Suggestion evaluation ─────────────────────────────────────────────────
+  const { suppressedIds: continuitySuppressedIds } = useContinuitySuppressions(gate.active ? null : (worldId ?? null))
+  const knowledgeFactCount = useLiveQuery(
+    async () => (worldId && !gate.active ? db.knowledgeFacts.where('worldId').equals(worldId).count() : undefined),
+    [worldId, gate.active],
+  )
+  const deadInLaterCast = useMemo(
+    () => (gate.active ? { count: 0 } : findDeadInLaterCast(allEvents, snapshots, allCharacters, story, continuitySuppressedIds)),
+    [gate.active, allEvents, snapshots, allCharacters, story, continuitySuppressedIds],
+  )
+  const datedSceneCount = useMemo(
+    () => allEvents.filter((e) => e.travelDays != null || e.inWorldTime != null).length,
+    [allEvents],
+  )
+  const hasStructureBeat = useMemo(
+    () => allEvents.some((e) => !!e.structureBeat),
+    [allEvents],
+  )
+  const hasVisitedArc = !!worldId && safeRead(arcVisitedKey(worldId)) === '1'
+
   const summaryData: WorldSummaryData = {
     characterCount:        characters.length,
     eventCount:            allEvents.length,
@@ -290,6 +317,14 @@ export default function WorldDashboardView() {
     */
     hasBackupFolder:       backupFolder !== 'none',
     hasExportedCopy:       exportedAt > 0,
+    deadInLaterCast,
+    chapterCount:          chapters.length,
+    snapshotCount:         snapshots.length,
+    hasCalendar:           world ? !!world.calendar : undefined,
+    datedSceneCount,
+    hasStructureBeat,
+    knowledgeFactCount,
+    hasVisitedArc,
   }
   const activeSuggestions = evaluateSuggestions(summaryData, dismissedIds)
 
@@ -323,7 +358,7 @@ export default function WorldDashboardView() {
         */
         { label: totalEvents === 1 ? 'scene' : 'scenes', value: totalEvents },
         ...(timelines.length > 1 ? [{ label: 'timelines', value: timelines.length }] : []),
-        ...(timelineRelationships.length > 0 ? [{ label: 'links', value: timelineRelationships.length }] : []),
+        ...(timelineRelationships.length > 0 ? [{ label: timelineRelationships.length === 1 ? 'link' : 'links', value: timelineRelationships.length }] : []),
       ],
       description: gate.active
         ? (chaptersReached === 1 ? 'chapter so far' : 'chapters so far')
@@ -595,10 +630,13 @@ export default function WorldDashboardView() {
             {activeSuggestions.map((rule) => (
               <DashboardSuggestion
                 key={rule.id}
-                title={rule.title}
+                title={suggestionTitle(rule, summaryData)}
                 navLabel={rule.navLabel}
                 dismissible={rule.dismissible}
-                onNavigate={() => navigate(rule.navigateTo, rule.navigateSection ? { state: { section: rule.navigateSection } } : undefined)}
+                onNavigate={() => {
+                  if (rule.action === 'continuity') setCheckerOpen(true)
+                  else navigate(rule.navigateTo, rule.navigateSection ? { state: { section: rule.navigateSection } } : undefined)
+                }}
                 onDismiss={rule.dismissible ? () => dismissSuggestion(rule.id) : undefined}
               />
             ))}

@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { BlockingReason } from '@/components/BlockingReason'
 import { useMediaQuery } from '@/lib/useMediaQuery'
+import { cn } from '@/lib/utils'
 import { Check, Undo2, X } from 'lucide-react'
 import { createMapRoute } from '@/db/hooks/useMapRoutes'
 import { createMapRegion } from '@/db/hooks/useMapRegions'
@@ -27,6 +28,8 @@ export function RouteDrawHud({
   mapLayerId,
   waypoints,
   allMarkers,
+  rightPanelOpen = false,
+  journeyBarOpen = false,
   onUndo,
   onCancel,
   onSave,
@@ -35,6 +38,8 @@ export function RouteDrawHud({
   mapLayerId: string
   waypoints: Array<string | { x: number; y: number }>
   allMarkers: LocationMarker[]
+  rightPanelOpen?: boolean
+  journeyBarOpen?: boolean
   onUndo: () => void
   onCancel: () => void
   onSave: () => void
@@ -67,8 +72,8 @@ export function RouteDrawHud({
   )
 
   return (
-    <div className="absolute bottom-4 left-1/2 z-[580] -translate-x-1/2">
-      <div className="w-80 rounded-lg border border-[hsl(var(--ring)/0.5)] bg-[hsl(var(--card))] shadow-xl">
+    <div className={cn('pointer-events-none absolute inset-x-0 z-[1100] flex justify-center px-2', journeyBarOpen ? 'bottom-16' : 'bottom-4', rightPanelOpen && 'sm:right-72')}>
+      <div className="pointer-events-auto w-80 max-w-full rounded-lg border border-[hsl(var(--ring)/0.5)] bg-[hsl(var(--card))] shadow-xl">
         <div className="flex items-center justify-between border-b border-[hsl(var(--border))] px-3 py-2">
           <span className="text-[10px] font-semibold uppercase tracking-wider text-[hsl(var(--ring))]">
             {touch ? 'Drawing route — tap the map to add points' : 'Drawing route — click anywhere to add points'}
@@ -175,6 +180,8 @@ export function RegionDrawHud({
   worldId,
   mapLayerId,
   vertices,
+  rightPanelOpen = false,
+  journeyBarOpen = false,
   onUndo,
   onCancel,
   onSave,
@@ -182,6 +189,8 @@ export function RegionDrawHud({
   worldId: string
   mapLayerId: string
   vertices: Array<{ x: number; y: number }>
+  rightPanelOpen?: boolean
+  journeyBarOpen?: boolean
   onUndo: () => void
   onCancel: () => void
   onSave: () => void
@@ -200,8 +209,8 @@ export function RegionDrawHud({
   }
 
   return (
-    <div className="absolute bottom-4 left-1/2 z-[580] -translate-x-1/2">
-      <div className="w-72 rounded-lg border border-[hsl(var(--ring)/0.5)] bg-[hsl(var(--card))] shadow-xl">
+    <div className={cn('pointer-events-none absolute inset-x-0 z-[1100] flex justify-center px-2', journeyBarOpen ? 'bottom-16' : 'bottom-4', rightPanelOpen && 'sm:right-72')}>
+      <div className="pointer-events-auto w-72 max-w-full rounded-lg border border-[hsl(var(--ring)/0.5)] bg-[hsl(var(--card))] shadow-xl">
         <div className="flex items-center justify-between border-b border-[hsl(var(--border))] px-3 py-2">
           <span className="text-[10px] font-semibold uppercase tracking-wider text-[hsl(var(--ring))]">
             Drawing region — click map to place vertices

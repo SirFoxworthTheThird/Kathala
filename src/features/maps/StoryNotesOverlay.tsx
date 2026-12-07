@@ -70,7 +70,9 @@ export function StoryNotesOverlay({ eventId, worldId, playbackSpeed, chapterNumb
     left: '50%',
     transform: `translateX(-50%) translateY(${visible ? '0' : '10px'})`,
     zIndex: 990,
-    width: 'min(600px, calc(100vw - 4rem))',
+    // 3.5rem each side clears Leaflet's bottom-right zoom controls on 390px phones
+    // while keeping the full 600px caption width on desktop.
+    width: 'min(600px, calc(100vw - 7rem))',
     pointerEvents: 'none',
     opacity: visible ? 1 : 0,
     transition: 'opacity 0.5s ease, transform 0.5s ease',
@@ -123,7 +125,7 @@ export function StoryNotesOverlay({ eventId, worldId, playbackSpeed, chapterNumb
   if (!notedSnaps.length) {
     // Still show the chapter heading even with no notes
     return (
-      <div style={wrapStyle}>
+      <div data-story-notes-overlay style={wrapStyle}>
         <div style={chapterLabelStyle}>Chapter {chapterNumber}</div>
         <div style={titleStyle}>{chapterTitle}</div>
       </div>
@@ -131,7 +133,7 @@ export function StoryNotesOverlay({ eventId, worldId, playbackSpeed, chapterNumb
   }
 
   return (
-    <div style={wrapStyle}>
+    <div data-story-notes-overlay style={wrapStyle}>
       <div style={chapterLabelStyle}>Chapter {chapterNumber}</div>
       <div style={titleStyle}>{chapterTitle}</div>
 

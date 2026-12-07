@@ -7,6 +7,7 @@ import { buildBeatSheet, CONVENTIONAL_ACT_SHARE } from '@/lib/structureBoard'
 import type { StructureProportion } from '@/lib/structureBoard'
 import { useAppStore } from '@/store'
 import { EmptyState } from '@/components/EmptyState'
+import { ScreenMiniPreview } from '@/components/ScreenMiniPreview'
 import { Button } from '@/components/ui/button'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 
@@ -122,6 +123,7 @@ export default function StructureView() {
       <div className="p-6">
         <EmptyState
           icon={ListChecks}
+          preview={<ScreenMiniPreview kind="structure" />}
           title="No chapters yet"
           description="The structure board maps your scenes onto a story template (Three-Act, Save the Cat, Hero's Journey). Add chapters and scenes in the Manuscript, then tag their structural beats."
           action={<Button size="sm" variant="outline" onClick={() => navigate(`/worlds/${worldId}/manuscript`)}>Go to Manuscript</Button>}

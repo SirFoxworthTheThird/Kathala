@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test'
-import { onCards } from './helpers/nav'
+import { onCards, openStoryTools } from './helpers/nav'
 import { resetDB } from './helpers/reset'
 
 test.describe('Character Arc view', () => {
@@ -65,6 +65,7 @@ test.describe('Character Arc view', () => {
         sortKey: 10_000, createdAt: Date.now(), updatedAt: Date.now(),
       })
     })
+    await openStoryTools(page)
   })
 
   test('navigates to character arc view', async ({ page }) => {

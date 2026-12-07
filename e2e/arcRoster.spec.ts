@@ -1,6 +1,6 @@
 import { test, expect, type Page } from '@playwright/test'
 import { resetDB } from './helpers/reset'
-import { settleNav, onCards } from './helpers/nav'
+import { settleNav, onCards, openStoryTools } from './helpers/nav'
 import { parkCursor } from './helpers/cursor'
 
 /**
@@ -88,6 +88,7 @@ test('the grid leads with who is in the book, and can put the blanks away', asyn
     })
   })
 
+  await openStoryTools(page)
   await page.getByRole('link', { name: 'Arc', exact: true }).click()
   await settleNav(page)
 

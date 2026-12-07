@@ -1,5 +1,5 @@
 import { db, bibleOf } from '@/db/database'
-import { markJournalDiscontinuity } from '@/db/hooks/useOperations'
+import { journalCreate, journalGroup, journalUpdate } from '@/db/hooks/useOperations'
 import { INVALID_JSON_MESSAGE, stripCodeFence } from '@/lib/codeFence'
 import { generateId } from '@/lib/id'
 import { computeSortKey } from '@/lib/sortKey'
@@ -11,6 +11,7 @@ import type {
   RelationshipStrength, RelationshipSentiment, LoreCategory, LorePage,
   KnowledgeFact, KnowledgeReveal, MapLayer, LocationMarker, LocationIconType, BlobEntry,
 } from '@/types'
+import type { RowsChange } from '@/types/operation'
 import type {
   SpecCharacter, SpecItem, SpecFaction, SpecLore, SpecKnowledge, SpecReveal,
 } from '@/lib/worldSpec'
@@ -40,6 +41,13 @@ const FACTION_COLORS = [
  */
 
 const key = (s: string) => s.trim().toLowerCase()
+
+function sectionImportLabel(singular: string, plural: string, added: number, updated: number): string {
+  const noun = (n: number) => (n === 1 ? singular : plural)
+  if (added > 0 && updated > 0) return `Imported ${added} & updated ${updated} ${plural}`
+  if (added > 0) return `Imported ${added} ${noun(added)}`
+  return `Updated ${updated} ${noun(updated)}`
+}
 
 export interface SectionMergeResult {
   /** New entities created. */
@@ -176,12 +184,16 @@ export async function addCharactersToWorld(
     })
   }
 
-  if (toAdd.length > 0) await db.characters.bulkAdd(toAdd)
-  for (const u of updates) await db.characters.update(u.id, { ...u.patch, updatedAt: now })
-  // Bulk AI writes bypass the per-record journal; see
-  // markJournalDiscontinuity for why that resets it rather than
-  // leaving a partial history behind.
-  await markJournalDiscontinuity(worldId)
+  if (toAdd.length > 0 || updates.length > 0) {
+    const label = sectionImportLabel('character', 'characters', toAdd.length, updatedNames.length)
+    await journalGroup(
+      () => db.transaction('rw', db.tables, async () => {
+        for (const c of toAdd) await journalCreate('character', db.characters, c)
+        for (const u of updates) await journalUpdate('character', db.characters, u.id, { ...u.patch, updatedAt: now })
+      }),
+      { label },
+    )
+  }
   return { added: toAdd.length, updated: updatedNames.length, skipped, addedNames, updatedNames }
 }
 
@@ -256,12 +268,16 @@ export async function addItemsToWorld(
     })
   }
 
-  if (toAdd.length > 0) await db.items.bulkAdd(toAdd)
-  for (const u of updates) await db.items.update(u.id, u.patch)
-  // Bulk AI writes bypass the per-record journal; see
-  // markJournalDiscontinuity for why that resets it rather than
-  // leaving a partial history behind.
-  await markJournalDiscontinuity(worldId)
+  if (toAdd.length > 0 || updates.length > 0) {
+    const label = sectionImportLabel('item', 'items', toAdd.length, updatedNames.length)
+    await journalGroup(
+      () => db.transaction('rw', db.tables, async () => {
+        for (const item of toAdd) await journalCreate('item', db.items, item)
+        for (const u of updates) await journalUpdate('item', db.items, u.id, u.patch)
+      }),
+      { label },
+    )
+  }
   return { added: toAdd.length, updated: updatedNames.length, skipped, addedNames, updatedNames }
 }
 
@@ -409,13 +425,17 @@ export async function addFactionsToWorld(
     }
   }
 
-  if (factionsToAdd.length > 0) await db.factions.bulkAdd(factionsToAdd)
-  if (membershipsToAdd.length > 0) await db.factionMemberships.bulkAdd(membershipsToAdd)
-  for (const u of updates) await db.factions.update(u.id, { ...u.patch, updatedAt: now })
-  // Bulk AI writes bypass the per-record journal; see
-  // markJournalDiscontinuity for why that resets it rather than
-  // leaving a partial history behind.
-  await markJournalDiscontinuity(worldId)
+  if (factionsToAdd.length > 0 || membershipsToAdd.length > 0 || updates.length > 0) {
+    const label = sectionImportLabel('faction', 'factions', factionsToAdd.length, updatedNames.length)
+    await journalGroup(
+      () => db.transaction('rw', db.tables, async () => {
+        for (const f of factionsToAdd) await journalCreate('faction', db.factions, f)
+        for (const m of membershipsToAdd) await journalCreate('factionMembership', db.factionMemberships, m)
+        for (const u of updates) await journalUpdate('faction', db.factions, u.id, { ...u.patch, updatedAt: now })
+      }),
+      { label },
+    )
+  }
   return { added: factionsToAdd.length, updated: updatedNames.length, skipped, addedNames, updatedNames }
 }
 
@@ -535,10 +555,10 @@ async function applyRelationshipChanges(
     const existing = await db.relationshipSnapshots
       .where('[relationshipId+eventId]').equals([relationshipId, eventId]).first()
     if (existing) {
-      await db.relationshipSnapshots.put({ ...existing, ...data, sortKey, updatedAt: now })
+      await journalUpdate('relationshipSnapshot', db.relationshipSnapshots, existing.id, { ...data, sortKey, updatedAt: now })
     } else {
       const snap: RelationshipSnapshot = { id: generateId(), ...data, sortKey, createdAt: now, updatedAt: now }
-      await db.relationshipSnapshots.add(snap)
+      await journalCreate('relationshipSnapshot', db.relationshipSnapshots, snap)
     }
     wrote = true
   }
@@ -574,6 +594,7 @@ export async function addRelationshipsToWorld(
 
   const now = Date.now()
   const toAdd: Relationship[] = []
+  const updates: { id: string; patch: Partial<Relationship> }[] = []
   const pendingChanges: { relationshipId: string; base: RelBase; changes?: SpecRelationshipChange[] }[] = []
   const seen = new Set<string>()
   const addedNames: string[] = []
@@ -598,9 +619,10 @@ export async function addRelationshipsToWorld(
         sentiment: (patch.sentiment ?? match.sentiment),
         description: (patch.description ?? match.description),
       }
-      const wroteSnap = await applyRelationshipChanges(worldId, match.id, base, sr.changes, eventIdByTitle)
-      if (Object.keys(patch).length) await db.relationships.update(match.id, { ...patch, updatedAt: now })
-      if (Object.keys(patch).length > 0 || wroteSnap) updatedNames.push(label)
+      const hasResolvableChange = (sr.changes ?? []).some((ch) => !!(ch.at && eventIdByTitle.has(key(ch.at))))
+      if (hasResolvableChange) pendingChanges.push({ relationshipId: match.id, base, changes: sr.changes })
+      if (Object.keys(patch).length) updates.push({ id: match.id, patch })
+      if (Object.keys(patch).length > 0 || hasResolvableChange) updatedNames.push(label)
       else skipped++
       continue
     }
@@ -626,12 +648,17 @@ export async function addRelationshipsToWorld(
     }
   }
 
-  if (toAdd.length > 0) await db.relationships.bulkAdd(toAdd)
-  for (const p of pendingChanges) await applyRelationshipChanges(worldId, p.relationshipId, p.base, p.changes, eventIdByTitle)
-  // Bulk AI writes bypass the per-record journal; see
-  // markJournalDiscontinuity for why that resets it rather than
-  // leaving a partial history behind.
-  await markJournalDiscontinuity(worldId)
+  if (toAdd.length > 0 || updates.length > 0 || pendingChanges.length > 0) {
+    const label = sectionImportLabel('relationship', 'relationships', toAdd.length, updatedNames.length)
+    await journalGroup(
+      () => db.transaction('rw', db.tables, async () => {
+        for (const rel of toAdd) await journalCreate('relationship', db.relationships, rel)
+        for (const u of updates) await journalUpdate('relationship', db.relationships, u.id, { ...u.patch, updatedAt: now })
+        for (const p of pendingChanges) await applyRelationshipChanges(worldId, p.relationshipId, p.base, p.changes, eventIdByTitle)
+      }),
+      { label },
+    )
+  }
   return { added: toAdd.length, updated: updatedNames.length, skipped, addedNames, updatedNames }
 }
 
@@ -729,13 +756,28 @@ export async function addLoreToWorld(
     })
   }
 
-  if (categoriesToAdd.length > 0) await db.loreCategories.bulkAdd(categoriesToAdd)
-  if (pagesToAdd.length > 0) await db.lorePages.bulkAdd(pagesToAdd)
-  for (const u of updates) await db.lorePages.update(u.id, { ...u.patch, updatedAt: now })
-  // Bulk AI writes bypass the per-record journal; see
-  // markJournalDiscontinuity for why that resets it rather than
-  // leaving a partial history behind.
-  await markJournalDiscontinuity(worldId)
+  if (pagesToAdd.length > 0 || updates.length > 0) {
+    const label = sectionImportLabel('lore page', 'lore pages', pagesToAdd.length, updatedNames.length)
+    await journalGroup(
+      () => db.transaction('rw', db.tables, async () => {
+        if (categoriesToAdd.length > 0) await db.loreCategories.bulkAdd(categoriesToAdd)
+        let pendingCatRows: RowsChange[] | undefined = categoriesToAdd.length > 0
+          ? [{ table: 'loreCategories', before: [], after: categoriesToAdd as unknown as Array<{ id: string }> }]
+          : undefined
+        for (const page of pagesToAdd) {
+          const opts = pendingCatRows ? { rows: pendingCatRows } : {}
+          pendingCatRows = undefined
+          await journalCreate('lorePage', db.lorePages, page, [], opts)
+        }
+        for (const u of updates) {
+          const opts = pendingCatRows ? { rows: pendingCatRows } : {}
+          pendingCatRows = undefined
+          await journalUpdate('lorePage', db.lorePages, u.id, { ...u.patch, updatedAt: now }, [], opts)
+        }
+      }),
+      { label },
+    )
+  }
   return { added: pagesToAdd.length, updated: updatedNames.length, skipped, addedNames, updatedNames }
 }
 
@@ -878,13 +920,17 @@ export async function addKnowledgeToWorld(
     }
   }
 
-  if (factsToAdd.length > 0) await db.knowledgeFacts.bulkAdd(factsToAdd)
-  if (revealsToAdd.length > 0) await db.knowledgeReveals.bulkAdd(revealsToAdd)
-  for (const u of updates) await db.knowledgeFacts.update(u.id, { ...u.patch, updatedAt: now })
-  // Bulk AI writes bypass the per-record journal; see
-  // markJournalDiscontinuity for why that resets it rather than
-  // leaving a partial history behind.
-  await markJournalDiscontinuity(worldId)
+  if (factsToAdd.length > 0 || revealsToAdd.length > 0 || updates.length > 0) {
+    const label = sectionImportLabel('knowledge fact', 'knowledge facts', factsToAdd.length, updatedNames.length)
+    await journalGroup(
+      () => db.transaction('rw', db.tables, async () => {
+        for (const fact of factsToAdd) await journalCreate('knowledgeFact', db.knowledgeFacts, fact)
+        for (const reveal of revealsToAdd) await journalCreate('knowledgeReveal', db.knowledgeReveals, reveal)
+        for (const u of updates) await journalUpdate('knowledgeFact', db.knowledgeFacts, u.id, { ...u.patch, updatedAt: now })
+      }),
+      { label },
+    )
+  }
   return { added: factsToAdd.length, updated: updatedNames.length, skipped, addedNames, updatedNames }
 }
 
@@ -1111,6 +1157,56 @@ function positionForIndex(i: number, n: number, w: number, h: number): { x: numb
   }
 }
 
+/** Whether `addLocationsToWorld` will need to create at least one new map layer. */
+function willNeedNewLayer(
+  nodes: SpecLocation[],
+  rootMap: MapLayer | null,
+  markerByName: ReadonlyMap<string, LocationMarker>,
+  allLayers: ReadonlyArray<MapLayer>,
+): boolean {
+  if (!rootMap) return true
+  const layerById = new Map(allLayers.map((l) => [l.id, l]))
+  const floorsByGroup = new Map<string, Set<string>>()
+  for (const l of allLayers) {
+    if (!l.levelGroupId) continue
+    if (!floorsByGroup.has(l.levelGroupId)) floorsByGroup.set(l.levelGroupId, new Set())
+    floorsByGroup.get(l.levelGroupId)!.add(key(l.levelLabel))
+  }
+  function walk(list: SpecLocation[]): boolean {
+    for (const node of list) {
+      const name = node.name.trim()
+      if (!name) continue
+      const existing = markerByName.get(key(name))
+      const hasLevels = !!(node.levels && node.levels.length > 0)
+      const hasChildren = !!(node.children && node.children.length > 0)
+      if (existing) {
+        if (hasLevels) {
+          if (!existing.linkedMapLayerId) return true
+          const ground = layerById.get(existing.linkedMapLayerId)
+          if (!ground?.levelGroupId) {
+            if (node.levels!.length > 1) return true
+          } else {
+            const existingFloors = floorsByGroup.get(ground.levelGroupId) ?? new Set()
+            for (let i = 1; i < node.levels!.length; i++) {
+              if (!existingFloors.has(key(node.levels![i].name))) return true
+            }
+          }
+          for (const lvl of node.levels!) {
+            if (lvl.children && walk(lvl.children)) return true
+          }
+        } else if (hasChildren) {
+          if (!existing.linkedMapLayerId) return true
+          if (walk(node.children!)) return true
+        }
+      } else {
+        if (hasLevels || hasChildren) return true
+      }
+    }
+    return false
+  }
+  return walk(nodes)
+}
+
 /**
  * Add a location tree to a world. Locations are markers on an auto-created
  * "Locations" placeholder map (reused across runs); a location with children
@@ -1132,17 +1228,39 @@ export async function addLocationsToWorld(
   const addedNames: string[] = []
   const updatedNames: string[] = []
 
-  // One placeholder image, shared by the root map and every sub-map. Created
-  // lazily so an all-unchanged re-run needn't render anything.
+  // Global, world-wide index: place name → its (single) marker. First occurrence
+  // wins, so a name that somehow already repeats collapses to one canonical place.
+  const allMarkers = await db.locationMarkers.where('worldId').equals(bibleOf(worldId)).toArray()
+  const markerByName = new Map<string, LocationMarker>()
+  for (const m of allMarkers) if (!markerByName.has(key(m.name))) markerByName.set(key(m.name), m)
+  const countByLayer = new Map<string, number>()
+  // How full each map is, for laying new pins out. Unmapped places occupy no map.
+  for (const m of allMarkers) {
+    if (!m.mapLayerId) continue
+    countByLayer.set(m.mapLayerId, (countByLayer.get(m.mapLayerId) ?? 0) + 1)
+  }
+
+  // Reuse an existing root "Locations" map if one is already there.
+  const rootLayers = await db.mapLayers.where('worldId').equals(bibleOf(worldId)).toArray()
+  let rootMap = rootLayers.find((l) => l.parentMapId === null && key(l.name) === key(LOCATIONS_MAP_NAME)) ?? null
+
+  // Prepare the shared placeholder image before opening the Dexie write
+  // transaction so canvas rendering (a non-IDB promise) never runs inside an
+  // active IndexedDB transaction. Still lazy: an all-unchanged re-run never
+  // renders anything.
+  const preparedImage = willNeedNewLayer(locations, rootMap, markerByName, rootLayers)
+    ? await makeImage()
+    : null
+
   let sharedImageId: string | null = null
   let imageDims: { width: number; height: number } = { width: PLACEHOLDER_W, height: PLACEHOLDER_H }
   async function imageId(): Promise<string> {
     if (sharedImageId) return sharedImageId
-    const { blob, width, height } = await makeImage()
-    const entry: BlobEntry = { id: generateId(), worldId: bibleOf(worldId), mimeType: blob.type || 'image/png', data: blob, createdAt: now }
+    const img = preparedImage!
+    const entry: BlobEntry = { id: generateId(), worldId: bibleOf(worldId), mimeType: img.blob.type || 'image/png', data: img.blob, createdAt: now }
     await db.blobs.add(entry)
     sharedImageId = entry.id
-    imageDims = { width, height }
+    imageDims = { width: img.width, height: img.height }
     return entry.id
   }
 
@@ -1162,31 +1280,14 @@ export async function addLocationsToWorld(
       levelLabel: level?.levelLabel ?? '',
       createdAt: now, updatedAt: now,
     }
-    await db.mapLayers.add(layer)
-    return layer
+    return journalCreate('mapLayer', db.mapLayers, layer)
   }
-
-  // Global, world-wide index: place name → its (single) marker. First occurrence
-  // wins, so a name that somehow already repeats collapses to one canonical place.
-  const allMarkers = await db.locationMarkers.where('worldId').equals(bibleOf(worldId)).toArray()
-  const markerByName = new Map<string, LocationMarker>()
-  for (const m of allMarkers) if (!markerByName.has(key(m.name))) markerByName.set(key(m.name), m)
-  const countByLayer = new Map<string, number>()
-  // How full each map is, for laying new pins out. Unmapped places occupy no map.
-  for (const m of allMarkers) {
-    if (!m.mapLayerId) continue
-    countByLayer.set(m.mapLayerId, (countByLayer.get(m.mapLayerId) ?? 0) + 1)
-  }
-
-  // Reuse an existing root "Locations" map if one is already there.
-  const rootLayers = await db.mapLayers.where('worldId').equals(bibleOf(worldId)).toArray()
-  let rootMap = rootLayers.find((l) => l.parentMapId === null && key(l.name) === key(LOCATIONS_MAP_NAME)) ?? null
 
   /** Ensure a marker has a sub-map to hold children; returns its id. */
   async function ensureSubMap(marker: LocationMarker): Promise<string> {
     if (marker.linkedMapLayerId) return marker.linkedMapLayerId
     const sub = await createLayer(marker.mapLayerId, marker.name)
-    await db.locationMarkers.update(marker.id, { linkedMapLayerId: sub.id, updatedAt: now })
+    await journalUpdate('location', db.locationMarkers, marker.id, { linkedMapLayerId: sub.id, updatedAt: now })
     marker.linkedMapLayerId = sub.id
     return sub.id
   }
@@ -1207,7 +1308,7 @@ export async function addLocationsToWorld(
     let groupId = ground.levelGroupId
     if (!groupId) {
       groupId = generateId()
-      await db.mapLayers.update(groundId, {
+      await journalUpdate('mapLayer', db.mapLayers, groundId, {
         levelGroupId: groupId,
         levelIndex: 0,
         levelLabel: levels[0].name.trim() || ground.levelLabel || 'Ground floor',
@@ -1276,7 +1377,7 @@ export async function addLocationsToWorld(
           subId = await ensureSubMap(existing) // counts as a structural change
           structural = true
         }
-        if (Object.keys(pruned).length) await db.locationMarkers.update(existing.id, { ...pruned, updatedAt: now })
+        if (Object.keys(pruned).length) await journalUpdate('location', db.locationMarkers, existing.id, { ...pruned, updatedAt: now })
         if (Object.keys(pruned).length > 0 || structural) { updated++; updatedNames.push(name) }
         else skipped++
         if (!node.levels?.length && node.children && node.children.length > 0 && subId) await placeNodes(node.children, subId)
@@ -1301,7 +1402,7 @@ export async function addLocationsToWorld(
         tags: [], factionId: null,
         createdAt: now, updatedAt: now,
       }
-      await db.locationMarkers.add(marker)
+      await journalCreate('location', db.locationMarkers, marker)
       markerByName.set(k, marker)
       added++; addedNames.push(name)
       if (hasLevels) await placeLevels(marker, node.levels!)
@@ -1309,12 +1410,13 @@ export async function addLocationsToWorld(
     }
   }
 
-  if (!rootMap) rootMap = await createLayer(null, LOCATIONS_MAP_NAME)
-  await placeNodes(locations, rootMap.id)
+  await journalGroup(
+    () => db.transaction('rw', db.tables, async () => {
+      if (!rootMap) rootMap = await createLayer(null, LOCATIONS_MAP_NAME)
+      await placeNodes(locations, rootMap.id)
+    }),
+    { label: 'Imported locations' },
+  )
 
-  // Bulk AI writes bypass the per-record journal; see
-  // markJournalDiscontinuity for why that resets it rather than
-  // leaving a partial history behind.
-  await markJournalDiscontinuity(worldId)
   return { added, updated, skipped, addedNames, updatedNames }
 }

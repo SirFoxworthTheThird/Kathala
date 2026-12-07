@@ -44,7 +44,7 @@ interface SceneDraftEditorProps {
    * that the character is in the room. The editor does not act on it — it
    * only reports what the writer pressed.
    */
-  onPick: (suggestion: MentionSuggestion, intent: MentionIntent) => void
+  onPick: (suggestion: MentionSuggestion, intent: MentionIntent, inHeader?: boolean) => void
   /**
    * The span of `value` occupied by the scene header line, when one is shown.
    *
@@ -191,7 +191,7 @@ export function SceneDraftEditor({
     pendingCaret.current = mention.start + caret
     spaceAfterPick.current = autoSpace === null ? null : mention.start + autoSpace
     onChange(next, pendingCaret.current)
-    onPick(suggestion, inHeader ? 'present' : mention.intent)
+    onPick(suggestion, inHeader ? 'present' : mention.intent, inHeader)
     setMention(null)
   }
 

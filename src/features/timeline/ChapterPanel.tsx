@@ -1,11 +1,14 @@
 import { useState, useMemo, useRef, useEffect } from 'react'
 import { ChapterGoal } from '@/features/manuscript'
 import { useNavigate } from 'react-router-dom'
-import { Users, Network, StickyNote, ChevronDown, ChevronRight, Scroll, BookLock, X, Sparkles } from 'lucide-react'
+import { Users, Network, StickyNote, ChevronDown, ChevronRight, Scroll, BookLock, X, Sparkles, Package } from 'lucide-react'
 import { useEvents, updateChapter, useWorldEvents, useWorldChapters } from '@/db/hooks/useTimeline'
 import { computeSortKeySync } from '@/lib/sortKey'
 import { relationshipsAtEnd } from '@/lib/relationshipsAtEnd'
 import { applyReportedDeaths, selectBestCharacterSnapshots, useChapterEventSnapshots, useWorldSnapshots } from '@/db/hooks/useSnapshots'
+import { useWorldCustody } from '@/db/hooks/useCustody'
+import { useItems } from '@/db/hooks/useItems'
+import { holdingsAt, withHoldings } from '@/lib/custody'
 import { useStory } from '@/db/hooks/useStory'
 import { useKnowledgeFacts } from '@/db/hooks/useKnowledge'
 import { useAllLocationMarkers } from '@/db/hooks/useLocationMarkers'
@@ -20,7 +23,7 @@ import { SnapshotCard } from './SnapshotCard'
 import { SceneDetails } from './SceneDetails'
 import { bringIntoPanelView } from './panelScroll'
 import { EmptyState } from '@/components/EmptyState'
-import type { Chapter, Character, CharacterSnapshot, WorldEvent } from '@/types'
+import type { Chapter, Character, CharacterSnapshot, Item, WorldEvent } from '@/types'
 import { useAppStore } from '@/store'
 import { ChapterTasks } from '@/features/revisions'
 import { cn } from '@/lib/utils'
@@ -44,6 +47,7 @@ function EventSnapshotSection({
   snapshots,
   carried,
   characters,
+  itemById,
   worldId,
   current,
   follow,
@@ -54,6 +58,7 @@ function EventSnapshotSection({
   /** Everybody's last known state at this scene, read once for the chapter. */
   carried: CharacterSnapshot[]
   characters: Character[]
+  itemById: ReadonlyMap<string, Item>
   worldId: string
   /** The scene the time cursor is at — the one being written, on the Page. */
   current: boolean
@@ -94,10 +99,15 @@ function EventSnapshotSection({
     row says so.
   */
   const markers = useAllLocationMarkers(worldId)
+  const carriedState = (characterId: string) => carried.find((s) => s.characterId === characterId && s.eventId !== event.id)
   const carriedPlace = (characterId: string) => {
-    const at = carried.find((s) => s.characterId === characterId && s.eventId !== event.id)?.currentLocationMarkerId
+    const at = carriedState(characterId)?.currentLocationMarkerId
     return at ? markers.find((m) => m.id === at)?.name ?? null : null
   }
+  const carriedItems = (characterId: string) =>
+    (carriedState(characterId)?.inventoryItemIds ?? [])
+      .map((id) => itemById.get(id))
+      .filter((item): item is Item => !!item)
 
   const total = eventSnapshots.length + uncast.length
   // A scene nobody is in is left out — unless it is the one being written, which should not vanish from under the writer.
@@ -215,13 +225,23 @@ function EventSnapshotSection({
               )}
             >
               <span className="max-w-full shrink-0 truncate font-medium">{c.name}</span>
-              <span className="shrink-0 italic text-[hsl(var(--muted-foreground))]">
+              <span className="min-w-0 break-words italic text-[hsl(var(--muted-foreground))]">
                 {(() => {
                   const place = carriedPlace(c.id)
                   if (place) return onRecordState ? `at ${place}, from an earlier scene — record a change` : `at ${place}, from an earlier scene`
                   return onRecordState ? 'no state recorded — record it' : 'no state recorded'
                 })()}
               </span>
+              {(() => {
+                const held = carriedItems(c.id)
+                if (held.length === 0) return null
+                return (
+                  <span className="flex w-full items-center gap-1.5 text-[11px] text-[hsl(var(--muted-foreground))]">
+                    <Package className="h-3 w-3 shrink-0" aria-hidden="true" />
+                    <span className="min-w-0 truncate">{held.map((item) => item.name).join(', ')}</span>
+                  </span>
+                )
+              })()}
             </Row>
           )})}
         </div>
@@ -301,12 +321,22 @@ export function ChapterPanel({ chapter, onClose, words, closeAs, sceneDetails = 
     still takes them out of the room.
   */
   const worldStates = useWorldSnapshots(worldId)
+  const worldCustody = useWorldCustody(worldId)
+  const worldItems = useItems(worldId)
+  const itemById = useMemo(() => new Map(worldItems.map((i) => [i.id, i])), [worldItems])
+  const collectiveItems = useMemo(() => new Set(worldItems.filter((i) => i.isCollective).map((i) => i.id)), [worldItems])
   const story = useStory(worldId)
   const facts = useKnowledgeFacts(worldId)
   const carriedByScene = useMemo(
-    () => new Map(sortedEvents.map((ev) => [ev.id, applyReportedDeaths(selectBestCharacterSnapshots(worldStates, ev.id, story), facts, ev.id, story)])),
+    () => new Map(sortedEvents.map((ev) => [
+      ev.id,
+      withHoldings(
+        applyReportedDeaths(selectBestCharacterSnapshots(worldStates, ev.id, story), facts, ev.id, story),
+        holdingsAt(worldCustody, ev.id, story, collectiveItems),
+      ),
+    ])),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [eventIds.join(','), worldStates, story, facts],
+    [eventIds.join(','), worldStates, story, facts, worldCustody, collectiveItems],
   )
   /*
     Each relationship as it stands at the chapter's end: the last state recorded
@@ -433,7 +463,7 @@ export function ChapterPanel({ chapter, onClose, words, closeAs, sceneDetails = 
   // The rest of the world's characters are not in this chapter, which is
   // ordinary rather than a finding — so the roll-call of them is folded away by
   // default (CD-1) instead of being the panel's dominant content.
-  const currentScene = sortedEvents.find((e) => e.id === activeEventId)
+  const currentScene = sortedEvents.find((e) => e.id === activeEventId) ?? (sceneDetails ? sortedEvents[0] : undefined)
   const missingSnapshots = charactersNotInChapter(characters, sortedEvents, allSnapshots)
   const anyState = hasAnyCharacterState(sortedEvents, allSnapshots, characters)
 
@@ -506,6 +536,7 @@ export function ChapterPanel({ chapter, onClose, words, closeAs, sceneDetails = 
               snapshots={allSnapshots}
               carried={carriedByScene.get(ev.id) ?? NO_STATES}
               characters={characters}
+              itemById={itemById}
               worldId={worldId}
               current={ev.id === activeEventId}
               follow={!(sceneDetails && currentScene)}

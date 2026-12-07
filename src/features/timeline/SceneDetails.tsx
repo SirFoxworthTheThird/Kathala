@@ -3,6 +3,8 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { ChevronDown, ChevronRight, FolderInput, History, Trash2 } from 'lucide-react'
 import type { WorldEvent } from '@/types'
 import { deleteEvent, updateEvent } from '@/db/hooks/useTimeline'
+import { journalGroup } from '@/db/hooks/useOperations'
+import { placeCastAtScene } from '@/db/hooks/useSnapshots'
 import { useSceneText } from '@/db/hooks/useManuscript'
 import { useSceneRevisions } from '@/db/hooks/useSceneRevisions'
 import { detectMentions } from '@/lib/manuscript'
@@ -183,12 +185,28 @@ export function SceneDetails({ event }: { event: WorldEvent }) {
       </div>
 
       {markers.length > 0 && (
-        <SettingField markers={markers} value={event.locationMarkerId} onChange={(locationMarkerId) => set({ locationMarkerId })} />
+        <SettingField
+          markers={markers}
+          value={event.locationMarkerId}
+          onChange={(locationMarkerId) => {
+            const previousPlaceId = event.locationMarkerId
+            void journalGroup(async () => {
+              await updateEvent(event.id, { locationMarkerId })
+              if (locationMarkerId) await placeCastAtScene(worldId, event.id, involvedIds, locationMarkerId, previousPlaceId)
+            })
+          }}
+        />
       )}
       <CastField
         present={present}
         available={others}
-        onAdd={(id) => { if (!involvedIds.includes(id)) set({ involvedCharacterIds: [...involvedIds, id] }) }}
+        onAdd={(id) => {
+          if (involvedIds.includes(id)) return
+          void journalGroup(async () => {
+            await updateEvent(event.id, { involvedCharacterIds: [...involvedIds, id] })
+            if (event.locationMarkerId) await placeCastAtScene(worldId, event.id, [id], event.locationMarkerId, event.locationMarkerId)
+          })
+        }}
         onRemove={(id) => set({ involvedCharacterIds: involvedIds.filter((x) => x !== id) })}
       />
       <MentionsField

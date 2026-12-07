@@ -47,7 +47,6 @@ export function tableWrites(src: string): string[] {
 const MAY_WRITE: Record<string, string> = {
   'useSnapshots.ts': 'the write path itself, deletes, and making bulk-written records sparse (`sparseAt`)',
   'exportImport.ts': 'the import',
-  'ChapterAIDialog.tsx': 'the chapter AI import, past the journal, which it resets',
   'useSequel.ts': "the sequel's opening states, into a new world",
   'useLocationMarkers.ts': 'a deleted place, said of nobody any more',
   'useMapLayers.ts': "a deleted map's places, said of nobody any more",

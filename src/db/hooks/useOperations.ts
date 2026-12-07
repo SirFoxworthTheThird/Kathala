@@ -12,6 +12,7 @@ import {
   planJournalPrune,
   shouldCoalesce,
   undoableBatch,
+  undoStackEntries,
   redoableBatch,
 } from '@/lib/operations'
 import { ENTITY_TABLE } from '@/lib/entityTables'
@@ -360,10 +361,12 @@ export async function journalCreate<T extends JournalledRecord>(
   table: EntityTable<T, 'id'>,
   record: T,
   extraTables: Table[] = [],
+  options: { rows?: RowsChange[] } = {},
 ): Promise<T> {
   const t = table as unknown as Table<T, string>
   const withVersion = { ...record, version: 1 }
   return withJournal([t, ...extraTables], {
+    rows: options.rows,
     worldId: record.worldId,
     entityType,
     entityId: record.id,
@@ -489,11 +492,11 @@ export async function isDeleted(entityType: OperationEntity, entityId: string): 
 /**
  * The act undo would take back next, or an empty array when there's nothing.
  *
- * Only journalled single-record edits are undoable. Bulk paths (AI generation,
- * chapter import, world import) reset the journal via `markJournalDiscontinuity`
- * precisely because they are one authorial act rather than hundreds, so undo is
- * empty straight after one — a deliberate limit, surfaced in the UI rather than
- * left to look like a bug.
+ * Only journalled writes are undoable. Whole-world bulk paths (full-world AI
+ * generation, world import, manuscript import) reset the journal via
+ * `markJournalDiscontinuity` precisely because they are one wholesale act
+ * rather than incremental edits, so undo is empty straight after one — a
+ * deliberate limit, surfaced in the UI rather than left to look like a bug.
  */
 export async function pendingUndo(worldId: string): Promise<Operation[]> {
   return undoableBatch(await listOperations(worldId))
@@ -619,10 +622,7 @@ export function useUndoStack(worldId: string | null, limit = 30) {
     async () => {
       if (!worldId) return []
       const all = await db.operations.where('worldId').equals(worldId).toArray()
-      return all
-        .filter((op) => !op.undoOf && !op.undoneBy)
-        .sort((a, b) => b.seq - a.seq)
-        .slice(0, limit)
+      return undoStackEntries(all, limit)
     },
     [worldId, limit],
     [],

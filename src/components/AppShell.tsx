@@ -193,7 +193,7 @@ export function AppShell() {
       <UndoToastBridge worldId={worldId ?? null} />
       <EarlierBooksQuestion worldId={worldId ?? null} />
       {worldId && <SprintWatcher worldId={worldId} />}
-      <Toaster />
+      <Toaster bottomOffset={showBar ? barHeight : undefined} />
     </div>
     </ReadingGateProvider>
   )

@@ -9,6 +9,7 @@ import { useAppStore } from '@/store'
 import { useShowMoment } from '@/db/hooks/useShowMoment'
 import { useGate } from '@/db/hooks/ReadingGateContext'
 import { EmptyState } from '@/components/EmptyState'
+import { ScreenMiniPreview } from '@/components/ScreenMiniPreview'
 import { Button } from '@/components/ui/button'
 import { plural } from '@/lib/plural'
 
@@ -91,6 +92,7 @@ export default function CalendarView() {
         */}
         <EmptyState
           icon={CalendarDays}
+          preview={<ScreenMiniPreview kind="calendar" />}
           title="No calendar yet"
           description="The calendar view lays your scenes out by in-world date, and turns day counts into dates across the app. Start from a standard twelve-month year — you can rename the months, change their lengths and set the starting year afterwards."
           action={(
@@ -129,7 +131,7 @@ export default function CalendarView() {
             <CircleDashed className="h-3 w-3 shrink-0" aria-hidden="true" />
             <span>
               {plural(provisionalCount, 'scene has', 'scenes have')} no timing yet — shown dashed,
-              on the day the scene before them landed on. Set <em>Elapsed Time</em> on a scene,
+              on the day the scene before {provisionalCount === 1 ? 'it' : 'them'} landed on. Set <em>Elapsed Time</em> on a scene,
               or drag it onto a day here.
             </span>
           </p>

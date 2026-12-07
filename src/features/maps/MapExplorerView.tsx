@@ -606,7 +606,7 @@ function MapView({ worldId, layerId }: { worldId: string; layerId: string }) {
       `markersAreTargets` in LeafletMapCanvas), so this is the case that should
       not arise; it costs nothing here and it fails visibly instead of quietly.
     */
-    if (placingCharacterId) return
+    if (placingCharacterId || drawingRoute || drawingRegion) return
     setSelectedLocationMarkerId(null)
     setSelectedCharacterId((prev) => prev === characterId ? null : characterId)
   }
@@ -1056,14 +1056,18 @@ function MapView({ worldId, layerId }: { worldId: string; layerId: string }) {
             mapRef={mapRef}
             scaleMode={scaleMode || measureMode}
             directMapClick={drawingRegion || drawingRoute || annotateMode || placingCharacterId != null}
+            drawingRoute={drawingRoute}
+            drawingRegion={drawingRegion}
             onScalePoints={measureMode ? handleMeasurePoints : handleScalePoints}
             selectedRouteId={selectedRouteId}
             selectedRegionId={selectedRegionId}
             onRouteClick={(id) => {
+              if (drawingRoute || drawingRegion) return
               setSelectedRouteId((prev) => (prev === id ? null : id))
               if (id) focusOnRoute(id)
             }}
             onRegionClick={(id) => {
+              if (drawingRoute || drawingRegion) return
               setSelectedRegionId((prev) => (prev === id ? null : id))
               if (id) focusOnRegion(id)
             }}
@@ -1082,7 +1086,10 @@ function MapView({ worldId, layerId }: { worldId: string; layerId: string }) {
             }}
             mapAnnotations={mapAnnotations}
             selectedAnnotationId={selectedAnnotationId}
-            onAnnotationClick={(id) => setSelectedAnnotationId((prev) => prev === id ? null : id)}
+            onAnnotationClick={(id) => {
+              if (drawingRoute || drawingRegion) return
+              setSelectedAnnotationId((prev) => prev === id ? null : id)
+            }}
             measureLine={
               measureResult && layer.scalePixelsPerUnit && layer.scaleUnit
                 ? { p1: measureResult.p1, p2: measureResult.p2, label: formatDistance(measureResult.distPx, layer.scalePixelsPerUnit, layer.scaleUnit) } satisfies MeasureLine
@@ -1167,6 +1174,8 @@ function MapView({ worldId, layerId }: { worldId: string; layerId: string }) {
               mapLayerId={layerId}
               waypoints={routeWaypoints}
               allMarkers={allMarkers}
+              rightPanelOpen={rightPanelOpen}
+              journeyBarOpen={!!selectedCharacterId && !journeyHidden && characters.some((c) => c.id === selectedCharacterId)}
               onUndo={() => setRouteWaypoints((prev) => prev.slice(0, -1))}
               onCancel={() => { setDrawingRoute(false); setRouteWaypoints([]) }}
               onSave={() => { setDrawingRoute(false); setRouteWaypoints([]) }}
@@ -1179,6 +1188,8 @@ function MapView({ worldId, layerId }: { worldId: string; layerId: string }) {
               worldId={worldId}
               mapLayerId={layerId}
               vertices={regionVertices}
+              rightPanelOpen={rightPanelOpen}
+              journeyBarOpen={!!selectedCharacterId && !journeyHidden && characters.some((c) => c.id === selectedCharacterId)}
               onUndo={() => setRegionVertices((prev) => prev.slice(0, -1))}
               onCancel={() => { setDrawingRegion(false); setRegionVertices([]) }}
               onSave={() => { setDrawingRegion(false); setRegionVertices([]) }}

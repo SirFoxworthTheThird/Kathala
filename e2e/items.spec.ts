@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test'
 import { resetDB } from './helpers/reset'
+import { openStoryTools } from './helpers/nav'
 
 test.describe('Item management', () => {
   test.beforeEach(async ({ page }) => {
@@ -11,7 +12,8 @@ test.describe('Item management', () => {
     await page.getByRole('button', { name: 'Create World' }).last().click()
     await expect(page).toHaveURL(/#\/worlds\//)
 
-    await page.getByTitle('Items').click()
+    await openStoryTools(page)
+    await page.getByRole('link', { name: 'Items', exact: true }).click()
   })
 
   test('shows empty state on items page', async ({ page }) => {

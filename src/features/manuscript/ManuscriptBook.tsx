@@ -102,7 +102,7 @@ function measureScenes(root: HTMLElement): SceneExtent[] {
  * says so when a scroll skips chapters. Writing the book is Page's
  * (`DraftBook`); this is never edited in place.
  */
-export function ManuscriptBook({ worldId, book, readingMode, scrollRef, target = null, timelineOf = null, spoilerPass = false, prosePass = false, notesOpen = false, onNotesOpenChange, reacting = false, readAloud = false, onReadAloudEnd }: {
+export function ManuscriptBook({ worldId, book, readingMode, scrollRef, target = null, timelineOf = null, spoilerPass = false, prosePass = false, notesOpen = false, onNotesOpenChange, reacting = false, readAloud = false, onReadAloudEnd, sceneSheetOpen, onSceneSheetOpenChange, hideFloatingSceneTrigger = false }: {
   worldId: string
   book: ManuscriptBookData
   readingMode: boolean
@@ -128,6 +128,10 @@ export function ManuscriptBook({ worldId, book, readingMode, scrollRef, target =
   /** Reading the prose aloud (`ReadAloud.tsx`, issue #704): on from the press of *Read aloud* until stopped or done. */
   readAloud?: boolean
   onReadAloudEnd?: () => void
+  /** Controlled `< xl` In-this-scene bottom sheet state when triggered from `ReaderRow`. */
+  sceneSheetOpen?: boolean
+  onSceneSheetOpenChange?: (open: boolean) => void
+  hideFloatingSceneTrigger?: boolean
 }) {
   const { manuscript, proseByScene, eventById, chapterNumberById } = book
   const pass = useSpoilerPass(spoilerPass && !readingMode ? worldId : null, manuscript)
@@ -608,6 +612,9 @@ export function ManuscriptBook({ worldId, book, readingMode, scrollRef, target =
           scrollRef={scrollRef}
           sceneCount={manuscript.totalScenes}
           pass={prose ? prose.side : pass ? { name: 'Spoiler pass', icon: BookKey, list: pass.list } : null}
+          sheetOpen={sceneSheetOpen}
+          onSheetOpenChange={onSceneSheetOpenChange}
+          hideFloatingTrigger={hideFloatingSceneTrigger}
         />
       )}
       {showNotes && (
@@ -905,7 +912,7 @@ export function BookGoal({ worldId, words }: { worldId: string; words: number })
           placeholder="none"
           aria-label="Word goal for the book"
           onChange={(e) => updateGoal(Number(e.target.value))}
-          className="h-8 w-24 rounded-md border border-[hsl(var(--input))] bg-[hsl(var(--background))] px-2 text-xs tabular-nums text-[hsl(var(--foreground))]"
+          className="h-7 w-20 rounded-md border border-[hsl(var(--input))] bg-[hsl(var(--background))] px-2 text-xs tabular-nums text-[hsl(var(--foreground))]"
         />
       </label>
       {goal > 0 && (

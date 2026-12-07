@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
-import { castAliveSplit, firstRecordOf } from '@/lib/castAtCursor'
+import { castAliveSplit, firstRecordOf, coveredSceneCount } from '@/lib/castAtCursor'
+import { storyOf } from '@/lib/stateEngine'
 
 /**
  * WRUN-4. The dashboard counted `character.isAlive` — the record's end-of-book
@@ -95,5 +96,39 @@ describe('firstRecordOf', () => {
     ]
     const first = firstRecordOf(records, position)
     expect(first.map((r) => [r.characterId, r.eventId]).sort()).toEqual([['a', 'e1'], ['b', 'e2']])
+  })
+})
+
+describe('coveredSceneCount', () => {
+  const timelines = [{ id: 't1', dayOffset: 0 }]
+  const chapters = [{ id: 'c1', timelineId: 't1', number: 1 }]
+  const events = [
+    { id: 'e1', chapterId: 'c1', timelineId: 't1', sortOrder: 1, involvedCharacterIds: ['mira', 'tomas'] },
+    { id: 'e2', chapterId: 'c1', timelineId: 't1', sortOrder: 2, involvedCharacterIds: ['mira', 'tomas'] },
+    { id: 'e3', chapterId: 'c1', timelineId: 't1', sortOrder: 3, involvedCharacterIds: ['mira', 'clara'] },
+    { id: 'e4', chapterId: 'c1', timelineId: 't1', sortOrder: 4, involvedCharacterIds: [] },
+  ]
+  const story = storyOf(events, chapters, timelines)
+
+  it('counts an unchanged scene whose entire cast already carries state forward', () => {
+    const snapshots = [
+      { characterId: 'mira', eventId: 'e1' },
+      { characterId: 'tomas', eventId: 'e1' },
+    ]
+    // e1 has direct snapshots; e2 carries both mira & tomas forward; e3 has unrecorded clara; e4 has no cast or snapshot.
+    expect(coveredSceneCount(events, snapshots, story)).toBe(2)
+  })
+
+  it('counts zero when no snapshots exist anywhere', () => {
+    expect(coveredSceneCount(events, [], story)).toBe(0)
+  })
+
+  it('does not count a scene before a cast member’s first snapshot', () => {
+    const snapshots = [
+      { characterId: 'mira', eventId: 'e3' },
+      { characterId: 'tomas', eventId: 'e3' },
+    ]
+    // e3 has direct snapshots; e1 and e2 come before e3 so they are not covered yet.
+    expect(coveredSceneCount(events, snapshots, story)).toBe(1)
   })
 })

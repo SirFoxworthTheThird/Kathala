@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test'
-import { onCards } from './helpers/nav'
+import { onCards, openStoryTools } from './helpers/nav'
 import { resetDB } from './helpers/reset'
 
 // The two remaining Plot Threads surfaces: an Arc View lane per thread, and
@@ -89,6 +89,7 @@ test('Arc View shows a lane per plot thread', async ({ page }) => {
   test.setTimeout(90000)
   await setupDanglingThread(page)
 
+  await openStoryTools(page)
   await page.getByRole('link', { name: /^arc$/i }).first().click()
   await settleNav(page)
 
