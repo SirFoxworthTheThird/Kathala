@@ -112,6 +112,7 @@ once it loads. Otherwise save the image and upload the file.
 
 1. [Core concept: the time cursor](#core-concept-the-time-cursor)
 2. [Getting started — the world selector](#getting-started--the-world-selector)
+    - [Installing Kathala in your browser](#installing-kathala-in-your-browser)
 3. [The library](#the-library)
 4. [Import a manuscript](#import-a-manuscript)
     - [From a Word draft](#from-a-word-draft)
@@ -345,6 +346,40 @@ on it is one click away throughout. Wandering off to look around is a perfectly
 good way to start — the guide is an offer, not a gate.
 
 ![Blank-world setup](images/38-onboarding.png)
+
+### Installing Kathala in your browser
+
+If you want Kathala in its own window and dock/home-screen icon without
+downloading the desktop installer, install it straight from your browser:
+
+- **Desktop (Chrome, Edge, Brave, Arc):** click the **Install app** icon on the
+  right end of the address bar, or open the browser menu and choose **Install
+  Kathala**.
+- **Android (Chrome, Edge):** tap **Install app** or **Add to Home screen** in
+  the browser menu.
+- **iPhone & iPad (Safari):** tap the **Share** button and choose **Add to Home
+  Screen**.
+
+Once visited once online, Kathala caches its own app shell in your browser so
+you can launch and write in your worlds with no connection. Your worlds,
+scenes, uploaded images, and any linked pictures you saved via **World settings
+→ Pictures** live in IndexedDB and work offline. A few things still need a
+network connection:
+
+- **The Library** — downloading a new book requires being online (any `.pwk`
+  file already on your device still opens via **Import World**).
+- **Linked external pictures** — images linked by URL only appear offline after
+  you copy them into the browser via **World settings → Pictures**.
+- **AI features** — generating or importing with an AI provider talks to that
+  provider's API.
+- **On-demand export bundles** — PDF print-export fonts and map image capture
+  are kept out of the initial download to keep first load light; using one once
+  while online caches it for offline use afterwards.
+
+**Updates arrive on reload.** Whenever a new version of Kathala is deployed,
+reloading while online opens the new version immediately and refreshes the
+offline cache in the background. If you have another Kathala tab still open on
+an older version, its cached files are kept until you reload or close it.
 
 ---
 

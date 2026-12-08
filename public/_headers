@@ -1,3 +1,4 @@
+# Netlify-only response headers (GitHub Pages ignores _headers; browsers still revalidate sw.js on navigation).
 /sw.js
   Cache-Control: no-cache, must-revalidate
   Content-Type: application/javascript; charset=utf-8
