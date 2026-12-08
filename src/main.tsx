@@ -7,9 +7,11 @@ import { ThemeProvider } from './components/ThemeProvider'
 import './lib/e2eLibrarySeam'
 import './db/hooks/headerPlan'
 import { restoreUnsaved } from './db/hooks/unsavedRescue'
+import { registerServiceWorker } from './lib/registerServiceWorker'
 
 // Writing a page left owing when the browser page went away — see `unsavedRescue`.
 void restoreUnsaved().catch((err) => console.error('Restoring unsaved writing failed', err))
+registerServiceWorker()
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
