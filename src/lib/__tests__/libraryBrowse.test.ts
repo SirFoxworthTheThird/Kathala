@@ -132,6 +132,18 @@ describe('browseLibrary', () => {
     const twins = [entry('The Return', 'Zola'), entry('The Return', 'Andrić')]
     expect(browseLibrary(twins, '').map((e) => e.author)).toEqual(['Andrić', 'Zola'])
   })
+
+  it('matches individual book titles inside a series entry', () => {
+    const withSeries = [
+      ...CATALOGUE,
+      {
+        title: 'The Lord of the Rings',
+        author: 'J.R.R. Tolkien',
+        books: [{ title: 'The Fellowship of the Ring' }, { title: 'The Two Towers' }],
+      },
+    ]
+    expect(titles(browseLibrary(withSeries, 'two towers'))).toEqual(['The Lord of the Rings'])
+  })
 })
 
 /**

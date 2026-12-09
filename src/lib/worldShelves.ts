@@ -14,6 +14,9 @@
  */
 
 export interface ShelvedWorld {
+  id?: string
+  kind?: 'series'
+  seriesId?: string
   readingMode?: boolean
 }
 
@@ -31,6 +34,35 @@ export function partitionWorlds<T extends ShelvedWorld>(worlds: readonly T[]): S
     // Relative order within each shelf is whatever the caller supplied, so the
     // existing sort keeps meaning what it meant.
     ;(world.readingMode ? reading : drafts).push(world)
+  }
+  return { drafts, reading }
+}
+
+/**
+ * Partition the full worlds list into the two top-level shelves.
+ * Books belonging to a series live inside their series' card rather than
+ * beside it; a series goes on the Reading shelf when marked `readingMode` or
+ * when it has books and every book in it is in reading mode.
+ */
+export function partitionShelfWorlds<T extends ShelvedWorld & { id: string }>(worlds: readonly T[]): Shelves<T> {
+  const booksBySeries = new Map<string, T[]>()
+  for (const w of worlds) {
+    if (w.seriesId) {
+      const list = booksBySeries.get(w.seriesId) ?? []
+      list.push(w)
+      booksBySeries.set(w.seriesId, list)
+    }
+  }
+  const drafts: T[] = []
+  const reading: T[] = []
+  for (const w of worlds) {
+    if (w.seriesId) continue
+    const books = w.kind === 'series' ? booksBySeries.get(w.id) ?? [] : []
+    const isReading =
+      w.kind === 'series'
+        ? !!w.readingMode || (books.length > 0 && books.every((b) => !!b.readingMode))
+        : !!w.readingMode
+    ;(isReading ? reading : drafts).push(w)
   }
   return { drafts, reading }
 }

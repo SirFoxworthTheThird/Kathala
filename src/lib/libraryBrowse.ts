@@ -9,6 +9,7 @@
 interface BrowsableEntry {
   title: string
   author: string
+  books?: readonly { title: string }[]
 }
 
 /** Leading words that a catalogue sorts past rather than under. */
@@ -44,17 +45,22 @@ function byTitle(a: BrowsableEntry, b: BrowsableEntry): number {
 /**
  * Whether an entry answers a search.
  *
- * **Title and author, not the blurb.** A reader searching the catalogue is
- * looking for a book they have in mind — by its name or by who wrote it — and
- * matching the blurb would return *Dracula* for "London" alongside four others,
- * which reads as a broken search rather than a thorough one.
+ * **Title, book titles (for a series), and author — not the blurb.** A reader
+ * searching the catalogue is looking for a book or series they have in mind —
+ * by its name or by who wrote it — and matching the blurb would return
+ * *Dracula* for "London" alongside four others, which reads as a broken search
+ * rather than a thorough one.
  *
  * Case- and accent-insensitive, so "bronte" finds Brontë.
  */
 function matches(entry: BrowsableEntry, needle: string): boolean {
   const fold = (s: string) => s.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase()
   const q = fold(needle)
-  return fold(entry.title).includes(q) || fold(entry.author).includes(q)
+  return (
+    fold(entry.title).includes(q)
+    || fold(entry.author).includes(q)
+    || (entry.books?.some((b) => fold(b.title).includes(q)) ?? false)
+  )
 }
 
 /**
