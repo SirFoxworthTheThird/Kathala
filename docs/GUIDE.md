@@ -413,20 +413,26 @@ Within each tab the catalogue is **listed alphabetically**, filed past a leading
 *The* or *A* as a shelf would — most of these titles begin with one, so *The
 Woman in White* sits under W rather than in a run of fifteen books under T.
 
-**Search** narrows both tabs at once by title or by author, so "dumas" finds
-both his, and accents are ignored: "bronte" finds Brontë. Because a tab hides
-half the catalogue, a search that empties the tab you are on will tell you how
-many books it found on the other one and offer to take you there — so a book is
-never simply missing. **Escape** closes the Library, and closes the replace
-confirm first if that is showing.
+**Search** narrows both tabs at once by title (including individual book titles
+inside a series) or by author, so "dumas" finds both his, and accents are
+ignored: "bronte" finds Brontë. Because a tab hides half the catalogue, a search
+that empties the tab you are on will tell you how many books it found on the
+other one and offer to take you there — so a book is never simply missing.
+**Escape** closes the Library, and closes the replace confirm first if that is
+showing.
 
 Each entry shows its cast, chapter and scene counts, and one **Download**
-button whose size is everything that comes down with it. The card also says how
-the book's pictures come: **Pictures load from the web** for most — the maps,
-portraits and covers inside the book are links, fetched when they are shown (see
-[What leaves your device](#what-leaves-your-device)) — or **Embedded images** for
-the few that carry them inside the file, which is why those downloads run to
-megabytes.
+button whose size is everything that comes down with it. For a **series** entry,
+its books appear in reading order inside the card: choose **Download series** to
+bring in the whole series with its shared cast and spoiler-safe reading order,
+or **Book only** beside any title to download just that single book on its own.
+If you download one book first and later choose **Download series**, Kathala
+confirms before replacing the standalone copy with the unified series. The card
+also says how the book's pictures come: **Pictures load from the web** for most
+— the maps, portraits and covers inside the book are links, fetched when they
+are shown (see [What leaves your device](#what-leaves-your-device)) — or
+**Embedded images** for the few that carry them inside the file, which is why
+those downloads run to megabytes.
 
 Each card shows the book's cover. Almost all of them come from the Library's own
 site, as the books do; a couple are fetched from the site that published the
@@ -975,13 +981,16 @@ chapters and prose stay with it.
 ![A series on the world selector](images/25b-series.png)
 
 The series then stands on the shelf as one card, its books listed in reading
-order. **Add a book** puts a new one at the end, and it opens with the series'
-cast, places and lore from its first page. A book's dashboard says where it
-stands: *Book 2 of The Salt Books*. Its setup guide does not ask for a first
-character: it says *Your series' cast is here — 3 characters* and moves on. A
-name you type in a book of a series that its cast already has, by name or
-alias, is that person — **Add Character** says *Anna Brisk is already in your
-series' cast* rather than making a second one.
+order (and moves to the **Reading** shelf automatically when all of its books
+are in reading mode). Use the pencil button on the card to rename the series,
+add a summary, or upload/link a **cover image** — the cover travels with the
+series when you export it. **Add a book** puts a new one at the end, and it
+opens with the series' cast, places and lore from its first page. A book's
+dashboard says where it stands: *Book 2 of The Salt Books*. Its setup guide does
+not ask for a first character: it says *Your series' cast is here — 3
+characters* and moves on. A name you type in a book of a series that its cast
+already has, by name or alias, is that person — **Add Character** says *Anna
+Brisk is already in your series' cast* rather than making a second one.
 
 - **Each book opens where the one before ended.** At book two's first scene,
   everyone is as book one left them: alive or dead, where they were and how they

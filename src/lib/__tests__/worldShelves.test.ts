@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { partitionWorlds, readingLeads } from '@/lib/worldShelves'
+import { partitionShelfWorlds, partitionWorlds, readingLeads } from '@/lib/worldShelves'
 
 const w = (name: string, readingMode?: boolean) => ({ name, readingMode })
 
@@ -37,6 +37,34 @@ describe('partitionWorlds', () => {
   it('gives back empty shelves rather than nothing', () => {
     expect(partitionWorlds([])).toEqual({ drafts: [], reading: [] })
     expect(partitionWorlds([w('Book', true)]).drafts).toEqual([])
+  })
+})
+
+describe('partitionShelfWorlds', () => {
+  it('hides child books from top-level shelves and places a series on Reading when all its books are in reading mode', () => {
+    const { drafts, reading } = partitionShelfWorlds([
+      { id: 'draft-series', name: 'Draft Trilogy', kind: 'series' as const },
+      { id: 'd1', name: 'Draft Book 1', seriesId: 'draft-series', readingMode: false },
+      { id: 'read-series', name: 'Library Trilogy', kind: 'series' as const },
+      { id: 'r1', name: 'Book 1', seriesId: 'read-series', readingMode: true },
+      { id: 'r2', name: 'Book 2', seriesId: 'read-series', readingMode: true },
+      { id: 'mixed-series', name: 'Mixed', kind: 'series' as const },
+      { id: 'm1', name: 'Mixed 1', seriesId: 'mixed-series', readingMode: true },
+      { id: 'm2', name: 'Mixed 2', seriesId: 'mixed-series', readingMode: false },
+      { id: 'solo-read', name: 'Dracula', readingMode: true },
+      { id: 'solo-draft', name: 'Novel' },
+    ])
+
+    expect(drafts.map((d) => d.id)).toEqual(['draft-series', 'mixed-series', 'solo-draft'])
+    expect(reading.map((r) => r.id)).toEqual(['read-series', 'solo-read'])
+  })
+
+  it('also places a series flagged readingMode: true on the Reading shelf', () => {
+    const { drafts, reading } = partitionShelfWorlds([
+      { id: 's1', name: 'Empty Reading Series', kind: 'series' as const, readingMode: true },
+    ])
+    expect(drafts).toEqual([])
+    expect(reading.map((r) => r.id)).toEqual(['s1'])
   })
 })
 

@@ -173,3 +173,38 @@ describe('downloadBytes', () => {
     expect(downloadBytes(of({ dataBytes: 1000, images: 'f.pwb' }))).toBe(1000)
   })
 })
+
+describe('series entries in parseLibraryIndex', () => {
+  const seriesEntry = (over: Record<string, unknown> = {}) =>
+    entry({
+      id: 'salt-chronicles',
+      worldId: 'series-1',
+      title: 'The Salt Chronicles',
+      kind: 'series',
+      books: [
+        { worldId: 'book-1', title: 'The Salt Road', cover: 'library/salt/book1.webp', counts: { chapters: 5 } },
+        { worldId: 'book-2', title: 'The Second Road', cover: 'javascript:alert(1)' },
+      ],
+      ...over,
+    })
+
+  it('parses valid series entries and sanitizes per-book covers', () => {
+    const parsed = parseLibraryIndex({ version: 1, entries: [seriesEntry()] })
+    const item = parsed.entries[0]
+    expect(item.kind).toBe('series')
+    expect(item.books).toHaveLength(2)
+    expect(item.books?.[0].cover).toBe('library/salt/book1.webp')
+    expect(item.books?.[1].cover).toBeUndefined()
+  })
+
+  it('rejects a series entry with missing/empty books or invalid book fields', () => {
+    expect(() => parseLibraryIndex({ version: 1, entries: [seriesEntry({ books: [] })] })).toThrow('books')
+    expect(() => parseLibraryIndex({ version: 1, entries: [seriesEntry({ books: undefined })] })).toThrow('books')
+    expect(() =>
+      parseLibraryIndex({ version: 1, entries: [seriesEntry({ books: [{ worldId: '', title: 'Book 1' }] })] }),
+    ).toThrow('worldId')
+    expect(() =>
+      parseLibraryIndex({ version: 1, entries: [seriesEntry({ books: [{ worldId: 'b1', title: '' }] })] }),
+    ).toThrow('title')
+  })
+})

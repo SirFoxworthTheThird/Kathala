@@ -1,12 +1,16 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Download, Library, LogOut, Plus, Trash2, Unlink } from 'lucide-react'
+import { Download, Image as ImageIcon, Library, LogOut, Pencil, Plus, Trash2, Unlink, Upload } from 'lucide-react'
 import type { World } from '@/types'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from '@/components/ui/dialog'
 import { ConfirmDialog } from '@/components/ConfirmDialog'
+import { PortraitImage } from '@/components/PortraitImage'
+import { LinkImageButton } from '@/components/LinkImageButton'
+import { storeBlob } from '@/db/hooks/useBlobs'
+import { updateWorld } from '@/db/hooks/useWorlds'
 import { addBook, deleteSeries, dissolveSeries, leaveSeries, makeSeries, useSeriesBooks } from '@/db/hooks/useSeries'
 import { exportSeries } from '@/lib/exportImport'
 
@@ -64,6 +68,144 @@ export function MakeSeriesDialog({ open, onOpenChange, book }: { open: boolean; 
   )
 }
 
+/** Edit a series' name, description, and cover image. */
+function EditSeriesDialog({ open, onOpenChange, series }: { open: boolean; onOpenChange: (open: boolean) => void; series: World }) {
+  const [name, setName] = useState(series.name)
+  const [description, setDescription] = useState(series.description)
+  const [coverImageId, setCoverImageId] = useState<string | null>(series.coverImageId)
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  function handleOpenChange(next: boolean) {
+    if (next) {
+      setName(series.name)
+      setDescription(series.description)
+      setCoverImageId(series.coverImageId)
+      setError(null)
+    }
+    onOpenChange(next)
+  }
+
+  async function handleCoverUpload(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0]
+    if (!file) return
+    try {
+      const blob = await storeBlob(series.id, file)
+      setCoverImageId(blob.id)
+      setError(null)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Cover image could not be stored.')
+    } finally {
+      e.target.value = ''
+    }
+  }
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault()
+    const trimmed = name.trim()
+    if (!trimmed) {
+      setError('Series name is required.')
+      return
+    }
+    setSaving(true)
+    setError(null)
+    try {
+      await updateWorld(series.id, {
+        name: trimmed,
+        description: description.trim(),
+        coverImageId,
+      })
+      onOpenChange(false)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'The series could not be updated.')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  return (
+    <Dialog open={open} onOpenChange={handleOpenChange}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Edit series</DialogTitle>
+          <DialogDescription>
+            Update the title, summary, or cover art shown on the shelf for this series.
+          </DialogDescription>
+        </DialogHeader>
+        <form onSubmit={submit} className="flex flex-col gap-4">
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor={`edit-series-name-${series.id}`}>Series name</Label>
+            <Input
+              id={`edit-series-name-${series.id}`}
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              autoFocus
+            />
+          </div>
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor={`edit-series-desc-${series.id}`}>Description</Label>
+            <textarea
+              id={`edit-series-desc-${series.id}`}
+              rows={3}
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              placeholder="A brief summary of the series…"
+              className="w-full resize-none rounded-md border border-[hsl(var(--input))] bg-[hsl(var(--background))] px-3 py-2 text-sm text-[hsl(var(--foreground))] placeholder:text-[hsl(var(--muted-foreground))] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[hsl(var(--ring))]"
+            />
+          </div>
+          <div className="flex flex-col gap-1.5">
+            <Label>Cover image</Label>
+            <div className="flex items-center gap-4">
+              <PortraitImage
+                imageId={coverImageId}
+                alt={name ? `${name} cover` : 'Series cover'}
+                className="h-24 w-36 shrink-0 rounded-md border border-[hsl(var(--border))] bg-[hsl(var(--muted))] object-contain"
+                fallbackClassName="h-24 w-36 shrink-0 rounded-md border border-[hsl(var(--border))]"
+                fallbackIcon={ImageIcon}
+              />
+              <div className="flex flex-col items-start gap-2">
+                <div className="flex items-center gap-2">
+                  <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-[hsl(var(--border))] bg-[hsl(var(--background))] px-2.5 py-1.5 text-xs text-[hsl(var(--foreground))] transition-colors hover:bg-[hsl(var(--accent))] focus-within:ring-2 focus-within:ring-[hsl(var(--ring))]">
+                    <Upload className="h-3.5 w-3.5" aria-hidden="true" />
+                    Upload
+                    <input
+                      type="file"
+                      accept="image/*"
+                      className="sr-only"
+                      onChange={handleCoverUpload}
+                      aria-label="Upload series cover image"
+                    />
+                  </label>
+                  <LinkImageButton
+                    worldId={series.id}
+                    onLinked={(blobId) => setCoverImageId(blobId)}
+                    triggerClassName="rounded-md border border-[hsl(var(--border))] bg-[hsl(var(--background))] px-2.5 py-2 text-[hsl(var(--foreground))] transition-colors hover:bg-[hsl(var(--accent))]"
+                    triggerAriaLabel="Link series cover image by URL"
+                  />
+                </div>
+                {coverImageId && (
+                  <button
+                    type="button"
+                    onClick={() => setCoverImageId(null)}
+                    className="inline-flex items-center gap-1 text-xs text-[hsl(var(--muted-foreground))] transition-colors hover:text-destructive"
+                  >
+                    <Trash2 className="h-3 w-3" aria-hidden="true" /> Remove cover
+                  </button>
+                )}
+              </div>
+            </div>
+          </div>
+          {error && <p className="text-xs text-red-400" role="alert">{error}</p>}
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>Cancel</Button>
+            <Button type="submit" disabled={saving}>{saving ? 'Saving…' : 'Save'}</Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
 function AddBookDialog({ open, onOpenChange, series, next, onAdded }: {
   open: boolean; onOpenChange: (open: boolean) => void; series: World; next: number; onAdded: (id: string) => void
 }) {
@@ -114,6 +256,7 @@ export function SeriesCard({ series }: { series: World }) {
   const navigate = useNavigate()
   const books = useSeriesBooks(series.id)
   const [adding, setAdding] = useState(false)
+  const [editing, setEditing] = useState(false)
   const [confirmOpen, setConfirmOpen] = useState(false)
   const [exporting, setExporting] = useState(false)
   const [leaving, setLeaving] = useState<World | null>(null)
@@ -128,26 +271,46 @@ export function SeriesCard({ series }: { series: World }) {
       className="group relative flex flex-col gap-3 rounded-lg border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-5"
     >
       <div className="flex items-start justify-between gap-2">
-        <div className="flex items-center gap-3">
-          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-[hsl(var(--muted))]">
-            <Library className="h-4 w-4 text-[hsl(var(--muted-foreground))]" aria-hidden="true" />
-          </span>
-          <div>
-            <h3 className="font-semibold text-[hsl(var(--foreground))]">{series.name}</h3>
+        <div className="flex min-w-0 items-center gap-3">
+          <PortraitImage
+            imageId={series.coverImageId}
+            alt=""
+            className="h-9 w-9 shrink-0 rounded-md bg-[hsl(var(--muted))] object-contain"
+            fallbackClassName="h-9 w-9 shrink-0 rounded-md"
+            fallbackIcon={Library}
+          />
+          <div className="min-w-0">
+            <h3 className="truncate font-semibold text-[hsl(var(--foreground))]">{series.name}</h3>
             <p className="text-xs text-[hsl(var(--muted-foreground))]">Series · {books.length} {books.length === 1 ? 'book' : 'books'}</p>
           </div>
         </div>
-        <Button
-          variant="ghost"
-          size="icon"
-          className="h-7 w-7 opacity-0 transition-opacity hover:text-red-400 group-hover:opacity-100 focus-visible:opacity-100"
-          onClick={() => setConfirmOpen(true)}
-          title="Delete series"
-          aria-label={`Delete the series ${series.name}`}
-        >
-          <Trash2 className="h-3.5 w-3.5" />
-        </Button>
+        <div className="flex shrink-0 items-center gap-1 opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100 pointer-coarse:opacity-100 max-[1024px]:opacity-100">
+          <Button
+            variant="ghost"
+            size="icon"
+            className="h-7 w-7"
+            onClick={() => setEditing(true)}
+            title="Edit series"
+            aria-label={`Edit the series ${series.name}`}
+          >
+            <Pencil className="h-3.5 w-3.5" />
+          </Button>
+          <Button
+            variant="ghost"
+            size="icon"
+            className="h-7 w-7 hover:text-red-400"
+            onClick={() => setConfirmOpen(true)}
+            title="Delete series"
+            aria-label={`Delete the series ${series.name}`}
+          >
+            <Trash2 className="h-3.5 w-3.5" />
+          </Button>
+        </div>
       </div>
+
+      {series.description && (
+        <p className="line-clamp-2 text-xs text-[hsl(var(--muted-foreground))]">{series.description}</p>
+      )}
 
       <ol className="flex flex-col gap-1">
         {books.map((book, k) => (
@@ -206,6 +369,7 @@ export function SeriesCard({ series }: { series: World }) {
       </div>
       {exportError && <p className="text-xs text-red-400" role="alert">{exportError}</p>}
 
+      {editing && <EditSeriesDialog open onOpenChange={setEditing} series={series} />}
       <AddBookDialog open={adding} onOpenChange={setAdding} series={series} next={next} onAdded={(id) => navigate(`/worlds/${id}`)} />
       <ConfirmDialog
         open={leaving !== null}

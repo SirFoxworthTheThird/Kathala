@@ -1,6 +1,6 @@
 import { seenFrom } from '@/lib/seriesAppearances'
 import { mendTimelineRelationship } from './timelineRelationshipShape'
-import { rewrite as rewriteIds } from '@/lib/seriesJoin'
+import { embeddedOf, planLeave, rewrite as rewriteIds, type Rows } from '@/lib/seriesJoin'
 import { db, bibleOf } from '@/db/database'
 import { deleteWorld } from '@/db/hooks/useWorlds'
 import type { Table } from 'dexie'
@@ -47,7 +47,7 @@ import { storyOf } from '@/lib/stateEngine'
  */
 export const EXPORT_VERSION = 24
 
-interface BlobExport {
+export interface BlobExport {
   id: string
   worldId: string
   mimeType: string
@@ -1244,7 +1244,7 @@ export async function ownIds(data: WorldExportFile): Promise<WorldExportFile> {
   return { ...next, blobs: blobs.map((b) => ({ ...b, id: ids.get(b.id) ?? b.id })) } as WorldExportFile
 }
 
-async function importWorldData(data: WorldExportFile, replaceExisting = true, asPart = false): Promise<string> {
+export async function importWorldData(data: WorldExportFile, replaceExisting = true, asPart = false): Promise<string> {
   // A part of a series' file is the one thing that may come in over a series or its book (part 5).
   if (!asPart) await refuseOverSeries(data.world.id)
   if (!asPart) data = await ownIds(data)
@@ -1511,6 +1511,83 @@ export function readSeriesFile(data: unknown): SeriesExportFile {
   return { ...file, series, books, blobs }
 }
 
+export function extractBookFromSeriesFile(
+  file: SeriesExportFile,
+  bookId: string,
+  extraBlobs: readonly BlobExport[] = [],
+  mint: () => string = generateId,
+): WorldExportFile {
+  const bookPart = file.books.find((b) => b.world.id === bookId)
+  if (!bookPart) throw new Error(`Book "${bookId}" was not found in "${file.series.world.name}".`)
+
+  const seriesId = file.series.world.id
+  const bible: Rows = {}
+  for (const key of BIBLE_ARRAYS) {
+    bible[key] = ((file.series as unknown as Record<string, unknown[]>)[key] ?? []) as Rows[string]
+  }
+  const plan = planLeave(bible, bookId, mint)
+
+  // Collect every string ID referenced by kept bible rows so shared portraits, maps, and covers travel with the book.
+  const shown = new Set<string>()
+  for (const key of BIBLE_ARRAYS) {
+    for (const row of bible[key] ?? []) {
+      if (plan.leftBehind.has(row.id)) continue
+      for (const v of Object.values(row)) {
+        if (typeof v === 'string') shown.add(v)
+        else if (Array.isArray(v)) for (const x of v) if (typeof x === 'string') shown.add(x)
+      }
+    }
+  }
+
+  const seenBlobIds = new Set<string>()
+  const uniqueBlobs: BlobExport[] = []
+  for (const b of [...(file.blobs ?? []), ...(file.series.blobs ?? []), ...(bookPart.blobs ?? []), ...extraBlobs]) {
+    if (seenBlobIds.has(b.id)) continue
+    seenBlobIds.add(b.id)
+    uniqueBlobs.push(b)
+  }
+
+  const seriesBlobs = uniqueBlobs.filter((b) => b.worldId === seriesId && shown.has(b.id))
+  for (const b of seriesBlobs) plan.ids.set(b.id, mint())
+  const embedded = embeddedOf(plan.ids)
+
+  const rewrittenBook = rewriteIds(bookPart, plan.ids, embedded)
+  const { seriesId: _sid, seriesIndex: _sidx, readEarlierBooks: _reb, ...standaloneWorld } = rewrittenBook.world
+  void _sid; void _sidx; void _reb
+
+  const out: WorldExportFile = {
+    ...rewrittenBook,
+    type: 'full',
+    world: {
+      ...standaloneWorld,
+      readingMode: standaloneWorld.readingMode ?? file.series.world.readingMode,
+    },
+    blobs: [
+      ...uniqueBlobs
+        .filter((b) => b.worldId === bookId)
+        .map((b) => ({ ...rewriteIds(b, plan.ids, embedded), worldId: bookId })),
+      ...seriesBlobs.map((b) => ({
+        ...b,
+        id: plan.ids.get(b.id)!,
+        worldId: bookId,
+      })),
+    ],
+  }
+
+  for (const key of BIBLE_ARRAYS) {
+    const kept = (bible[key] ?? [])
+      .filter((r) => !plan.leftBehind.has(r.id))
+      .map((r) => {
+        const { onlyInBook: _oib, ...rest } = rewriteIds(r, plan.ids, embedded) as typeof r & { onlyInBook?: string | null }
+        void _oib
+        return { ...rest, worldId: bookId }
+      })
+    ;(out as unknown as Record<string, unknown[]>)[key] = kept
+  }
+
+  return out
+}
+
 /**
  * Bring a series' file in, in one transaction: the series and its bible
  * first, then each book. With \`replace\`, the series here becomes the file's:
@@ -1518,7 +1595,9 @@ export function readSeriesFile(data: unknown): SeriesExportFile {
  * has not got is deleted. With \`merge\`, each part is merged as a world's
  * file is: newer edits win, what only one side has is kept, and what the file's
  * tombstones say was deleted is deleted here. A book of the file that is here as
- * a book on its own, or of another series, is refused rather than taken.
+ * a book on its own, or of another series, is refused rather than taken unless
+ * \`replaceStandaloneBooks\` is explicitly opted in (e.g. upgrading a standalone
+ * Library book to its full series after user confirmation).
  */
 export async function importSeriesData(
   file: SeriesExportFile,
@@ -1526,11 +1605,18 @@ export async function importSeriesData(
   prefer: ConflictPreference = 'newer',
   /** When the copies last agreed, for a merge (`changedBy`). */
   base?: number,
+  /** Replace existing standalone copies of books included in this series (Library upgrade path). */
+  replaceStandaloneBooks = false,
 ): Promise<string> {
   const seriesId = file.series.world.id
+  const standaloneToReplace: string[] = []
   for (const book of file.books) {
     const here = await db.worlds.get(book.world.id)
     if (here && here.seriesId !== seriesId) {
+      if (replaceStandaloneBooks && !here.seriesId && here.kind !== 'series') {
+        standaloneToReplace.push(here.id)
+        continue
+      }
       throw new Error(`"${here.name}" is here already, ${here.kind === 'series' ? 'as a series' : here.seriesId ? 'as a book of another series' : 'as a book on its own'}. Delete it, or bring the file into another library.`)
     }
   }
@@ -1538,6 +1624,7 @@ export async function importSeriesData(
   if (here && here.kind !== 'series') throw new Error(`"${here.name}" is here already as a book, not a series.`)
   const inFile = new Set(file.books.map((b) => b.world.id))
   await db.transaction('rw', db.tables, async () => {
+    for (const id of standaloneToReplace) await deleteWorld(id)
     if (mode === 'replace') {
       for (const book of await db.worlds.where('seriesId').equals(seriesId).toArray()) {
         if (!inFile.has(book.id)) await deleteWorld(book.id)
