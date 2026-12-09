@@ -326,11 +326,25 @@ export async function downloadLibraryWorld(
       return { worldId, imagesFailed }
     }
 
-    const seriesId = await importSeriesData(seriesFile, 'replace', 'newer', undefined, true)
-    for (const book of seriesFile.books) {
+    const inheritedReadingMode = seriesFile.series.world.readingMode
+    const normalizedSeriesFile = inheritedReadingMode === undefined
+      ? seriesFile
+      : {
+          ...seriesFile,
+          books: seriesFile.books.map((book) => ({
+            ...book,
+            world: {
+              ...book.world,
+              readingMode: book.world.readingMode ?? inheritedReadingMode,
+            },
+          })),
+        }
+
+    const seriesId = await importSeriesData(normalizedSeriesFile, 'replace', 'newer', undefined, true)
+    for (const book of normalizedSeriesFile.books) {
       await startReadingAtOpening(book.world.id)
     }
-    const openWorldId = seriesFile.books[0]?.world.id ?? seriesId
+    const openWorldId = normalizedSeriesFile.books[0]?.world.id ?? seriesId
 
     if (!options.withImages || !entry.images) return { worldId: openWorldId, seriesId, imagesFailed: false }
 

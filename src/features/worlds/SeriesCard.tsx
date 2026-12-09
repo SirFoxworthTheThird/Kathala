@@ -1,15 +1,18 @@
-import { useState } from 'react'
+import { useId, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Download, Image as ImageIcon, Library, LogOut, Pencil, Plus, Trash2, Unlink, Upload } from 'lucide-react'
+import { BookMarked, Download, Image as ImageIcon, Library, LogOut, Pencil, Plus, Trash2, Unlink, Upload } from 'lucide-react'
 import type { World } from '@/types'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { FieldName } from '@/components/ui/field'
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from '@/components/ui/dialog'
 import { ConfirmDialog } from '@/components/ConfirmDialog'
 import { PortraitImage } from '@/components/PortraitImage'
 import { LinkImageButton } from '@/components/LinkImageButton'
+import { db } from '@/db/database'
 import { storeBlob } from '@/db/hooks/useBlobs'
+import { useReadingProgress } from '@/db/hooks/useReading'
 import { updateWorld } from '@/db/hooks/useWorlds'
 import { addBook, deleteSeries, dissolveSeries, leaveSeries, makeSeries, useSeriesBooks } from '@/db/hooks/useSeries'
 import { exportSeries } from '@/lib/exportImport'
@@ -75,14 +78,18 @@ function EditSeriesDialog({ open, onOpenChange, series }: { open: boolean; onOpe
   const [coverImageId, setCoverImageId] = useState<string | null>(series.coverImageId)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const coverGroupId = useId()
+  // Track blobs staged during this edit session so cancelling leaves no orphan rows in `db.blobs`.
+  const stagedBlobsRef = useRef<string[]>([])
+
+  function discardStaged(keepId: string | null = null) {
+    const unused = stagedBlobsRef.current.filter((id) => id !== keepId)
+    stagedBlobsRef.current = []
+    if (unused.length > 0) void db.blobs.bulkDelete(unused)
+  }
 
   function handleOpenChange(next: boolean) {
-    if (next) {
-      setName(series.name)
-      setDescription(series.description)
-      setCoverImageId(series.coverImageId)
-      setError(null)
-    }
+    if (!next) discardStaged(null)
     onOpenChange(next)
   }
 
@@ -91,6 +98,7 @@ function EditSeriesDialog({ open, onOpenChange, series }: { open: boolean; onOpe
     if (!file) return
     try {
       const blob = await storeBlob(series.id, file)
+      stagedBlobsRef.current.push(blob.id)
       setCoverImageId(blob.id)
       setError(null)
     } catch (err) {
@@ -115,6 +123,7 @@ function EditSeriesDialog({ open, onOpenChange, series }: { open: boolean; onOpe
         description: description.trim(),
         coverImageId,
       })
+      discardStaged(coverImageId)
       onOpenChange(false)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'The series could not be updated.')
@@ -153,8 +162,8 @@ function EditSeriesDialog({ open, onOpenChange, series }: { open: boolean; onOpe
               className="w-full resize-none rounded-md border border-[hsl(var(--input))] bg-[hsl(var(--background))] px-3 py-2 text-sm text-[hsl(var(--foreground))] placeholder:text-[hsl(var(--muted-foreground))] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[hsl(var(--ring))]"
             />
           </div>
-          <div className="flex flex-col gap-1.5">
-            <Label>Cover image</Label>
+          <div role="group" aria-labelledby={coverGroupId} className="flex flex-col gap-1.5">
+            <FieldName id={coverGroupId}>Cover image</FieldName>
             <div className="flex items-center gap-4">
               <PortraitImage
                 imageId={coverImageId}
@@ -178,7 +187,10 @@ function EditSeriesDialog({ open, onOpenChange, series }: { open: boolean; onOpe
                   </label>
                   <LinkImageButton
                     worldId={series.id}
-                    onLinked={(blobId) => setCoverImageId(blobId)}
+                    onLinked={(blobId) => {
+                      stagedBlobsRef.current.push(blobId)
+                      setCoverImageId(blobId)
+                    }}
                     triggerClassName="rounded-md border border-[hsl(var(--border))] bg-[hsl(var(--background))] px-2.5 py-2 text-[hsl(var(--foreground))] transition-colors hover:bg-[hsl(var(--accent))]"
                     triggerAriaLabel="Link series cover image by URL"
                   />
@@ -197,7 +209,7 @@ function EditSeriesDialog({ open, onOpenChange, series }: { open: boolean; onOpe
           </div>
           {error && <p className="text-xs text-red-400" role="alert">{error}</p>}
           <DialogFooter>
-            <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>Cancel</Button>
+            <Button type="button" variant="outline" onClick={() => handleOpenChange(false)}>Cancel</Button>
             <Button type="submit" disabled={saving}>{saving ? 'Saving…' : 'Save'}</Button>
           </DialogFooter>
         </form>
@@ -252,6 +264,55 @@ function AddBookDialog({ open, onOpenChange, series, next, onAdded }: {
   )
 }
 
+function SeriesBookRow({
+  book,
+  index,
+  isReading,
+  onOpen,
+  onLeave,
+}: {
+  book: World
+  index: number
+  isReading: boolean
+  onOpen: () => void
+  onLeave: () => void
+}) {
+  const progress = useReadingProgress(book.id)
+  return (
+    <li className="group/book flex items-center gap-1">
+      <button
+        type="button"
+        onClick={onOpen}
+        className="flex min-w-0 flex-1 items-baseline gap-2 rounded-md px-2 py-1.5 text-left text-sm hover:bg-[hsl(var(--accent))]"
+      >
+        <span className="tabular-nums text-xs text-[hsl(var(--muted-foreground))]">{index + 1}.</span>
+        <span className="min-w-0 flex-1 truncate text-[hsl(var(--foreground))]">{book.name}</span>
+        {progress && (
+          <span
+            className="inline-flex shrink-0 items-center gap-1 text-[11px] tabular-nums text-[hsl(var(--muted-foreground))]"
+            aria-label={`Chapter ${progress.chapter} of ${progress.total}`}
+          >
+            <BookMarked className="h-3 w-3 shrink-0" aria-hidden="true" />
+            Ch. {progress.chapter}/{progress.total}
+          </span>
+        )}
+      </button>
+      {!isReading && (
+        <Button
+          variant="ghost"
+          size="icon"
+          className="h-7 w-7 shrink-0 opacity-0 transition-opacity group-hover/book:opacity-100 focus-visible:opacity-100 pointer-coarse:h-11 pointer-coarse:w-11"
+          title="Take out of the series"
+          aria-label={`Take ${book.name} out of the series`}
+          onClick={onLeave}
+        >
+          <LogOut className="h-3.5 w-3.5" />
+        </Button>
+      )}
+    </li>
+  )
+}
+
 export function SeriesCard({ series }: { series: World }) {
   const navigate = useNavigate()
   const books = useSeriesBooks(series.id)
@@ -264,27 +325,28 @@ export function SeriesCard({ series }: { series: World }) {
   const [exportError, setExportError] = useState<string | null>(null)
   const next = books.length + 1
   const titles = books.map((b) => `“${b.name}”`).join(', ')
+  const isReading = !!series.readingMode || (books.length > 0 && books.every((b) => !!b.readingMode))
 
   return (
     <section
       aria-label={`Series: ${series.name}`}
       className="group relative flex flex-col gap-3 rounded-lg border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-5"
     >
-      <div className="flex items-start justify-between gap-2">
-        <div className="flex min-w-0 items-center gap-3">
-          <PortraitImage
-            imageId={series.coverImageId}
-            alt=""
-            className="h-9 w-9 shrink-0 rounded-md bg-[hsl(var(--muted))] object-contain"
-            fallbackClassName="h-9 w-9 shrink-0 rounded-md"
-            fallbackIcon={Library}
-          />
-          <div className="min-w-0">
-            <h3 className="truncate font-semibold text-[hsl(var(--foreground))]">{series.name}</h3>
-            <p className="text-xs text-[hsl(var(--muted-foreground))]">Series · {books.length} {books.length === 1 ? 'book' : 'books'}</p>
-          </div>
+      <div className="flex items-start gap-3">
+        <PortraitImage
+          imageId={series.coverImageId}
+          alt=""
+          className="h-9 w-9 shrink-0 rounded-md bg-[hsl(var(--muted))] object-contain"
+          fallbackClassName="h-9 w-9 shrink-0 rounded-md"
+          fallbackIcon={Library}
+        />
+        <div className="min-w-0 flex-1">
+          <h3 className="font-semibold text-[hsl(var(--foreground))]">{series.name}</h3>
+          <p className="text-xs text-[hsl(var(--muted-foreground))]">Series · {books.length} {books.length === 1 ? 'book' : 'books'}</p>
         </div>
-        <div className="flex shrink-0 items-center gap-1 opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100 pointer-coarse:opacity-100 max-[1024px]:opacity-100">
+
+        {/* Overlaid at the corner like `WorldCard` so invisible hover actions never shrink or truncate the title. */}
+        <div className="absolute right-3 top-3 flex items-center gap-1 rounded-md bg-[hsl(var(--card)/0.92)] opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100 pointer-coarse:opacity-100 max-[1024px]:opacity-100">
           <Button
             variant="ghost"
             size="icon"
@@ -314,60 +376,52 @@ export function SeriesCard({ series }: { series: World }) {
 
       <ol className="flex flex-col gap-1">
         {books.map((book, k) => (
-          <li key={book.id} className="group/book flex items-center gap-1">
-            <button
-              type="button"
-              onClick={() => navigate(`/worlds/${book.id}`)}
-              className="flex min-w-0 flex-1 items-baseline gap-2 rounded-md px-2 py-1.5 text-left text-sm hover:bg-[hsl(var(--accent))]"
-            >
-              <span className="tabular-nums text-xs text-[hsl(var(--muted-foreground))]">{k + 1}.</span>
-              <span className="truncate text-[hsl(var(--foreground))]">{book.name}</span>
-            </button>
-            <Button
-              variant="ghost"
-              size="icon"
-              className="h-7 w-7 shrink-0 opacity-0 transition-opacity group-hover/book:opacity-100 focus-visible:opacity-100 pointer-coarse:h-11 pointer-coarse:w-11"
-              title="Take out of the series"
-              aria-label={`Take ${book.name} out of the series`}
-              onClick={() => setLeaving(book)}
-            >
-              <LogOut className="h-3.5 w-3.5" />
-            </Button>
-          </li>
+          <SeriesBookRow
+            key={book.id}
+            book={book}
+            index={k}
+            isReading={isReading}
+            onOpen={() => navigate(`/worlds/${book.id}`)}
+            onLeave={() => setLeaving(book)}
+          />
         ))}
       </ol>
 
-      <div className="flex flex-wrap gap-2">
-        <Button variant="outline" size="sm" onClick={() => setAdding(true)}>
-          <Plus className="h-3.5 w-3.5" />
-          Add a book
-        </Button>
-        <Button variant="outline" size="sm" onClick={() => setDissolving(true)}>
-          <Unlink className="h-3.5 w-3.5" />
-          Dissolve series
-        </Button>
-        {/* The series whole, in one file: its bible, every book and every image (part 5). */}
-        <Button
-          variant="outline"
-          size="sm"
-          disabled={exporting}
-          onClick={async () => {
-            setExporting(true)
-            setExportError(null)
-            try {
-              await exportSeries(series.id)
-            } catch (err) {
-              setExportError(err instanceof Error ? err.message : 'The series could not be exported.')
-            } finally {
-              setExporting(false)
-            }
-          }}
-        >
-          <Download className="h-3.5 w-3.5" />
-          {exporting ? 'Exporting…' : 'Export series'}
-        </Button>
-      </div>
-      {exportError && <p className="text-xs text-red-400" role="alert">{exportError}</p>}
+      {!isReading && (
+        <>
+          <div className="flex flex-wrap gap-2">
+            <Button variant="outline" size="sm" onClick={() => setAdding(true)}>
+              <Plus className="h-3.5 w-3.5" />
+              Add a book
+            </Button>
+            <Button variant="outline" size="sm" onClick={() => setDissolving(true)}>
+              <Unlink className="h-3.5 w-3.5" />
+              Dissolve series
+            </Button>
+            {/* The series whole, in one file: its bible, every book and every image (part 5). */}
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={exporting}
+              onClick={async () => {
+                setExporting(true)
+                setExportError(null)
+                try {
+                  await exportSeries(series.id)
+                } catch (err) {
+                  setExportError(err instanceof Error ? err.message : 'The series could not be exported.')
+                } finally {
+                  setExporting(false)
+                }
+              }}
+            >
+              <Download className="h-3.5 w-3.5" />
+              {exporting ? 'Exporting…' : 'Export series'}
+            </Button>
+          </div>
+          {exportError && <p className="text-xs text-red-400" role="alert">{exportError}</p>}
+        </>
+      )}
 
       {editing && <EditSeriesDialog open onOpenChange={setEditing} series={series} />}
       <AddBookDialog open={adding} onOpenChange={setAdding} series={series} next={next} onAdded={(id) => navigate(`/worlds/${id}`)} />

@@ -222,4 +222,43 @@ describe('extracting one book or upgrading from the Library', () => {
     expect(bibleOf(one.id)).toBe(series.id)
     expect((await db.characters.where('worldId').equals(series.id).toArray()).map((c) => c.name).sort()).toEqual(['Anna', 'Cara'])
   })
+
+  it('inherits series readingMode onto books omitting readingMode and parks every book at its opening scene', async () => {
+    const { one, two, series, s1, t1 } = await aSeries()
+    // Series carries readingMode: true while individual books omit readingMode.
+    await db.worlds.update(series.id, { readingMode: true })
+    await db.worlds.update(one.id, { readingMode: undefined })
+    await db.worlds.update(two.id, { readingMode: undefined })
+    const json = await serializeSeries(series.id)
+    const { downloadLibraryWorld } = await import('@/lib/library')
+    const { useAppStore } = await import('@/store')
+
+    await db.delete()
+    await db.open()
+    useAppStore.setState({ eventByWorld: {}, openingByWorld: {} })
+
+    const entry = {
+      id: 'salt-books-inherited',
+      worldId: series.id,
+      kind: 'series' as const,
+      books: [
+        { worldId: one.id, title: one.name },
+        { worldId: two.id, title: two.name },
+      ],
+      title: 'The Salt Books',
+      author: 'Someone',
+      blurb: 'Two roads.',
+      data: 'salt-books.pwk',
+      dataBytes: json.length,
+      notice: 'Unofficial.',
+    }
+    const fetcher = async () => new Response(json, { status: 200, headers: { 'Content-Type': 'application/json' } })
+
+    await downloadLibraryWorld('/library/', entry, { fetcher })
+
+    expect((await db.worlds.get(one.id))?.readingMode).toBe(true)
+    expect((await db.worlds.get(two.id))?.readingMode).toBe(true)
+    expect(useAppStore.getState().eventByWorld[one.id]).toBe(s1.id)
+    expect(useAppStore.getState().eventByWorld[two.id]).toBe(t1.id)
+  })
 })

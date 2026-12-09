@@ -225,6 +225,28 @@ test.describe('Series cover images and Library series downloads', () => {
     await card.hover()
     await card.getByRole('button', { name: 'Edit the series The Salt Books' }).click()
 
+    // Uploading a cover and pressing Cancel must leave zero orphan blobs in IndexedDB.
+    const cancelDialog = page.getByRole('dialog', { name: 'Edit series' })
+    await expect(cancelDialog).toBeVisible()
+    await cancelDialog.getByLabel('Upload series cover image').setInputFiles({
+      name: 'cancelled-cover.png',
+      mimeType: 'image/png',
+      buffer: PNG_1X1_BUFFER,
+    })
+    await expect(cancelDialog.getByRole('button', { name: 'Remove cover' })).toBeVisible()
+    await cancelDialog.getByRole('button', { name: 'Cancel' }).click()
+    await expect(cancelDialog).toHaveCount(0)
+    await expect
+      .poll(() =>
+        page.evaluate(async () => {
+          const db = (window as { __pwdb?: { blobs: { count: () => Promise<number> } } }).__pwdb
+          return db ? db.blobs.count() : -1
+        }),
+      )
+      .toBe(0)
+
+    await card.hover()
+    await card.getByRole('button', { name: 'Edit the series The Salt Books' }).click()
     const editDialog = page.getByRole('dialog', { name: 'Edit series' })
     await expect(editDialog).toBeVisible()
     await editDialog.getByLabel('Series name').fill('The Salt Saga')
@@ -323,13 +345,18 @@ test.describe('Series cover images and Library series downloads', () => {
     await confirm.getByRole('button', { name: 'Replace' }).click()
     await expect(page).toHaveURL(/#\/worlds\/lib-salt-book-1/)
 
-    // Back on the shelf: The Salt Chronicles is now a SeriesCard on the Reading shelf with both books and its cover image.
+    // Back on the shelf: The Salt Chronicles is now a SeriesCard on the Reading shelf with both books,
+    // per-book reading progress, its cover image, and no writer-only controls.
     await page.goto('/#/', { waitUntil: 'load' })
     const readingSection = main.locator('section', { has: page.getByRole('heading', { name: 'Reading' }) })
     const seriesCard = readingSection.getByRole('region', { name: 'Series: The Salt Chronicles' })
     await expect(seriesCard).toBeVisible()
     await expect(seriesCard.getByRole('button', { name: /1\.\s*Salt One/ })).toBeVisible()
     await expect(seriesCard.getByRole('button', { name: /2\.\s*Salt Two/ })).toBeVisible()
+    await expect(seriesCard.getByText('Ch. 1/1').first()).toBeVisible()
+    await expect(seriesCard.getByRole('button', { name: 'Add a book' })).toHaveCount(0)
+    await expect(seriesCard.getByRole('button', { name: 'Dissolve series' })).toHaveCount(0)
+    await expect(seriesCard.getByRole('button', { name: 'Export series' })).toHaveCount(0)
     await expect.poll(() => seriesCard.locator('img').first().evaluate((el: HTMLImageElement) => el.naturalWidth)).toBeGreaterThan(0)
   })
 })

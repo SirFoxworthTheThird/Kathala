@@ -422,17 +422,18 @@ other one and offer to take you there — so a book is never simply missing.
 showing.
 
 Each entry shows its cast, chapter and scene counts, and one **Download**
-button whose size is everything that comes down with it. For a **series** entry,
-its books appear in reading order inside the card: choose **Download series** to
-bring in the whole series with its shared cast and spoiler-safe reading order,
-or **Book only** beside any title to download just that single book on its own.
-If you download one book first and later choose **Download series**, Kathala
-confirms before replacing the standalone copy with the unified series. The card
-also says how the book's pictures come: **Pictures load from the web** for most
-— the maps, portraits and covers inside the book are links, fetched when they
-are shown (see [What leaves your device](#what-leaves-your-device)) — or
-**Embedded images** for the few that carry them inside the file, which is why
-those downloads run to megabytes.
+button whose size is everything that comes down with it. Where a multi-book
+**series** is published in the Library, its books appear in reading order inside
+the card: choose **Download series** to bring in the whole series with its
+shared cast and spoiler-safe reading order, or **Book only** beside any title to
+download just that single book on its own. If you download one book first and
+later choose **Download series**, Kathala confirms before replacing the
+standalone copy with the unified series. The card also says how the book's
+pictures come: **Pictures load from the web** for most — the maps, portraits and
+covers inside the book are links, fetched when they are shown (see
+[What leaves your device](#what-leaves-your-device)) — or **Embedded images** for
+the few that carry them inside the file, which is why those downloads run to
+megabytes.
 
 Each card shows the book's cover. Almost all of them come from the Library's own
 site, as the books do; a couple are fetched from the site that published the
