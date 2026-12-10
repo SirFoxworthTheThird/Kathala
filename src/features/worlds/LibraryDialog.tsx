@@ -1,5 +1,6 @@
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useOverlayFocus } from '@/lib/useOverlayFocus'
+import { useFocusTrap } from '@/lib/useFocusTrap'
 import { escapeCloses, somethingAbove } from '@/lib/escapeCloses'
 import { BookOpen, Download, Check, X, AlertTriangle, Search, Library, WifiOff } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -97,6 +98,8 @@ interface PendingConfirm {
   withImages: boolean
   book?: LibrarySeriesBook
   existingBookTitles?: string[]
+  /** Trigger element to restore focus to when the confirmation is dismissed. */
+  opener: HTMLElement | null
 }
 
 interface LibraryBrowserProps {
@@ -126,6 +129,11 @@ function useLibraryCatalogue({
   const [entries, setEntries] = useState<LibraryEntry[] | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [offlineError, setOfflineError] = useState(false)
+  const [failedDownload, setFailedDownload] = useState<{
+    entry: LibraryEntry
+    withImages: boolean
+    book?: LibrarySeriesBook
+  } | null>(null)
   const [retryCount, setRetryCount] = useState(0)
   const [busyId, setBusyId] = useState<string | null>(null)
   const [stage, setStage] = useState<string>('')
@@ -168,9 +176,15 @@ function useLibraryCatalogue({
   }, [open, entries, baseUrl, fetcher, retryCount])
 
   function retry() {
-    setError(null)
-    setOfflineError(false)
-    setRetryCount((n) => n + 1)
+    if (failedDownload) {
+      void download(failedDownload.entry, failedDownload.withImages, failedDownload.book)
+      return
+    }
+    if (entries === null) {
+      setError(null)
+      setOfflineError(false)
+      setRetryCount((n) => n + 1)
+    }
   }
 
   /*
@@ -191,9 +205,10 @@ function useLibraryCatalogue({
    * would throw away any notes made in it. Ask first.
    */
   function start(entry: LibraryEntry, withImages: boolean, book?: LibrarySeriesBook) {
+    const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null
     if (book) {
       if (installedWorldIds.has(book.worldId)) {
-        setConfirming({ entry, withImages, book })
+        setConfirming({ entry, withImages, book, opener })
         return
       }
       void download(entry, withImages, book)
@@ -207,6 +222,7 @@ function useLibraryCatalogue({
         entry,
         withImages,
         existingBookTitles: installedWorldIds.has(entry.worldId) ? undefined : existingBooks,
+        opener,
       })
       return
     }
@@ -216,6 +232,7 @@ function useLibraryCatalogue({
   async function download(entry: LibraryEntry, withImages: boolean, book?: LibrarySeriesBook) {
     const targetKey = book ? `${entry.id}:${book.worldId}` : entry.id
     setConfirming(null)
+    setFailedDownload(null)
     setBusyId(targetKey)
     setError(null)
     setOfflineError(false)
@@ -232,6 +249,7 @@ function useLibraryCatalogue({
       }
       onOpenWorld(result.worldId)
     } catch (e) {
+      setFailedDownload({ entry, withImages, book })
       setOfflineError(typeof navigator !== 'undefined' && navigator.onLine === false)
       setError(e instanceof Error ? e.message : 'Download failed')
     } finally {
@@ -452,7 +470,7 @@ function LibraryStatusBanners({
           <p className="flex items-start gap-2">
             <WifiOff className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
             <span>
-              You’re offline — the Library needs a connection to browse new books. Any worlds you have already downloaded stay ready on your shelf.
+              You’re offline — the Library needs a connection to browse or download books. Any worlds you have already downloaded stay ready on your shelf.
             </span>
           </p>
           <Button variant="outline" size="sm" className="mt-2 h-7 text-xs" onClick={onRetry}>
@@ -572,8 +590,22 @@ function LibraryConfirmModal({
   onConfirm: (pending: PendingConfirm) => void
 }) {
   const confirmRef = useRef<HTMLDivElement>(null)
+  const openerRef = useRef<HTMLElement | null>(null)
+  useFocusTrap(confirmRef, confirming !== null)
+
   useEffect(() => {
-    if (confirming) confirmRef.current?.querySelector<HTMLElement>('button')?.focus()
+    if (confirming) {
+      openerRef.current = confirming.opener
+      confirmRef.current?.querySelector<HTMLElement>('button')?.focus({ preventScroll: true })
+      return
+    }
+    const opener = openerRef.current
+    openerRef.current = null
+    if (!opener || !opener.isConnected) return
+    const active = document.activeElement as HTMLElement | null
+    if (!active || active === document.body || !active.isConnected) {
+      opener.focus({ preventScroll: true })
+    }
   }, [confirming])
 
   if (!confirming) return null

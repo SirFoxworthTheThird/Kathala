@@ -166,4 +166,138 @@ test.describe('Desktop Library column', () => {
     await expect(dialog).toBeVisible()
     await expect(dialog.getByRole('heading', { name: 'The Salt Ledger' })).toBeVisible()
   })
+
+  test('traps focus inside the desktop replace confirmation and restores focus to its opener on dismiss', async ({ page }) => {
+    const worldFixture = JSON.stringify({
+      version: 24,
+      type: 'full',
+      exportedAt: 1_700_000_000_000,
+      world: {
+        id: 'rail-fixture-world',
+        name: 'The Salt Ledger',
+        description: 'Fixture.',
+        coverImageId: null,
+        theme: null,
+        continuityStaleThreshold: 5,
+        readingMode: true,
+        createdAt: 1_700_000_000_000,
+        updatedAt: 1_700_000_000_000,
+      },
+      mapLayers: [], locationMarkers: [], characters: [], items: [],
+      characterSnapshots: [], characterMovements: [], itemPlacements: [],
+      locationSnapshots: [], itemSnapshots: [], itemCustody: [],
+      relationships: [], relationshipSnapshots: [], timelines: [],
+      chapters: [], events: [], blobs: [], travelModes: [],
+      timelineRelationships: [], crossTimelineArtifacts: [], mapRoutes: [],
+      mapRegions: [], mapRegionSnapshots: [], mapAnnotations: [],
+      loreCategories: [], lorePages: [], factions: [], factionMemberships: [],
+      factionRelationships: [], knowledgeFacts: [], knowledgeReveals: [],
+      characterGoals: [], sceneTexts: [], plotThreads: [], motifs: [],
+      proseNotes: [], revisionTasks: [], customFieldDefs: [], fieldValues: [],
+      researchItems: [], successions: [], continuitySuppressions: [],
+      writingLogs: [], writingSprints: [], tombstones: [],
+    })
+
+    await page.route('**/library/index.json*', (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: MOCK_INDEX }),
+    )
+    await page.route('**/library/rail-fixture.pwk*', (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: worldFixture }),
+    )
+
+    await resetDB(page)
+    const rail = page.getByRole('complementary', { name: 'Library' })
+    await expect(rail).toBeVisible()
+
+    // Download the fixture once so Download again appears on return.
+    await rail.getByRole('button', { name: /^Download \(/ }).click()
+    await expect(page).toHaveURL(/#\/worlds\/rail-fixture-world/)
+
+    await page.goto('/#/', { waitUntil: 'load' })
+    await page.getByRole('button', { name: 'Library', exact: true }).click()
+    await expect(rail).toBeVisible()
+
+    const opener = rail.getByRole('button', { name: /Download again.*The Salt Ledger/ })
+    await expect(opener).toBeVisible()
+    await opener.focus()
+    await page.keyboard.press('Enter')
+
+    const confirm = page.getByRole('alertdialog')
+    await expect(confirm).toBeVisible()
+    const focusInsideConfirm = () => confirm.evaluate((el) => el.contains(document.activeElement))
+    expect(await focusInsideConfirm()).toBe(true)
+
+    // Both Shift+Tab from Cancel and Tab past Replace stay strictly inside the confirmation.
+    for (let i = 0; i < 4; i++) {
+      await page.keyboard.press('Shift+Tab')
+      expect(await focusInsideConfirm()).toBe(true)
+    }
+    for (let i = 0; i < 4; i++) {
+      await page.keyboard.press('Tab')
+      expect(await focusInsideConfirm()).toBe(true)
+    }
+
+    // Dismissing with Escape leaves the rail open and puts focus back on Download again.
+    await page.keyboard.press('Escape')
+    await expect(confirm).toHaveCount(0)
+    await expect(rail).toBeVisible()
+    await expect(opener).toBeFocused()
+  })
+
+  test('Try again retries a failed book download rather than only clearing the error', async ({ page }) => {
+    const worldFixture = JSON.stringify({
+      version: 24,
+      type: 'full',
+      exportedAt: 1_700_000_000_000,
+      world: {
+        id: 'rail-fixture-world',
+        name: 'The Salt Ledger',
+        description: 'Fixture.',
+        coverImageId: null,
+        theme: null,
+        continuityStaleThreshold: 5,
+        readingMode: true,
+        createdAt: 1_700_000_000_000,
+        updatedAt: 1_700_000_000_000,
+      },
+      mapLayers: [], locationMarkers: [], characters: [], items: [],
+      characterSnapshots: [], characterMovements: [], itemPlacements: [],
+      locationSnapshots: [], itemSnapshots: [], itemCustody: [],
+      relationships: [], relationshipSnapshots: [], timelines: [],
+      chapters: [], events: [], blobs: [], travelModes: [],
+      timelineRelationships: [], crossTimelineArtifacts: [], mapRoutes: [],
+      mapRegions: [], mapRegionSnapshots: [], mapAnnotations: [],
+      loreCategories: [], lorePages: [], factions: [], factionMemberships: [],
+      factionRelationships: [], knowledgeFacts: [], knowledgeReveals: [],
+      characterGoals: [], sceneTexts: [], plotThreads: [], motifs: [],
+      proseNotes: [], revisionTasks: [], customFieldDefs: [], fieldValues: [],
+      researchItems: [], successions: [], continuitySuppressions: [],
+      writingLogs: [], writingSprints: [], tombstones: [],
+    })
+
+    let downloadAttempts = 0
+    await page.route('**/library/index.json*', (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: MOCK_INDEX }),
+    )
+    await page.route('**/library/rail-fixture.pwk*', (route) => {
+      downloadAttempts += 1
+      if (downloadAttempts === 1) {
+        return route.fulfill({ status: 503, contentType: 'text/plain', body: 'Temporary outage' })
+      }
+      return route.fulfill({ status: 200, contentType: 'application/json', body: worldFixture })
+    })
+
+    await resetDB(page)
+    const rail = page.getByRole('complementary', { name: 'Library' })
+    await expect(rail).toBeVisible()
+
+    await rail.getByRole('button', { name: /^Download \(/ }).click()
+    await expect(rail.getByRole('button', { name: 'Try again' })).toBeVisible({ timeout: 15_000 })
+    expect(downloadAttempts).toBe(1)
+
+    await rail.getByRole('button', { name: 'Try again' }).click()
+    await expect(page).toHaveURL(/#\/worlds\/rail-fixture-world/, { timeout: 20_000 })
+    expect(downloadAttempts).toBe(2)
+  })
 })
+
