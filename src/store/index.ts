@@ -140,6 +140,12 @@ interface UISlice {
   /** NavItem.to segments pinned to stay visible when Story tools is collapsed. */
   pinnedNavTools: string[]
   togglePinnedNavTool: (to: string) => void
+  /**
+   * User's explicit open/closed choice for the desktop Library column on the
+   * world selector. `null` until toggled, so an empty shelf opens it by default.
+   */
+  libraryRailOpen: boolean | null
+  setLibraryRailOpen: (open: boolean | null) => void
   /** Whether the chapter screen's binder — the chapters-and-scenes tree — is showing. */
   binderOpen: boolean
   /**
@@ -401,6 +407,8 @@ export const useAppStore = create<AppStore>()(
           ? state.pinnedNavTools.filter((t) => t !== to)
           : [...state.pinnedNavTools, to],
       })),
+      libraryRailOpen: null,
+      setLibraryRailOpen: (open) => set({ libraryRailOpen: open }),
       binderOpen: true,
       setBinderOpen: (open) => set({ binderOpen: open }),
       pageAside: false,
@@ -479,6 +487,7 @@ export const useAppStore = create<AppStore>()(
           pinnedNavTools: Array.isArray(p.pinnedNavTools)
             ? p.pinnedNavTools.filter((x): x is string => typeof x === 'string')
             : current.pinnedNavTools,
+          libraryRailOpen: typeof p.libraryRailOpen === 'boolean' ? p.libraryRailOpen : null,
         }
       },
       partialize: (state) => ({
@@ -492,6 +501,7 @@ export const useAppStore = create<AppStore>()(
         navPinned: state.navPinned,
         storyToolsOpen: state.storyToolsOpen,
         pinnedNavTools: state.pinnedNavTools,
+        libraryRailOpen: state.libraryRailOpen,
         binderOpen: state.binderOpen,
         layoutByWorld: state.layoutByWorld,
         tabByWorld: state.tabByWorld,

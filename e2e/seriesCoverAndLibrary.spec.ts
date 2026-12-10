@@ -308,8 +308,7 @@ test.describe('Series cover images and Library series downloads', () => {
     )
 
     await resetDB(page)
-    await page.getByRole('button', { name: 'Library' }).click()
-    const lib = page.getByRole('dialog', { name: 'Library' })
+    const lib = page.getByRole('complementary', { name: 'Library' })
     await expect(lib).toBeVisible()
 
     // Searching by Book 2's title finds the series entry.
@@ -333,8 +332,8 @@ test.describe('Series cover images and Library series downloads', () => {
     await expect(main.getByRole('region', { name: /^Series:/ })).toHaveCount(0)
     await expect(main.getByRole('heading', { name: 'Salt One' })).toBeVisible()
 
-    // 2. Re-open Library and upgrade to the full series.
-    await page.getByRole('button', { name: 'Library' }).click()
+    // 2. Re-open Library rail and upgrade to the full series.
+    await page.getByRole('button', { name: 'Library', exact: true }).click()
     await expect(lib).toBeVisible()
     await expect(lib.getByRole('button', { name: 'Open Salt One' })).toBeVisible()
     await lib.getByRole('button', { name: /Download series.*The Salt Chronicles/ }).click()

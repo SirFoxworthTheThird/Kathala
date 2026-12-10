@@ -1,5 +1,6 @@
 import { test, expect, type Page } from '@playwright/test'
 import { resetDB } from './helpers/reset'
+import { ensureLibraryOpen } from './helpers/library'
 
 /**
  * Asked for from use: *can we order the Library alphabetically and have a
@@ -15,8 +16,7 @@ import { resetDB } from './helpers/reset'
 
 async function openLibrary(page: Page) {
   await resetDB(page)
-  await page.getByRole('button', { name: 'Library', exact: true }).click()
-  await expect(page.getByRole('heading', { name: 'Library' })).toBeVisible()
+  await ensureLibraryOpen(page)
   // The catalogue is fetched, so wait for a card rather than a timeout.
   await expect(page.getByRole('button', { name: /^Download \(/ }).first())
     .toBeVisible({ timeout: 60_000 })

@@ -1,20 +1,22 @@
 import { useState, useRef, useMemo } from 'react'
 import faviconUrl from '/logo-128.png'
 import { Plus, Scroll, Upload, Sparkles, AlertCircle, FileText, BookOpen } from 'lucide-react'
-import { useWorlds } from '@/db/hooks/useWorlds'
+import { useWorldsQuery } from '@/db/hooks/useWorlds'
 import { Button } from '@/components/ui/button'
 import { EmptyState } from '@/components/EmptyState'
 import { WorldCard } from './WorldCard'
 import { SeriesCard, SeriesImportDialog } from './SeriesCard'
 import { CreateWorldDialog } from './CreateWorldDialog'
 import { ImportManuscriptDialog } from './ImportManuscriptDialog'
-import { LibraryDialog } from './LibraryDialog'
+import { LibraryDialog, LibraryRail } from './LibraryDialog'
 import { LLMPromptDialog } from './LLMPromptDialog'
 import { useNavigate } from 'react-router-dom'
 import { importWorld, importWorldImages, importSeriesData, isSeriesFile, readSeriesFile, type SeriesExportFile } from '@/lib/exportImport'
 import { startReadingAtOpening } from '@/db/hooks/useReadingStart'
 import { partitionShelfWorlds, readingLeads } from '@/lib/worldShelves'
 import { importCollision, type ImportCollision } from '@/lib/importCollision'
+import { resolveLibraryRailOpen } from '@/lib/libraryRail'
+import { useMediaQuery, WIDE } from '@/lib/useMediaQuery'
 import { ConfirmDialog } from '@/components/ConfirmDialog'
 import { useAppStore } from '@/store'
 
@@ -35,11 +37,26 @@ declare global {
 }
 
 export default function WorldSelectorView() {
-  const worlds = useWorlds()
+  const worldsQuery = useWorldsQuery()
+  const worldsLoaded = worldsQuery !== undefined
+  const worlds = useMemo(() => worldsQuery ?? [], [worldsQuery])
+  const installedWorldIds = useMemo(() => new Set(worlds.map((w) => w.id)), [worlds])
   // A book of a series is on the shelf inside its series' card, not beside it (issue #698).
   const { drafts, reading } = useMemo(() => partitionShelfWorlds(worlds), [worlds])
   const positionByWorld = useAppStore((st) => st.eventByWorld)
   const openingByWorld = useAppStore((st) => st.openingByWorld)
+  const libraryRailPref = useAppStore((st) => st.libraryRailOpen)
+  const setLibraryRailOpen = useAppStore((st) => st.setLibraryRailOpen)
+  const wide = useMediaQuery(WIDE)
+  const railOpen = resolveLibraryRailOpen({
+    wide,
+    worldsLoaded,
+    worldCount: worlds.length,
+    preference: libraryRailPref,
+  })
+  const shelfGridClass = railOpen
+    ? 'grid grid-cols-1 gap-4 sm:grid-cols-2 2xl:grid-cols-3'
+    : 'grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4'
   const readingBooks = useMemo(
     () => reading.flatMap((w) => (w.kind === 'series' ? worlds.filter((b) => b.seriesId === w.id) : [w])),
     [reading, worlds],
@@ -60,7 +77,7 @@ export default function WorldSelectorView() {
         <BookOpen className="h-4 w-4" aria-hidden="true" />
         Reading
       </h2>
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+      <div className={shelfGridClass}>
         {reading.map((world) => (
           world.kind === 'series'
             ? <SeriesCard key={world.id} series={world} />
@@ -72,7 +89,8 @@ export default function WorldSelectorView() {
   const [dialogOpen, setDialogOpen] = useState(false)
   const [manuscriptOpen, setManuscriptOpen] = useState(false)
   const [promptOpen, setPromptOpen] = useState(false)
-  const [libraryOpen, setLibraryOpen] = useState(false)
+  const [libraryModalOpen, setLibraryModalOpen] = useState(false)
+  const libraryButtonRef = useRef<HTMLButtonElement>(null)
   /*
     The file formats used to be explained permanently in the header — an action
     nobody had started, described with two extensions a new user has never seen.
@@ -213,8 +231,8 @@ export default function WorldSelectorView() {
   }
 
   return (
-    <div className="flex min-h-[100dvh] flex-col">
-      <header className="border-b border-[hsl(var(--border))] bg-[hsl(var(--card))] px-4 py-4 sm:px-6">
+    <div className="flex min-h-[100dvh] flex-col lg:h-[100dvh] lg:overflow-hidden">
+      <header className="shrink-0 border-b border-[hsl(var(--border))] bg-[hsl(var(--card))] px-4 py-4 sm:px-6">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-center gap-3">
             <img src={faviconUrl} alt="Kathala" className="h-10 w-10 rounded object-cover" />
@@ -264,8 +282,14 @@ export default function WorldSelectorView() {
               </span>
               <div className="flex flex-wrap items-center gap-2">
                 <Button
+                  ref={libraryButtonRef}
                   variant="outline"
-                  onClick={() => setLibraryOpen(true)}
+                  aria-expanded={wide ? railOpen : libraryModalOpen}
+                  className={wide && railOpen ? 'border-[hsl(var(--ring))] bg-[hsl(var(--accent))] text-[hsl(var(--accent-foreground))]' : undefined}
+                  onClick={() => {
+                    if (wide) setLibraryRailOpen(!railOpen)
+                    else setLibraryModalOpen(true)
+                  }}
                 >
                   <BookOpen className="h-4 w-4" />
                   Library
@@ -307,105 +331,123 @@ export default function WorldSelectorView() {
         )}
       </header>
 
-      <main className="flex-1 p-6">
-        {worlds.length === 0 ? (
-          /*
-            No buttons here on purpose.
+      <div className="flex min-h-0 flex-1">
+        <main className="min-w-0 flex-1 p-6 lg:overflow-y-auto">
+          {worlds.length === 0 ? (
+            /*
+              No buttons here on purpose.
 
-            Three of the five entry points used to sit in this space, ungrouped,
-            directly under the header's two labelled groups — a second, competing
-            hierarchy, with a different label for the same thing ("Create World"
-            for what the header calls "New World") and no mention of the Library
-            at all, which is the best first run this app has.
+              Three of the five entry points used to sit in this space, ungrouped,
+              directly under the header's two labelled groups — a second, competing
+              hierarchy, with a different label for the same thing ("Create World"
+              for what the header calls "New World") and no mention of the Library
+              at all, which is the best first run this app has.
 
-            Repeating a button that is already on screen and already grouped is
-            what caused that, so the empty state names the routes in prose and
-            points up at them instead. It also keeps every entry point to exactly
-            one control: two buttons reading "New World" on one screen is an
-            ambiguity for anyone navigating by name, not only for a test.
-          */
-          <EmptyState
-            icon={Scroll}
-            title="No worlds yet"
-            description="Use New World at the top of the screen to start from scratch, or the Library to open a world built from a published book. You can also bring in a .pwk export or a manuscript draft from there."
+              Repeating a button that is already on screen and already grouped is
+              what caused that, so the empty state names the routes in prose and
+              points up at them instead. It also keeps every entry point to exactly
+              one control: two buttons reading "New World" on one screen is an
+              ambiguity for anyone navigating by name, not only for a test.
+            */
+            <EmptyState
+              icon={Scroll}
+              title="No worlds yet"
+              description={
+                railOpen
+                  ? 'Use New World at the top of the screen to start from scratch, or pick a published book from the Library on the right. You can also bring in a .pwk export or a manuscript draft from there.'
+                  : 'Use New World at the top of the screen to start from scratch, or the Library to open a world built from a published book. You can also bring in a .pwk export or a manuscript draft from there.'
+              }
+            />
+          ) : (
+            /*
+              Two shelves, not one.
+
+              A book downloaded from the library and a draft being written are
+              different things that happen to share a card, and they sort
+              together, so a reader with half the library loses their own two
+              drafts among eight other people's books. The cards already differ —
+              a reading world carries "Chapter 5 of 17" and a draft does not — and
+              the actions do too: you export and sequel a draft, you resume a book.
+
+              This used to say the sort date "for a download is whenever it was
+              fetched". It is not: `applyWorldImport` writes the world record
+              straight out of the `.pwk`, so a downloaded book keeps the date the
+              fixture was authored on. That is why the split alone was not enough
+              — see W19-5 on the ordering in `useWorlds`.
+
+              Your own work leads, because this is a writing tool — unless a book
+              on the reading shelf has somebody's place kept in it, in which case
+              they are coming back to it and it goes first (`readingLeads`). A
+              reader on a 390px phone met the strapline, five ways to start a
+              world and the demo worlds before their book, which began 916px down
+              an 844px viewport.
+
+              Swapped by reordering the sections, not by CSS `order`: that would
+              leave the reading shelf second in the DOM and second in the tab
+              order while sitting first on screen, which is the visual-order trap
+              WCAG 1.3.2 and 2.4.3 name.
+
+              Either shelf is dropped when empty rather than standing there as an
+              empty heading.
+            */
+            <div className="flex flex-col gap-8">
+              {readingFirst && readingShelf}
+              <section className="flex flex-col gap-3">
+                {reading.length > 0 && (
+                  <h2 className="text-sm font-semibold uppercase tracking-wider text-[hsl(var(--muted-foreground))]">
+                    Your worlds
+                  </h2>
+                )}
+                <div className={shelfGridClass}>
+                  {drafts.map((world) => (
+                    world.kind === 'series'
+                      ? <SeriesCard key={world.id} series={world} />
+                      : <WorldCard key={world.id} world={world} />
+                  ))}
+                  {/*
+                    Stays with the drafts: it makes a world to write, not to read.
+
+                    SEL-5: it read "New World", the same as the header button, so
+                    the screen offered the same thing under one name in two places
+                    with nothing saying they were the same thing. The empty state
+                    above already refuses to do that, and its comment says why —
+                    but the populated case did it anyway.
+
+                    Named for what it is instead, in the app's own words: the
+                    empty state calls this route "start from scratch". Deliberately
+                    not "Start a new world", which still *contains* "new world" —
+                    `getByRole` matches names by substring, so that would leave the
+                    ambiguity exactly where it was. The title states the relation
+                    the finding asked for.
+                  */}
+                  <button
+                    onClick={() => setDialogOpen(true)}
+                    title="Start from scratch — the same as New World, at the top of the screen"
+                    className="flex min-h-32 flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-[hsl(var(--border))] text-[hsl(var(--muted-foreground))] transition-colors hover:border-[hsl(var(--ring))] hover:text-[hsl(var(--foreground))]"
+                  >
+                    <Plus className="h-6 w-6" />
+                    <span className="text-sm">Start from scratch</span>
+                  </button>
+                </div>
+              </section>
+
+              {!readingFirst && readingShelf}
+            </div>
+          )}
+        </main>
+
+        {wide && (
+          <LibraryRail
+            open={railOpen}
+            onClose={() => {
+              setLibraryRailOpen(false)
+              libraryButtonRef.current?.focus()
+            }}
+            onOpenWorld={(worldId) => navigate(`/worlds/${worldId}`)}
+            installedWorldIds={installedWorldIds}
           />
-        ) : (
-          /*
-            Two shelves, not one.
-
-            A book downloaded from the library and a draft being written are
-            different things that happen to share a card, and they sort
-            together, so a reader with half the library loses their own two
-            drafts among eight other people's books. The cards already differ —
-            a reading world carries "Chapter 5 of 17" and a draft does not — and
-            the actions do too: you export and sequel a draft, you resume a book.
-
-            This used to say the sort date "for a download is whenever it was
-            fetched". It is not: `applyWorldImport` writes the world record
-            straight out of the `.pwk`, so a downloaded book keeps the date the
-            fixture was authored on. That is why the split alone was not enough
-            — see W19-5 on the ordering in `useWorlds`.
-
-            Your own work leads, because this is a writing tool — unless a book
-            on the reading shelf has somebody's place kept in it, in which case
-            they are coming back to it and it goes first (`readingLeads`). A
-            reader on a 390px phone met the strapline, five ways to start a
-            world and the demo worlds before their book, which began 916px down
-            an 844px viewport.
-
-            Swapped by reordering the sections, not by CSS `order`: that would
-            leave the reading shelf second in the DOM and second in the tab
-            order while sitting first on screen, which is the visual-order trap
-            WCAG 1.3.2 and 2.4.3 name.
-
-            Either shelf is dropped when empty rather than standing there as an
-            empty heading.
-          */
-          <div className="flex flex-col gap-8">
-            {readingFirst && readingShelf}
-            <section className="flex flex-col gap-3">
-              {reading.length > 0 && (
-                <h2 className="text-sm font-semibold uppercase tracking-wider text-[hsl(var(--muted-foreground))]">
-                  Your worlds
-                </h2>
-              )}
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-                {drafts.map((world) => (
-                  world.kind === 'series'
-                    ? <SeriesCard key={world.id} series={world} />
-                    : <WorldCard key={world.id} world={world} />
-                ))}
-                {/*
-                  Stays with the drafts: it makes a world to write, not to read.
-
-                  SEL-5: it read "New World", the same as the header button, so
-                  the screen offered the same thing under one name in two places
-                  with nothing saying they were the same thing. The empty state
-                  above already refuses to do that, and its comment says why —
-                  but the populated case did it anyway.
-
-                  Named for what it is instead, in the app's own words: the
-                  empty state calls this route "start from scratch". Deliberately
-                  not "Start a new world", which still *contains* "new world" —
-                  `getByRole` matches names by substring, so that would leave the
-                  ambiguity exactly where it was. The title states the relation
-                  the finding asked for.
-                */}
-                <button
-                  onClick={() => setDialogOpen(true)}
-                  title="Start from scratch — the same as New World, at the top of the screen"
-                  className="flex min-h-32 flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-[hsl(var(--border))] text-[hsl(var(--muted-foreground))] transition-colors hover:border-[hsl(var(--ring))] hover:text-[hsl(var(--foreground))]"
-                >
-                  <Plus className="h-6 w-6" />
-                  <span className="text-sm">Start from scratch</span>
-                </button>
-              </div>
-            </section>
-
-            {!readingFirst && readingShelf}
-          </div>
         )}
-      </main>
+      </div>
 
       <CreateWorldDialog
         open={dialogOpen}
@@ -466,12 +508,14 @@ export default function WorldSelectorView() {
         onChoose={(mode) => void bringInSeries(mode)}
       />
 
-      <LibraryDialog
-        open={libraryOpen}
-        onClose={() => setLibraryOpen(false)}
-        onOpenWorld={(worldId) => { setLibraryOpen(false); navigate(`/worlds/${worldId}`) }}
-        installedWorldIds={new Set(worlds.map((w) => w.id))}
-      />
+      {!wide && (
+        <LibraryDialog
+          open={libraryModalOpen}
+          onClose={() => setLibraryModalOpen(false)}
+          onOpenWorld={(worldId) => { setLibraryModalOpen(false); navigate(`/worlds/${worldId}`) }}
+          installedWorldIds={installedWorldIds}
+        />
+      )}
     </div>
   )
 }

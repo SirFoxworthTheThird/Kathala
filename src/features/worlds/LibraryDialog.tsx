@@ -1,6 +1,7 @@
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useOverlayFocus } from '@/lib/useOverlayFocus'
-import { BookOpen, Download, Check, X, AlertTriangle, Search, Library } from 'lucide-react'
+import { escapeCloses, somethingAbove } from '@/lib/escapeCloses'
+import { BookOpen, Download, Check, X, AlertTriangle, Search, Library, WifiOff } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import {
   downloadBytes, downloadLibraryWorld, fetchLibraryIndex, formatBytes,
@@ -20,7 +21,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger, TabCount } from '@/components
  * 404s or is blocked takes itself off the card rather than leaving a broken
  * frame. Lazily loaded — the list is longer than the dialog.
  */
-function LibraryCover({ src, title }: { src: string; title: string }) {
+function LibraryCover({ src, title, compact = false }: { src: string; title: string; compact?: boolean }) {
   const [failed, setFailed] = useState(false)
   if (failed) return null
   return (
@@ -29,7 +30,7 @@ function LibraryCover({ src, title }: { src: string; title: string }) {
       alt={`${title} cover`}
       loading="lazy"
       onError={() => setFailed(true)}
-      className="h-24 w-16 shrink-0 rounded border border-[hsl(var(--border))] bg-[hsl(var(--muted))] object-cover"
+      className={`${compact ? 'h-20 w-14' : 'h-24 w-16'} shrink-0 rounded border border-[hsl(var(--border))] bg-[hsl(var(--muted))] object-cover`}
     />
   )
 }
@@ -91,39 +92,46 @@ function Elsewhere({
   )
 }
 
-/**
- * The library.
- *
- * These worlds double as a reading companion: because every view reads state
- * relative to the time cursor, a reader can set it to the chapter they have
- * reached and ask where everyone is without being told anything that happens
- * later. That is the reason to ship them, and it only works if the reader
- * controls the cursor — so they land as ordinary local worlds rather than
- * anything remote or read-through.
- */
-export function LibraryDialog({
-  open,
-  onClose,
-  onOpenWorld,
-  installedWorldIds,
-}: {
+interface PendingConfirm {
+  entry: LibraryEntry
+  withImages: boolean
+  book?: LibrarySeriesBook
+  existingBookTitles?: string[]
+}
+
+interface LibraryBrowserProps {
   open: boolean
   onClose: () => void
   onOpenWorld: (worldId: string) => void
   installedWorldIds: ReadonlySet<string>
+}
+
+/**
+ * Shared state and rendering for the Library catalogue, used by both the
+ * desktop side column (`LibraryRail`) and the narrow-screen modal
+ * (`LibraryDialog`) so behaviour, search, series downloads and replace
+ * confirmations never drift apart.
+ */
+function useLibraryCatalogue({
+  open,
+  onOpenWorld,
+  installedWorldIds,
+  compact,
+}: {
+  open: boolean
+  onOpenWorld: (worldId: string) => void
+  installedWorldIds: ReadonlySet<string>
+  compact: boolean
 }) {
   const [entries, setEntries] = useState<LibraryEntry[] | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [offlineError, setOfflineError] = useState(false)
+  const [retryCount, setRetryCount] = useState(0)
   const [busyId, setBusyId] = useState<string | null>(null)
   const [stage, setStage] = useState<string>('')
   const [imagesWarning, setImagesWarning] = useState<string | null>(null)
   /** Entry awaiting confirmation that replacing the local copy is intended. */
-  const [confirming, setConfirming] = useState<{
-    entry: LibraryEntry
-    withImages: boolean
-    book?: LibrarySeriesBook
-    existingBookTitles?: string[]
-  } | null>(null)
+  const [confirming, setConfirming] = useState<PendingConfirm | null>(null)
   const [query, setQuery] = useState('')
 
   const baseUrl = libraryCatalogueUrl()
@@ -138,57 +146,32 @@ export function LibraryDialog({
     [baseUrl],
   )
 
-  /*
-    Escape backs out of whatever is in front of you: the replace confirm if it
-    is up, the catalogue otherwise.
-
-    Both halves were missing. This dialog is hand-rolled rather than the shared
-    `Dialog`, so **X-11**'s Escape sweep passed it by exactly as it did the Help
-    panel — and unlike those, it has no backdrop click either, so its close
-    button was the only way out. The confirm stacked on top is hand-rolled too
-    and had no key of its own, so Escape in front of it did nothing at all.
-
-    Innermost first, in one handler, which is the rule **X-13** was filed for:
-    two listeners that both fire would answer the question *and* throw away the
-    catalogue behind it in a single keypress.
-  */
-  /*
-    A dialog to the keyboard and a screen reader (UX-1-5): it had no role, no
-    name and no focus trap, so focus stayed on *Library* behind the backdrop,
-    Shift+Tab walked the covered page, and closing dropped focus on <body>. The
-    trap holds the whole overlay; the catalogue is `inert` while the confirm is
-    up, so Tab there stays on the question.
-  */
-  const overlayRef = useRef<HTMLDivElement>(null)
-  const titleId = useId()
-  const confirmTitleId = useId()
-  useOverlayFocus(overlayRef, open)
-  const confirmRef = useRef<HTMLDivElement>(null)
-  useEffect(() => {
-    if (confirming) confirmRef.current?.querySelector<HTMLElement>('button')?.focus()
-  }, [confirming])
-
-  useEffect(() => {
-    if (!open) return
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape' || e.defaultPrevented) return
-      if (confirming) setConfirming(null)
-      else onClose()
-    }
-    document.addEventListener('keydown', onKey)
-    return () => document.removeEventListener('keydown', onKey)
-  }, [open, confirming, onClose])
-
   useEffect(() => {
     if (!open || entries) return
     let cancelled = false
     fetchLibraryIndex(baseUrl, fetcher)
-      .then((index) => { if (!cancelled) setEntries(index.entries) })
+      .then((index) => {
+        if (!cancelled) {
+          setEntries(index.entries)
+          setError(null)
+          setOfflineError(false)
+        }
+      })
       .catch((e: unknown) => {
-        if (!cancelled) setError(e instanceof Error ? e.message : 'Could not load the library')
+        if (!cancelled) {
+          const isOffline = typeof navigator !== 'undefined' && navigator.onLine === false
+          setOfflineError(isOffline)
+          setError(e instanceof Error ? e.message : 'Could not load the library')
+        }
       })
     return () => { cancelled = true }
-  }, [open, entries, baseUrl, fetcher])
+  }, [open, entries, baseUrl, fetcher, retryCount])
+
+  function retry() {
+    setError(null)
+    setOfflineError(false)
+    setRetryCount((n) => n + 1)
+  }
 
   /*
     Alphabetical, filed past a leading article, and narrowed by the search box.
@@ -197,12 +180,10 @@ export function LibraryDialog({
   const shown = useMemo(() => browseLibrary(entries ?? [], query), [entries, query])
   const groups = useMemo(() => groupByProse(shown), [shown])
   /*
-    Which tab is showing. Not reset when the dialog closes: a reader who came
+    Which tab is showing. Not reset when the library closes: a reader who came
     for the structure-only worlds is likely to come back for them.
   */
   const [shelf, setShelf] = useState<'readable' | 'structure'>('readable')
-
-  if (!open) return null
 
   /**
    * Import reuses the world id in the file and replaces whatever is under it,
@@ -237,6 +218,7 @@ export function LibraryDialog({
     setConfirming(null)
     setBusyId(targetKey)
     setError(null)
+    setOfflineError(false)
     setImagesWarning(null)
     try {
       const result = await downloadLibraryWorld(baseUrl, entry, {
@@ -250,6 +232,7 @@ export function LibraryDialog({
       }
       onOpenWorld(result.worldId)
     } catch (e) {
+      setOfflineError(typeof navigator !== 'undefined' && navigator.onLine === false)
       setError(e instanceof Error ? e.message : 'Download failed')
     } finally {
       setBusyId(null)
@@ -272,19 +255,19 @@ export function LibraryDialog({
       so a voice user can still ask for what they see.
     */
     const key = entry.id.replace(/[^A-Za-z0-9_-]/g, '_')
-    const titleId = `library-title-${key}`
-    const named = (what: string) => ({ id: `library-${what}-${key}`, 'aria-labelledby': `library-${what}-${key} ${titleId}` })
+    const entryTitleId = `library-title-${key}`
+    const named = (what: string) => ({ id: `library-${what}-${key}`, 'aria-labelledby': `library-${what}-${key} ${entryTitleId}` })
     return (
       <li
         key={entry.id}
         className="rounded-md border border-[hsl(var(--border))] p-3"
       >
         <div className="flex gap-3">
-          {entry.cover && <LibraryCover src={entry.cover} title={entry.title} />}
+          {entry.cover && <LibraryCover src={entry.cover} title={entry.title} compact={compact} />}
 
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-baseline gap-x-2">
-              <h3 id={titleId} className="text-sm font-semibold text-[hsl(var(--foreground))]">{entry.title}</h3>
+              <h3 id={entryTitleId} className="text-sm font-semibold text-[hsl(var(--foreground))]">{entry.title}</h3>
               {isSeries && (
                 <span className="inline-flex items-center gap-1 rounded bg-[hsl(var(--muted))] px-1.5 py-0.5 text-[10px] font-medium text-[hsl(var(--muted-foreground))]">
                   <Library className="h-2.5 w-2.5" aria-hidden="true" />
@@ -322,7 +305,7 @@ export function LibraryDialog({
                   <div className="flex min-w-0 items-baseline gap-2">
                     <span className="tabular-nums text-[11px] text-[hsl(var(--muted-foreground))]">{idx + 1}.</span>
                     <span className="truncate text-xs font-medium text-[hsl(var(--foreground))]">{book.title}</span>
-                    {book.counts?.chapters ? (
+                    {book.counts?.chapters && !compact ? (
                       <span className="hidden shrink-0 text-[11px] text-[hsl(var(--muted-foreground))] sm:inline">
                         {book.counts.chapters} {book.counts.chapters === 1 ? 'chapter' : 'chapters'}
                       </span>
@@ -432,6 +415,361 @@ export function LibraryDialog({
     )
   }
 
+  return {
+    entries,
+    error,
+    offlineError,
+    imagesWarning,
+    confirming,
+    setConfirming,
+    query,
+    setQuery,
+    shown,
+    groups,
+    shelf,
+    setShelf,
+    retry,
+    download,
+    renderEntry,
+  }
+}
+
+function LibraryStatusBanners({
+  error,
+  offlineError,
+  imagesWarning,
+  onRetry,
+}: {
+  error: string | null
+  offlineError: boolean
+  imagesWarning: string | null
+  onRetry: () => void
+}) {
+  return (
+    <>
+      {error && offlineError && (
+        <div className="mt-3 rounded-md border border-[hsl(var(--border))] bg-[hsl(var(--muted)/0.35)] px-3 py-2.5 text-sm text-[hsl(var(--muted-foreground))]">
+          <p className="flex items-start gap-2">
+            <WifiOff className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            <span>
+              You’re offline — the Library needs a connection to browse new books. Any worlds you have already downloaded stay ready on your shelf.
+            </span>
+          </p>
+          <Button variant="outline" size="sm" className="mt-2 h-7 text-xs" onClick={onRetry}>
+            Try again
+          </Button>
+        </div>
+      )}
+      {error && !offlineError && (
+        <div className="mt-3 rounded-md border border-[hsl(var(--destructive)/0.4)] bg-[hsl(var(--destructive)/0.1)] px-3 py-2 text-sm text-[hsl(var(--foreground))]">
+          <p>{error}</p>
+          <Button variant="outline" size="sm" className="mt-2 h-7 text-xs" onClick={onRetry}>
+            Try again
+          </Button>
+        </div>
+      )}
+      {imagesWarning && (
+        <p className="mt-3 flex items-start gap-2 rounded-md border border-[hsl(var(--border))] px-3 py-2 text-sm text-[hsl(var(--muted-foreground))]">
+          <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+          {imagesWarning}
+        </p>
+      )}
+    </>
+  )
+}
+
+function LibraryCatalogueList({
+  catalogue,
+  compact = false,
+}: {
+  catalogue: ReturnType<typeof useLibraryCatalogue>
+  compact?: boolean
+}) {
+  const { entries, error, shown, query, setQuery, groups, shelf, setShelf, renderEntry } = catalogue
+  return (
+    <>
+      {entries === null && !error && (
+        <p className="py-6 text-center text-sm text-[hsl(var(--muted-foreground))]">Loading…</p>
+      )}
+      {/*
+        Says what was searched for, because "no results" on its own leaves
+        a reader wondering whether the catalogue failed to load.
+      */}
+      {entries !== null && shown.length === 0 && query.trim() && (
+        <div className="flex flex-col items-center gap-2 py-6 text-center text-sm text-[hsl(var(--muted-foreground))]">
+          <span>No book here matches “{query.trim()}”.</span>
+          <Button variant="outline" size="sm" onClick={() => setQuery('')}>
+            Show all {entries.length}
+          </Button>
+        </div>
+      )}
+
+      {/*
+        Two shelves, because they are two different offers: one you can read
+        and one you can only look at. A search narrows both, and a shelf with
+        nothing left in it takes its heading with it — an empty "Structure
+        only" under a search for "bronte" would read as a broken filter.
+      */}
+      {entries !== null && (groups.grouped ? (
+        <Tabs value={shelf} onValueChange={(v) => setShelf(v as 'readable' | 'structure')} className="mt-3">
+          <TabsList className={compact ? 'w-full' : undefined}>
+            <TabsTrigger value="readable" className={compact ? 'flex-1 px-2 text-xs' : undefined}>
+              Books you can read<TabCount n={groups.readable.length} />
+            </TabsTrigger>
+            <TabsTrigger value="structure" className={compact ? 'flex-1 px-2 text-xs' : undefined}>
+              Structure only<TabCount n={groups.structureOnly.length} />
+            </TabsTrigger>
+          </TabsList>
+          <TabsContent value="readable">
+            <Shelf
+              note="The whole text is in the book. Reading mode unlocks the world beside it, a chapter at a time."
+              entries={groups.readable}
+              render={renderEntry}
+              empty={
+                <Elsewhere
+                  count={groups.structureOnly.length}
+                  query={query}
+                  other="Structure only"
+                  onSwitch={() => setShelf('structure')}
+                />
+              }
+            />
+          </TabsContent>
+          <TabsContent value="structure">
+            <Shelf
+              note="Characters, places, chronology and continuity — no text from the book."
+              entries={groups.structureOnly}
+              render={renderEntry}
+              empty={
+                <Elsewhere
+                  count={groups.readable.length}
+                  query={query}
+                  other="Books you can read"
+                  onSwitch={() => setShelf('readable')}
+                />
+              }
+            />
+          </TabsContent>
+        </Tabs>
+      ) : (
+        <ul className="mt-3 flex flex-col gap-2">
+          {shown.map(renderEntry)}
+        </ul>
+      ))}
+    </>
+  )
+}
+
+function LibraryConfirmModal({
+  confirming,
+  confirmTitleId,
+  onCancel,
+  onConfirm,
+}: {
+  confirming: PendingConfirm | null
+  confirmTitleId: string
+  onCancel: () => void
+  onConfirm: (pending: PendingConfirm) => void
+}) {
+  const confirmRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (confirming) confirmRef.current?.querySelector<HTMLElement>('button')?.focus()
+  }, [confirming])
+
+  if (!confirming) return null
+  return (
+    <div className="fixed inset-0 z-[2100] flex items-center justify-center bg-black/50 p-4">
+      <div ref={confirmRef} role="alertdialog" aria-modal="true" aria-labelledby={confirmTitleId} className="w-full max-w-sm rounded-lg border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-4 shadow-xl">
+        <h3 id={confirmTitleId} className="text-sm font-semibold text-[hsl(var(--foreground))]">
+          {confirming.book
+            ? `Replace your copy of “${confirming.book.title}”?`
+            : confirming.existingBookTitles?.length
+            ? `Replace ${confirming.existingBookTitles.map((t) => `“${t}”`).join(', ')} with the full series?`
+            : `Replace your copy of “${confirming.entry.title}”?`}
+        </h3>
+        <p className="mt-2 text-sm text-[hsl(var(--muted-foreground))]">
+          {confirming.existingBookTitles?.length
+            ? `Downloading the full “${confirming.entry.title}” series replaces your existing standalone copy of ${confirming.existingBookTitles.map((t) => `“${t}”`).join(', ')} and discards any changes you made in it.`
+            : confirming.entry.kind === 'series' && !confirming.book
+            ? 'You already have this series. Downloading it again restores the original and discards anything you have changed or added in it.'
+            : 'You already have this world. Downloading it again restores the original and discards anything you have changed or added in it.'}
+        </p>
+        <div className="mt-4 flex justify-end gap-2">
+          <Button size="sm" variant="outline" onClick={onCancel}>Cancel</Button>
+          <Button size="sm" onClick={() => onConfirm(confirming)}>
+            Replace
+          </Button>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+/**
+ * The docked desktop Library column (`>= 1024px`).
+ *
+ * Lives beside `<main>` as a complementary `<aside>` so newcomers on an empty
+ * desktop shelf see published books immediately without hunting for the header
+ * button, while returning writers can fold it away and keep their choice.
+ */
+export function LibraryRail({
+  open,
+  onClose,
+  onOpenWorld,
+  installedWorldIds,
+}: LibraryBrowserProps) {
+  const catalogue = useLibraryCatalogue({ open, onOpenWorld, installedWorldIds, compact: true })
+  const { confirming, setConfirming, entries, error, offlineError, imagesWarning, query, setQuery, retry, download } = catalogue
+  const titleId = useId()
+  const confirmTitleId = useId()
+
+  useEffect(() => {
+    if (!open) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || e.defaultPrevented) return
+      if (confirming) {
+        e.preventDefault()
+        setConfirming(null)
+        return
+      }
+      if (!escapeCloses(e) || somethingAbove(document)) return
+      onClose()
+    }
+    window.addEventListener('keydown', onKey, true)
+    return () => window.removeEventListener('keydown', onKey, true)
+  }, [open, confirming, setConfirming, onClose])
+
+  if (!open) return null
+
+  return (
+    <>
+      <aside
+        aria-labelledby={titleId}
+        inert={confirming ? true : undefined}
+        className="flex w-[24rem] xl:w-[26rem] shrink-0 flex-col overflow-hidden border-l border-[hsl(var(--border))] bg-[hsl(var(--card))]"
+      >
+        <div className="flex shrink-0 items-center gap-2 border-b border-[hsl(var(--border))] px-4 py-3">
+          <BookOpen className="h-4 w-4 text-[hsl(var(--muted-foreground))]" aria-hidden="true" />
+          <h2 id={titleId} className="flex-1 text-sm font-semibold text-[hsl(var(--foreground))]">Library</h2>
+          <button
+            onClick={onClose}
+            aria-label="Close library"
+            className="pw-tap rounded-md p-1.5 text-[hsl(var(--muted-foreground))] hover:bg-[hsl(var(--accent))] hover:text-[hsl(var(--foreground))] transition-colors"
+          >
+            <X className="h-4 w-4" aria-hidden="true" />
+          </button>
+        </div>
+
+        <div className="shrink-0 px-4 pt-3">
+          <p className="text-xs leading-relaxed text-[hsl(var(--muted-foreground))]">
+            Worlds built from published books, to explore how Kathala fits together — and to
+            read alongside. Set the chapter cursor to where you are and the app will only tell
+            you what is true by then.
+          </p>
+
+          <LibraryStatusBanners
+            error={error}
+            offlineError={offlineError}
+            imagesWarning={imagesWarning}
+            onRetry={retry}
+          />
+
+          {/*
+            The search box appears once the catalogue has, so it never offers to
+            filter nothing. No autofocus: opening the page should not steal focus
+            from the shelf or header.
+          */}
+          {entries !== null && entries.length > 0 && (
+            <div className="relative mt-3">
+              <Search
+                className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[hsl(var(--muted-foreground))]"
+                aria-hidden="true"
+              />
+              <Input
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                aria-label="Search the library by title or author"
+                placeholder="Search by title or author…"
+                className="h-9 pl-8 text-sm"
+              />
+            </div>
+          )}
+        </div>
+
+        <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-4">
+          <LibraryCatalogueList catalogue={catalogue} compact />
+        </div>
+      </aside>
+
+      <LibraryConfirmModal
+        confirming={confirming}
+        confirmTitleId={confirmTitleId}
+        onCancel={() => setConfirming(null)}
+        onConfirm={(pending) => void download(pending.entry, pending.withImages, pending.book)}
+      />
+    </>
+  )
+}
+
+/**
+ * The library modal (used on narrow screens where there is no room for the
+ * desktop column beside the shelf).
+ *
+ * These worlds double as a reading companion: because every view reads state
+ * relative to the time cursor, a reader can set it to the chapter they have
+ * reached and ask where everyone is without being told anything that happens
+ * later. That is the reason to ship them, and it only works if the reader
+ * controls the cursor — so they land as ordinary local worlds rather than
+ * anything remote or read-through.
+ */
+export function LibraryDialog({
+  open,
+  onClose,
+  onOpenWorld,
+  installedWorldIds,
+}: LibraryBrowserProps) {
+  const catalogue = useLibraryCatalogue({ open, onOpenWorld, installedWorldIds, compact: false })
+  const { confirming, setConfirming, entries, error, offlineError, imagesWarning, query, setQuery, retry, download } = catalogue
+
+  /*
+    Escape backs out of whatever is in front of you: the replace confirm if it
+    is up, the catalogue otherwise.
+
+    Both halves were missing. This dialog is hand-rolled rather than the shared
+    `Dialog`, so **X-11**'s Escape sweep passed it by exactly as it did the Help
+    panel — and unlike those, it has no backdrop click either, so its close
+    button was the only way out. The confirm stacked on top is hand-rolled too
+    and had no key of its own, so Escape in front of it did nothing at all.
+
+    Innermost first, in one handler, which is the rule **X-13** was filed for:
+    two listeners that both fire would answer the question *and* throw away the
+    catalogue behind it in a single keypress.
+  */
+  /*
+    A dialog to the keyboard and a screen reader (UX-1-5): it had no role, no
+    name and no focus trap, so focus stayed on *Library* behind the backdrop,
+    Shift+Tab walked the covered page, and closing dropped focus on <body>. The
+    trap holds the whole overlay; the catalogue is `inert` while the confirm is
+    up, so Tab there stays on the question.
+  */
+  const overlayRef = useRef<HTMLDivElement>(null)
+  const titleId = useId()
+  const confirmTitleId = useId()
+  useOverlayFocus(overlayRef, open)
+
+  useEffect(() => {
+    if (!open) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || e.defaultPrevented) return
+      if (confirming) setConfirming(null)
+      else onClose()
+    }
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [open, confirming, setConfirming, onClose])
+
+  if (!open) return null
+
   return (
     <div ref={overlayRef} className="fixed inset-0 z-[2000] flex items-start justify-center overflow-y-auto bg-black/50 p-4 sm:p-8">
       <div
@@ -460,17 +798,12 @@ export function LibraryDialog({
             you what is true by then.
           </p>
 
-          {error && (
-            <p className="mt-3 rounded-md border border-[hsl(var(--destructive)/0.4)] bg-[hsl(var(--destructive)/0.1)] px-3 py-2 text-sm text-[hsl(var(--foreground))]">
-              {error}
-            </p>
-          )}
-          {imagesWarning && (
-            <p className="mt-3 flex items-start gap-2 rounded-md border border-[hsl(var(--border))] px-3 py-2 text-sm text-[hsl(var(--muted-foreground))]">
-              <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-              {imagesWarning}
-            </p>
-          )}
+          <LibraryStatusBanners
+            error={error}
+            offlineError={offlineError}
+            imagesWarning={imagesWarning}
+            onRetry={retry}
+          />
 
           {/*
             The search box appears once the catalogue has, so it never offers to
@@ -493,106 +826,16 @@ export function LibraryDialog({
             </div>
           )}
 
-          {entries === null && !error && (
-            <p className="py-6 text-center text-sm text-[hsl(var(--muted-foreground))]">Loading…</p>
-          )}
-          {/*
-            Says what was searched for, because "no results" on its own leaves
-            a reader wondering whether the catalogue failed to load.
-          */}
-          {entries !== null && shown.length === 0 && query.trim() && (
-            <div className="flex flex-col items-center gap-2 py-6 text-center text-sm text-[hsl(var(--muted-foreground))]">
-              <span>No book here matches “{query.trim()}”.</span>
-              <Button variant="outline" size="sm" onClick={() => setQuery('')}>
-                Show all {entries.length}
-              </Button>
-            </div>
-          )}
-
-          {/*
-            Two shelves, because they are two different offers: one you can read
-            and one you can only look at. A search narrows both, and a shelf with
-            nothing left in it takes its heading with it — an empty "Structure
-            only" under a search for "bronte" would read as a broken filter.
-          */}
-          {entries !== null && (groups.grouped ? (
-            <Tabs value={shelf} onValueChange={(v) => setShelf(v as 'readable' | 'structure')} className="mt-3">
-              <TabsList>
-                <TabsTrigger value="readable">
-                  Books you can read<TabCount n={groups.readable.length} />
-                </TabsTrigger>
-                <TabsTrigger value="structure">
-                  Structure only<TabCount n={groups.structureOnly.length} />
-                </TabsTrigger>
-              </TabsList>
-              <TabsContent value="readable">
-                <Shelf
-                  note="The whole text is in the book. Reading mode unlocks the world beside it, a chapter at a time."
-                  entries={groups.readable}
-                  render={renderEntry}
-                  empty={
-                    <Elsewhere
-                      count={groups.structureOnly.length}
-                      query={query}
-                      other="Structure only"
-                      onSwitch={() => setShelf('structure')}
-                    />
-                  }
-                />
-              </TabsContent>
-              <TabsContent value="structure">
-                <Shelf
-                  note="Characters, places, chronology and continuity — no text from the book."
-                  entries={groups.structureOnly}
-                  render={renderEntry}
-                  empty={
-                    <Elsewhere
-                      count={groups.readable.length}
-                      query={query}
-                      other="Books you can read"
-                      onSwitch={() => setShelf('readable')}
-                    />
-                  }
-                />
-              </TabsContent>
-            </Tabs>
-          ) : (
-            <ul className="mt-3 flex flex-col gap-2">
-              {shown.map(renderEntry)}
-            </ul>
-          ))}
+          <LibraryCatalogueList catalogue={catalogue} />
         </div>
       </div>
 
-      {confirming && (
-        <div className="fixed inset-0 z-[2100] flex items-center justify-center bg-black/50 p-4">
-          <div ref={confirmRef} role="alertdialog" aria-modal="true" aria-labelledby={confirmTitleId} className="w-full max-w-sm rounded-lg border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-4 shadow-xl">
-            <h3 id={confirmTitleId} className="text-sm font-semibold text-[hsl(var(--foreground))]">
-              {confirming.book
-                ? `Replace your copy of “${confirming.book.title}”?`
-                : confirming.existingBookTitles?.length
-                ? `Replace ${confirming.existingBookTitles.map((t) => `“${t}”`).join(', ')} with the full series?`
-                : `Replace your copy of “${confirming.entry.title}”?`}
-            </h3>
-            <p className="mt-2 text-sm text-[hsl(var(--muted-foreground))]">
-              {confirming.existingBookTitles?.length
-                ? `Downloading the full “${confirming.entry.title}” series replaces your existing standalone copy of ${confirming.existingBookTitles.map((t) => `“${t}”`).join(', ')} and discards any changes you made in it.`
-                : confirming.entry.kind === 'series' && !confirming.book
-                ? 'You already have this series. Downloading it again restores the original and discards anything you have changed or added in it.'
-                : 'You already have this world. Downloading it again restores the original and discards anything you have changed or added in it.'}
-            </p>
-            <div className="mt-4 flex justify-end gap-2">
-              <Button size="sm" variant="outline" onClick={() => setConfirming(null)}>Cancel</Button>
-              <Button
-                size="sm"
-                onClick={() => void download(confirming.entry, confirming.withImages, confirming.book)}
-              >
-                Replace
-              </Button>
-            </div>
-          </div>
-        </div>
-      )}
+      <LibraryConfirmModal
+        confirming={confirming}
+        confirmTitleId={confirmTitleId}
+        onCancel={() => setConfirming(null)}
+        onConfirm={(pending) => void download(pending.entry, pending.withImages, pending.book)}
+      />
     </div>
   )
 }
