@@ -1,4 +1,4 @@
-import { useRef } from 'react'
+import { useEffect, useRef } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { GitFork, Network } from 'lucide-react'
 import { cn } from '@/lib/utils'
@@ -11,6 +11,23 @@ const TABS: ReadonlyArray<{ id: RelationsTab; label: string; to: string; icon: t
 ]
 
 /**
+ * Tab awaiting focus after an arrow-key route switch unmounts the outgoing
+ * view and mounts the destination view's tablist. Cleared as soon as the
+ * destination tab takes focus (or on any pointer click).
+ */
+const pendingFocus: { tab: RelationsTab | null } = { tab: null }
+
+function setPendingFocusTab(tab: RelationsTab | null) {
+  pendingFocus.tab = tab
+}
+
+function consumePendingFocusTab(active: RelationsTab): boolean {
+  if (pendingFocus.tab !== active) return false
+  pendingFocus.tab = null
+  return true
+}
+
+/**
  * Shared two-tab switcher uniting the social relationship network and the
  * generational family tree under the single Relations navigation destination.
  * Both routes (`/relationships` and `/family`) remain direct URLs so bookmarks,
@@ -21,10 +38,16 @@ export function RelationsViewTabs({ active }: { active: RelationsTab }) {
   const navigate = useNavigate()
   const refs = useRef<Array<HTMLButtonElement | null>>([])
 
-  function select(tab: RelationsTab, focusIdx?: number) {
+  useEffect(() => {
+    if (!consumePendingFocusTab(active)) return
+    const idx = TABS.findIndex((t) => t.id === active)
+    if (idx !== -1) refs.current[idx]?.focus({ preventScroll: true })
+  }, [active])
+
+  function select(tab: RelationsTab, fromKeyboard = false) {
     const target = TABS.find((t) => t.id === tab)
     if (!target || !worldId) return
-    if (focusIdx !== undefined) refs.current[focusIdx]?.focus()
+    setPendingFocusTab(fromKeyboard && tab !== active ? tab : null)
     if (tab !== active) navigate(`/worlds/${worldId}/${target.to}`)
   }
 
@@ -45,12 +68,12 @@ export function RelationsViewTabs({ active }: { active: RelationsTab }) {
             role="tab"
             aria-selected={selected}
             tabIndex={selected ? 0 : -1}
-            onClick={() => select(t.id)}
+            onClick={() => select(t.id, false)}
             onKeyDown={(e) => {
               if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
                 e.preventDefault()
                 const nextIdx = (idx + (e.key === 'ArrowRight' ? 1 : -1) + TABS.length) % TABS.length
-                select(TABS[nextIdx].id, nextIdx)
+                select(TABS[nextIdx].id, true)
               }
             }}
             className={cn(

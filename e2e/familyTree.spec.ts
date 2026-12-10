@@ -356,11 +356,22 @@ test.describe('the family tree', () => {
 
     await expect(node(page, 'Frances').locator('img')).toHaveCount(0)
 
-    // Keyboard ArrowLeft from Family tree tab switches back to Network.
-    await tablist.getByRole('tab', { name: 'Family tree' }).focus()
+    // Keyboard arrow-key navigation preserves focus on the destination tab across route unmounts:
+    // focus Network → ArrowRight → Family tree is focused → ArrowLeft (without refocusing) → Network is focused.
+    await tablist.getByRole('tab', { name: 'Network' }).click()
+    await expect(page).toHaveURL(new RegExp(`#/worlds/${worldId}/relationships$`))
+    const networkTab = tablist.getByRole('tab', { name: 'Network' })
+    const familyTab = tablist.getByRole('tab', { name: 'Family tree' })
+    await networkTab.focus()
+    await page.keyboard.press('ArrowRight')
+    await expect(page).toHaveURL(new RegExp(`#/worlds/${worldId}/family$`))
+    await expect(familyTab).toHaveAttribute('aria-selected', 'true')
+    await expect(familyTab).toBeFocused()
+
     await page.keyboard.press('ArrowLeft')
     await expect(page).toHaveURL(new RegExp(`#/worlds/${worldId}/relationships$`))
-    await expect(tablist.getByRole('tab', { name: 'Network' })).toHaveAttribute('aria-selected', 'true')
+    await expect(networkTab).toHaveAttribute('aria-selected', 'true')
+    await expect(networkTab).toBeFocused()
 
     // Tabs stay visible in reading mode too (PageHeader's authoring actions hide, tabs do not).
     await page.evaluate(async (id) => {
@@ -372,4 +383,3 @@ test.describe('the family tree', () => {
     await expect(page.getByRole('tablist', { name: 'Relations views' }).getByRole('tab', { name: 'Family tree' })).toHaveAttribute('aria-selected', 'true')
   })
 })
-

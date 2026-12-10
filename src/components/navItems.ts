@@ -67,9 +67,9 @@ export function visibleNavItems({ readingMode }: { readingMode: boolean }): NavI
  * `'relationships'`.
  */
 export function activeNavSegment(pathname: string): string | null {
-  const m = pathname.match(/^\/worlds\/[^/]+(?:\/([^/]+))?/)
+  const m = pathname.match(/^\/worlds\/[^/]+(?:\/([^/]+))?/i)
   if (!m) return null
-  const seg = m[1] ?? ''
+  const seg = (m[1] ?? '').toLowerCase()
   return seg === 'family' ? 'relationships' : seg
 }
 

@@ -79,12 +79,14 @@ test.describe('Collapsible Story tools navigation', () => {
     await expect(toggle).toHaveAttribute('aria-expanded', 'false')
     expect(await linkNames(page)).toEqual(['Dashboard', 'Manuscript', 'Characters', 'Maps', 'Items', 'Knowledge', 'Settings'])
 
-    // Navigating directly to /family keeps the unified Relations tool active and visible while collapsed.
-    await page.goto(`/#/worlds/${worldId}/family`, { waitUntil: 'load' })
-    await settle(page)
-    await expect(toggle).toHaveAttribute('aria-expanded', 'false')
-    expect(await linkNames(page)).toEqual(['Dashboard', 'Manuscript', 'Characters', 'Maps', 'Items', 'Relations', 'Knowledge', 'Settings'])
-    await expect(rail.getByRole('link', { name: 'Relations', exact: true })).toHaveAttribute('aria-current', 'page')
+    // Navigating directly to /family (and uppercase /FAMILY or /RELATIONSHIPS) keeps Relations active while collapsed.
+    for (const seg of ['family', 'FAMILY', 'RELATIONSHIPS']) {
+      await page.goto(`/#/worlds/${worldId}/${seg}`, { waitUntil: 'load' })
+      await settle(page)
+      await expect(toggle).toHaveAttribute('aria-expanded', 'false')
+      expect(await linkNames(page)).toEqual(['Dashboard', 'Manuscript', 'Characters', 'Maps', 'Items', 'Relations', 'Knowledge', 'Settings'])
+      await expect(rail.getByRole('link', { name: 'Relations', exact: true })).toHaveAttribute('aria-current', 'page')
+    }
 
     // Navigating directly to an unpinned Story tool (Arc) keeps it visible in fixed order while collapsed.
     await page.goto(`/#/worlds/${worldId}/arc`, { waitUntil: 'load' })
