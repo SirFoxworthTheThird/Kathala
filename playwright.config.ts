@@ -53,6 +53,9 @@ export default defineConfig({
   reporter: 'html',
   use: {
     baseURL: E2E_DEV ? DEV_URL : PREVIEW_URL,
+    // Keep non-PWA specs isolated from background precaching and SW fetch interception;
+    // `e2e/pwaInstall.spec.ts` opts back in with `test.use({ serviceWorkers: 'allow' })`.
+    serviceWorkers: 'block',
     trace: 'on-first-retry',
   },
   projects: [

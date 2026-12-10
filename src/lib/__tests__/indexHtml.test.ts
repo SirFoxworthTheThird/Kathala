@@ -121,4 +121,40 @@ describe('index.html', () => {
       expect(main).toContain("title: 'Kathala'")
     })
   })
+
+  describe('installable browser app metadata', () => {
+    it('declares a same-origin web app manifest, apple-touch-icon, and theme color', () => {
+      expect(markup).toMatch(/<link\s+rel="manifest"\s+href="\/manifest\.webmanifest"\s*\/>/)
+      expect(markup).toMatch(/<link\s+rel="apple-touch-icon"\s+href="\/apple-touch-icon\.png"\s*\/>/)
+      expect(markup).toMatch(/<meta\s+name="theme-color"\s+content="#[0-9a-fA-F]{6}"\s*\/>/)
+    })
+
+    it('ships a valid standalone manifest whose icon files all exist in public/', async () => {
+      const { existsSync, readFileSync } = await import('node:fs')
+      const { resolve } = await import('node:path')
+      const publicDir = resolve(process.cwd(), 'public')
+      const raw = readFileSync(resolve(publicDir, 'manifest.webmanifest'), 'utf8')
+      const manifest = JSON.parse(raw) as {
+        name: string
+        short_name: string
+        display: string
+        start_url: string
+        icons: Array<{ src: string; sizes: string; type: string; purpose?: string }>
+      }
+
+      expect(manifest.name).toBe('Kathala')
+      expect(manifest.short_name).toBe('Kathala')
+      expect(manifest.display).toBe('standalone')
+      expect(manifest.start_url).toBe('./')
+      expect(manifest.icons.some((i) => i.sizes === '192x192' && i.type === 'image/png')).toBe(true)
+      expect(manifest.icons.some((i) => i.sizes === '512x512' && i.type === 'image/png')).toBe(true)
+      expect(manifest.icons.some((i) => i.sizes === '512x512' && i.purpose?.includes('maskable'))).toBe(true)
+
+      for (const icon of manifest.icons) {
+        const rel = icon.src.replace(/^\.\//, '')
+        expect(existsSync(resolve(publicDir, rel)), `missing manifest icon public/${rel}`).toBe(true)
+      }
+      expect(existsSync(resolve(publicDir, 'apple-touch-icon.png')), 'missing public/apple-touch-icon.png').toBe(true)
+    })
+  })
 })

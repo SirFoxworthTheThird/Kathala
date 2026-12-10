@@ -1,4 +1,13 @@
-import { importWorld, importWorldImages } from '@/lib/exportImport'
+import {
+  extractBookFromSeriesFile,
+  importSeriesData,
+  importWorld,
+  importWorldData,
+  importWorldImages,
+  isSeriesFile,
+  readSeriesFile,
+  type BlobExport,
+} from '@/lib/exportImport'
 import { startReadingAtOpening } from '@/db/hooks/useReadingStart'
 
 /**
@@ -12,15 +21,36 @@ import { startReadingAtOpening } from '@/db/hooks/useReadingStart'
  * downloaded is an ordinary world the reader fully owns.
  */
 
+export interface LibrarySeriesBook {
+  /** The book's own `world.id` inside the series `.pwk`. */
+  worldId: string
+  /** The book's title, in reading order. */
+  title: string
+  /** Optional cover art for the book (same URL rules as `LibraryEntry.cover`). */
+  cover?: string
+  counts?: {
+    characters?: number
+    chapters?: number
+    events?: number
+    locations?: number
+  }
+  hasProse?: boolean
+}
+
 export interface LibraryEntry {
   /** Stable slug for the catalogue entry. */
   id: string
   /**
-   * The world id inside the `.pwk`. Import reuses it and replaces any world
-   * already under it, so this is both how "already downloaded" is detected and
-   * the reason a second download has to be confirmed.
+   * The world id inside the `.pwk` (or the series' own `world.id` when
+   * `kind === 'series'`). Import reuses it and replaces any world already under
+   * it, so this is both how "already downloaded" is detected and the reason a
+   * second download has to be confirmed.
    */
   worldId: string
+  /** Absent for a standalone book; `'series'` for a multi-book series `.pwk`. */
+  kind?: 'series'
+  /** Books inside a series entry, in reading order. Present when `kind === 'series'`. */
+  books?: LibrarySeriesBook[]
   title: string
   /** The author of the underlying work, always shown. */
   author: string
@@ -134,7 +164,7 @@ export function parseLibraryIndex(raw: unknown): LibraryIndex {
   if (!Array.isArray(obj.entries)) throw new Error('Library index is missing its entries')
 
   const entries = obj.entries.map((value, i) => {
-    const e = value as Record<string, unknown>
+    const e = { ...(value as Record<string, unknown>) }
     for (const field of ['id', 'worldId', 'title', 'author', 'blurb', 'data', 'notice'] as const) {
       if (typeof e[field] !== 'string' || !e[field]) {
         throw new Error(`Library entry ${i} is missing ${field}`)
@@ -164,6 +194,34 @@ export function parseLibraryIndex(raw: unknown): LibraryIndex {
     if (e.cover !== undefined && !(typeof e.cover === 'string' && isAllowedCover(e.cover))) {
       delete e.cover
     }
+
+    if (e.kind === 'series') {
+      if (!Array.isArray(e.books) || e.books.length === 0) {
+        throw new Error(`Library series entry ${i} is missing books`)
+      }
+      e.books = e.books.map((rawBook, bIdx) => {
+        if (typeof rawBook !== 'object' || rawBook === null) {
+          throw new Error(`Library series entry ${i} book ${bIdx} is invalid`)
+        }
+        const b = { ...(rawBook as Record<string, unknown>) }
+        if (typeof b.worldId !== 'string' || !b.worldId) {
+          throw new Error(`Library series entry ${i} book ${bIdx} is missing worldId`)
+        }
+        if (typeof b.title !== 'string' || !b.title) {
+          throw new Error(`Library series entry ${i} book ${bIdx} is missing title`)
+        }
+        if (b.cover !== undefined && !(typeof b.cover === 'string' && isAllowedCover(b.cover))) {
+          delete b.cover
+        }
+        if (b.hasProse !== undefined && typeof b.hasProse !== 'boolean') {
+          delete b.hasProse
+        }
+        return b as unknown as LibrarySeriesBook
+      })
+    } else if (e.kind !== undefined) {
+      delete e.kind
+    }
+
     return e as unknown as LibraryEntry
   })
 
@@ -205,12 +263,19 @@ export type DownloadStage = 'world' | 'images'
 export interface DownloadOptions {
   /** Image bundles dwarf the data, so pulling them is a separate decision. */
   withImages?: boolean
+  /**
+   * When downloading from a `kind: 'series'` entry, optionally extract and
+   * import only this single book as a standalone world instead of the whole
+   * series.
+   */
+  bookWorldId?: string
   onStage?: (stage: DownloadStage) => void
   fetcher?: Fetcher
 }
 
 /**
- * Download one library world into the local database, returning its world id.
+ * Download one library world (or a whole series, or one book extracted from a
+ * series) into the local database, returning the world id to open.
  *
  * Images are fetched only after the world itself is in, and a failure there is
  * swallowed deliberately: a reader with a complete world and no portraits has
@@ -221,13 +286,81 @@ export async function downloadLibraryWorld(
   baseUrl: string,
   entry: LibraryEntry,
   options: DownloadOptions = {},
-): Promise<{ worldId: string; imagesFailed: boolean }> {
+): Promise<{ worldId: string; seriesId?: string; imagesFailed: boolean }> {
   const fetcher = options.fetcher ?? fetch
 
   options.onStage?.('world')
   const dataRes = await fetcher(`${baseUrl}${entry.data}`)
   if (!dataRes.ok) throw new Error(`Could not download “${entry.title}” (${dataRes.status})`)
-  const worldFile = new File([await dataRes.blob()], entry.data, { type: 'application/json' })
+  const text = await dataRes.text()
+
+  let parsed: unknown
+  try {
+    parsed = JSON.parse(text)
+  } catch {
+    throw new Error(`Could not read “${entry.title}”`)
+  }
+
+  if (isSeriesFile(parsed)) {
+    const seriesFile = readSeriesFile(parsed)
+
+    if (options.bookWorldId) {
+      let extraBlobs: BlobExport[] = []
+      let imagesFailed = false
+      if (options.withImages && entry.images) {
+        options.onStage?.('images')
+        try {
+          const imgRes = await fetcher(`${baseUrl}${entry.images}`)
+          if (!imgRes.ok) throw new Error(String(imgRes.status))
+          const imgData = (await imgRes.json()) as { type?: unknown; blobs?: unknown }
+          if (imgData.type === 'images' && Array.isArray(imgData.blobs)) {
+            extraBlobs = imgData.blobs as BlobExport[]
+          }
+        } catch {
+          imagesFailed = true
+        }
+      }
+      const standalone = extractBookFromSeriesFile(seriesFile, options.bookWorldId, extraBlobs)
+      const worldId = await importWorldData(standalone)
+      await startReadingAtOpening(worldId)
+      return { worldId, imagesFailed }
+    }
+
+    const inheritedReadingMode = seriesFile.series.world.readingMode
+    const normalizedSeriesFile = inheritedReadingMode === undefined
+      ? seriesFile
+      : {
+          ...seriesFile,
+          books: seriesFile.books.map((book) => ({
+            ...book,
+            world: {
+              ...book.world,
+              readingMode: book.world.readingMode ?? inheritedReadingMode,
+            },
+          })),
+        }
+
+    const seriesId = await importSeriesData(normalizedSeriesFile, 'replace', 'newer', undefined, true)
+    for (const book of normalizedSeriesFile.books) {
+      await startReadingAtOpening(book.world.id)
+    }
+    const openWorldId = normalizedSeriesFile.books[0]?.world.id ?? seriesId
+
+    if (!options.withImages || !entry.images) return { worldId: openWorldId, seriesId, imagesFailed: false }
+
+    options.onStage?.('images')
+    try {
+      const imgRes = await fetcher(`${baseUrl}${entry.images}`)
+      if (!imgRes.ok) throw new Error(String(imgRes.status))
+      const imgFile = new File([await imgRes.blob()], entry.images, { type: 'application/json' })
+      await importWorldImages(imgFile)
+      return { worldId: openWorldId, seriesId, imagesFailed: false }
+    } catch {
+      return { worldId: openWorldId, seriesId, imagesFailed: true }
+    }
+  }
+
+  const worldFile = new File([text], entry.data, { type: 'application/json' })
   const worldId = await importWorld(worldFile)
   /*
     Open the book at its first scene before anyone sees it.

@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
-import { ArrowLeft, Trash2, Eye, EyeOff, X, Tag, Link, Clock, Users, Package, MapPin, ChevronDown } from 'lucide-react'
+import { ArrowLeft, Trash2, Eye, EyeOff, X, Tag, Link, Clock, Users, Package, MapPin, Shield, ChevronDown } from 'lucide-react'
 import {
   useLorePage, useLoreCategories,
   updateLorePage, deleteLorePage,
@@ -10,6 +10,7 @@ import { NotReachedYet } from '@/components/NotReachedYet'
 import { useCharacters } from '@/db/hooks/useCharacters'
 import { useItems } from '@/db/hooks/useItems'
 import { useAllLocationMarkers } from '@/db/hooks/useLocationMarkers'
+import { useFactions } from '@/db/hooks/useFactions'
 import { useWorldEvents, useWorldChapters } from '@/db/hooks/useTimeline'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -45,7 +46,7 @@ function MarkdownPreview({ body }: { body: string }) {
 }
 
 // ── Entity picker dropdown ────────────────────────────────────────────────────
-type EntityEntry = { id: string; label: string; type: 'character' | 'item' | 'location' }
+type EntityEntry = { id: string; label: string; type: 'character' | 'item' | 'location' | 'faction' }
 
 function EntityPicker({
   worldId,
@@ -63,9 +64,11 @@ function EntityPicker({
   const characters = useCharacters(worldId)
   const items = useItems(worldId)
   const markers = useAllLocationMarkers(worldId)
+  const factions = useFactions(worldId)
 
   const allEntities: EntityEntry[] = [
     ...characters.map((c) => ({ id: c.id, label: c.name, type: 'character' as const })),
+    ...factions.map((f) => ({ id: f.id, label: f.name, type: 'faction' as const })),
     ...items.map((i) => ({ id: i.id, label: i.name, type: 'item' as const })),
     ...markers.map((m) => ({ id: m.id, label: m.name, type: 'location' as const })),
   ]
@@ -91,8 +94,8 @@ function EntityPicker({
     )
   }
 
-  const typeIcon = { character: Users, item: Package, location: MapPin }
-  const typeColor = { character: 'text-blue-400', item: 'text-amber-400', location: 'text-green-400' }
+  const typeIcon = { character: Users, faction: Shield, item: Package, location: MapPin }
+  const typeColor = { character: 'text-blue-400', faction: 'text-purple-400', item: 'text-amber-400', location: 'text-green-400' }
 
   const toggleRef = useRef<HTMLButtonElement>(null)
   return (
@@ -243,8 +246,24 @@ export default function LorePageEditor() {
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [dirty, setDirty] = useState(false)
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const inFlightSave = useRef<Promise<void> | null>(null)
+  const deletedRef = useRef(false)
+  const latestRef = useRef({
+    pageId: pageId ?? null,
+    dirty: false,
+    title: '',
+    body: '',
+    tags: [] as string[],
+    categoryId: null as string | null,
+    linkedEntityIds: [] as string[],
+    visibleFromEventId: null as string | null,
+  })
+  useEffect(() => {
+    latestRef.current = { pageId: pageId ?? null, dirty, title, body, tags, categoryId, linkedEntityIds, visibleFromEventId }
+  }, [pageId, dirty, title, body, tags, categoryId, linkedEntityIds, visibleFromEventId])
 
   useEffect(() => {
+    deletedRef.current = false
     if (!page) return
     setTitle(page.title)
     setBody(page.body)
@@ -256,36 +275,78 @@ export default function LorePageEditor() {
   }, [page?.id]) // eslint-disable-line react-hooks/exhaustive-deps -- reseed the form only when a different page is opened, not on every save
 
   useEffect(() => {
-    if (!dirty || !pageId) return
+    if (!dirty || !pageId || deletedRef.current) return
     if (saveTimer.current) clearTimeout(saveTimer.current)
     saveTimer.current = setTimeout(async () => {
+      saveTimer.current = null
+      if (deletedRef.current) return
+      latestRef.current.dirty = false
       // Autosave, so one editing burst collapses to one undo step.
-      await updateLorePage(
+      const p = updateLorePage(
         pageId,
         { title: title.trim() || 'Untitled', body, tags, categoryId, linkedEntityIds, visibleFromEventId },
         { coalesce: true },
       )
+      inFlightSave.current = p
+      try { await p } finally { if (inFlightSave.current === p) inFlightSave.current = null }
       setDirty(false)
     }, 800)
-    return () => { if (saveTimer.current) clearTimeout(saveTimer.current) }
+    return () => { if (saveTimer.current) { clearTimeout(saveTimer.current); saveTimer.current = null } }
   }, [title, body, tags, categoryId, linkedEntityIds, visibleFromEventId, dirty]) // eslint-disable-line react-hooks/exhaustive-deps -- autosave is driven by content edits; pageId is fixed for the mount
+
+  // Flush any pending debounced edits if the writer navigates away (e.g. via sidebar) before the 800ms timer fires.
+  useEffect(() => () => {
+    if (saveTimer.current) { clearTimeout(saveTimer.current); saveTimer.current = null }
+    const cur = latestRef.current
+    if (!cur.dirty || !cur.pageId || deletedRef.current) return
+    cur.dirty = false
+    void updateLorePage(
+      cur.pageId,
+      {
+        title: cur.title.trim() || 'Untitled',
+        body: cur.body,
+        tags: cur.tags,
+        categoryId: cur.categoryId,
+        linkedEntityIds: cur.linkedEntityIds,
+        visibleFromEventId: cur.visibleFromEventId,
+      },
+      { coalesce: true },
+    )
+  }, [pageId])
 
   function markDirty() { setDirty(true) }
 
   async function flushSave() {
-    if (!pageId) return
-    if (saveTimer.current) clearTimeout(saveTimer.current)
-    await updateLorePage(
-      pageId,
-      { title: title.trim() || 'Untitled', body, tags, categoryId, linkedEntityIds, visibleFromEventId },
+    const cur = latestRef.current
+    if (!cur.pageId || deletedRef.current) return
+    if (!cur.dirty) {
+      if (inFlightSave.current) await inFlightSave.current
+      return
+    }
+    if (saveTimer.current) { clearTimeout(saveTimer.current); saveTimer.current = null }
+    cur.dirty = false
+    setDirty(false)
+    const p = updateLorePage(
+      cur.pageId,
+      {
+        title: cur.title.trim() || 'Untitled',
+        body: cur.body,
+        tags: cur.tags,
+        categoryId: cur.categoryId,
+        linkedEntityIds: cur.linkedEntityIds,
+        visibleFromEventId: cur.visibleFromEventId,
+      },
       { coalesce: true },
     )
-    setDirty(false)
+    inFlightSave.current = p
+    try { await p } finally { if (inFlightSave.current === p) inFlightSave.current = null }
   }
 
   async function handleDelete() {
     if (!pageId) return
-    if (saveTimer.current) clearTimeout(saveTimer.current)
+    deletedRef.current = true
+    latestRef.current.dirty = false
+    if (saveTimer.current) { clearTimeout(saveTimer.current); saveTimer.current = null }
     await deleteLorePage(pageId)
     navigate(`/worlds/${worldId}/lore`)
   }
@@ -459,6 +520,7 @@ export default function LorePageEditor() {
           aria-label="Title"
           value={title}
           onChange={(e) => { setTitle(e.target.value); markDirty() }}
+          onBlur={() => { void flushSave() }}
         />
       </div>
 
@@ -472,6 +534,7 @@ export default function LorePageEditor() {
             placeholder="Write your lore here… (Markdown supported)"
             value={body}
             onChange={(e) => { setBody(e.target.value); markDirty() }}
+            onBlur={() => { void flushSave() }}
           />
         )}
       </div>

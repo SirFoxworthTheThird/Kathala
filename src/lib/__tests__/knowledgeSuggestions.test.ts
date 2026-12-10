@@ -31,7 +31,7 @@ function reveal(factId: string, characterId: string, eventId: string): Knowledge
 const chapters = [chapter('c1', 1), chapter('c2', 2), chapter('c3', 3)]
 
 describe('suggestDeathFacts', () => {
-  it('proposes a fact at a character\'s first death, not covered by an existing fact', () => {
+  it('proposes a fact at a character\'s first death, not covered by an existing fact, with only living witnesses', () => {
     const events = [event('e1', 'c1', 0, ['roland', 'alice']), event('e2', 'c2', 0, ['roland', 'alice'])]
     const characters = [character('roland', 'Roland'), character('alice', 'Alice')]
     const snapshots = [snap('roland', 'e1', true), snap('roland', 'e2', false)] // Roland dies at e2
@@ -39,7 +39,19 @@ describe('suggestDeathFacts', () => {
     expect(out).toHaveLength(1)
     expect(out[0].title).toBe('Roland is dead')
     expect(out[0].originEventId).toBe('e2')
-    expect(out[0].presentCharacterIds).toContain('alice')
+    expect(out[0].presentCharacterIds).toEqual(['alice'])
+  })
+
+  it('excludes characters who are already dead at or before the death scene from initial witnesses', () => {
+    const events = [
+      event('e1', 'c1', 0, ['marcus']),
+      event('e2', 'c2', 0, ['roland', 'marcus', 'alice']),
+    ]
+    const characters = [character('marcus', 'Marcus'), character('roland', 'Roland'), character('alice', 'Alice')]
+    const snapshots = [snap('marcus', 'e1', false), snap('roland', 'e2', false)]
+    const out = suggestDeathFacts({ characters, snapshots, events, chapters, existingFacts: [] })
+    const rolandDeath = out.find((s) => s.title === 'Roland is dead')
+    expect(rolandDeath?.presentCharacterIds).toEqual(['alice'])
   })
 
   it('does not re-propose when a fact already originates at the death', () => {

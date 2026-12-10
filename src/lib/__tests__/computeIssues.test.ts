@@ -842,7 +842,7 @@ describe('a character alive again after dying', () => {
     expect(found[0].eventId).toBe('e2')
   })
 
-  it('applies a previous book death only to the opening era in a multi-era sequel', () => {
+  it('reads a death at the end of the book before into every era, so a return is reported in each', () => {
     const input = emptyInput()
     input.timelines = [
       { id: 't-present', name: 'Present' },
@@ -859,9 +859,14 @@ describe('a character alive again after dying', () => {
     ]
     input.snapshots = [alive('s1', 'e1', true), alive('s2', 'e2', true)]
     input.opening = { book: 'The Fellowship', people: [{ characterId: 'gandalf', eventId: 'opening:two', isAlive: false }] }
+    // The opening is said before every era (useOpening), so both eras open with him dead.
     const found = computeContinuityIssues(input).filter((i) => i.kind === 'dead-then-alive')
-    expect(found).toHaveLength(1)
-    expect(found[0].eventId).toBe('e1')
+    expect(found.map((i) => i.eventId).sort()).toEqual(['e1', 'e2'])
+    expect(found.every((i) => i.message.includes('at the end of The Fellowship'))).toBe(true)
+
+    // Saying he came back answers it in that era alone.
+    input.snapshots = [alive('s1', 'e1', true), alive('s2', 'e2', true, true)]
+    expect(computeContinuityIssues(input).filter((i) => i.kind === 'dead-then-alive').map((i) => i.eventId)).toEqual(['e1'])
   })
 
   describe('across the books of a series (issue #698)', () => {

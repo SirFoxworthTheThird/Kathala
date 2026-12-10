@@ -7,8 +7,9 @@ prose into a manuscript, can build a whole world from a draft or an AI
 assistant, and can carry a series forward into a sequel. It also reads: open a
 book from the Library and the bible unlocks a chapter at a time, so nothing on
 screen is ahead of where you are. All of it is stored privately in your browser
-(IndexedDB), with no account and no backend. You can run it in the browser or
-as a desktop app.
+(IndexedDB), with no account and no backend. You can run it in the browser,
+install it straight from your browser for standalone offline use, or run it as
+a desktop app.
 
 This guide walks through every part of the app. The screenshots are taken from
 books in the **Library** — the shelf of worlds built from published novels,
@@ -111,6 +112,7 @@ once it loads. Otherwise save the image and upload the file.
 
 1. [Core concept: the time cursor](#core-concept-the-time-cursor)
 2. [Getting started — the world selector](#getting-started--the-world-selector)
+    - [Installing Kathala in your browser](#installing-kathala-in-your-browser)
 3. [The library](#the-library)
 4. [Import a manuscript](#import-a-manuscript)
     - [From a Word draft](#from-a-word-draft)
@@ -345,6 +347,40 @@ good way to start — the guide is an offer, not a gate.
 
 ![Blank-world setup](images/38-onboarding.png)
 
+### Installing Kathala in your browser
+
+If you want Kathala in its own window and dock/home-screen icon without
+downloading the desktop installer, install it straight from your browser:
+
+- **Desktop (Chrome, Edge, Brave, Arc):** click the **Install app** icon on the
+  right end of the address bar, or open the browser menu and choose **Install
+  Kathala**.
+- **Android (Chrome, Edge):** tap **Install app** or **Add to Home screen** in
+  the browser menu.
+- **iPhone & iPad (Safari):** tap the **Share** button and choose **Add to Home
+  Screen**.
+
+Once visited once online, Kathala caches its own app shell in your browser so
+you can launch and write in your worlds with no connection. Your worlds,
+scenes, uploaded images, and any linked pictures you saved via **World settings
+→ Pictures** live in IndexedDB and work offline. A few things still need a
+network connection:
+
+- **The Library** — downloading a new book requires being online (any `.pwk`
+  file already on your device still opens via **Import World**).
+- **Linked external pictures** — images linked by URL only appear offline after
+  you copy them into the browser via **World settings → Pictures**.
+- **AI features** — generating or importing with an AI provider talks to that
+  provider's API.
+- **On-demand export bundles** — PDF print-export fonts and map image capture
+  are kept out of the initial download to keep first load light; using one once
+  while online caches it for offline use afterwards.
+
+**Updates arrive on reload.** Whenever a new version of Kathala is deployed,
+reloading while online opens the new version immediately and refreshes the
+offline cache in the background. If you have another Kathala tab still open on
+an older version, its cached files are kept until you reload or close it.
+
 ---
 
 ## The library
@@ -377,17 +413,24 @@ Within each tab the catalogue is **listed alphabetically**, filed past a leading
 *The* or *A* as a shelf would — most of these titles begin with one, so *The
 Woman in White* sits under W rather than in a run of fifteen books under T.
 
-**Search** narrows both tabs at once by title or by author, so "dumas" finds
-both his, and accents are ignored: "bronte" finds Brontë. Because a tab hides
-half the catalogue, a search that empties the tab you are on will tell you how
-many books it found on the other one and offer to take you there — so a book is
-never simply missing. **Escape** closes the Library, and closes the replace
-confirm first if that is showing.
+**Search** narrows both tabs at once by title (including individual book titles
+inside a series) or by author, so "dumas" finds both his, and accents are
+ignored: "bronte" finds Brontë. Because a tab hides half the catalogue, a search
+that empties the tab you are on will tell you how many books it found on the
+other one and offer to take you there — so a book is never simply missing.
+**Escape** closes the Library, and closes the replace confirm first if that is
+showing.
 
 Each entry shows its cast, chapter and scene counts, and one **Download**
-button whose size is everything that comes down with it. The card also says how
-the book's pictures come: **Pictures load from the web** for most — the maps,
-portraits and covers inside the book are links, fetched when they are shown (see
+button whose size is everything that comes down with it. Where a multi-book
+**series** is published in the Library, its books appear in reading order inside
+the card: choose **Download series** to bring in the whole series with its
+shared cast and spoiler-safe reading order, or **Book only** beside any title to
+download just that single book on its own. If you download one book first and
+later choose **Download series**, Kathala confirms before replacing the
+standalone copy with the unified series. The card also says how the book's
+pictures come: **Pictures load from the web** for most — the maps, portraits and
+covers inside the book are links, fetched when they are shown (see
 [What leaves your device](#what-leaves-your-device)) — or **Embedded images** for
 the few that carry them inside the file, which is why those downloads run to
 megabytes.
@@ -939,13 +982,16 @@ chapters and prose stay with it.
 ![A series on the world selector](images/25b-series.png)
 
 The series then stands on the shelf as one card, its books listed in reading
-order. **Add a book** puts a new one at the end, and it opens with the series'
-cast, places and lore from its first page. A book's dashboard says where it
-stands: *Book 2 of The Salt Books*. Its setup guide does not ask for a first
-character: it says *Your series' cast is here — 3 characters* and moves on. A
-name you type in a book of a series that its cast already has, by name or
-alias, is that person — **Add Character** says *Anna Brisk is already in your
-series' cast* rather than making a second one.
+order (and moves to the **Reading** shelf automatically when all of its books
+are in reading mode). Use the pencil button on the card to rename the series,
+add a summary, or upload/link a **cover image** — the cover travels with the
+series when you export it. **Add a book** puts a new one at the end, and it
+opens with the series' cast, places and lore from its first page. A book's
+dashboard says where it stands: *Book 2 of The Salt Books*. Its setup guide does
+not ask for a first character: it says *Your series' cast is here — 3
+characters* and moves on. A name you type in a book of a series that its cast
+already has, by name or alias, is that person — **Add Character** says *Anna
+Brisk is already in your series' cast* rather than making a second one.
 
 - **Each book opens where the one before ended.** At book two's first scene,
   everyone is as book one left them: alive or dead, where they were and how they
@@ -954,10 +1000,12 @@ series' cast* rather than making a second one.
   scene on; until then, a correction made in book one shows in book two at once.
   A relationship's state stays in its book, since a new book often opens one
   again. The end of a book is its last scene; in a book of several eras, that
-  scene's era.
+  scene's era. A book of several eras opens on it in each of them, so a frame
+  story and the tale inside it both carry on from the book before.
 - **The Continuity Checker reads on from the book before.** Someone dead at the end
   of book one and alive in book two is a warning that names book one, unless you
-  tick *They came back in this scene* where they return.
+  tick *They came back in this scene* where they return. In a book of several
+  eras that is asked once in each era they are alive in.
 - **Made in a later book, shared by all.** A character, place or item you create
   while writing book two belongs to the series, so book one's lists show it too.
   Its card there says where it first appears, *First in The Second Road*, so a
@@ -4897,8 +4945,10 @@ line between the two, dashed once it has ended. Everything is as of the scene un
 the [time cursor](#core-concept-the-time-cursor): the dead are marked †, and someone
 not born yet has a dashed outline, their name in the lighter ink. The arrow on a person folds their descendants away and says
 how many, a person's **name** goes to their page, and the pencil opens their **Family** beside
-the tree, to change it there. On a phone the tree takes most of the screen and
-the panel is below it, with the succession; the pencil scrolls down to it.
+the tree, to change it there. On a wide screen, **Succession** in the header
+hides or shows the side panel so the tree can take the full width; on a tablet
+or phone (under 1120px) the tree takes the full width and the panel sits below
+it, with the succession, and the pencil scrolls down to it.
 
 ![The family tree on a phone: the tree has the screen, and its panel is below it](images/158-family-phone.png)
 
@@ -5070,8 +5120,8 @@ than duplicated — same flow as
 Each page has a Markdown editor with an **Edit / Preview** toggle. The preview
 draws headings, quotes and lists, and `**bold**`, `*emphasis*` and `` `code` ``
 within a line; the excerpt on the page's card is the same text with the marks
-taken off. **Link entities** associates the page with characters, items, or
-locations (**Escape** closes its list); the page
+taken off. **Link entities** associates the page with characters, factions,
+items, or locations (**Escape** closes its list); the page
 then appears in those entities' Lore sections and in Writer's Brief when it is
 relevant. Use **Revealed at** to choose the first scene at which the page becomes
 visible — its list opens with a **Filter scenes…** box, since it holds every
@@ -5119,9 +5169,10 @@ world are linked (unknown names are ignored, and no characters are created), so
 generate your cast first.
 
 Regions and location markers can name an **owning faction**. Those assignments
-appear under **Territories** on the faction detail panel. Turn on the Factions
-overlay in the Relationships graph or Character Arc to colour characters by
-their active membership at the selected scene.
+appear under **Territories** on the faction detail panel, and any Lore pages
+linked to the faction appear in its **Related Lore** section below. Turn on the
+Factions overlay in the Relationships graph or Character Arc to colour
+characters by their active membership at the selected scene.
 
 ---
 
@@ -5600,8 +5651,9 @@ Typical catches:
 
 - A character who is **alive again after dying** in an earlier chapter of the
   same era — reported once, where they come back, not on every scene
-  afterwards (a death stays in its era, so a prequel timeline set years
-  earlier is not flagged). If they were revived, say so: with the time cursor
+  afterwards (a death in this book stays in its era, so a prequel timeline set
+  years earlier is not flagged; one at the end of the book before is read into
+  every era, as above). If they were revived, say so: with the time cursor
   on the scene where it happens, set their status to Alive on the **Current
   State** tab and tick **"They came back in this scene"**. The finding goes,
   and the revival is recorded in the world rather than dismissed.

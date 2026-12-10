@@ -148,4 +148,117 @@ describe('bringing a series’ file in', () => {
     file.books[0].world.seriesId = 'someone-else'
     expect(() => readSeriesFile(file)).toThrow(/is not a book of this series/)
   })
+
+  it('preserves a series cover image and description across export and import', async () => {
+    const { series } = await aSeries()
+    await db.blobs.add({ id: 'series-cover', worldId: series.id, mimeType: 'image/png', url: 'https://example.invalid/series.png', createdAt: 0 } as never)
+    await db.worlds.update(series.id, { coverImageId: 'series-cover', description: 'Two roads across the salt.' })
+    const json = await serializeSeries(series.id)
+
+    await db.delete()
+    await db.open()
+    await importSeriesData(readSeriesFile(JSON.parse(json)))
+
+    const restored = await db.worlds.get(series.id)
+    expect(restored?.coverImageId).toBe('series-cover')
+    expect(restored?.description).toBe('Two roads across the salt.')
+    expect((await db.blobs.get('series-cover'))?.worldId).toBe(series.id)
+  })
+})
+
+describe('extracting one book or upgrading from the Library', () => {
+  it('extracts a single book cleanly with shared cast & portraits, excluding characters kept only in another book', async () => {
+    const { one, two, series, cara } = await aSeries()
+    // Mark Cara as belonging only to Book 2.
+    await db.characters.update(cara.id, { onlyInBook: two.id })
+    await db.worlds.update(one.id, { readingMode: true })
+    await db.worlds.update(two.id, { readingMode: true })
+    const json = await serializeSeries(series.id)
+    const { downloadLibraryWorld } = await import('@/lib/library')
+
+    await db.delete()
+    await db.open()
+
+    const entry = {
+      id: 'salt-books',
+      worldId: series.id,
+      kind: 'series' as const,
+      books: [
+        { worldId: one.id, title: one.name },
+        { worldId: two.id, title: two.name },
+      ],
+      title: 'The Salt Books',
+      author: 'Someone',
+      blurb: 'Two roads.',
+      data: 'salt-books.pwk',
+      dataBytes: json.length,
+      notice: 'Unofficial.',
+    }
+    const fetcher = async () => new Response(json, { status: 200, headers: { 'Content-Type': 'application/json' } })
+
+    // 1. Download Book 1 alone.
+    const solo = await downloadLibraryWorld('/library/', entry, { fetcher, bookWorldId: one.id })
+    expect(solo.worldId).toBe(one.id)
+    expect(solo.seriesId).toBeUndefined()
+    expect(await db.worlds.get(series.id)).toBeUndefined()
+    expect(await db.worlds.get(two.id)).toBeUndefined()
+    const soloBook = await db.worlds.get(one.id)
+    expect(soloBook?.seriesId).toBeUndefined()
+    expect(soloBook?.readingMode).toBe(true)
+
+    const soloChars = await db.characters.where('worldId').equals(one.id).toArray()
+    expect(soloChars.map((c) => c.name)).toEqual(['Anna'])
+    // Anna's portrait blob travelled with the standalone book under its own worldId.
+    const annaPortrait = soloChars[0].portraitImageId
+    expect(annaPortrait).toBeTruthy()
+    expect((await db.blobs.get(annaPortrait!))?.worldId).toBe(one.id)
+
+    // 2. Upgrade later to the full series: atomically replaces standalone Book 1 with the unified series.
+    const full = await downloadLibraryWorld('/library/', entry, { fetcher })
+    expect(full.seriesId).toBe(series.id)
+    expect(full.worldId).toBe(one.id)
+    expect((await db.worlds.get(series.id))?.kind).toBe('series')
+    expect((await booksOf(series.id)).map((b) => b.id)).toEqual([one.id, two.id])
+    expect(bibleOf(one.id)).toBe(series.id)
+    expect((await db.characters.where('worldId').equals(series.id).toArray()).map((c) => c.name).sort()).toEqual(['Anna', 'Cara'])
+  })
+
+  it('inherits series readingMode onto books omitting readingMode and parks every book at its opening scene', async () => {
+    const { one, two, series, s1, t1 } = await aSeries()
+    // Series carries readingMode: true while individual books omit readingMode.
+    await db.worlds.update(series.id, { readingMode: true })
+    await db.worlds.update(one.id, { readingMode: undefined })
+    await db.worlds.update(two.id, { readingMode: undefined })
+    const json = await serializeSeries(series.id)
+    const { downloadLibraryWorld } = await import('@/lib/library')
+    const { useAppStore } = await import('@/store')
+
+    await db.delete()
+    await db.open()
+    useAppStore.setState({ eventByWorld: {}, openingByWorld: {} })
+
+    const entry = {
+      id: 'salt-books-inherited',
+      worldId: series.id,
+      kind: 'series' as const,
+      books: [
+        { worldId: one.id, title: one.name },
+        { worldId: two.id, title: two.name },
+      ],
+      title: 'The Salt Books',
+      author: 'Someone',
+      blurb: 'Two roads.',
+      data: 'salt-books.pwk',
+      dataBytes: json.length,
+      notice: 'Unofficial.',
+    }
+    const fetcher = async () => new Response(json, { status: 200, headers: { 'Content-Type': 'application/json' } })
+
+    await downloadLibraryWorld('/library/', entry, { fetcher })
+
+    expect((await db.worlds.get(one.id))?.readingMode).toBe(true)
+    expect((await db.worlds.get(two.id))?.readingMode).toBe(true)
+    expect(useAppStore.getState().eventByWorld[one.id]).toBe(s1.id)
+    expect(useAppStore.getState().eventByWorld[two.id]).toBe(t1.id)
+  })
 })

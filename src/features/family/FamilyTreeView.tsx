@@ -5,7 +5,7 @@ import ReactFlow, {
   type Edge, type Node, type NodeTypes,
 } from 'reactflow'
 import 'reactflow/dist/style.css'
-import { ChevronDown, ChevronRight, GitFork, Pencil, X } from 'lucide-react'
+import { ChevronDown, ChevronRight, Crown, GitFork, Pencil, X } from 'lucide-react'
 import { PageHeader } from '@/components/PageHeader'
 import { EmptyState } from '@/components/EmptyState'
 import { ScreenMiniPreview } from '@/components/ScreenMiniPreview'
@@ -70,6 +70,7 @@ function PersonNode({ data }: { data: PersonData }) {
       style={{ width: NODE_W, pointerEvents: 'all' }}
     >
       <Handle id="t" type="target" position={Position.Top} isConnectable={false} style={{ opacity: 0 }} />
+      <Handle id="ts" type="source" position={Position.Top} isConnectable={false} style={{ opacity: 0 }} />
       {/* Partners meet side to side: each side can start or end a partner's line. */}
       <Handle id="ls" type="source" position={Position.Left} isConnectable={false} style={{ opacity: 0 }} />
       <Handle id="lt" type="target" position={Position.Left} isConnectable={false} style={{ opacity: 0 }} />
@@ -125,6 +126,7 @@ const READABLE_ZOOM = 0.6
 function Fit({ focusId, readable }: { focusId: string | null; readable: boolean }) {
   const { fitView, getZoom, getNode, setCenter } = useReactFlow()
   const held = useStore((s) => Array.from(s.nodeInternals.keys()).join(','))
+  const canvasSize = useStore((s) => `${Math.round(s.width)}x${Math.round(s.height)}`)
   /*
     Every one of them measured: \`fitView\` refuses while any is not, and
     returns false. \`useNodesInitialized\` was not enough, since it stays true
@@ -134,10 +136,10 @@ function Fit({ focusId, readable }: { focusId: string | null; readable: boolean 
   const measured = useStore((s) => s.nodeInternals.size > 0 && Array.from(s.nodeInternals.values()).every((n) => !!n.width && !!n.height))
   const fitted = useRef<string | null>(null)
   useEffect(() => {
-    // And again when the view changes, though the same people are drawn: three generations around the founder can be
-    // the whole family, and Whole family is then fitted where Around them was opened readable.
-    const key = `${readable ? 'around' : 'whole'}|${held}`
-    if (!measured || !held || fitted.current === key) return
+    // Refit when the drawn set, view scope, or canvas dimensions change so resizing
+    // the viewport or toggling the Succession panel never leaves cards clipped off-screen.
+    const key = `${readable ? 'around' : 'whole'}|${held}|${canvasSize}`
+    if (!measured || !held || canvasSize === '0x0' || fitted.current === key) return
     if (!fitView({ padding: 0.2, maxZoom: 1.2 })) return
     fitted.current = key
     const focus = focusId ? getNode(focusId) : undefined
@@ -145,7 +147,7 @@ function Fit({ focusId, readable }: { focusId: string | null; readable: boolean 
       const at = focus.positionAbsolute ?? focus.position
       setCenter(at.x + focus.width / 2, at.y + focus.height / 2, { zoom: READABLE_ZOOM })
     }
-  }, [measured, held, fitView, focusId, readable, getZoom, getNode, setCenter])
+  }, [measured, held, canvasSize, fitView, focusId, readable, getZoom, getNode, setCenter])
   return null
 }
 
@@ -162,9 +164,11 @@ export default function FamilyTreeView() {
   const [generations, setGenerations] = useState(3)
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set())
   const [editing, setEditing] = useState<string | null>(null)
-  const wide = useMediaQuery('(min-width: 768px)')
+  const [asideOpen, setAsideOpen] = useState(true)
+  // Beside the tree on wide laptops (>=1120px); stacked below on tablets (768/1024px) and phones so the canvas keeps full width.
+  const wide = useMediaQuery('(min-width: 1120px)')
   const asideRef = useRef<HTMLElement>(null)
-  // On a phone the family editor opens below the tree: brought into view, or the pencil seems to do nothing.
+  // On narrow viewports the family editor opens below the tree: brought into view, or the pencil seems to do nothing.
   useEffect(() => {
     if (!wide && editing) asideRef.current?.scrollIntoView({ block: 'start', behavior: 'smooth' })
   }, [wide, editing])
@@ -197,12 +201,21 @@ export default function FamilyTreeView() {
         folded: n.folded, hasChildren: n.hasChildren, isFolded: collapsed.has(n.id), focus: n.id === focusId,
         onOpen: () => navigate(`/worlds/${bookId}/characters/${n.id}`),
         onFold: () => setCollapsed((c) => { const next = new Set(c); if (next.has(n.id)) next.delete(n.id); else next.add(n.id); return next }),
-        ...(gate.active ? {} : { onEdit: () => setEditing(n.id) }),
+        ...(gate.active ? {} : { onEdit: () => { setEditing(n.id); setAsideOpen(true) } }),
       },
     }
   })
-  const xOf = new Map(layout.nodes.map((n) => [n.id, n.x]))
-  const leftToRight = (a: string, b: string) => (xOf.get(a) ?? 0) <= (xOf.get(b) ?? 0)
+  const nodeById = new Map(layout.nodes.map((n) => [n.id, n]))
+  const leftToRight = (a: string, b: string) => (nodeById.get(a)?.x ?? 0) <= (nodeById.get(b)?.x ?? 0)
+  // A partner edge whose endpoints have another card between them in the same row arches over the top instead of cutting behind it.
+  const hasInterveningNode = (a: string, b: string) => {
+    const na = nodeById.get(a)
+    const nb = nodeById.get(b)
+    if (!na || !nb || na.generation !== nb.generation) return false
+    const lo = Math.min(na.x, nb.x)
+    const hi = Math.max(na.x, nb.x)
+    return layout.nodes.some((n) => n.id !== a && n.id !== b && n.generation === na.generation && n.x > lo && n.x < hi)
+  }
   // Named by the people, not their ids (UX-3-8).
   const said = (id: string) => people.find((p) => p.id === id)?.name || 'Someone'
   const drawnEdges: Edge[] = layout.edges.map((e) => e.kind === 'parent'
@@ -215,15 +228,20 @@ export default function FamilyTreeView() {
         labelStyle: { fontSize: 10, fill: 'hsl(var(--muted-foreground))' },
         labelBgStyle: { fill: 'hsl(var(--card))' },
       }
-    : {
-        id: e.id, source: e.from, target: e.to, type: 'straight',
-        ariaLabel: `${said(e.from)} and ${said(e.to)}, ${PARTNER_WORDS[e.partner!].toLowerCase()}${e.active ? '' : ', ended'}`,
-        ...(leftToRight(e.from, e.to) ? { sourceHandle: 'rs', targetHandle: 'lt' } : { sourceHandle: 'ls', targetHandle: 'rt' }),
-        label: `${PARTNER_WORDS[e.partner!].toLowerCase()}${e.active ? '' : ', ended'}`,
-        style: { stroke: e.active ? 'hsl(var(--ring))' : 'hsl(var(--muted-foreground))', strokeDasharray: e.active ? undefined : '3 3' },
-        labelStyle: { fontSize: 10, fill: 'hsl(var(--muted-foreground))' },
-        labelBgStyle: { fill: 'hsl(var(--card))' },
-      })
+    : (() => {
+        const arch = hasInterveningNode(e.from, e.to)
+        return {
+          id: e.id, source: e.from, target: e.to, type: arch ? 'smoothstep' : 'straight',
+          ariaLabel: `${said(e.from)} and ${said(e.to)}, ${PARTNER_WORDS[e.partner!].toLowerCase()}${e.active ? '' : ', ended'}`,
+          ...(arch
+            ? { sourceHandle: 'ts', targetHandle: 't' }
+            : leftToRight(e.from, e.to) ? { sourceHandle: 'rs', targetHandle: 'lt' } : { sourceHandle: 'ls', targetHandle: 'rt' }),
+          label: `${PARTNER_WORDS[e.partner!].toLowerCase()}${e.active ? '' : ', ended'}`,
+          style: { stroke: e.active ? 'hsl(var(--ring))' : 'hsl(var(--muted-foreground))', strokeDasharray: e.active ? undefined : '3 3' },
+          labelStyle: { fontSize: 10, fill: 'hsl(var(--muted-foreground))' },
+          labelBgStyle: { fill: 'hsl(var(--card))' },
+        }
+      })())
   /*
     Held by React Flow, not handed it afresh each render: it measures each
     person and keeps the size on the node, and a node it never sees measured
@@ -268,6 +286,18 @@ export default function FamilyTreeView() {
               </Select>
             </div>
           )}
+          {wide && (
+            <Button
+              size="sm"
+              variant={asideOpen ? 'secondary' : 'outline'}
+              className="ml-auto h-8 gap-1.5 text-xs"
+              aria-pressed={asideOpen}
+              onClick={() => setAsideOpen((v) => { if (v) setEditing(null); return !v })}
+            >
+              <Crown className="h-3.5 w-3.5" aria-hidden="true" />
+              Succession
+            </Button>
+          )}
         </>
       )}
     </PageHeader>
@@ -291,12 +321,12 @@ export default function FamilyTreeView() {
   }
 
   /*
-    Beside the tree on a laptop, below it on a phone (UX-4-1). The aside was a
-    fixed 320px at every width, so at 390 the tree had 70px, at 360 it had 40,
-    and at 320 none: on a phone the screen was the Succession panel. Below
-    `md` the tree takes most of a screen and the panel follows it, the page
-    scrolling between them, as the chapter panel goes under its row.
+    Beside the tree on a wide laptop (>= 1120px) and collapsible, below it on
+    tablets (768/1024px) and phones (UX-4-1). At 1024px and 768px a fixed 320px
+    aside beside the tree cut off the right-hand spouses; stacking below gives
+    the canvas full width, and `Fit` refits whenever the canvas changes size.
   */
+  const showAside = !wide || asideOpen
   return (
     <div className="flex h-full flex-col">
       {header}
@@ -315,20 +345,22 @@ export default function FamilyTreeView() {
             <Fit focusId={focusId} readable={scope === 'around'} />
           </ReactFlow>
         </div>
-        <aside ref={asideRef} aria-label="Beside the tree" className={wide
-          ? 'flex w-80 shrink-0 flex-col gap-4 overflow-auto border-l border-[hsl(var(--border))] p-3'
-          : 'flex w-full shrink-0 flex-col gap-4 border-t border-[hsl(var(--border))] p-3'}>
-          {editingPerson && (
-            <div className="flex flex-col gap-2">
-              <div className="flex items-center gap-2">
-                <h2 className="text-sm font-medium">{editingPerson.name}</h2>
-                <Button size="sm" variant="ghost" className="ml-auto h-6 w-6 p-0" aria-label="Close" onClick={() => setEditing(null)}><X className="h-3.5 w-3.5" aria-hidden="true" /></Button>
+        {showAside && (
+          <aside ref={asideRef} aria-label="Beside the tree" className={wide
+            ? 'flex w-80 shrink-0 flex-col gap-4 overflow-auto border-l border-[hsl(var(--border))] p-3'
+            : 'flex w-full shrink-0 flex-col gap-4 border-t border-[hsl(var(--border))] p-3'}>
+            {editingPerson && (
+              <div className="flex flex-col gap-2">
+                <div className="flex items-center gap-2">
+                  <h2 className="text-sm font-medium">{editingPerson.name}</h2>
+                  <Button size="sm" variant="ghost" className="ml-auto h-6 w-6 p-0" aria-label="Close" onClick={() => setEditing(null)}><X className="h-3.5 w-3.5" aria-hidden="true" /></Button>
+                </div>
+                <FamilySection bookId={bookId} character={editingPerson} />
               </div>
-              <FamilySection bookId={bookId} character={editingPerson} />
-            </div>
-          )}
-          <SuccessionPanel bookId={bookId} relationships={relationships} status={status} people={people} />
-        </aside>
+            )}
+            <SuccessionPanel bookId={bookId} relationships={relationships} status={status} people={people} />
+          </aside>
+        )}
       </div>
     </div>
   )

@@ -13,7 +13,7 @@ import { LLMPromptDialog } from './LLMPromptDialog'
 import { useNavigate } from 'react-router-dom'
 import { importWorld, importWorldImages, importSeriesData, isSeriesFile, readSeriesFile, type SeriesExportFile } from '@/lib/exportImport'
 import { startReadingAtOpening } from '@/db/hooks/useReadingStart'
-import { partitionWorlds, readingLeads } from '@/lib/worldShelves'
+import { partitionShelfWorlds, readingLeads } from '@/lib/worldShelves'
 import { importCollision, type ImportCollision } from '@/lib/importCollision'
 import { ConfirmDialog } from '@/components/ConfirmDialog'
 import { useAppStore } from '@/store'
@@ -37,12 +37,16 @@ declare global {
 export default function WorldSelectorView() {
   const worlds = useWorlds()
   // A book of a series is on the shelf inside its series' card, not beside it (issue #698).
-  const { drafts, reading } = useMemo(() => partitionWorlds(worlds.filter((w) => !w.seriesId)), [worlds])
+  const { drafts, reading } = useMemo(() => partitionShelfWorlds(worlds), [worlds])
   const positionByWorld = useAppStore((st) => st.eventByWorld)
   const openingByWorld = useAppStore((st) => st.openingByWorld)
+  const readingBooks = useMemo(
+    () => reading.flatMap((w) => (w.kind === 'series' ? worlds.filter((b) => b.seriesId === w.id) : [w])),
+    [reading, worlds],
+  )
   const readingFirst = useMemo(
-    () => readingLeads(reading, positionByWorld, openingByWorld),
-    [reading, positionByWorld, openingByWorld],
+    () => readingLeads(readingBooks, positionByWorld, openingByWorld),
+    [readingBooks, positionByWorld, openingByWorld],
   )
 
   /*
@@ -58,7 +62,9 @@ export default function WorldSelectorView() {
       </h2>
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
         {reading.map((world) => (
-          <WorldCard key={world.id} world={world} />
+          world.kind === 'series'
+            ? <SeriesCard key={world.id} series={world} />
+            : <WorldCard key={world.id} world={world} />
         ))}
       </div>
     </section>

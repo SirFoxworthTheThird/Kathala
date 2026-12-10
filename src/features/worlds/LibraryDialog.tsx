@@ -1,10 +1,10 @@
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useOverlayFocus } from '@/lib/useOverlayFocus'
-import { BookOpen, Download, Check, X, AlertTriangle, Search } from 'lucide-react'
+import { BookOpen, Download, Check, X, AlertTriangle, Search, Library } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import {
   downloadBytes, downloadLibraryWorld, fetchLibraryIndex, formatBytes,
-  type LibraryEntry,
+  type LibraryEntry, type LibrarySeriesBook,
 } from '@/lib/library'
 import { browseLibrary, groupByProse } from '@/lib/libraryBrowse'
 import { libraryCatalogueUrl, bundledCatalogueUrl, libraryCoverUrl } from '@/lib/librarySite'
@@ -118,7 +118,12 @@ export function LibraryDialog({
   const [stage, setStage] = useState<string>('')
   const [imagesWarning, setImagesWarning] = useState<string | null>(null)
   /** Entry awaiting confirmation that replacing the local copy is intended. */
-  const [confirming, setConfirming] = useState<{ entry: LibraryEntry; withImages: boolean } | null>(null)
+  const [confirming, setConfirming] = useState<{
+    entry: LibraryEntry
+    withImages: boolean
+    book?: LibrarySeriesBook
+    existingBookTitles?: string[]
+  } | null>(null)
   const [query, setQuery] = useState('')
 
   const baseUrl = libraryCatalogueUrl()
@@ -201,30 +206,47 @@ export function LibraryDialog({
 
   /**
    * Import reuses the world id in the file and replaces whatever is under it,
-   * so re-downloading a world the reader already has would throw away any
-   * notes they had made in it. Ask first.
+   * so re-downloading a world (or upgrading a standalone book into its series)
+   * would throw away any notes made in it. Ask first.
    */
-  function start(entry: LibraryEntry, withImages: boolean) {
-    if (installedWorldIds.has(entry.worldId)) {
-      setConfirming({ entry, withImages })
+  function start(entry: LibraryEntry, withImages: boolean, book?: LibrarySeriesBook) {
+    if (book) {
+      if (installedWorldIds.has(book.worldId)) {
+        setConfirming({ entry, withImages, book })
+        return
+      }
+      void download(entry, withImages, book)
+      return
+    }
+    const existingBooks = entry.kind === 'series'
+      ? (entry.books ?? []).filter((b) => installedWorldIds.has(b.worldId)).map((b) => b.title)
+      : []
+    if (installedWorldIds.has(entry.worldId) || existingBooks.length > 0) {
+      setConfirming({
+        entry,
+        withImages,
+        existingBookTitles: installedWorldIds.has(entry.worldId) ? undefined : existingBooks,
+      })
       return
     }
     void download(entry, withImages)
   }
 
-  async function download(entry: LibraryEntry, withImages: boolean) {
+  async function download(entry: LibraryEntry, withImages: boolean, book?: LibrarySeriesBook) {
+    const targetKey = book ? `${entry.id}:${book.worldId}` : entry.id
     setConfirming(null)
-    setBusyId(entry.id)
+    setBusyId(targetKey)
     setError(null)
     setImagesWarning(null)
     try {
       const result = await downloadLibraryWorld(baseUrl, entry, {
         fetcher,
         withImages,
+        bookWorldId: book?.worldId,
         onStage: (s) => setStage(s === 'images' ? 'Fetching images…' : 'Downloading…'),
       })
       if (result.imagesFailed) {
-        setImagesWarning(`${entry.title} downloaded, but its images could not be fetched.`)
+        setImagesWarning(`${book ? book.title : entry.title} downloaded, but its images could not be fetched.`)
       }
       onOpenWorld(result.worldId)
     } catch (e) {
@@ -237,8 +259,12 @@ export function LibraryDialog({
 
   /** One catalogue card. Declared here because both shelves render it. */
   function renderEntry(entry: LibraryEntry) {
+    const isSeries = entry.kind === 'series' && Array.isArray(entry.books) && entry.books.length > 0
     const installed = installedWorldIds.has(entry.worldId)
-    const busy = busyId === entry.id
+    const entryBusy = busyId === entry.id
+    const anyBookBusy = busyId !== null && (busyId === entry.id || busyId.startsWith(`${entry.id}:`))
+    const firstBookId = isSeries ? entry.books![0].worldId : entry.worldId
+    const tooOld = needsNewerApp(entry.minAppVersion)
     /*
       Each button named by what it says and then the book: forty were named by
       their size alone, "Download (1.7 MB)" three times over, and nothing in
@@ -259,6 +285,12 @@ export function LibraryDialog({
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-baseline gap-x-2">
               <h3 id={titleId} className="text-sm font-semibold text-[hsl(var(--foreground))]">{entry.title}</h3>
+              {isSeries && (
+                <span className="inline-flex items-center gap-1 rounded bg-[hsl(var(--muted))] px-1.5 py-0.5 text-[10px] font-medium text-[hsl(var(--muted-foreground))]">
+                  <Library className="h-2.5 w-2.5" aria-hidden="true" />
+                  Series · {entry.books!.length} {entry.books!.length === 1 ? 'book' : 'books'}
+                </span>
+              )}
               <span className="text-xs text-[hsl(var(--muted-foreground))]">{entry.author}</span>
             </div>
             <p className="mt-1 text-sm text-[hsl(var(--muted-foreground))]">{entry.blurb}</p>
@@ -280,21 +312,68 @@ export function LibraryDialog({
           </div>
         </div>
 
+        {isSeries && (
+          <ol className="mt-3 divide-y divide-[hsl(var(--border))] rounded-md border border-[hsl(var(--border))] bg-[hsl(var(--muted)/0.25)]">
+            {entry.books!.map((book, idx) => {
+              const bookInstalled = installedWorldIds.has(book.worldId)
+              const bookBusy = busyId === `${entry.id}:${book.worldId}`
+              return (
+                <li key={book.worldId} className="flex items-center justify-between gap-2 px-2.5 py-1.5">
+                  <div className="flex min-w-0 items-baseline gap-2">
+                    <span className="tabular-nums text-[11px] text-[hsl(var(--muted-foreground))]">{idx + 1}.</span>
+                    <span className="truncate text-xs font-medium text-[hsl(var(--foreground))]">{book.title}</span>
+                    {book.counts?.chapters ? (
+                      <span className="hidden shrink-0 text-[11px] text-[hsl(var(--muted-foreground))] sm:inline">
+                        {book.counts.chapters} {book.counts.chapters === 1 ? 'chapter' : 'chapters'}
+                      </span>
+                    ) : null}
+                  </div>
+                  <div className="flex shrink-0 items-center gap-1.5">
+                    {bookInstalled ? (
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        className="h-7 px-2 text-xs"
+                        aria-label={`Open ${book.title}`}
+                        onClick={() => onOpenWorld(book.worldId)}
+                      >
+                        <Check className="mr-1 h-3 w-3" aria-hidden="true" />
+                        Open
+                      </Button>
+                    ) : !tooOld ? (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="h-7 px-2 text-xs"
+                        disabled={anyBookBusy}
+                        aria-label={`Download ${book.title} alone`}
+                        onClick={() => start(entry, !!entry.images, book)}
+                      >
+                        {bookBusy ? (stage || 'Downloading…') : 'Book only'}
+                      </Button>
+                    ) : null}
+                  </div>
+                </li>
+              )
+            })}
+          </ol>
+        )}
+
         <div className="mt-2.5 flex flex-wrap items-center gap-2">
           {installed ? (
             <>
-              <Button size="sm" {...named('open')} onClick={() => onOpenWorld(entry.worldId)}>
+              <Button size="sm" {...named('open')} onClick={() => onOpenWorld(firstBookId)}>
                 <Check className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
-                Open
+                {isSeries ? 'Open Book 1' : 'Open'}
               </Button>
               <Button
                 size="sm"
                 variant="outline"
-                disabled={busy}
+                disabled={anyBookBusy}
                 {...named('again')}
                 onClick={() => start(entry, !!entry.images)}
               >
-                {busy ? stage || 'Downloading…' : 'Download again'}
+                {entryBusy ? stage || 'Downloading…' : isSeries ? 'Download series again' : 'Download again'}
               </Button>
             </>
           ) : (
@@ -311,7 +390,7 @@ export function LibraryDialog({
                 likely to press was the one that quietly left the maps
                 blank.
               */}
-              {needsNewerApp(entry.minAppVersion) ? (
+              {tooOld ? (
                 /*
                   Said here rather than discovered halfway through an
                   import. The books are published separately from the
@@ -324,11 +403,11 @@ export function LibraryDialog({
                   Needs Kathala {entry.minAppVersion} or newer
                 </span>
               ) : (
-                <Button size="sm" disabled={busy} {...named('download')} onClick={() => start(entry, !!entry.images)}>
-                  {busy ? stage || 'Downloading…' : (
+                <Button size="sm" disabled={anyBookBusy} {...named('download')} onClick={() => start(entry, !!entry.images)}>
+                  {entryBusy ? stage || 'Downloading…' : (
                     <>
                       <Download className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
-                      Download ({formatBytes(downloadBytes(entry))})
+                      {isSeries ? 'Download series' : 'Download'} ({formatBytes(downloadBytes(entry))})
                     </>
                   )}
                 </Button>
@@ -489,17 +568,24 @@ export function LibraryDialog({
         <div className="fixed inset-0 z-[2100] flex items-center justify-center bg-black/50 p-4">
           <div ref={confirmRef} role="alertdialog" aria-modal="true" aria-labelledby={confirmTitleId} className="w-full max-w-sm rounded-lg border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-4 shadow-xl">
             <h3 id={confirmTitleId} className="text-sm font-semibold text-[hsl(var(--foreground))]">
-              Replace your copy of “{confirming.entry.title}”?
+              {confirming.book
+                ? `Replace your copy of “${confirming.book.title}”?`
+                : confirming.existingBookTitles?.length
+                ? `Replace ${confirming.existingBookTitles.map((t) => `“${t}”`).join(', ')} with the full series?`
+                : `Replace your copy of “${confirming.entry.title}”?`}
             </h3>
             <p className="mt-2 text-sm text-[hsl(var(--muted-foreground))]">
-              You already have this world. Downloading it again restores the original and
-              discards anything you have changed or added in it.
+              {confirming.existingBookTitles?.length
+                ? `Downloading the full “${confirming.entry.title}” series replaces your existing standalone copy of ${confirming.existingBookTitles.map((t) => `“${t}”`).join(', ')} and discards any changes you made in it.`
+                : confirming.entry.kind === 'series' && !confirming.book
+                ? 'You already have this series. Downloading it again restores the original and discards anything you have changed or added in it.'
+                : 'You already have this world. Downloading it again restores the original and discards anything you have changed or added in it.'}
             </p>
             <div className="mt-4 flex justify-end gap-2">
               <Button size="sm" variant="outline" onClick={() => setConfirming(null)}>Cancel</Button>
               <Button
                 size="sm"
-                onClick={() => void download(confirming.entry, confirming.withImages)}
+                onClick={() => void download(confirming.entry, confirming.withImages, confirming.book)}
               >
                 Replace
               </Button>

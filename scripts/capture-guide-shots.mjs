@@ -317,8 +317,12 @@ const shots = [
   },
   {
     name: '11-arc', book: ILIAD, reading: false,
-    go: (page, id) => page.goto(`${BASE}/#/worlds/${id}/arc`, { waitUntil: 'load' }),
-    ready: (page) => page.locator('[role="grid"]'),
+    go: async (page, id) => {
+      await page.goto(`${BASE}/#/worlds/${id}/arc`, { waitUntil: 'load' })
+      await page.locator('[role="grid"]').waitFor({ state: 'visible', timeout: 30_000 })
+      await page.getByRole('button', { name: 'Factions', exact: true }).last().click()
+    },
+    ready: (page) => page.locator('[data-faction-indicator]').first(),
     settle: 2500,
   },
   {
@@ -328,8 +332,13 @@ const shots = [
   },
   {
     name: '13-factions', book: ILIAD, reading: false,
-    go: (page, id) => page.goto(`${BASE}/#/worlds/${id}/factions`, { waitUntil: 'load' }),
-    ready: (page) => page.getByRole('heading', { name: 'Factions' }),
+    go: async (page, id) => {
+      await page.goto(`${BASE}/#/worlds/${id}/factions`, { waitUntil: 'load' })
+      await page.getByRole('heading', { name: 'Factions' }).waitFor({ state: 'visible', timeout: 30_000 })
+      await page.getByRole('main').getByText('House of Priam', { exact: true }).first().click()
+    },
+    ready: (page) => page.getByRole('button', { name: 'Delete faction' }),
+    settle: 1500,
   },
   {
     name: '14-knowledge', book: ILIAD, reading: false,
@@ -1228,11 +1237,13 @@ const shots = [
     */
     go: async (page, id) => {
       await page.goto(`${BASE}/#/worlds/${id}/manuscript`, { waitUntil: 'load' })
-      const scope = page.locator('select[aria-label="Timeline bar scope"]')
-      await scope.waitFor({ state: 'visible', timeout: 90_000 })
-      await scope.selectOption({ label: 'All · Chapter order' })
+      const allTab = page.getByRole('tab', { name: 'All timelines' })
+      await allTab.waitFor({ state: 'visible', timeout: 90_000 })
+      await allTab.click()
+      const chronoBtn = page.getByRole('button', { name: 'Chronological' })
+      if (await chronoBtn.isVisible().catch(() => false)) await chronoBtn.click()
     },
-    ready: (page) => page.locator('select[aria-label="Timeline bar scope"]'),
+    ready: (page) => page.getByRole('tab', { name: 'All timelines', selected: true }),
     settle: 3000,
   },
   {
@@ -1381,8 +1392,12 @@ const shots = [
       await page.goto(`${BASE}/#/worlds/${id}/lore`, { waitUntil: 'load' })
       await page.getByRole('heading', { name: 'Textual Basis' }).waitFor({ state: 'visible', timeout: 30_000 })
       await page.getByRole('heading', { name: 'Textual Basis' }).click()
+      const linkBtn = page.getByRole('button', { name: /Link entities|linked/ })
+      await linkBtn.waitFor({ state: 'visible', timeout: 30_000 })
+      await linkBtn.click()
+      await page.getByPlaceholder('Search…').fill('Troy')
     },
-    ready: (page) => page.getByRole('heading', { name: 'Textual Basis' }),
+    ready: (page) => page.getByRole('button', { name: 'Gods Favouring Troy' }),
     settle: 2000,
   },
   {
