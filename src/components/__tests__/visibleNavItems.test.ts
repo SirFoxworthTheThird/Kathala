@@ -42,14 +42,19 @@ describe('visibleNavItems', () => {
     visibleNavItems({ readingMode: true })
     expect(navItems.find((n) => n.to === 'manuscript')?.label).toBe('Manuscript')
   })
+  it('merges Family into Relations as one Story tool destination', () => {
+    expect(navItems.map((n) => n.to)).toContain('relationships')
+    expect(navItems.map((n) => n.to)).not.toContain('family')
+  })
 })
 
 describe('activeNavSegment', () => {
-  it('extracts the top-level world screen segment from nested paths', () => {
+  it('extracts the top-level world screen segment from nested paths and maps /family to relationships', () => {
     expect(activeNavSegment('/worlds/w1')).toBe('')
     expect(activeNavSegment('/worlds/w1/')).toBe('')
     expect(activeNavSegment('/worlds/w1/lore/page-3')).toBe('lore')
     expect(activeNavSegment('/worlds/w1/manuscript/c2')).toBe('manuscript')
+    expect(activeNavSegment('/worlds/w1/family')).toBe('relationships')
     expect(activeNavSegment('/')).toBeNull()
   })
 })

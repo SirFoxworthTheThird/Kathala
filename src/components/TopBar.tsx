@@ -6,7 +6,7 @@ import { useActiveWorldId, useActiveMapLayerId, useAppStore } from '@/store'
 import { useWorld } from '@/db/hooks/useWorlds'
 import { useMapLayer, useMapLayers } from '@/db/hooks/useMapLayers'
 import { layerTitle } from '@/lib/mapLevels'
-import { useLocation, useNavigate, NavLink, useMatch } from 'react-router-dom'
+import { useLocation, useNavigate, Link, useMatch } from 'react-router-dom'
 import { cn } from '@/lib/utils'
 import { TimeCursor } from './TimeCursor'
 import { FolderSyncIndicator } from './FolderSyncIndicator'
@@ -44,12 +44,13 @@ function MobileNavDrawer({ worldId, open, onClose }: { worldId: string; open: bo
 
   if (!open) return null
 
-  const pinnedSet = new Set(pinnedNavTools)
+  const pinnedSet = new Set(pinnedNavTools.map((t) => (t === 'family' ? 'relationships' : t)))
+  const activeSegment = activeNavSegment(pathname)
   const { core, allStoryTools, shownStoryTools, footer } = partitionNavItems({
     readingMode,
     storyToolsOpen,
     pinnedNavTools,
-    activeSegment: activeNavSegment(pathname),
+    activeSegment,
   })
 
   const tools: { label: string; icon: typeof ScrollText; action: () => void }[] = [
@@ -63,10 +64,10 @@ function MobileNavDrawer({ worldId, open, onClose }: { worldId: string; open: bo
     { label: 'Help', icon: HelpCircle, action: () => setHelpOpen(true) },
   ]
 
-  const itemClass = ({ isActive }: { isActive: boolean }) =>
+  const itemClass = (active: boolean) =>
     cn(
       'flex items-center gap-3 px-4 py-3 text-sm transition-colors',
-      isActive
+      active
         ? 'bg-[hsl(var(--accent))] font-medium text-[hsl(var(--foreground))]'
         : 'text-[hsl(var(--muted-foreground))] hover:bg-[hsl(var(--accent))] hover:text-[hsl(var(--foreground))]'
     )
@@ -91,12 +92,15 @@ function MobileNavDrawer({ worldId, open, onClose }: { worldId: string; open: bo
         </div>
 
         <div className="flex-1 overflow-y-auto py-1">
-          {core.map(({ to, label, icon: Icon, end }) => (
-            <NavLink key={to} to={`/worlds/${worldId}/${to}`} end={end} onClick={onClose} className={itemClass}>
-              <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
-              {label}
-            </NavLink>
-          ))}
+          {core.map(({ to, label, icon: Icon }) => {
+            const active = activeSegment === to
+            return (
+              <Link key={to} to={`/worlds/${worldId}/${to}`} onClick={onClose} aria-current={active ? 'page' : undefined} className={itemClass(active)}>
+                <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
+                {label}
+              </Link>
+            )
+          })}
 
           {allStoryTools.length > 0 && (
             <>
@@ -115,14 +119,20 @@ function MobileNavDrawer({ worldId, open, onClose }: { worldId: string; open: bo
                 Story tools
               </button>
               <div id="mobile-nav-story-tools">
-                {shownStoryTools.map(({ to, label, icon: Icon, end }) => {
+                {shownStoryTools.map(({ to, label, icon: Icon }) => {
                   const pinned = pinnedSet.has(to)
+                  const active = activeSegment === to
                   return (
                     <div key={to} className="flex items-center">
-                      <NavLink to={`/worlds/${worldId}/${to}`} end={end} onClick={onClose} className={(state) => cn(itemClass(state), 'min-w-0 flex-1')}>
+                      <Link
+                        to={`/worlds/${worldId}/${to}`}
+                        onClick={onClose}
+                        aria-current={active ? 'page' : undefined}
+                        className={cn(itemClass(active), 'min-w-0 flex-1')}
+                      >
                         <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
                         <span className="truncate">{label}</span>
-                      </NavLink>
+                      </Link>
                       {(storyToolsOpen || pinned) && (
                         <button
                           type="button"
@@ -147,12 +157,15 @@ function MobileNavDrawer({ worldId, open, onClose }: { worldId: string; open: bo
           {footer.length > 0 && (
             <>
               <div className="my-1 border-t border-[hsl(var(--border))]" />
-              {footer.map(({ to, label, icon: Icon, end }) => (
-                <NavLink key={to} to={`/worlds/${worldId}/${to}`} end={end} onClick={onClose} className={itemClass}>
-                  <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
-                  {label}
-                </NavLink>
-              ))}
+              {footer.map(({ to, label, icon: Icon }) => {
+                const active = activeSegment === to
+                return (
+                  <Link key={to} to={`/worlds/${worldId}/${to}`} onClick={onClose} aria-current={active ? 'page' : undefined} className={itemClass(active)}>
+                    <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
+                    {label}
+                  </Link>
+                )
+              })}
             </>
           )}
 

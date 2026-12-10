@@ -308,4 +308,68 @@ test.describe('the family tree', () => {
     console.log(`FAMILY-200: drawn ${drawn} ms, fold+unfold ${folded} ms`)
     expect(drawn).toBeLessThan(3000)
   })
+
+  test('switches between Network and Family tree tabs and shows character portraits on the tree', async ({ page }) => {
+    const worldId = await heights(page)
+    await seedKin(page, worldId)
+
+    // Attach a real PNG portrait blob to Hindley (living) and Mr Earnshaw (dead at ch2),
+    // leaving Frances without one to verify the paired image vs placeholder rendering.
+    const png1x1 = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=='
+    await page.evaluate(async ({ id, b64 }) => {
+      const db = (window as { __pwdb?: never }).__pwdb as unknown as Db
+      const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))
+      const blob = new Blob([bytes], { type: 'image/png' })
+      const now = Date.now()
+      await db.blobs.bulkAdd([
+        { id: 'portrait-hindley', worldId: id, mimeType: 'image/png', data: blob, createdAt: now },
+        { id: 'portrait-earnshaw', worldId: id, mimeType: 'image/png', data: blob, createdAt: now },
+      ])
+      await db.characters.update('hindley', { portraitImageId: 'portrait-hindley' })
+      await db.characters.update('earnshaw', { portraitImageId: 'portrait-earnshaw' })
+    }, { id: worldId, b64: png1x1 })
+
+    // Open Relations (Network tab), switch to Family tree via the tab bar, and back.
+    await page.goto(`/#/worlds/${worldId}/relationships`, { waitUntil: 'load' })
+    await settle(page)
+    const tablist = page.getByRole('tablist', { name: 'Relations views' })
+    await expect(tablist.getByRole('tab', { name: 'Network' })).toHaveAttribute('aria-selected', 'true')
+    await expect(tablist.getByRole('tab', { name: 'Family tree' })).toHaveAttribute('aria-selected', 'false')
+
+    await tablist.getByRole('tab', { name: 'Family tree' }).click()
+    await expect(page).toHaveURL(new RegExp(`#/worlds/${worldId}/family`))
+    await parkCursor(page, 'ev2')
+    await settle(page)
+    await expect(tablist.getByRole('tab', { name: 'Family tree' })).toHaveAttribute('aria-selected', 'true')
+    await page.getByRole('group', { name: 'Show' }).getByRole('button', { name: 'Whole family' }).click()
+
+    // Hindley and Mr Earnshaw render loaded portrait images; Frances has no img (placeholder silhouette).
+    const hindleyImg = node(page, 'Hindley').getByRole('img', { name: 'Hindley' })
+    await expect(hindleyImg).toBeVisible({ timeout: 20_000 })
+    await expect.poll(() => hindleyImg.evaluate((el: HTMLImageElement) => el.naturalWidth)).toBeGreaterThan(0)
+    await expect(hindleyImg).not.toHaveClass(/grayscale/)
+
+    const earnshawImg = node(page, 'Mr Earnshaw').getByRole('img', { name: 'Mr Earnshaw' })
+    await expect(earnshawImg).toBeVisible()
+    await expect.poll(() => earnshawImg.evaluate((el: HTMLImageElement) => el.naturalWidth)).toBeGreaterThan(0)
+    await expect(earnshawImg).toHaveClass(/grayscale/)
+
+    await expect(node(page, 'Frances').locator('img')).toHaveCount(0)
+
+    // Keyboard ArrowLeft from Family tree tab switches back to Network.
+    await tablist.getByRole('tab', { name: 'Family tree' }).focus()
+    await page.keyboard.press('ArrowLeft')
+    await expect(page).toHaveURL(new RegExp(`#/worlds/${worldId}/relationships$`))
+    await expect(tablist.getByRole('tab', { name: 'Network' })).toHaveAttribute('aria-selected', 'true')
+
+    // Tabs stay visible in reading mode too (PageHeader's authoring actions hide, tabs do not).
+    await page.evaluate(async (id) => {
+      const db = (window as { __pwdb?: never }).__pwdb as unknown as Db
+      await db.worlds.update(id, { readingMode: true })
+    }, worldId)
+    await page.goto(`/#/worlds/${worldId}/family`, { waitUntil: 'load' })
+    await settle(page)
+    await expect(page.getByRole('tablist', { name: 'Relations views' }).getByRole('tab', { name: 'Family tree' })).toHaveAttribute('aria-selected', 'true')
+  })
 })
+

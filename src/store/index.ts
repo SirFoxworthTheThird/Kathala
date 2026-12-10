@@ -485,7 +485,11 @@ export const useAppStore = create<AppStore>()(
           readingType: coerceReadingType(p.readingType),
           layoutByWorld: coerceLayouts(p.layoutByWorld),
           pinnedNavTools: Array.isArray(p.pinnedNavTools)
-            ? p.pinnedNavTools.filter((x): x is string => typeof x === 'string')
+            ? [...new Set(
+                p.pinnedNavTools
+                  .filter((x): x is string => typeof x === 'string')
+                  .map((x) => (x === 'family' ? 'relationships' : x))
+              )]
             : current.pinnedNavTools,
           libraryRailOpen: typeof p.libraryRailOpen === 'boolean' ? p.libraryRailOpen : null,
         }

@@ -1,47 +1,46 @@
 import { useState } from 'react'
-import { NavLink, useLocation, useParams } from 'react-router-dom'
+import { Link, useLocation, useParams } from 'react-router-dom'
 import { ChevronDown, PanelLeftClose, PanelLeftOpen, Pin } from 'lucide-react'
 import { useAppStore } from '@/store'
 import { cn } from '@/lib/utils'
 import { activeNavSegment, partitionNavItems, type NavItem } from './navItems'
 import { useReadingMode } from '@/db/hooks/useReading'
 
-function RailLink({ item, worldId, expanded, pinned, showPin, onTogglePin, onNavigate }: {
+function RailLink({ item, worldId, expanded, active, pinned, showPin, onTogglePin, onNavigate }: {
   item: NavItem
   worldId: string
   expanded: boolean
+  active: boolean
   pinned?: boolean
   showPin?: boolean
   onTogglePin?: () => void
   onNavigate?: () => void
 }) {
-  const { to, label, icon: Icon, end } = item
+  const { to, label, icon: Icon } = item
   const link = (
-    <NavLink
+    <Link
       to={`/worlds/${worldId}/${to}`}
-      end={end}
       onClick={onNavigate}
       aria-label={label}
+      aria-current={active ? 'page' : undefined}
       title={expanded ? undefined : label}
-      className={({ isActive }) =>
-        cn(
-          'flex h-9 items-center gap-3 rounded-md px-2.5 transition-colors',
-          onTogglePin ? 'min-w-0 flex-1' : 'mx-1.5',
-          isActive
-            ? 'bg-[hsl(var(--accent))] text-[hsl(var(--foreground))]'
-            : cn(
-                'hover:bg-[hsl(var(--accent))] hover:text-[hsl(var(--foreground))]',
-                // The second tier was 0.7 of the muted ink, under AA; the divider above it is what groups it.
-                'text-[hsl(var(--muted-foreground))]'
-              )
-        )
-      }
+      className={cn(
+        'flex h-9 items-center gap-3 rounded-md px-2.5 transition-colors',
+        onTogglePin ? 'min-w-0 flex-1' : 'mx-1.5',
+        active
+          ? 'bg-[hsl(var(--accent))] text-[hsl(var(--foreground))]'
+          : cn(
+              'hover:bg-[hsl(var(--accent))] hover:text-[hsl(var(--foreground))]',
+              // The second tier was 0.7 of the muted ink, under AA; the divider above it is what groups it.
+              'text-[hsl(var(--muted-foreground))]'
+            )
+      )}
     >
       <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
       <span className={cn('truncate text-sm transition-opacity duration-150', expanded ? 'opacity-100' : 'opacity-0')}>
         {label}
       </span>
-    </NavLink>
+    </Link>
   )
 
   if (!onTogglePin) return link
@@ -93,12 +92,13 @@ export function NavRail() {
   if (!worldId) return null
   const expanded = navPinned || hovered
   const collapseHover = () => setHovered(false)
-  const pinnedSet = new Set(pinnedNavTools)
+  const pinnedSet = new Set(pinnedNavTools.map((t) => (t === 'family' ? 'relationships' : t)))
+  const activeSegment = activeNavSegment(pathname)
   const { core, allStoryTools, shownStoryTools, footer } = partitionNavItems({
     readingMode,
     storyToolsOpen,
     pinnedNavTools,
-    activeSegment: activeNavSegment(pathname),
+    activeSegment,
   })
 
   return (
@@ -118,7 +118,7 @@ export function NavRail() {
     >
       <div className="flex-1 overflow-y-auto overflow-x-hidden py-2">
         {core.map((item) => (
-          <RailLink key={item.to} item={item} worldId={worldId} expanded={expanded} onNavigate={collapseHover} />
+          <RailLink key={item.to} item={item} worldId={worldId} expanded={expanded} active={activeSegment === item.to} onNavigate={collapseHover} />
         ))}
 
         {/* Collapsible Story tools tier: keeps day-1 rail calm while preserving
@@ -153,6 +153,7 @@ export function NavRail() {
                     item={item}
                     worldId={worldId}
                     expanded={expanded}
+                    active={activeSegment === item.to}
                     pinned={pinned}
                     showPin={storyToolsOpen || pinned}
                     onTogglePin={() => togglePinnedNavTool(item.to)}
@@ -168,7 +169,7 @@ export function NavRail() {
       {/* Footer: Settings stays always reachable above the rail pin toggle. */}
       <div className="border-t border-[hsl(var(--border))] py-1.5">
         {footer.map((item) => (
-          <RailLink key={item.to} item={item} worldId={worldId} expanded={expanded} onNavigate={collapseHover} />
+          <RailLink key={item.to} item={item} worldId={worldId} expanded={expanded} active={activeSegment === item.to} onNavigate={collapseHover} />
         ))}
         <button
           onClick={() => setNavPinned(!navPinned)}
