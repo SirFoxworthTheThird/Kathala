@@ -13,6 +13,8 @@ interface PageHeaderProps {
   description?: string
   /** Primary action(s), anchored to the top-right of the header. */
   actions?: React.ReactNode
+  /** View switcher tabs anchored in the top row, visible in both writing and reading modes. */
+  tabs?: React.ReactNode
   /** Optional secondary row below the title — search inputs, filters, tabs. */
   children?: React.ReactNode
   className?: string
@@ -30,6 +32,7 @@ export function PageHeader({
   count,
   description,
   actions,
+  tabs,
   children,
   className,
 }: PageHeaderProps) {
@@ -77,7 +80,12 @@ export function PageHeader({
             </p>
           )}
         </div>
-        {showActions && <div className="flex max-w-full flex-wrap items-center gap-2">{actions}</div>}
+        {(tabs || showActions) && (
+          <div className="flex max-w-full flex-wrap items-center gap-2">
+            {tabs}
+            {showActions && actions}
+          </div>
+        )}
       </div>
       {children && <div className="mt-3 flex flex-wrap items-center gap-2">{children}</div>}
     </div>

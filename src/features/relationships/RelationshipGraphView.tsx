@@ -48,6 +48,7 @@ import { cn } from '@/lib/utils'
 import type { Character, Relationship, RelationshipSentiment, RelationshipStrength, RelationshipSnapshot } from '@/types'
 import { useGate } from '@/db/hooks/ReadingGateContext'
 import { layoutRelationshipGraph, neighbourhood } from './graphLayout'
+import { RelationsViewTabs } from '@/components/RelationsViewTabs'
 import { bookPosition } from '@/lib/bookOrder'
 
 // ─── Custom Node ────────────────────────────────────────────────────────────
@@ -673,27 +674,47 @@ export default function RelationshipGraphView() {
     ? `Ch. ${createStartChapter.number} — ${createStartChapter.title}${createStartEvent ? ` / ${createStartEvent.title}` : ''}`
     : null
 
+  const topBar = (
+    <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-[hsl(var(--border))] bg-[hsl(var(--card))] px-4 py-2">
+      <div className="flex items-center gap-2">
+        <Network className="h-4 w-4 shrink-0 text-[hsl(var(--muted-foreground))]" aria-hidden="true" />
+        <h1 className="text-base font-semibold leading-tight text-[hsl(var(--foreground))]">Relations</h1>
+        {relationships.length > 0 && (
+          <span className="shrink-0 rounded-full bg-[hsl(var(--muted))] px-1.5 py-0.5 text-xs font-medium tabular-nums text-[hsl(var(--muted-foreground))]">
+            {relationships.length}
+          </span>
+        )}
+      </div>
+      <RelationsViewTabs active="network" />
+    </div>
+  )
+
   if (characters.length === 0) {
     return (
-      <EmptyState
-        icon={Network}
-        preview={<ScreenMiniPreview kind="relations" />}
-        title="No relationships yet"
-        description="Define how characters know and feel about each other."
-        action={
-          <Button onClick={() => navigate(`/worlds/${worldId}/characters`)}>
-            <Plus className="h-4 w-4" /> Add Relationship
-          </Button>
-        }
-        className="h-full"
-      />
+      <div className="flex h-full flex-col">
+        {topBar}
+        <EmptyState
+          icon={Network}
+          preview={<ScreenMiniPreview kind="relations" />}
+          title="No relationships yet"
+          description="Define how characters know and feel about each other."
+          action={
+            <Button onClick={() => navigate(`/worlds/${worldId}/characters`)}>
+              <Plus className="h-4 w-4" /> Add Relationship
+            </Button>
+          }
+          className="flex-1"
+        />
+      </div>
     )
   }
 
   return (
-    <div className="relative flex h-full">
-      {/* The theme's own ground: it stayed navy under Paper's cream and Gothic's red-black (UX-3-6). */}
-      <div className="flex-1 relative" style={{ background: 'hsl(var(--background))' }}>
+    <div className="flex h-full flex-col">
+      {topBar}
+      <div className="relative flex min-h-0 flex-1">
+        {/* The theme's own ground: it stayed navy under Paper's cream and Gothic's red-black (UX-3-6). */}
+        <div className="flex-1 relative" style={{ background: 'hsl(var(--background))' }}>
         <ReactFlow
           nodes={nodes}
           edges={edges}
@@ -1060,9 +1081,10 @@ export default function RelationshipGraphView() {
           initialB={pendingConn?.b ?? ''}
         />
       )}
-      {worldId && (
-        <GenerateRelationshipsDialog open={aiOpen} onOpenChange={setAiOpen} worldId={worldId} />
-      )}
+        {worldId && (
+          <GenerateRelationshipsDialog open={aiOpen} onOpenChange={setAiOpen} worldId={worldId} />
+        )}
+      </div>
     </div>
   )
 }

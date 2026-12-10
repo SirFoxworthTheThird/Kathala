@@ -4825,9 +4825,11 @@ line under its title in a result, not the same line twice.
 
 ## Relationships
 
-The Relationships graph visualises how your cast connects. Each edge is a
-labelled, colour-coded relationship (allies, rivals, family, lovers…), and the
-graph is fully pannable/zoomable with a minimap.
+**Relations** brings together two views of how your cast connects behind the
+**Network** and **Family tree** tabs in the header. The **Network** graph
+visualises how your cast connects across allies, rivals, family, and lovers:
+each edge is labelled and colour-coded, and the graph is fully pannable and
+zoomable with a minimap.
 
 Create a relationship with the form or drag from one character node to another.
 Relationships may be bidirectional or directed, and carry a label, strength,
@@ -4906,9 +4908,11 @@ it happens.
 
 ## Family tree
 
-Who is whose parent, child and partner, drawn as a tree that follows the story:
-births, deaths and marriages happen at their scenes, and a succession passes down
-the line as people die.
+Found under **Relations → Family tree** (or directly from a character's
+**Family** section), this view draws who is whose parent, child and partner —
+with each character's portrait on their card — as a tree that follows the story:
+births, deaths and marriages happen at their scenes, and a succession passes
+down the line as people die.
 
 **Saying who is family.** A character's **Overview** has a **Family** section.
 **Add a parent**, **Add a partner** and **Add a child** each ask who, of what kind,
