@@ -1,6 +1,7 @@
 import { test, expect, type Page } from '@playwright/test'
 import { resetDB } from './helpers/reset'
 import { serveCovers } from './helpers/covers'
+import { ensureLibraryOpen } from './helpers/library'
 
 /**
  * The world selector and the dashboard header.
@@ -42,7 +43,7 @@ test.describe('The shelf and the dashboard', () => {
     await serveCovers(page)
 
     await resetDB(page)
-    await page.getByRole('button', { name: 'Library', exact: true }).click()
+    await ensureLibraryOpen(page)
     const dracula = page.locator('li', { hasText: 'Dracula' }).first()
     await expect(dracula.getByRole('img', { name: /Dracula cover/ })).toBeVisible({ timeout: 30_000 })
 

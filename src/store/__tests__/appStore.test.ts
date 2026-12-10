@@ -616,3 +616,21 @@ describe('leaving the map pauses playback (D-4, UX-5-1)', () => {
     expect(afterRelease.state.eventByWorld.dracula).toBe('ch2')
   })
 })
+
+describe('desktop Library rail preference', () => {
+  it('persists explicit boolean choices and coerces corrupt values back to null on rehydrate', async () => {
+    useAppStore.getState().setLibraryRailOpen(false)
+    expect(useAppStore.getState().libraryRailOpen).toBe(false)
+    let stored = JSON.parse(localStorage.getItem('kathala-ui') ?? '{}')
+    expect(stored.state.libraryRailOpen).toBe(false)
+
+    useAppStore.getState().setLibraryRailOpen(true)
+    stored = JSON.parse(localStorage.getItem('kathala-ui') ?? '{}')
+    expect(stored.state.libraryRailOpen).toBe(true)
+
+    localStorage.setItem('kathala-ui', JSON.stringify({ state: { libraryRailOpen: 'open' }, version: 0 }))
+    await useAppStore.persist.rehydrate()
+    expect(useAppStore.getState().libraryRailOpen).toBeNull()
+  })
+})
+

@@ -45,7 +45,10 @@ async function newWorld(page: Page, name = 'Overlays'): Promise<string> {
 test.describe('overlays that hold focus', () => {
   test.describe.configure({ timeout: 120_000 })
 
-  test('the Library is a dialog: focus goes in, stays in, and comes back to Library', async ({ page }) => {
+  test('the Library is a dialog on narrow screens: focus goes in, stays in, and comes back to Library', async ({ page }) => {
+    // Below desktop width (`WIDE`, 1024px) the Library opens as a modal dialog
+    // instead of the docked desktop right-hand column.
+    await page.setViewportSize({ width: 768, height: 900 })
     await resetDB(page)
     const opener = page.getByRole('button', { name: 'Library', exact: true }).first()
     await expect(page.getByRole('dialog', { name: 'Library' })).toHaveCount(0)

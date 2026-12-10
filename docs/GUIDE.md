@@ -386,9 +386,13 @@ an older version, its cached files are kept until you reload or close it.
 ## The library
 
 **Library** on the world selector lists worlds built from published
-books and downloads them straight into your browser. Nothing is uploaded and no
-account is needed — a downloaded world is an ordinary world you own outright,
-which you can edit, export, or delete like any other.
+books and downloads them straight into your browser. On a wide screen it docks
+as a collapsible column on the right — open by default when you have no worlds
+yet so you can browse straight away, and remembering your choice once you fold
+it away or reopen it with the **Library** button in the header. On phones and
+narrower screens **Library** opens the same catalogue as a dialog. Nothing is
+uploaded and no account is needed — a downloaded world is an ordinary world you
+own outright, which you can edit, export, or delete like any other.
 
 The shelf is behind two tabs, because the books are two different offers. Each
 tab carries its count, so you can see the shape of the catalogue before opening

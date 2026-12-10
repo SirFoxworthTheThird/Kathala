@@ -45,8 +45,12 @@ export async function listWorlds(): Promise<World[]> {
     .map(({ w }) => w)
 }
 
-export function useWorlds() {
-  return useLiveQuery(() => listWorlds(), [], [])
+export function useWorldsQuery(): World[] | undefined {
+  return useLiveQuery(() => listWorlds(), [])
+}
+
+export function useWorlds(): World[] {
+  return useWorldsQuery() ?? []
 }
 
 export function useWorld(id: string | null) {
