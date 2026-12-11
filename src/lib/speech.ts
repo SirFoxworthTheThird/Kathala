@@ -8,9 +8,14 @@ import { plainScene, type PlainScene } from '@/lib/proseChecks/text'
  * Cast-first, language-agnostic speaker attribution.
  *
  * Uses Kathala's scene cast (`involvedCharacterIds ∪ remoteCharacterIds`),
- * character names/aliases, and structural discourse signals (same-paragraph
- * narration, preceding beat, multi-paragraph continuation, two-person
- * turn-taking) without relying on English dialogue verbs or dictionaries.
+ * character names/aliases, and structural discourse signals (clause-adjacent
+ * narration, explicit colon-introduced beats, multi-paragraph continuation,
+ * two-person turn-taking) without relying on English dialogue verbs or
+ * dictionaries.
+ *
+ * Precision is preferred over guessing: when a line has no direct clause-local
+ * speaker signal (for example, pronoun-only tags in a 3+ person room), it stays
+ * `unattributed` rather than risking a wrong name in **Speech patterns**.
  *
  * Explicit writer pins (`WorldEvent.speechPins`) anchored via `noteAnchor.ts`
  * always take precedence over automatic inference.
@@ -58,8 +63,8 @@ export interface SceneSpeech {
   turns: SpeechTurn[]
 }
 
-/** Multilingual honorifics/titles excluded from standalone single-word name matching. */
-const HONORIFICS = new Set([
+/** Multilingual honorifics, titles, articles, and descriptors excluded from standalone single-word name matching. */
+const NON_NAME_PARTS = new Set([
   'mr', 'mrs', 'ms', 'miss', 'dr', 'st', 'sr', 'sra', 'srta',
   'dom', 'dona', 'don', 'doña', 'mme', 'mlle', 'monsieur', 'madame',
   'herr', 'frau', 'fräulein', 'signor', 'signora', 'sig',
@@ -69,10 +74,19 @@ const HONORIFICS = new Set([
   'captain', 'capt', 'general', 'gen', 'colonel', 'col', 'major', 'lieutenant', 'lt', 'sergeant', 'sgt',
   'professor', 'prof', 'doctor', 'abbé', 'father', 'mother', 'brother', 'sister', 'uncle', 'aunt',
   'master', 'mistress', 'inspector', 'detective', 'judge', 'president', 'governor', 'chief',
+  'the', 'and', 'for', 'from', 'with', 'van', 'von', 'del', 'dos', 'das', 'der', 'die', 'les', 'des', 'los', 'las',
+  'first', 'second', 'third', 'old', 'young', 'little', 'great', 'big', 'good', 'poor', 'dear',
+  'two', 'three', 'four', 'five', 'man', 'men', 'woman', 'women', 'boy', 'girl', 'child', 'people',
 ])
 
+/** Leading articles that mark an epithet (`"The Bloofer Lady"`, `"The Count"`) rather than a personal name to split. */
+const LEADING_ARTICLE = /^(?:the|a|an|o|os|as|el|la|los|las|le|les|der|die|das|il|lo|gli)\s+/iu
+
 const CJK_SCRIPT = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u
+const HAS_UPPER = /\p{Lu}/u
+const HAS_WORD = /[\p{L}\p{N}]/u
 const SENTENCE_END = /[.!?。！？]/
+const COLON_INTRO = /[:：]\s*(?:--|—|–|―)?\s*$/
 
 interface NamePattern {
   characterId: string
@@ -91,9 +105,13 @@ function foldPart(s: string): string {
 /**
  * Compile boundary-safe matchers for the candidate characters.
  *
- * Full names and aliases always match; single-word parts (e.g. `"João"` from
- * `"João Silva"`, `"Dantès"` from `"Edmond Dantès"`) match only when they
- * uniquely identify a single character in `candidates` and are not honorifics.
+ * - Full names and aliases always match; capitalized proper names match
+ *   case-sensitively so names like `"March"`, `"Long"`, or `"The Count"` never
+ *   match lowercase prose words (`march`, `long`, `the`).
+ * - Single-word parts (e.g. `"João"` from `"João Silva"`, `"Dantès"` from
+ *   `"Edmond Dantès"`) are extracted only from personal names (never from
+ *   article-headed epithets like `"The Bloofer Lady"`), and only when they
+ *   uniquely identify one character in `candidates` and are not honorifics/articles.
  */
 function compileMatchers(candidates: readonly Character[]): NamePattern[] {
   const fullByChar = new Map<string, string[]>()
@@ -103,12 +121,13 @@ function compileMatchers(candidates: readonly Character[]): NamePattern[] {
     const names = allNames(ch).filter((n) => n.trim().length > 0)
     fullByChar.set(ch.id, names)
     for (const full of names) {
-      const parts = full.split(/\s+/).map((p) => p.replace(/\.+$/, '').trim()).filter(Boolean)
+      if (LEADING_ARTICLE.test(full.trim())) continue
+      const parts = full.split(/\s+/).map((p) => p.replace(/^[“"‘']|[”"’'.]+$/g, '').trim()).filter(Boolean)
       if (parts.length <= 1) continue
       for (const part of parts) {
         const key = foldPart(part)
         const minLen = CJK_SCRIPT.test(part) ? 2 : 3
-        if (key.length < minLen || HONORIFICS.has(key)) continue
+        if (key.length < minLen || NON_NAME_PARTS.has(key)) continue
         let owners = partOwners.get(key)
         if (!owners) { owners = new Set(); partOwners.set(key, owners) }
         owners.add(ch.id)
@@ -127,9 +146,12 @@ function compileMatchers(candidates: readonly Character[]): NamePattern[] {
 
     const escaped = escapeRegExp(clean)
     const isCjk = CJK_SCRIPT.test(clean)
+    // Match cased proper names case-sensitively so `"Long"` / `"March"` / `"The Count"`
+    // cannot match lowercase words in narration.
+    const flags = !isCjk && HAS_UPPER.test(clean) ? 'gu' : 'giu'
     const regex = isCjk
       ? new RegExp(escaped, 'gu')
-      : new RegExp(`(?<![\\p{L}\\p{N}])${escaped}(?![\\p{L}\\p{N}])`, 'giu')
+      : new RegExp(`(?<![\\p{L}\\p{N}])${escaped}(?![\\p{L}\\p{N}])`, flags)
     patterns.push({ characterId, regex, length: clean.length })
   }
 
@@ -139,7 +161,8 @@ function compileMatchers(candidates: readonly Character[]): NamePattern[] {
   // Add unique single-word parts only when unambiguous across `candidates`.
   for (const ch of candidates) {
     for (const full of fullByChar.get(ch.id) ?? []) {
-      const parts = full.split(/\s+/).map((p) => p.replace(/\.+$/, '').trim()).filter(Boolean)
+      if (LEADING_ARTICLE.test(full.trim())) continue
+      const parts = full.split(/\s+/).map((p) => p.replace(/^[“"‘']|[”"’'.]+$/g, '').trim()).filter(Boolean)
       if (parts.length <= 1) continue
       for (const part of parts) {
         const owners = partOwners.get(foldPart(part))
@@ -208,40 +231,102 @@ function narrationSlices(
   return out
 }
 
+/** The last sentence of a narration stretch (everything after the final `.!?。！？`). */
+function trailingSentence(text: string): { text: string; offset: number } {
+  const trimmed = text.trimEnd()
+  let lastBreak = -1
+  for (let i = trimmed.length - 1; i >= 0; i--) {
+    if (SENTENCE_END.test(trimmed[i]) && i < trimmed.length - 1) {
+      // Ignore period inside a common title abbreviation immediately before a space (`Mr. `, `Dr. `).
+      const before = trimmed.slice(Math.max(0, i - 6), i)
+      if (trimmed[i] === '.' && /(?:^|\s)(?:Mr|Mrs|Ms|Dr|St|Sr|Sra|Mme|Mlle|Capt|Col|Gen|Prof|Rev|Hon)$/i.test(before)) {
+        continue
+      }
+      lastBreak = i
+      break
+    }
+  }
+  const offset = lastBreak >= 0 ? lastBreak + 1 : 0
+  return { text: trimmed.slice(offset), offset }
+}
+
 /**
- * Given all mentions in a paragraph's non-spoken narration, return a single
- * unambiguous speaker ID, or `null` if none or ambiguous.
+ * Resolve a speaker from a paragraph's non-spoken narration with high precision:
  *
- * When two characters appear in the narration, pick the one in the speech-tag
- * clause directly adjacent to a spoken span (with no sentence break between
- * them) if and only if every other character is in a separate sentence.
+ * 1. **Direct clause-adjacent tag (`named`):** a single character mentioned
+ *    within 55 chars of a spoken span with no sentence break between them,
+ *    excluding any trailing `:` sentence that introduces the *next* paragraph.
+ * 2. **Same-paragraph leading action beat (`beat`):** ONLY when there is no
+ *    trailing narration after the quote and no direct tag, and a short
+ *    immediately preceding sentence in the same paragraph names one character
+ *    who is not addressed inside the spoken line.
  */
 function pickFromNarration(
   plainText: string,
+  paraBounds: { start: number; end: number },
   spans: readonly { start: number; end: number }[],
   mentions: readonly Mention[],
-): string | null {
+  spokenMentionIds: ReadonlySet<string>,
+): { speakerId: string; source: 'named' | 'beat' } | null {
   if (mentions.length === 0) return null
-  const unique = [...new Set(mentions.map((m) => m.characterId))]
-  if (unique.length === 1) return unique[0]
 
-  // Check clause-local adjacency to any spoken span.
-  const adjacent = new Set<string>()
+  const lastSpan = spans[spans.length - 1]
+  const afterLast = plainText.slice(lastSpan.end, paraBounds.end)
+  // A trailing sentence ending in `:` / `:--` introduces the *next* paragraph's speech,
+  // not the already-closed quote before it (e.g. `Coming close to Arthur, he said:--`).
+  const trailingColonStart = COLON_INTRO.test(afterLast)
+    ? lastSpan.end + trailingSentence(afterLast).offset
+    : Infinity
+
+  const direct = new Set<string>()
   for (const m of mentions) {
+    if (m.start >= trailingColonStart) continue
     const isAdjacent = spans.some((s) => {
       if (m.start >= s.end) {
         const between = plainText.slice(s.end, m.start)
-        return between.length <= 40 && !SENTENCE_END.test(between)
+        return between.length <= 55 && !SENTENCE_END.test(between)
       }
       if (m.end <= s.start) {
         const between = plainText.slice(m.end, s.start)
-        return between.length <= 40 && !SENTENCE_END.test(between)
+        return between.length <= 55 && !SENTENCE_END.test(between)
       }
       return false
     })
-    if (isAdjacent) adjacent.add(m.characterId)
+    if (isAdjacent) direct.add(m.characterId)
   }
-  return adjacent.size === 1 ? [...adjacent][0] : null
+
+  if (direct.size === 1) {
+    return { speakerId: [...direct][0], source: 'named' }
+  }
+  if (direct.size >= 2) return null
+
+  // If the quote already has its own mid-sentence or trailing narration/tag
+  // (e.g. `“...,” said she. “...”` or `“...?” I said.`), never reach back across
+  // a sentence break to grab an earlier character in the paragraph.
+  const firstSpan = spans[0]
+  const hasNarrationAfterFirst = (() => {
+    let cursor = firstSpan.end
+    for (let i = 1; i < spans.length; i++) {
+      if (spans[i].start > cursor && HAS_WORD.test(plainText.slice(cursor, spans[i].start))) return true
+      cursor = Math.max(cursor, spans[i].end)
+    }
+    return HAS_WORD.test(plainText.slice(cursor, paraBounds.end))
+  })()
+  if (hasNarrationAfterFirst) return null
+
+  // Short same-paragraph action beat immediately before the opening quote
+  // (e.g. `João fechou a porta. “Não vou.”`).
+  const beforeFirst = plainText.slice(paraBounds.start, firstSpan.start)
+  if (!HAS_WORD.test(beforeFirst)) return null
+  const leadSentence = trailingSentence(beforeFirst)
+  if (leadSentence.text.trim().length > 90) return null
+  const sentenceStart = paraBounds.start + leadSentence.offset
+  const beatMentions = mentions.filter((m) => m.start >= sentenceStart && m.end <= firstSpan.start)
+  const uniqueBeat = [...new Set(beatMentions.map((m) => m.characterId))]
+  if (uniqueBeat.length === 1 && !spokenMentionIds.has(uniqueBeat[0])) {
+    return { speakerId: uniqueBeat[0], source: 'beat' }
+  }
+  return null
 }
 
 interface PlacedPin {
@@ -317,19 +402,21 @@ export function attributeSceneSpeech({
     list.push(sp)
   }
 
-  // Build draft turns (merging split quotes in one paragraph unless distinct
-  // speakers appear in separate narration segments around separate quotes).
   interface DraftTurn {
     paragraph: number
+    bounds: { start: number; end: number }
     spans: DialogueSpan[]
     narrationMentions: Mention[]
+    hasOwnNarration: boolean
   }
   const drafts: DraftTurn[] = []
 
   const sortedParagraphs = [...spansByParagraph.keys()].sort((a, b) => a - b)
   for (const p of sortedParagraphs) {
     const pSpans = spansByParagraph.get(p)!
+    const bounds = paragraphBounds(plain, p)
     const slices = narrationSlices(plain, p, pSpans)
+    const hasOwnNarration = slices.some((sl) => HAS_WORD.test(sl.text))
     const sliceMentions = slices.map((sl) => ({
       slice: sl,
       mentions: findMentions(sl.text, matchers, sl.start),
@@ -338,41 +425,64 @@ export function attributeSceneSpeech({
     const uniqueMentioned = new Set(allMentions.map((m) => m.characterId))
 
     if (pSpans.length === 1 || uniqueMentioned.size <= 1) {
-      drafts.push({ paragraph: p, spans: pSpans, narrationMentions: allMentions })
+      drafts.push({ paragraph: p, bounds, spans: pSpans, narrationMentions: allMentions, hasOwnNarration })
     } else {
-      // Multiple quotes and 2+ distinct characters in the paragraph's narration:
-      // keep spans split only if individual spans have distinct local narration speakers.
       const perSpan = pSpans.map((sp, idx) => {
-        const prevEnd = idx > 0 ? pSpans[idx - 1].end : paragraphBounds(plain, p).start
-        const nextStart = idx + 1 < pSpans.length ? pSpans[idx + 1].start : paragraphBounds(plain, p).end
+        const prevEnd = idx > 0 ? pSpans[idx - 1].end : bounds.start
+        const nextStart = idx + 1 < pSpans.length ? pSpans[idx + 1].start : bounds.end
         const local = allMentions.filter((m) => m.start >= prevEnd && m.end <= nextStart)
-        return { sp, local }
+        const localBounds = { start: prevEnd, end: nextStart }
+        return { sp, local, localBounds }
       })
       const distinctLocalSpeakers = new Set(
-        perSpan.map((x) => pickFromNarration(plain.text, [x.sp], x.local)).filter((id): id is string => !!id),
+        perSpan
+          .map((x) => pickFromNarration(plain.text, x.localBounds, [x.sp], x.local, new Set())?.speakerId)
+          .filter((id): id is string => !!id),
       )
       if (distinctLocalSpeakers.size >= 2) {
-        for (const { sp, local } of perSpan) {
-          drafts.push({ paragraph: p, spans: [sp], narrationMentions: local })
+        for (const { sp, local, localBounds } of perSpan) {
+          const localHasNarration = HAS_WORD.test(plain.text.slice(localBounds.start, sp.start))
+            || HAS_WORD.test(plain.text.slice(sp.end, localBounds.end))
+          drafts.push({ paragraph: p, bounds: localBounds, spans: [sp], narrationMentions: local, hasOwnNarration: localHasNarration })
         }
       } else {
-        drafts.push({ paragraph: p, spans: pSpans, narrationMentions: allMentions })
+        drafts.push({ paragraph: p, bounds, spans: pSpans, narrationMentions: allMentions, hasOwnNarration })
       }
     }
   }
 
-  // Helper to check a narration-only paragraph for a single character mention.
-  const beatCache = new Map<number, string | null>()
-  const narrationBeatSpeaker = (p: number): string | null => {
+  /**
+   * Check whether the preceding paragraph ends with an explicit colon speech
+   * introduction (`:` / `：` / `:--` / `:—`) naming a single eligible character
+   * in its final sentence (e.g. `João encostou-se à porta e disse:`).
+   */
+  const colonBeatCache = new Map<number, string | null>()
+  const precedingColonBeat = (p: number): string | null => {
     if (p < 0 || p >= plain.paragraphs.length) return null
-    if (spansByParagraph.has(p) || plain.paragraphs[p].verse) return null
-    if (beatCache.has(p)) return beatCache.get(p)!
+    if (plain.paragraphs[p].verse) return null
+    if (colonBeatCache.has(p)) return colonBeatCache.get(p)!
+
     const { start, end } = paragraphBounds(plain, p)
-    const mentions = findMentions(plain.text.slice(start, end), matchers, start)
+    // If paragraph `p` had dialogue, inspect only the trailing narration after its last quote.
+    const pSpans = spansByParagraph.get(p)
+    const sliceStart = pSpans && pSpans.length > 0 ? pSpans[pSpans.length - 1].end : start
+    const tail = plain.text.slice(sliceStart, end)
+    if (!COLON_INTRO.test(tail)) {
+      colonBeatCache.set(p, null)
+      return null
+    }
+    const last = trailingSentence(tail)
+    const mentions = findMentions(last.text, matchers, sliceStart + last.offset)
     const unique = [...new Set(mentions.map((m) => m.characterId))]
     const result = unique.length === 1 ? unique[0] : null
-    beatCache.set(p, result)
+    colonBeatCache.set(p, result)
     return result
+  }
+
+  const narrationParagraphHasNames = (p: number): boolean => {
+    if (p < 0 || p >= plain.paragraphs.length || spansByParagraph.has(p) || plain.paragraphs[p].verse) return false
+    const { start, end } = paragraphBounds(plain, p)
+    return findMentions(plain.text.slice(start, end), matchers, start).length > 0
   }
 
   const allTurns: SpeechTurn[] = []
@@ -432,6 +542,7 @@ export function attributeSceneSpeech({
 
     let speakerId: string | null = null
     let source: AttributionSource = 'unattributed'
+    const spokenMentionIds = new Set(findMentions(spoken, matchers).map((m) => m.characterId))
 
     // 2. Multi-paragraph speech continuation (unclosed quote on previous paragraph).
     if (
@@ -444,25 +555,27 @@ export function attributeSceneSpeech({
       source = 'continuation'
     }
 
-    // 3. Same-paragraph narration match (vocatives inside spoken spans are already excluded).
+    // 3. Same-paragraph narration match (direct clause-adjacent tag, or short leading beat).
     if (!speakerId) {
-      const named = pickFromNarration(plain.text, turnSpans, draft.narrationMentions)
-      if (named) {
-        speakerId = mapId(named)
-        source = 'named'
+      const picked = pickFromNarration(plain.text, draft.bounds, turnSpans, draft.narrationMentions, spokenMentionIds)
+      if (picked) {
+        speakerId = mapId(picked.speakerId)
+        source = picked.source
       }
     }
 
-    // 4. Preceding narration-only beat (when this paragraph has no named character of its own).
-    if (!speakerId && draft.narrationMentions.length === 0) {
-      const beat = narrationBeatSpeaker(draft.paragraph - 1)
-      if (beat) {
+    // 4. Preceding colon-introduced beat — ONLY when this dialogue paragraph has no
+    // narration of its own and the previous paragraph explicitly introduced speech with `:`.
+    if (!speakerId && !draft.hasOwnNarration) {
+      const beat = precedingColonBeat(draft.paragraph - 1)
+      if (beat && !spokenMentionIds.has(beat)) {
         speakerId = mapId(beat)
         source = 'beat'
       }
     }
 
-    // 5. Two-person scene turn-taking alternation.
+    // 5. Two-person scene turn-taking alternation (only across adjacent dialogue
+    // paragraphs or a single unnamed narration beat in between).
     if (
       !speakerId
       && twoPersonIds
@@ -471,7 +584,7 @@ export function attributeSceneSpeech({
     ) {
       const gap = draft.paragraph - prevActive.paragraph
       const canAlternate = gap === 1
-        || (gap === 2 && !spansByParagraph.has(draft.paragraph - 1) && narrationBeatSpeaker(draft.paragraph - 1) === null)
+        || (gap === 2 && !spansByParagraph.has(draft.paragraph - 1) && !narrationParagraphHasNames(draft.paragraph - 1))
       if (canAlternate) {
         speakerId = prevActive.speakerId === twoPersonIds[0] ? twoPersonIds[1] : twoPersonIds[0]
         source = 'alternation'

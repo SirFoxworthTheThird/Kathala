@@ -312,6 +312,14 @@ export function SpeechTab({ character, bookSpeech: provided }: SpeechTabProps) {
 
                       {!gate.active && (
                         <div className="flex shrink-0 items-center gap-1.5">
+                          {(turn.source === 'beat' || turn.source === 'alternation') && (
+                            <span
+                              title={turn.source === 'alternation' ? 'Inferred from two-person turn-taking' : 'Inferred from a preceding beat'}
+                              className="rounded bg-[hsl(var(--muted))] px-1.5 py-0.5 text-[10px] text-[hsl(var(--muted-foreground))]"
+                            >
+                              Inferred
+                            </span>
+                          )}
                           {turn.source === 'pinned' && turn.pinId && (
                             <Button
                               type="button"

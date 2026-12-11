@@ -438,6 +438,14 @@ function SpeechPassList({
                         )}
                         <option value={NOT_DIALOGUE}>Not dialogue</option>
                       </select>
+                      {(turn.source === 'beat' || turn.source === 'alternation') && (
+                        <span
+                          title={`Inferred via ${SOURCE_LABEL[turn.source].toLowerCase()}`}
+                          className="shrink-0 rounded bg-[hsl(var(--muted))] px-1.5 py-0.5 text-[10px] text-[hsl(var(--muted-foreground))]"
+                        >
+                          Inferred
+                        </span>
+                      )}
                       {turn.source === 'pinned' && turn.pinId && (
                         <Button
                           type="button"

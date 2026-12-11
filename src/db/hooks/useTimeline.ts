@@ -445,7 +445,7 @@ export async function createEventAt(
   /** Anything else the new scene starts with — a split carries its cast and setting over. */
   fields: Partial<Pick<WorldEvent,
     'id' | 'locationMarkerId' | 'involvedCharacterIds' | 'involvedItemIds' | 'tags' | 'status'
-    | 'povCharacterId' | 'isFlashback' | 'threadIds' | 'motifIds'>> = {},
+    | 'povCharacterId' | 'isFlashback' | 'threadIds' | 'motifIds' | 'speechPins'>> = {},
 ): Promise<WorldEvent | undefined> {
   const chapter = await db.chapters.get(chapterId)
   if (!chapter) return undefined

@@ -3575,21 +3575,25 @@ The settings and the dismissals travel with the book in its backup.
 
 **Speech pass**, beside **Prose pass** on Read, reads the dialogue in your
 written scenes across quotation marks (`“…”`, `"…"`, `„…“`, `‘…’`), quotation
-dashes (`— Não vou — disse João.`), guillemets (`«…»`, `»…«`), and corner
-brackets (`「…」`, `『…』`), attributing lines automatically from each scene's
-cast, character aliases, narration beats, and two-person turn-taking — without
-requiring manual tagging or English-only rules.
+dashes (`—`, `–`, `―`, and ASCII `--` at paragraph start), guillemets (`«…»`,
+`»…«`), and corner brackets (`「…」`, `『…』`), attributing lines from each scene's
+cast, character aliases, clause-local narration, colon-introduced beats, and
+two-person turn-taking — without requiring manual tagging or English-only rules.
+
+![Speech pass](images/166-speech-pass.png)
 
 - Each attributed line is underlined in its speaker's colour on the page;
-  ambiguous lines in crowded rooms stay **Unattributed** with a dashed amber
-  underline so you can assign them with one click.
+  heuristic attributions (turn-taking or colon beats) carry an **Inferred**
+  badge, and ambiguous lines in crowded rooms stay **Unattributed** with a
+  dashed amber underline so you can assign them with one click.
 - Click one speaker chip in the side card to isolate their lines on the page, or
   click a second speaker to focus on a two-character exchange while the rest of
   the scene dims.
 - Manual speaker pins (or **Not dialogue** marks for signs and epigraphs) anchor
-  to the words themselves and travel with the book in `.pwk` backups. If your
-  book mixes punctuation traditions, choose a specific **Dialogue punctuation**
-  style under **World settings → Prose checks**.
+  to the words themselves, follow scenes across splits and joins, and travel
+  with the book in `.pwk` backups. If your book mixes punctuation traditions,
+  choose a specific **Dialogue punctuation** style under **World settings →
+  Prose checks**.
 
 ### Notes from beta readers
 
@@ -3825,6 +3829,8 @@ someone who turns out to have survived appears alive when the book shows their
 return. Moving the cursor back restores what was known before the correction.
 
 ![Character detail](images/07-character-detail.png)
+
+![Character Speech tab](images/167-character-speech.png)
 
 **Recorded state is not an entrance.** *Current State* and a scene's **cast** are
 two different records, and both are worth keeping. A saved state says *where this
