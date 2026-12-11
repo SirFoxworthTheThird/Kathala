@@ -28,10 +28,12 @@ import { OverviewTab } from './tabs/OverviewTab'
 import { CurrentStateTab } from './tabs/CurrentStateTab'
 import { HistoryTab } from './tabs/HistoryTab'
 import { AppearancesTab } from './tabs/AppearancesTab'
+import { SpeechTab } from './tabs/SpeechTab'
 import { RelationshipsTab } from './tabs/RelationshipsTab'
 import { RelatedLoreSection } from '@/features/lore'
 import { FactionsTab } from './tabs/FactionsTab'
 import { GoalsTab } from './tabs/GoalsTab'
+import { useBookSpeech } from '@/db/hooks/useSpeech'
 import { Menu, MenuItem } from '@/components/ui/menu'
 
 export default function CharacterDetailView() {
@@ -78,6 +80,11 @@ export default function CharacterDetailView() {
     chapters: worldChapters,
   })
   const appearanceCount = appearances.present.length + appearances.mentioned.length + appearances.remote.length
+  const bookSpeech = useBookSpeech(worldId ?? character?.worldId ?? null)
+  const speechCount = useMemo(
+    () => (characterId ? bookSpeech.allTurns.filter((t) => t.speakerId === characterId).length : 0),
+    [bookSpeech.allTurns, characterId],
+  )
 
   /*
     What the book calls them at the time cursor, where that is not their own
@@ -135,6 +142,7 @@ export default function CharacterDetailView() {
   const tabCounts: Record<string, number> = {
     history: snapshots.length,
     appearances: appearanceCount,
+    speech: speechCount,
     goals: goals.length,
     relationships: relationships.length,
     lore: lorePages.length,
@@ -342,6 +350,7 @@ export default function CharacterDetailView() {
                 )}
               </TabsTrigger>
             )}
+            {hasTab('speech') && <TabsTrigger value="speech">Speech<TabCount n={speechCount} /></TabsTrigger>}
             {hasTab('goals') && <TabsTrigger value="goals">Goals<TabCount n={goals.length} /></TabsTrigger>}
             {hasTab('relationships') && <TabsTrigger value="relationships">Relationships<TabCount n={relationships.length} /></TabsTrigger>}
             {hasTab('lore') && <TabsTrigger value="lore">Lore<TabCount n={lorePages.length} /></TabsTrigger>}
@@ -358,6 +367,9 @@ export default function CharacterDetailView() {
           </TabsContent>
           <TabsContent value="appearances">
             <AppearancesTab character={character} />
+          </TabsContent>
+          <TabsContent value="speech">
+            <SpeechTab character={character} bookSpeech={bookSpeech} />
           </TabsContent>
           <TabsContent value="goals">
             <GoalsTab character={character} />

@@ -3571,6 +3571,26 @@ every dismissal. The defaults were set by running the checks over the Library's
 published novels: they find about four things in a 2,500-word scene of one.
 The settings and the dismissals travel with the book in its backup.
 
+### Speech pass
+
+**Speech pass**, beside **Prose pass** on Read, reads the dialogue in your
+written scenes across quotation marks (`“…”`, `"…"`, `„…“`, `‘…’`), quotation
+dashes (`— Não vou — disse João.`), guillemets (`«…»`, `»…«`), and corner
+brackets (`「…」`, `『…』`), attributing lines automatically from each scene's
+cast, character aliases, narration beats, and two-person turn-taking — without
+requiring manual tagging or English-only rules.
+
+- Each attributed line is underlined in its speaker's colour on the page;
+  ambiguous lines in crowded rooms stay **Unattributed** with a dashed amber
+  underline so you can assign them with one click.
+- Click one speaker chip in the side card to isolate their lines on the page, or
+  click a second speaker to focus on a two-character exchange while the rest of
+  the scene dims.
+- Manual speaker pins (or **Not dialogue** marks for signs and epigraphs) anchor
+  to the words themselves and travel with the book in `.pwk` backups. If your
+  book mixes punctuation traditions, choose a specific **Dialogue punctuation**
+  style under **World settings → Prose checks**.
+
 ### Notes from beta readers
 
 Send a beta reader the book as a `.pwk` (**Export a .pwk copy…** in World
@@ -3788,6 +3808,12 @@ Opening a character gives you a tabbed profile:
   never seen. Scenes they are in on the phone are counted apart too, and listed
   under **On the phone in**: *Appearances 0 · 3 on the phone* is a voice the
   reader hears and never sees.
+- **Speech** — every spoken line attributed to this character across the book,
+  grouped by scene, together with self-relative speech patterns (cadence,
+  question and exclamation rates, share of dialogue in their scenes, distinctive
+  words compared against the rest of the cast, and similar-rhythm notes — all
+  language-agnostic). In Reading mode, it shows only the lines spoken up to your
+  reading place.
 - **Goals** — their inner life (see below).
 - **Relationships**, **Lore**, and **Factions** — their connections and
   affiliations.
