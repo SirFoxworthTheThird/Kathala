@@ -1,5 +1,8 @@
 import type { ProseCheckSettings } from '@/lib/proseChecks/types'
 import type { ChapterHeadingStyle } from '@/lib/chapterHeading'
+
+/** How spoken dialogue is punctuated in a book. `'auto'` recognises all standard literary conventions. */
+export type DialogueStyle = 'auto' | 'quotes' | 'dash' | 'guillemets' | 'brackets'
 /**
  * One stretch of a world's calendar year: an ordinary month, or a run of days
  * that belongs to no month.
@@ -160,6 +163,8 @@ export interface World {
   proseChecks?: Partial<ProseCheckSettings>
   /** Prose-check findings the writer has dismissed, by key (`ProseFinding.key`). */
   proseDismissed?: string[]
+  /** How spoken dialogue is punctuated in this book (`src/lib/dialogue.ts`); absent means `'auto'`. */
+  dialogueStyle?: DialogueStyle
   /** Words the writer said are not misspelt names (issue #705, D-4), lower case: never marked as near misses again. */
   spellingAccepted?: string[]
   /** The beta readers whose notes have been brought in (editorial-plan.md, R7), the latest file from each. */

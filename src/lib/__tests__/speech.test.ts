@@ -1,0 +1,434 @@
+import { describe, expect, it } from 'vitest'
+import type { Character, SpeechPin, WorldEvent } from '@/types'
+import { extractDialogueSpans } from '@/lib/dialogue'
+import { anchorFrom } from '@/lib/noteAnchor'
+import { plainScene } from '@/lib/proseChecks/text'
+import { attributeBookSpeech, attributeSceneSpeech } from '@/lib/speech'
+import { computeBookSpeechPatterns, segmentWords } from '@/lib/speechPatterns'
+
+function makeChar(id: string, name: string, extra: Partial<Character> = {}): Character {
+  return {
+    id,
+    worldId: 'w1',
+    name,
+    aliases: [],
+    description: '',
+    portraitImageId: null,
+    tags: [],
+    isAlive: true,
+    color: null,
+    createdAt: 0,
+    updatedAt: 0,
+    ...extra,
+  }
+}
+
+function makeEvent(
+  id: string,
+  involvedCharacterIds: string[],
+  extra: Partial<Pick<WorldEvent, 'remoteCharacterIds' | 'speechPins' | 'chapterId' | 'title' | 'sortOrder'>> = {},
+) {
+  return {
+    id,
+    chapterId: extra.chapterId ?? 'ch1',
+    title: extra.title ?? 'Scene',
+    sortOrder: extra.sortOrder ?? 1,
+    involvedCharacterIds,
+    remoteCharacterIds: extra.remoteCharacterIds,
+    speechPins: extra.speechPins,
+  }
+}
+
+describe('extractDialogueSpans (multilingual)', () => {
+  it('extracts English curly and straight double quotes without tripping on apostrophes', () => {
+    const prose = `“Don’t go,” said Anna. “It’s d’Artagnan’s horse.”\n\n"I won't," Bram replied.`
+    const spans = extractDialogueSpans(prose)
+    expect(spans.map((s) => s.spoken)).toEqual([
+      'Don’t go,',
+      'It’s d’Artagnan’s horse.',
+      "I won't,",
+    ])
+    expect(spans.every((s) => s.style === 'quotes')).toBe(true)
+  })
+
+  it('supports UK single quotes even when they contain nested double quotes, and keeps nested single quotes inside double quotes intact', () => {
+    const uk = `‘He said "hello" to me,’ Alice said.\n\n‘Really?’ Bob asked.`
+    expect(extractDialogueSpans(uk, 'auto').map((s) => s.spoken)).toEqual([
+      'He said "hello" to me,',
+      'Really?',
+    ])
+    expect(extractDialogueSpans(uk, 'quotes').map((s) => s.spoken)).toEqual([
+      'He said "hello" to me,',
+      'Really?',
+    ])
+
+    const nested = `“He called it ‘folly,’ Anna,” Bram said.`
+    expect(extractDialogueSpans(nested).map((s) => s.spoken)).toEqual([
+      'He called it ‘folly,’ Anna,',
+    ])
+  })
+
+  it('extracts Portuguese, Spanish, en-dash, horizontal-bar, and Gutenberg ASCII -- quotation dashes', () => {
+    const prose = [
+      '— Não vou amanhã.',
+      '— Não vou — disse João.',
+      '— Não vou — disse João — porque está frio.',
+      '— Não sei — disse ele —, mas vamos ver.',
+      '—¡Venga! —exclamó Ana.',
+      '— Mas eu pensei—',
+      '– Vamos já – disse Pedro.',
+      '― Está bem.',
+      '--Ainda teem um pedaço de pão, disse Villaça sorrindo.',
+      '--Quantos são os inimigos da alma?',
+      '--Não vou -- disse João.',
+    ].join('\n\n')
+
+    const spans = extractDialogueSpans(prose)
+    expect(spans.map((s) => ({ p: s.paragraph, spoken: s.spoken }))).toEqual([
+      { p: 0, spoken: 'Não vou amanhã.' },
+      { p: 1, spoken: 'Não vou' },
+      { p: 2, spoken: 'Não vou' },
+      { p: 2, spoken: 'porque está frio.' },
+      { p: 3, spoken: 'Não sei' },
+      { p: 3, spoken: 'mas vamos ver.' },
+      { p: 4, spoken: '¡Venga!' },
+      { p: 5, spoken: 'Mas eu pensei—' },
+      { p: 6, spoken: 'Vamos já' },
+      { p: 7, spoken: 'Está bem.' },
+      { p: 8, spoken: 'Ainda teem um pedaço de pão, disse Villaça sorrindo.' },
+      { p: 9, spoken: 'Quantos são os inimigos da alma?' },
+      { p: 10, spoken: 'Não vou' },
+    ])
+    expect(spans.every((s) => s.style === 'dash')).toBe(true)
+  })
+
+  it('does not confuse mid-sentence narration dashes, ASCII --, dividers, scare quotes, or verse blocks with dialogue', () => {
+    const prose = [
+      'He paused — no, stopped completely — and stared at the door.',
+      '3 May. Bistritz.--Left Munich at 8:35 P.M. and arrived late.',
+      '— — —',
+      'The old centuries had powers which mere “modernity” cannot kill.',
+      '  First line of a song\n  Second line of a song',
+    ].join('\n\n')
+    expect(extractDialogueSpans(prose)).toEqual([])
+
+    // Single-word replies with punctuation or standing alone are still dialogue.
+    const validShort = '“No!” he cried.\n\n“Yes,” she said.\n\n“Run”'
+    expect(extractDialogueSpans(validShort).map((s) => s.spoken)).toEqual(['No!', 'Yes,', 'Run'])
+  })
+
+  it('extracts French guillemets, German reverse guillemets, German low-high quotes, and Japanese corner brackets', () => {
+    expect(extractDialogueSpans('« Bonjour, mon ami », dit-il.').map((s) => s.spoken)).toEqual(['Bonjour, mon ami'])
+    expect(extractDialogueSpans('»Komm mit«, sagte Anna.').map((s) => s.spoken)).toEqual(['Komm mit'])
+    expect(extractDialogueSpans('„Komm mit“, sagte Anna.').map((s) => s.spoken)).toEqual(['Komm mit'])
+    expect(extractDialogueSpans('「今日は『特別』だ」と太郎は言った。').map((s) => s.spoken)).toEqual(['今日は『特別』だ'])
+  })
+
+  it('marks unclosed multi-paragraph speeches with continuesToNext', () => {
+    const prose = `“First paragraph of a long speech.\n\n“Second paragraph finishes it.”`
+    const spans = extractDialogueSpans(prose)
+    expect(spans).toHaveLength(2)
+    expect(spans[0].continuesToNext).toBe(true)
+    expect(spans[1].continuesToNext).toBe(false)
+  })
+
+  it('respects explicit dialogueStyle override', () => {
+    const prose = `— Não vou — disse João.\n\n“A quoted sign.”`
+    expect(extractDialogueSpans(prose, 'dash').map((s) => s.spoken)).toEqual(['Não vou'])
+    expect(extractDialogueSpans(prose, 'quotes').map((s) => s.spoken)).toEqual(['A quoted sign.'])
+  })
+})
+
+describe('attributeSceneSpeech (cast-first, language-agnostic)', () => {
+  it('attributes Portuguese dash dialogue via cast names and excludes vocatives inside speech', () => {
+    const joao = makeChar('c1', 'João Silva')
+    const maria = makeChar('c2', 'Maria Costa')
+    const prose = [
+      '— Maria, vem cá! — chamou João.',
+      '— Já vou — respondeu Maria — mas espera um segundo.',
+      '— Não temos tempo.',
+      '— Então vai andando.',
+    ].join('\n\n')
+
+    const res = attributeSceneSpeech({
+      event: makeEvent('e1', [joao.id, maria.id]),
+      prose,
+      characters: [joao, maria],
+    })
+
+    expect(res.turns.map((t) => ({ speaker: t.speakerId, source: t.source, spoken: t.spoken }))).toEqual([
+      { speaker: 'c1', source: 'named', spoken: 'Maria, vem cá!' },
+      { speaker: 'c2', source: 'named', spoken: 'Já vou mas espera um segundo.' },
+      { speaker: 'c1', source: 'alternation', spoken: 'Não temos tempo.' },
+      { speaker: 'c2', source: 'alternation', spoken: 'Então vai andando.' },
+    ])
+  })
+
+  it('attributes Japanese dialogue without spaces between name and particle', () => {
+    const taro = makeChar('c1', '太郎')
+    const hanako = makeChar('c2', '花子')
+    const prose = '「行こう」と太郎は言った。\n\n「待って」と花子が答えた。'
+
+    const res = attributeSceneSpeech({
+      event: makeEvent('e1', [taro.id, hanako.id]),
+      prose,
+      characters: [taro, hanako],
+    })
+    expect(res.turns.map((t) => t.speakerId)).toEqual(['c1', 'c2'])
+  })
+
+  it('matches aliases and name changes, refuses ambiguous shared surnames, and never splits article-headed epithets', () => {
+    const strider = makeChar('c1', 'Aragorn', { aliases: ['Strider'] })
+    const cathy = makeChar('c2', 'Catherine Earnshaw')
+    const hindley = makeChar('c3', 'Hindley Earnshaw')
+    const lucy = makeChar('c4', 'Lucy Westenra', { aliases: ['The Bloofer Lady'] })
+
+    const res1 = attributeSceneSpeech({
+      event: makeEvent('e1', [strider.id]),
+      prose: '“Stay close,” Strider whispered.',
+      characters: [strider],
+    })
+    expect(res1.turns[0].speakerId).toBe('c1')
+
+    const res2 = attributeSceneSpeech({
+      event: makeEvent('e2', [cathy.id, hindley.id]),
+      prose: '“Leave me alone,” Earnshaw snapped.\n\n“Never,” Catherine replied.',
+      characters: [cathy, hindley],
+    })
+    expect(res2.turns.map((t) => ({ speaker: t.speakerId, source: t.source }))).toEqual([
+      { speaker: null, source: 'unattributed' },
+      { speaker: 'c2', source: 'named' },
+    ])
+
+    // "The Bloofer Lady" must never match the common word "the" in narration.
+    const res3 = attributeSceneSpeech({
+      event: makeEvent('e3', [lucy.id, cathy.id, hindley.id]),
+      prose: '“And how is our patient?” the doctor asked.',
+      characters: [lucy, cathy, hindley],
+    })
+    expect(res3.turns[0].speakerId).toBeNull()
+  })
+
+  it('avoids false attributions from distant sentences, trailing colon intros, and non-colon preceding paragraphs', () => {
+    const elizabeth = makeChar('c1', 'Elizabeth Bennet')
+    const gardiner = makeChar('c2', 'Mrs Gardiner')
+    const arthur = makeChar('c3', 'Arthur Holmwood')
+    const vanHelsing = makeChar('c4', 'Professor Abraham Van Helsing')
+    const heathcliff = makeChar('c5', 'Heathcliff')
+    const lockwood = makeChar('c6', 'Mr Lockwood')
+
+    // Pride & Prejudice: Elizabeth in earlier sentence, quote has its own "said she." tag.
+    const pp = attributeSceneSpeech({
+      event: makeEvent('e1', [elizabeth.id, gardiner.id]),
+      prose: 'When alone with Elizabeth afterwards, she spoke more on the subject. “It seems likely to have been a desirable match for Jane,” said she. “I am sorry it went off.”',
+      characters: [elizabeth, gardiner],
+    })
+    expect(pp.turns[0].speakerId).toBeNull()
+
+    // Dracula: trailing colon intro names Arthur for the NEXT speech; distant listener Van Helsing is in a later sentence.
+    const drac = attributeSceneSpeech({
+      event: makeEvent('e2', [arthur.id, vanHelsing.id, elizabeth.id]),
+      prose: [
+        '“Come now, my friends; we can do no more.” Coming close to Arthur, he said:--',
+        '“I don’t care for the pale people.” His voice faded. Van Helsing stood up instinctively.',
+      ].join('\n\n'),
+      characters: [arthur, vanHelsing, elizabeth],
+    })
+    expect(drac.turns.map((t) => t.speakerId)).toEqual([null, null])
+
+    // Wuthering Heights: "Mr. Heathcliff?" I said. must not steal Heathcliff from the previous paragraph.
+    const wh = attributeSceneSpeech({
+      event: makeEvent('e3', [heathcliff.id, lockwood.id]),
+      prose: 'Mr. Heathcliff and I are a suitable pair.\n\n“Mr. Heathcliff?” I said.',
+      characters: [heathcliff, lockwood],
+    })
+    expect(wh.turns[0].speakerId).toBeNull()
+  })
+
+  it('leaves pronoun-only lines in a 3-person room honestly unattributed, does not auto-claim solo-cast bare lines, and stops two-person alternation across wide gaps', () => {
+    const a = makeChar('c1', 'Ana')
+    const b = makeChar('c2', 'Bruno')
+    const c = makeChar('c3', 'Carla')
+    const prose = [
+      '— Vamos? — perguntou Ana.',
+      '— Talvez — disse ele.',
+    ].join('\n\n')
+
+    const res = attributeSceneSpeech({
+      event: makeEvent('e1', [a.id, b.id, c.id]),
+      prose,
+      characters: [a, b, c],
+    })
+    expect(res.turns.map((t) => ({ speaker: t.speakerId, source: t.source }))).toEqual([
+      { speaker: 'c1', source: 'named' },
+      { speaker: null, source: 'unattributed' },
+    ])
+
+    // Solo cast: unnamed bare line stays unattributed in case a second speaker was not added to cast yet.
+    const solo = attributeSceneSpeech({
+      event: makeEvent('e2', [a.id]),
+      prose: '— Quem está aí?',
+      characters: [a],
+    })
+    expect(solo.turns[0].speakerId).toBeNull()
+
+    // Two-person turn-taking does not leap across multiple intervening narration paragraphs.
+    const wideGap = attributeSceneSpeech({
+      event: makeEvent('e3', [a.id, b.id]),
+      prose: [
+        '— Olá — disse Ana.',
+        'A chuva caiu sobre o telhado.',
+        'O relógio bateu nove horas.',
+        '— Quem vai abrir a porta?',
+      ].join('\n\n'),
+      characters: [a, b],
+    })
+    expect(wideGap.turns.map((t) => ({ speaker: t.speakerId, source: t.source }))).toEqual([
+      { speaker: 'c1', source: 'named' },
+      { speaker: null, source: 'unattributed' },
+    ])
+  })
+
+  it('carries preceding colon-introduced beats and multi-paragraph continuations, without letting a beat override a paragraph with its own tag', () => {
+    const a = makeChar('c1', 'João')
+    const b = makeChar('c2', 'Maria')
+    const prose = [
+      'João encostou-se à porta e disse:',
+      '“Primeira parte do discurso.',
+      '“Segunda parte do discurso.”',
+    ].join('\n\n')
+
+    const res = attributeSceneSpeech({
+      event: makeEvent('e1', [a.id, b.id]),
+      prose,
+      characters: [a, b],
+    })
+    expect(res.turns.map((t) => ({ speaker: t.speakerId, source: t.source }))).toEqual([
+      { speaker: 'c1', source: 'beat' },
+      { speaker: 'c1', source: 'continuation' },
+    ])
+
+    // A paragraph that names its own speaker wins over any preceding colon beat.
+    const override = attributeSceneSpeech({
+      event: makeEvent('e2', [a.id, b.id]),
+      prose: 'João encostou-se à porta e disse:\n\n“Não,” respondeu Maria.',
+      characters: [a, b],
+    })
+    expect(override.turns[0]).toMatchObject({ speakerId: 'c2', source: 'named' })
+  })
+
+  it('honours manual SpeechPins across prose edits, supports non-dialogue marks, and ignores pins pointing to deleted characters', () => {
+    const a = makeChar('c1', 'Ana')
+    const b = makeChar('c2', 'Bruno')
+    const c = makeChar('c3', 'Carla')
+    const original = [
+      'The sign read “No entry.”',
+      '“Maybe tomorrow,” he murmured.',
+      '“Stay alert,” Ana whispered.',
+    ].join('\n\n')
+    const plain = plainScene(original)
+    const spans = extractDialogueSpans(plain)
+
+    const excludeAnchor = anchorFrom('e1', plain.text, spans[0].start, spans[0].end)!
+    const speakerAnchor = anchorFrom('e1', plain.text, spans[1].start, spans[1].end)!
+    const deletedAnchor = anchorFrom('e1', plain.text, spans[2].start, spans[2].end)!
+    const pins: SpeechPin[] = [
+      { id: 'p1', quote: excludeAnchor.quote, prefix: excludeAnchor.prefix, suffix: excludeAnchor.suffix, speakerId: null },
+      { id: 'p2', quote: speakerAnchor.quote, prefix: speakerAnchor.prefix, suffix: speakerAnchor.suffix, speakerId: b.id },
+      { id: 'p3', quote: deletedAnchor.quote, prefix: deletedAnchor.prefix, suffix: deletedAnchor.suffix, speakerId: 'deleted-char-id' },
+    ]
+
+    // Insert a brand-new opening paragraph before the pinned lines: anchors must still place!
+    const edited = `A brand new opening paragraph shifts every offset.\n\n${original}`
+    const res = attributeSceneSpeech({
+      event: makeEvent('e1', [a.id, b.id, c.id], { speechPins: pins }),
+      prose: edited,
+      characters: [a, b, c],
+    })
+
+    expect(res.allTurns).toHaveLength(3)
+    expect(res.allTurns[0].excluded).toBe(true)
+    expect(res.turns).toHaveLength(2)
+    expect(res.turns[0]).toMatchObject({ speakerId: 'c2', source: 'pinned' })
+    // Pin pointing to a deleted character falls back to automatic attribution ("Ana").
+    expect(res.turns[1]).toMatchObject({ speakerId: 'c1', source: 'named' })
+  })
+
+  it('merges revealed identities via identityOf in Reading Mode', () => {
+    const jekyll = makeChar('c1', 'Jekyll')
+    const hyde = makeChar('c2', 'Hyde')
+    const res = attributeSceneSpeech({
+      event: makeEvent('e1', [jekyll.id, hyde.id]),
+      prose: '“Step aside,” Hyde hissed.',
+      characters: [jekyll, hyde],
+      identityOf: (id) => (id === 'c2' ? 'c1' : id),
+    })
+    expect(res.turns[0].speakerId).toBe('c1')
+  })
+})
+
+describe('computeBookSpeechPatterns (self-relative, multilingual)', () => {
+  it('surfaces distinctive Portuguese verbal habits without any stopword list and ignores cast names', () => {
+    const joao = makeChar('c1', 'João')
+    const maria = makeChar('c2', 'Maria')
+
+    const joaoLines = [
+      '— Pois, Maria, eu não sei o que dizer sobre este caminho escuro hoje.',
+      '— Pois, Maria, vamos esperar que o vento passe antes de sair da casa.',
+      '— Pois, Maria, o barco não parte com esta chuva forte no porto.',
+      '— Pois, Maria, tu sabes bem que o mar não perdoa descuidos.',
+      '— Pois, Maria, amanhã de manhã vemos o que ficou intacto.',
+    ]
+    const mariaLines = [
+      '— Eu não quero esperar mais tempo aqui dentro desta sala fria.',
+      '— O vento já está a acalmar lá fora perto do cais antigo.',
+      '— Podemos levar a lanterna e seguir pela estrada de pedra até ao muro.',
+      '— Não tenhas medo que eu conheço cada curva daquele caminho desde criança.',
+      '— Vamos agora antes que a maré suba e cubra as pedras da ponte.',
+    ]
+
+    const prose = [
+      ...joaoLines.map((l) => `${l} — disse João.`),
+      ...mariaLines.map((l) => `${l} — respondeu Maria.`),
+    ].join('\n\n')
+
+    const { allTurns } = attributeBookSpeech(
+      [{ event: makeEvent('e1', [joao.id, maria.id]), prose }],
+      [joao, maria],
+    )
+    const patterns = computeBookSpeechPatterns(allTurns, [joao, maria])
+    const joaoProfile = patterns.byCharacter.get('c1')!
+
+    expect(joaoProfile.lineCount).toBe(5)
+    expect(joaoProfile.distinctiveWords.map((d) => d.word)).toContain('pois')
+    // Vocative character name "maria" must never appear as a verbal tic.
+    expect(joaoProfile.distinctiveWords.map((d) => d.word)).not.toContain('maria')
+    // Common Portuguese function word "que" used by both must not dominate.
+    expect(joaoProfile.distinctiveWords.map((d) => d.word)).not.toContain('que')
+  })
+
+  it('measures question/exclamation rates and segments Japanese words accurately', () => {
+    const taro = makeChar('c1', '太郎')
+    const hanako = makeChar('c2', '花子')
+    const prose = [
+      '「本当に大丈夫ですか？」と太郎は聞いた。',
+      '「もちろん大丈夫！」と花子は答えた。',
+      '「でも雨が強いよ…」と太郎は呟いた。',
+    ].join('\n\n')
+
+    expect(segmentWords('本当に大丈夫ですか').length).toBeGreaterThan(1)
+
+    const { allTurns } = attributeBookSpeech(
+      [{ event: makeEvent('e1', [taro.id, hanako.id]), prose }],
+      [taro, hanako],
+    )
+    const patterns = computeBookSpeechPatterns(allTurns, [taro, hanako])
+    const taroProfile = patterns.byCharacter.get('c1')!
+    const hanakoProfile = patterns.byCharacter.get('c2')!
+
+    expect(taroProfile.questionShare).toBe(0.5)
+    expect(taroProfile.interruptionShare).toBe(0.5)
+    expect(hanakoProfile.exclamationShare).toBe(1)
+    expect(taroProfile.sceneShare + hanakoProfile.sceneShare).toBeCloseTo(1, 5)
+  })
+})

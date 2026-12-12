@@ -3,7 +3,7 @@ import { Menu, MenuItem } from '@/components/ui/menu'
 import { timelineDeleteSays } from '@/lib/timelineDelete'
 import { BlockingReason } from '@/components/BlockingReason'
 import { useLocation, useNavigate, useNavigationType, useParams, useSearchParams } from 'react-router-dom'
-import { Plus, BookOpen, Layers, Sparkles, Link2, AlignLeft, Clock, History, ListOrdered, Filter, LayoutList, FileText, BookOpenText, Replace, Download, MoreHorizontal, ChevronRight, BookKey, Archive, GitPullRequestArrow, SpellCheck, Pencil, PenLine, Trash2, MessagesSquare, Users } from 'lucide-react'
+import { Plus, BookOpen, Layers, Sparkles, Link2, AlignLeft, Clock, History, ListOrdered, Filter, LayoutList, FileText, BookOpenText, Replace, Download, MoreHorizontal, ChevronRight, BookKey, Archive, GitPullRequestArrow, SpellCheck, Pencil, PenLine, Trash2, MessagesSquare, MessageSquareQuote, Users } from 'lucide-react'
 import { useTimelines, useChapter, useEvents, useWorldChapters, useWorldEvents, createTimeline, updateTimeline, deleteTimeline, moveTimeline } from '@/db/hooks/useTimeline'
 import { startBlankNotebook } from '@/db/hooks/useNotebookOpening'
 import { guideKey } from '@/lib/guideProgress'
@@ -481,6 +481,7 @@ export default function TimelineView() {
   const [spoilerPass, setSpoilerPass] = useState(false)
   // One pass at a time: both underline the prose, and two kinds of marks on the same words say neither clearly.
   const [prosePass, setProsePass] = useState(false)
+  const [speechPass, setSpeechPass] = useState(false)
   // Margin notes beside Read view (for authors and editors reviewing the formatted book).
   const [readNotesOpen, setReadNotesOpen] = useState(false)
   const readOpenNotes = openCount(useProseNotes(showRead && !gate.active ? worldId ?? null : null))
@@ -488,15 +489,16 @@ export default function TimelineView() {
   const [readAloud, setReadAloud] = useState(false)
   // Off the Read layout there is no book to read from: coming back to it does not start speaking again.
   useEffect(() => { if (!showRead) { setReadAloud(false); setReadNotesOpen(false) } }, [showRead])
-  // Arriving from a Continuity Checker prose-craft note opens Read with the Prose pass already active,
+  // Arriving from a Continuity Checker prose-craft note or Character Speech empty state opens Read with the requested pass active,
   // restoring narrative / chapter order if the writer was in Chronological so Read is actually shown.
   useEffect(() => {
-    const state = location.state as { prosePass?: boolean } | null
-    if (!state?.prosePass || gate.active) return
+    const state = location.state as { prosePass?: boolean; speechPass?: boolean } | null
+    if ((!state?.prosePass && !state?.speechPass) || gate.active) return
     if (isAll) setBarScope('all-chapter')
     else setViewMode('narrative')
     if (worldId) setTimelineLayout(worldId, 'read')
-    setProsePass(true)
+    setProsePass(Boolean(state.prosePass))
+    setSpeechPass(Boolean(state.speechPass && !state.prosePass))
     setSpoilerPass(false)
     setReadNotesOpen(false)
   }, [location.key, location.pathname])  // eslint-disable-line react-hooks/exhaustive-deps
@@ -871,13 +873,16 @@ export default function TimelineView() {
       )}
       {showRead && !gate.active && book.manuscript.writtenScenes > 0 && (
         <>
-          <Button size="sm" variant="outline" className={cn(toolBtn, spoilerPass && 'border-[hsl(var(--ring))] bg-[hsl(var(--accent))]')} aria-pressed={spoilerPass} onClick={() => { setSpoilerPass((on) => !on); setProsePass(false); setReadNotesOpen(false) }}>
+          <Button size="sm" variant="outline" className={cn(toolBtn, spoilerPass && 'border-[hsl(var(--ring))] bg-[hsl(var(--accent))]')} aria-pressed={spoilerPass} onClick={() => { setSpoilerPass((on) => !on); setProsePass(false); setSpeechPass(false); setReadNotesOpen(false) }}>
             <BookKey className="h-4 w-4" /> Spoiler pass
           </Button>
-          <Button size="sm" variant="outline" className={cn(toolBtn, prosePass && 'border-[hsl(var(--ring))] bg-[hsl(var(--accent))]')} aria-pressed={prosePass} onClick={() => { setProsePass((on) => !on); setSpoilerPass(false); setReadNotesOpen(false) }}>
+          <Button size="sm" variant="outline" className={cn(toolBtn, prosePass && 'border-[hsl(var(--ring))] bg-[hsl(var(--accent))]')} aria-pressed={prosePass} onClick={() => { setProsePass((on) => !on); setSpoilerPass(false); setSpeechPass(false); setReadNotesOpen(false) }}>
             <SpellCheck className="h-4 w-4" /> Prose pass
           </Button>
-          <Button size="sm" variant="outline" className={cn(toolBtn, readNotesOpen && 'border-[hsl(var(--ring))] bg-[hsl(var(--accent))]')} aria-pressed={readNotesOpen} onClick={() => { const next = !readNotesOpen; setReadNotesOpen(next); if (next) { setSpoilerPass(false); setProsePass(false) } }}>
+          <Button size="sm" variant="outline" className={cn(toolBtn, speechPass && 'border-[hsl(var(--ring))] bg-[hsl(var(--accent))]')} aria-pressed={speechPass} onClick={() => { setSpeechPass((on) => !on); setSpoilerPass(false); setProsePass(false); setReadNotesOpen(false) }}>
+            <MessageSquareQuote className="h-4 w-4" /> Speech pass
+          </Button>
+          <Button size="sm" variant="outline" className={cn(toolBtn, readNotesOpen && 'border-[hsl(var(--ring))] bg-[hsl(var(--accent))]')} aria-pressed={readNotesOpen} onClick={() => { const next = !readNotesOpen; setReadNotesOpen(next); if (next) { setSpoilerPass(false); setProsePass(false); setSpeechPass(false) } }}>
             <MessagesSquare className="h-4 w-4" aria-hidden="true" /> Notes{readOpenNotes > 0 ? ` · ${readOpenNotes}` : ''}
           </Button>
           {/* On a phone this is under *Book tools*: starting it folds them away, so the sentence being read is on screen (UX-5-19). Left open, they pushed it below the fold. */}
@@ -1129,8 +1134,9 @@ export default function TimelineView() {
             target={pageTarget}
             spoilerPass={spoilerPass && !gate.active}
             prosePass={prosePass && !gate.active}
+            speechPass={speechPass && !gate.active}
             notesOpen={readNotesOpen && !gate.active}
-            onNotesOpenChange={(o) => { setReadNotesOpen(o); if (o) { setSpoilerPass(false); setProsePass(false) } }}
+            onNotesOpenChange={(o) => { setReadNotesOpen(o); if (o) { setSpoilerPass(false); setProsePass(false); setSpeechPass(false) } }}
             reacting={reacting && readingMode}
             readAloud={readAloud}
             onReadAloudEnd={() => setReadAloud(false)}
