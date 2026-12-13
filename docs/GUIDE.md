@@ -605,6 +605,9 @@ it will not do:
 - **It never overrides *All chapters*.** If you have chosen to see the whole
   book, reading does not quietly close that again.
 
+In a series, **View all chapters** shows the current book’s cast and items, plus
+those you already know from earlier books you’ve marked as read.
+
 **You can listen to it.** **Read aloud** in the same row reads the book to you
 from the scene on screen, a sentence at a time, each one marked as it is
 spoken. Your place moves on as you listen, as it does as you read, and never

@@ -12,8 +12,8 @@ import { parkCursor } from './helpers/cursor'
 type Db = Record<string, { add: (v: unknown) => Promise<unknown>; update: (id: string, v: unknown) => Promise<unknown> }>
 const worldOf = (page: Page) => page.url().split('/worlds/')[1].split('/')[0]
 
-async function sceneWith(page: Page, worldId: string, sceneId: string, cast: string[], sortOrder = 0, chapter = `ch-${worldId}`) {
-  await page.evaluate(async ({ worldId, sceneId, cast, sortOrder, chapter }) => {
+async function sceneWith(page: Page, worldId: string, sceneId: string, cast: string[], sortOrder = 0, chapter = `ch-${worldId}`, items: string[] = []) {
+  await page.evaluate(async ({ worldId, sceneId, cast, sortOrder, chapter, items }) => {
     const db = (window as { __pwdb?: never }).__pwdb as unknown as Db
     const now = Date.now()
     if (sortOrder === 0) {
@@ -22,9 +22,9 @@ async function sceneWith(page: Page, worldId: string, sceneId: string, cast: str
     }
     await db.events.add({
       id: sceneId, worldId, chapterId: chapter, timelineId: `tl-${worldId}`, title: `Scene ${sceneId}`, description: '', locationMarkerId: null,
-      involvedCharacterIds: cast, involvedItemIds: [], tags: [], sortOrder, status: 'draft', createdAt: now, updatedAt: now,
+      involvedCharacterIds: cast, involvedItemIds: items, tags: [], sortOrder, status: 'draft', createdAt: now, updatedAt: now,
     })
-  }, { worldId, sceneId, cast, sortOrder, chapter })
+  }, { worldId, sceneId, cast, sortOrder, chapter, items })
 }
 
 const reading = (page: Page, worldId: string) => page.evaluate(async (id) => {
@@ -47,8 +47,11 @@ test.describe('Reading a later book of a series', () => {
       for (const [id, name] of [['anna', 'Anna'], ['cara', 'Cara']]) {
         await db.characters.add({ id, worldId, name, description: '', aliases: [], color: null, birthDate: null, portraitImageId: null, tags: [], isAlive: true, createdAt: now, updatedAt: now })
       }
+      for (const [id, name] of [['compass', 'Compass'], ['lantern', 'Lantern']]) {
+        await db.items.add({ id, worldId, name, description: '', imageId: null, iconType: 'misc', tags: [], createdAt: now, updatedAt: now })
+      }
     }, one)
-    await sceneWith(page, one, 'b1s1', ['anna'])
+    await sceneWith(page, one, 'b1s1', ['anna'], 0, undefined, ['compass'])
 
     await page.goto('/#/', { waitUntil: 'load' })
     const main = page.getByRole('main')
@@ -61,7 +64,7 @@ test.describe('Reading a later book of a series', () => {
     await expect(page).toHaveURL(/#\/worlds\//)
     const two = worldOf(page)
     // Book two meets Cara in its first scene, and Anna only in its second.
-    await sceneWith(page, two, 'b2s1', ['cara'])
+    await sceneWith(page, two, 'b2s1', ['cara'], 0, undefined, ['lantern'])
     await sceneWith(page, two, 'b2s2', ['anna'], 1)
     await reading(page, one)
     await reading(page, two)
@@ -71,6 +74,16 @@ test.describe('Reading a later book of a series', () => {
     await parkCursor(page, 'b1s1')
     await expect(page.getByRole('main').getByRole('link', { name: /^Anna/ })).toBeVisible({ timeout: 30_000 })
     await expect(page.getByRole('dialog', { name: 'Have you read the earlier books?' })).toHaveCount(0)
+
+    await page.getByRole('button', { name: 'View all chapters', exact: true }).click()
+    await page.getByRole('button', { name: 'Show this book', exact: true }).click()
+    const firstCast = page.getByRole('main')
+    await expect(firstCast.getByRole('link', { name: /^Anna/ })).toBeVisible()
+    await expect(firstCast.getByRole('link', { name: /^Cara/ })).toHaveCount(0)
+    await page.goto(`/#/worlds/${one}/items`, { waitUntil: 'load' })
+    const firstItems = page.getByRole('main')
+    await expect(firstItems.getByRole('link', { name: /^Compass/ })).toBeVisible()
+    await expect(firstItems.getByRole('link', { name: /^Lantern/ })).toHaveCount(0)
 
     // Book two asks, at its first scene.
     await page.goto(`/#/worlds/${two}/characters`, { waitUntil: 'load' })
@@ -96,5 +109,7 @@ test.describe('Reading a later book of a series', () => {
     await expect(page.getByRole('main').getByRole('link', { name: /^Cara/ })).toBeVisible()
     // And it is not asked again.
     await expect(page.getByRole('dialog', { name: 'Have you read the earlier books?' })).toHaveCount(0)
+    await page.goto(`/#/worlds/${two}/items`, { waitUntil: 'load' })
+    await expect(page.getByRole('main').getByRole('link', { name: /^Lantern/ })).toBeVisible()
   })
 })
