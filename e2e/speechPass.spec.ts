@@ -1,0 +1,290 @@
+import { test, expect, type Page } from '@playwright/test'
+import { resetDB } from './helpers/reset'
+import { settle } from './helpers/settle'
+
+/*
+  Speech & Speech pass: multilingual quotation-dash dialogue (Portuguese),
+  automatic cast-first attribution, speaker focus dimming, manual pinning that
+  persists across reload, Character Speech tab (distinctive words + grouped
+  lines), and strict Reading Mode spoiler gating.
+*/
+
+interface SeedIds {
+  worldId: string
+  joaoId: string
+  mariaId: string
+  pedroId: string
+  event1Id: string
+  event2Id: string
+}
+
+async function seedPortugueseBook(page: Page): Promise<SeedIds> {
+  await resetDB(page)
+  const ids = await page.evaluate(async () => {
+    const db = (window as unknown as {
+      __pwdb: {
+        worlds: { add: (r: Record<string, unknown>) => Promise<unknown> }
+        timelines: { add: (r: Record<string, unknown>) => Promise<unknown> }
+        chapters: { add: (r: Record<string, unknown>) => Promise<unknown> }
+        events: { add: (r: Record<string, unknown>) => Promise<unknown> }
+        characters: { add: (r: Record<string, unknown>) => Promise<unknown> }
+        sceneTexts: { add: (r: Record<string, unknown>) => Promise<unknown> }
+      }
+    }).__pwdb
+
+    const now = Date.now()
+    const worldId = 'w-speech-pt'
+    const timelineId = 'tl-speech-pt'
+    const ch1Id = 'ch-speech-1'
+    const ch2Id = 'ch-speech-2'
+    const event1Id = 'ev-speech-1'
+    const event2Id = 'ev-speech-2'
+    const joaoId = 'char-joao'
+    const mariaId = 'char-maria'
+    const pedroId = 'char-pedro'
+
+    await db.worlds.add({
+      id: worldId,
+      name: 'O Porto Nevoento',
+      description: 'Portuguese speech test world',
+      coverImageId: null,
+      theme: null,
+      continuityStaleThreshold: 5,
+      createdAt: now,
+      updatedAt: now,
+    })
+    await db.timelines.add({
+      id: timelineId,
+      worldId,
+      name: 'Principal',
+      description: '',
+      color: '#3b82f6',
+      createdAt: now,
+    })
+    await db.chapters.add({
+      id: ch1Id,
+      worldId,
+      timelineId,
+      number: 1,
+      title: 'O Cais',
+      synopsis: '',
+      notes: '',
+      wordGoal: null,
+      createdAt: now,
+      updatedAt: now,
+    })
+    await db.chapters.add({
+      id: ch2Id,
+      worldId,
+      timelineId,
+      number: 2,
+      title: 'A Taverna',
+      synopsis: '',
+      notes: '',
+      wordGoal: null,
+      createdAt: now,
+      updatedAt: now,
+    })
+
+    for (const [id, name, color] of [
+      [joaoId, 'João Silva', '#2563eb'],
+      [mariaId, 'Maria Costa', '#db2777'],
+      [pedroId, 'Pedro Alves', '#059669'],
+    ] as const) {
+      await db.characters.add({
+        id,
+        worldId,
+        name,
+        aliases: [],
+        description: '',
+        portraitImageId: null,
+        tags: [],
+        isAlive: true,
+        color,
+        createdAt: now,
+        updatedAt: now,
+      })
+    }
+
+    await db.events.add({
+      id: event1Id,
+      worldId,
+      chapterId: ch1Id,
+      timelineId,
+      title: 'Manhã no cais',
+      description: '',
+      locationMarkerId: null,
+      involvedCharacterIds: [joaoId, mariaId],
+      mentionedCharacterIds: [],
+      involvedItemIds: [],
+      tags: [],
+      sortOrder: 1,
+      travelDays: null,
+      inWorldTime: null,
+      tension: null,
+      structureBeat: null,
+      threadIds: [],
+      status: 'draft',
+      povCharacterId: joaoId,
+      isFlashback: false,
+      createdAt: now,
+      updatedAt: now,
+    })
+    await db.events.add({
+      id: event2Id,
+      worldId,
+      chapterId: ch2Id,
+      timelineId,
+      title: 'Encontro na taverna',
+      description: '',
+      locationMarkerId: null,
+      involvedCharacterIds: [joaoId, mariaId, pedroId],
+      mentionedCharacterIds: [],
+      involvedItemIds: [],
+      tags: [],
+      sortOrder: 1,
+      travelDays: null,
+      inWorldTime: null,
+      tension: null,
+      structureBeat: null,
+      threadIds: [],
+      status: 'draft',
+      povCharacterId: joaoId,
+      isFlashback: false,
+      createdAt: now,
+      updatedAt: now,
+    })
+
+    const scene1Prose = [
+      'A neblina cobria o porto inteiro.',
+      '— Pois, Maria, eu não sei o que dizer sobre este caminho escuro hoje — disse João.',
+      '— Eu não quero esperar mais tempo aqui dentro desta sala fria — respondeu Maria.',
+      '— Pois, Maria, vamos esperar que o vento passe antes de sair da casa.',
+      '— O vento já está a acalmar lá fora perto do cais antigo.',
+      '— Pois, Maria, o barco não parte com esta chuva forte no porto.',
+      '— Podemos levar a lanterna e seguir pela estrada de pedra até ao muro.',
+      '— Pois, Maria, amanhã de manhã vemos o que ficou intacto.',
+      '— Vamos agora antes que a maré suba e cubra as pedras da ponte.',
+    ].join('\n\n')
+
+    const scene2Prose = [
+      '— O segredo do mapa fica guardado aqui — avisou João.',
+      '— Talvez amanhã — disse ele.',
+    ].join('\n\n')
+
+    await db.sceneTexts.add({
+      id: 'st-1',
+      worldId,
+      eventId: event1Id,
+      text: scene1Prose,
+      wordCount: scene1Prose.split(/\s+/).length,
+      updatedAt: now,
+    })
+    await db.sceneTexts.add({
+      id: 'st-2',
+      worldId,
+      eventId: event2Id,
+      text: scene2Prose,
+      wordCount: scene2Prose.split(/\s+/).length,
+      updatedAt: now,
+    })
+
+    return { worldId, joaoId, mariaId, pedroId, event1Id, event2Id }
+  })
+
+  return ids
+}
+
+test('Speech pass attributes Portuguese dash dialogue, focuses speakers, pins ambiguous lines across reload, and populates the Character Speech tab', async ({ page }) => {
+  test.setTimeout(120_000)
+  const { worldId, joaoId, pedroId, event1Id, event2Id } = await seedPortugueseBook(page)
+
+  // Open Read view and activate Speech pass.
+  await page.goto(`/#/worlds/${worldId}/manuscript?view=read`, { waitUntil: 'load' })
+  await settle(page)
+
+  const speechPassBtn = page.getByRole('button', { name: 'Speech pass', exact: true })
+  await speechPassBtn.click()
+  await expect(speechPassBtn).toHaveAttribute('aria-pressed', 'true')
+
+  const card = page.getByRole('complementary', { name: 'Speech pass' })
+  await expect(card).toBeVisible()
+  await expect(card.getByRole('list', { name: 'Spoken lines in this scene' })).toBeVisible()
+
+  // Scene 1: João and Maria are both automatically attributed via dash dialogue + alternation.
+  const main = page.getByRole('main')
+  await expect(main.locator(`[data-scene-event-id="${event1Id}"] mark[data-speech-speaker="${joaoId}"]`)).toHaveCount(4)
+
+  // Focus on João Silva: non-João paragraphs dim on the page, and Clear restores them.
+  const joaoChip = card.getByRole('group', { name: 'Focus on speakers' }).getByRole('button', { name: /João Silva/ })
+  await joaoChip.click()
+  await expect(joaoChip).toHaveAttribute('aria-pressed', 'true')
+  await expect(main.locator(`[data-scene-event-id="${event1Id}"] p[data-speech-dimmed]`)).toHaveCount(5)
+  await card.getByRole('button', { name: 'Clear' }).click()
+  await expect(main.locator(`[data-scene-event-id="${event1Id}"] p[data-speech-dimmed]`)).toHaveCount(0)
+
+  // Scene 1 rollup notes that Scene 2 has 1 unattributed line; clicking Next unattributed scene jumps straight to it.
+  await expect(card.getByText('1 unattributed line in 1 other scene.')).toBeVisible()
+  await card.getByRole('button', { name: 'Next unattributed scene' }).click()
+
+  const pinSelect = card.getByRole('combobox', { name: /Speaker for "Talvez amanhã"/ })
+  await expect(pinSelect).toBeVisible({ timeout: 10_000 })
+  await expect(pinSelect).toHaveValue('__unattributed__')
+
+  // Pin the unattributed line to Pedro Alves.
+  await pinSelect.selectOption(pedroId)
+  await expect(pinSelect).toHaveValue(pedroId)
+  await expect(main.locator(`[data-scene-event-id="${event2Id}"] mark[data-speech-speaker="${pedroId}"][data-speech-source="pinned"]`)).toHaveCount(1)
+
+  // Reload and confirm the manual pin persisted on the manuscript page and no unattributed lines remain.
+  await page.reload({ waitUntil: 'load' })
+  await settle(page)
+  await page.getByRole('button', { name: 'Speech pass', exact: true }).click()
+  await expect(main.locator(`[data-scene-event-id="${event2Id}"] mark[data-speech-speaker="${pedroId}"][data-speech-source="pinned"]`)).toHaveCount(1)
+  await expect(page.getByRole('complementary', { name: 'Speech pass' }).getByText(/unattributed line/)).toHaveCount(0)
+
+  // Open Pedro Alves → Speech tab and confirm the pinned line is there.
+  await page.goto(`/#/worlds/${worldId}/characters/${pedroId}?tab=speech`, { waitUntil: 'load' })
+  await settle(page)
+  await expect(page.getByRole('tab', { name: /^Speech/ })).toHaveAttribute('aria-selected', 'true')
+  await expect(page.getByText('“Talvez amanhã”')).toBeVisible()
+
+  // Open João Silva → Speech tab and verify self-relative distinctive words ("pois") without vocative ("maria").
+  await page.goto(`/#/worlds/${worldId}/characters/${joaoId}?tab=speech`, { waitUntil: 'load' })
+  await settle(page)
+  const howTheySpeak = page.getByRole('region', { name: 'How they speak' })
+  await expect(howTheySpeak).toBeVisible()
+  await expect(howTheySpeak).toContainText('pois')
+  await expect(howTheySpeak).not.toContainText('maria')
+})
+
+test('Reading Mode Speech tab hides unread scenes and craft diagnostics', async ({ page }) => {
+  test.setTimeout(120_000)
+  const { worldId, joaoId, event1Id } = await seedPortugueseBook(page)
+
+  // Enable Reading Mode with the reading cursor stopped at Chapter 1 (Scene 1).
+  await page.evaluate(async ({ wId, ev1 }) => {
+    const db = (window as unknown as {
+      __pwdb: { worlds: { update: (id: string, changes: Record<string, unknown>) => Promise<number> } }
+    }).__pwdb
+    await db.worlds.update(wId, { readingMode: true })
+    const raw = localStorage.getItem('kathala-ui')
+    const parsed = raw ? JSON.parse(raw) : { state: {}, version: 0 }
+    parsed.state = {
+      ...(parsed.state ?? {}),
+      activeWorldId: wId,
+      activeEventId: ev1,
+      eventByWorld: { ...(parsed.state?.eventByWorld ?? {}), [wId]: ev1 },
+    }
+    localStorage.setItem('kathala-ui', JSON.stringify(parsed))
+  }, { wId: worldId, ev1: event1Id })
+
+  await page.goto(`/#/worlds/${worldId}/characters/${joaoId}?tab=speech`, { waitUntil: 'load' })
+  await settle(page)
+
+  // Reader sees "Spoken so far" and Chapter 1 dialogue, but NOT the writer craft card or Chapter 2's spoiler line.
+  await expect(page.getByRole('heading', { name: /Spoken so far/ })).toBeVisible()
+  await expect(page.getByRole('region', { name: 'How they speak' })).toHaveCount(0)
+  await expect(page.getByText(/Pois, Maria, eu não sei/)).toBeVisible()
+  await expect(page.getByText(/O segredo do mapa/)).toHaveCount(0)
+})

@@ -9,7 +9,7 @@ import { wordChange } from '@/lib/wordChange'
 import { bulkMoveEvents, createChapterAt, createEventAt, deleteChapter, deleteEvent, updateChapter } from './useTimeline'
 import { compareByPosition } from '@/lib/fractionalOrder'
 import { recomputeSnapshotSortKeysForEvent } from '@/lib/sortKey'
-import { joinProse, mergeChapterFields, mergeSceneFields, splitCarries, splitProse } from '@/lib/sceneStructure'
+import { joinProse, mergeChapterFields, mergeSceneFields, splitCarries, splitProse, splitSpeechPins } from '@/lib/sceneStructure'
 import { wordCount } from '@/lib/manuscript'
 import { pageChapterNumber } from '@/lib/chapterNumbering'
 import { joinedOnto, type PersonRecord } from '@/lib/personState'
@@ -163,8 +163,13 @@ async function splitSceneNow(eventId: string, at: number, title: string, opts: {
     the writer's own typed one could not replace.
   */
   const carries = tail.trim() && opts.carry !== false ? splitCarries(scene) : {}
+  const { headPins, tailPins } = splitSpeechPins(eventId, scene.speechPins, head, tail)
   const created = await journalGroup(async () => {
-    const made = await createEventAt(scene.chapterId, index, title, { ...carries, ...(opts.id ? { id: opts.id } : {}) })
+    const made = await createEventAt(scene.chapterId, index, title, {
+      ...carries,
+      ...(tailPins.length > 0 ? { speechPins: tailPins } : {}),
+      ...(opts.id ? { id: opts.id } : {}),
+    })
     if (!made) return undefined
     /*
       Where its people are, as the scene it came from said it: each of the
@@ -190,7 +195,8 @@ async function splitSceneNow(eventId: string, at: number, title: string, opts: {
       }
     }
     // The prose, on an operation of the act, so undo and redo move it too.
-    await journalUpdate('event', db.events, eventId, { updatedAt: Date.now() }, [], {
+    const pinUpdate = tailPins.length > 0 ? { speechPins: headPins.length > 0 ? headPins : undefined } : {}
+    await journalUpdate('event', db.events, eventId, { ...pinUpdate, updatedAt: Date.now() }, [], {
       prose: [
         { eventId, before, after: head || null },
         { eventId: made.id, before: null, after: tail || null },
