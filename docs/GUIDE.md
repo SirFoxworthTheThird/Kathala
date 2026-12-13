@@ -3594,6 +3594,10 @@ two-person turn-taking — without requiring manual tagging or English-only rule
   with the book in `.pwk` backups. If your book mixes punctuation traditions,
   choose a specific **Dialogue punctuation** style under **World settings →
   Prose checks**.
+- In **reading mode**, **Speech** in the reader row toggles those same speaker
+  underlines on or off in read-only form — gated to scenes and characters you
+  have reached, with no controls to assign or pin speakers — while **In this
+  scene** frames each character's portrait in their speech colour as a key.
 
 ### Notes from beta readers
 

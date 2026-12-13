@@ -288,3 +288,75 @@ test('Reading Mode Speech tab hides unread scenes and craft diagnostics', async 
   await expect(page.getByText(/Pois, Maria, eu não sei/)).toBeVisible()
   await expect(page.getByText(/O segredo do mapa/)).toHaveCount(0)
 })
+
+test('Reading Mode offers read-only Speech highlights without pinning controls, and In this scene frames portraits in each character’s speech colour', async ({ page }) => {
+  test.setTimeout(120_000)
+  const { worldId, joaoId, mariaId, event1Id, event2Id } = await seedPortugueseBook(page)
+
+  // Enable Reading Mode parked at Chapter 1 (Scene 1).
+  await page.evaluate(async ({ wId, ev1 }) => {
+    const db = (window as unknown as {
+      __pwdb: { worlds: { update: (id: string, changes: Record<string, unknown>) => Promise<number> } }
+    }).__pwdb
+    await db.worlds.update(wId, { readingMode: true })
+    const raw = localStorage.getItem('kathala-ui')
+    const parsed = raw ? JSON.parse(raw) : { state: {}, version: 0 }
+    parsed.state = {
+      ...(parsed.state ?? {}),
+      activeWorldId: wId,
+      activeEventId: ev1,
+      eventByWorld: { ...(parsed.state?.eventByWorld ?? {}), [wId]: ev1 },
+    }
+    localStorage.setItem('kathala-ui', JSON.stringify(parsed))
+  }, { wId: worldId, ev1: event1Id })
+
+  await page.goto(`/#/worlds/${worldId}/manuscript`, { waitUntil: 'load' })
+  await settle(page)
+
+  // Writer's "Speech pass" editor button is absent; the reader's read-only "Speech" toggle is present.
+  await expect(page.getByRole('button', { name: 'Speech pass', exact: true })).toHaveCount(0)
+  const speechBtn = page.getByRole('button', { name: 'Speech', exact: true })
+  await expect(speechBtn).toBeVisible()
+  await expect(speechBtn).toHaveAttribute('aria-pressed', 'false')
+
+  // "In this scene" frames each character's portrait in their speech colour even before toggling Speech on.
+  const scenePanel = page.getByRole('complementary', { name: 'In this scene' })
+  await expect(scenePanel).toBeVisible()
+  const joaoRow = scenePanel.getByRole('listitem').filter({ hasText: 'João Silva' })
+  const mariaRow = scenePanel.getByRole('listitem').filter({ hasText: 'Maria Costa' })
+  await expect(joaoRow.locator('[data-speech-color="#2563eb"]')).toBeVisible()
+  await expect(mariaRow.locator('[data-speech-color="#db2777"]')).toBeVisible()
+  const joaoBorder = await joaoRow.locator('[data-speech-color="#2563eb"]').evaluate((el) => getComputedStyle(el).borderTopColor)
+  const mariaBorder = await mariaRow.locator('[data-speech-color="#db2777"]').evaluate((el) => getComputedStyle(el).borderTopColor)
+  expect(joaoBorder).toBe('rgb(37, 99, 235)')
+  expect(mariaBorder).toBe('rgb(219, 39, 119)')
+
+  // Toggle Speech on: reached Chapter 1 lines underline in matching speaker colours,
+  // while "In this scene" stays open and no pinning/assignment controls appear.
+  await speechBtn.click()
+  await expect(speechBtn).toHaveAttribute('aria-pressed', 'true')
+  await expect(scenePanel).toBeVisible()
+  await expect(page.getByRole('complementary', { name: 'Speech pass' })).toHaveCount(0)
+  await expect(page.getByRole('combobox', { name: /Speaker for/ })).toHaveCount(0)
+
+  const main = page.getByRole('main')
+  const joaoMarks = main.locator(`[data-scene-event-id="${event1Id}"] mark[data-speech-speaker="${joaoId}"]`)
+  const mariaMarks = main.locator(`[data-scene-event-id="${event1Id}"] mark[data-speech-speaker="${mariaId}"]`)
+  await expect(joaoMarks).toHaveCount(4)
+  await expect(mariaMarks).toHaveCount(4)
+  await expect(joaoMarks.first()).toHaveAttribute('title', 'João Silva')
+  await expect(mariaMarks.first()).toHaveAttribute('title', 'Maria Costa')
+  const joaoUnderline = await joaoMarks.first().evaluate((el) => getComputedStyle(el).textDecorationColor)
+  const mariaUnderline = await mariaMarks.first().evaluate((el) => getComputedStyle(el).textDecorationColor)
+  expect(joaoUnderline).toBe(joaoBorder)
+  expect(mariaUnderline).toBe(mariaBorder)
+
+  // Reading mode never draws writer unattributed prompts or highlights unread Chapter 2 ahead of the cursor.
+  await expect(main.locator('mark[data-speech-unattributed]')).toHaveCount(0)
+  await expect(main.locator(`[data-scene-event-id="${event2Id}"] mark[data-speech-speaker]`)).toHaveCount(0)
+
+  // Toggle Speech back off: underlines clear cleanly.
+  await speechBtn.click()
+  await expect(speechBtn).toHaveAttribute('aria-pressed', 'false')
+  await expect(main.locator('mark[data-speech-speaker]')).toHaveCount(0)
+})

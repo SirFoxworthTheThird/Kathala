@@ -8,6 +8,7 @@ import { useAllLocationMarkers } from '@/db/hooks/useLocationMarkers'
 import type { Chapter, WorldEvent } from '@/types'
 import { sceneInBand } from '@/lib/sceneInBand'
 import { sceneCast, type CastMember, type CastThing } from '@/lib/sceneCast'
+import { charColor } from '@/lib/characterColor'
 import { cn } from '@/lib/utils'
 
 /**
@@ -122,11 +123,23 @@ function useSceneInView(scrollRef: RefObject<HTMLDivElement | null>, sceneCount:
  * lookup for the character also matched *The White Rabbit's House* and *White
  * Rabbit's Pocket Watch*.
  */
-function Row({ to, name, imageId, icon, quiet }: {
+function Row({ to, name, imageId, icon, quiet, color }: {
   to: string; name: string; imageId: string | null; icon: typeof User
   /** Named by someone on stage rather than present. */
   quiet?: boolean
+  /** Character's speech/identity colour, drawn around their portrait as a visual key. */
+  color?: string
 }) {
+  const portrait = (
+    <PortraitImage
+      imageId={imageId}
+      alt=""
+      zoomable
+      fallbackIcon={icon}
+      className={cn('h-10 w-10 shrink-0 rounded-md object-cover', quiet && 'opacity-60 saturate-50')}
+      fallbackClassName="h-10 w-10 shrink-0 rounded-md"
+    />
+  )
   return (
     /*
       No hover highlight on the row.
@@ -142,14 +155,15 @@ function Row({ to, name, imageId, icon, quiet }: {
         Someone spoken of is drawn back a little, so being present reads at a
         glance rather than by finding which heading a row sits under.
       */}
-      <PortraitImage
-        imageId={imageId}
-        alt=""
-        zoomable
-        fallbackIcon={icon}
-        className={cn('h-10 w-10 shrink-0 rounded-md object-cover', quiet && 'opacity-60 saturate-50')}
-        fallbackClassName="h-10 w-10 shrink-0 rounded-md"
-      />
+      {color ? (
+        <span
+          data-speech-color={color}
+          className={cn('inline-flex shrink-0 rounded-lg border-2 p-0.5', quiet && 'opacity-70')}
+          style={{ borderColor: color }}
+        >
+          {portrait}
+        </span>
+      ) : portrait}
       <span className={cn(
         'min-w-0 flex-1 truncate text-sm',
         quiet ? 'italic text-[hsl(var(--muted-foreground))]' : 'text-[hsl(var(--foreground))]',
@@ -250,6 +264,7 @@ export function SceneXRay({
     () => sceneCast({ event, characters, items, markers }),
     [event, characters, items, markers],
   )
+  const charById = useMemo(() => new Map(characters.map((c) => [c.id, c])), [characters])
 
   function toggle() {
     const next = !open
@@ -261,10 +276,13 @@ export function SceneXRay({
   const onStage = cast.characters.filter((c) => c.onStage)
   const remote = cast.characters.filter((c) => c.remote)
   const named = cast.characters.filter((c) => !c.onStage && !c.remote)
-  const person = (c: CastMember) => (
-    <Row key={c.id} to={`/worlds/${worldId}/characters/${c.id}`} name={c.name}
-      imageId={c.imageId} icon={User} quiet={!c.onStage} />
-  )
+  const person = (c: CastMember) => {
+    const char = charById.get(c.id)
+    return (
+      <Row key={c.id} to={`/worlds/${worldId}/characters/${c.id}`} name={c.name}
+        imageId={c.imageId} icon={User} quiet={!c.onStage} color={char ? charColor(char) : undefined} />
+    )
+  }
   const thing = (t: CastThing, to: string, icon: typeof User) => (
     <Row key={t.id} to={to} name={t.name} imageId={t.imageId} icon={icon} />
   )

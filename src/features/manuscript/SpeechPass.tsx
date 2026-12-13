@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { ArrowRight, MessageSquareQuote, RotateCcw, X } from 'lucide-react'
 import type { Character, WorldEvent } from '@/types'
 import { useCharacters } from '@/db/hooks/useCharacters'
+import { useGate } from '@/db/hooks/ReadingGateContext'
 import { useWorld } from '@/db/hooks/useWorlds'
 import { pinSpeechTurn, unpinSpeechTurn } from '@/db/hooks/useSpeech'
 import { charColor } from '@/lib/characterColor'
@@ -17,7 +18,10 @@ import type { ScenePass } from './SceneXRay'
 /*
   The speech pass on Read: spoken turns underlined in each speaker's colour on
   the page, and listed beside the page to isolate one character or a
-  two-character exchange, or pin ambiguous lines with one click.
+  two-character exchange, or pin ambiguous lines with one click. In reading mode
+  (`readOnly`), only the coloured underlines are drawn — gated to reached scenes
+  and revealed speakers — while the "In this scene" panel stays in place as the
+  colour key, with no controls to assign or pin speakers.
 */
 
 const UNATTRIBUTED = '__unattributed__'
@@ -37,14 +41,18 @@ export interface SpeechPass {
   paragraphDimmed: (eventId: string, p: number) => boolean
   /** A span of a scene's prose with spoken stretches underlined in each speaker's colour. */
   marked: (eventId: string, p: number, s: number, text: string) => ReactNode
-  side: ScenePass
+  /** Writer-only side panel for filtering and pinning speakers; null in reading mode. */
+  side: ScenePass | null
 }
 
 export function useSpeechPass(
   worldId: string | null,
   chapters: readonly ManuscriptChapter[],
   events: readonly WorldEvent[],
+  options: { readOnly?: boolean } = {},
 ): SpeechPass | null {
+  const readOnly = Boolean(options.readOnly)
+  const gate = useGate()
   const world = useWorld(worldId)
   const characters = useCharacters(worldId)
   const [focusIds, setFocusIds] = useState<string[]>([])
@@ -62,7 +70,7 @@ export function useSpeechPass(
     const eventById = new Map(events.map((e) => [e.id, e]))
     const scenes = chapters.flatMap((ch) =>
       ch.scenes
-        .filter((s) => s.written && s.text.trim().length > 0)
+        .filter((s) => s.written && s.text.trim().length > 0 && (!readOnly || !gate.active || gate.hasReached(s.eventId)))
         .map((s) => {
           const ev = eventById.get(s.eventId)
           if (!ev) return null
@@ -70,8 +78,8 @@ export function useSpeechPass(
         })
         .filter((x): x is { event: WorldEvent; prose: string } => x !== null),
     )
-    return attributeBookSpeech(scenes, characters, dialogueStyle).byScene
-  }, [worldId, chapters, events, characters, dialogueStyle])
+    return attributeBookSpeech(scenes, characters, dialogueStyle, gate.active ? gate.identityOf : undefined).byScene
+  }, [worldId, chapters, events, characters, dialogueStyle, readOnly, gate])
 
   const charById = useMemo(() => new Map(characters.map((c) => [c.id, c])), [characters])
   const eventById = useMemo(() => new Map(events.map((e) => [e.id, e])), [events])
@@ -80,7 +88,7 @@ export function useSpeechPass(
   return useMemo(() => {
     if (!worldId) return null
 
-    const focusSet = new Set(focusIds)
+    const focusSet = readOnly ? new Set<string>() : new Set(focusIds)
     const rangesCache = new Map<string, Array<{ start: number; end: number; turn: SpeechTurn }>>()
     const rangesOf = (eventId: string) => {
       let cached = rangesCache.get(eventId)
@@ -127,7 +135,7 @@ export function useSpeechPass(
               key={a}
               data-speech-speaker={speaker.id}
               data-speech-source={r.turn.source}
-              title={`${speaker.name} (${SOURCE_LABEL[r.turn.source]})`}
+              title={readOnly ? speaker.name : `${speaker.name} (${SOURCE_LABEL[r.turn.source]})`}
               className={cn(
                 'rounded-sm bg-transparent text-inherit underline decoration-2 underline-offset-4',
                 !emphasized && 'opacity-50',
@@ -137,6 +145,9 @@ export function useSpeechPass(
               {slice}
             </mark>,
           )
+        } else if (readOnly) {
+          // Reading mode never prompts the reader to assign speakers or leaks unrevealed cast.
+          out.push(slice)
         } else {
           out.push(
             <mark
@@ -170,7 +181,7 @@ export function useSpeechPass(
     return {
       paragraphDimmed,
       marked,
-      side: {
+      side: readOnly ? null : {
         name: 'Speech pass',
         icon: MessageSquareQuote,
         list: (observedEventId: string | null) => {
@@ -212,7 +223,7 @@ export function useSpeechPass(
         },
       },
     }
-  }, [worldId, byScene, sceneOrder, characters, charById, eventById, chapterNumById, focusIds, unattributedOnly, overrideScene])
+  }, [worldId, readOnly, byScene, sceneOrder, characters, charById, eventById, chapterNumById, focusIds, unattributedOnly, overrideScene])
 }
 
 function SpeechPassList({
