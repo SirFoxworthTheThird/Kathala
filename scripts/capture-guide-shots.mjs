@@ -1614,6 +1614,93 @@ const shots = [
     },
     ready: (page) => page.getByRole('region', { name: 'Scene wrap-up' }),
   },
+  // ── Speech pass and Character Speech tab ───────────────────────────────────
+  {
+    name: '166-speech-pass', book: ILIAD, reading: false, fresh: true,
+    go: async (page) => {
+      await page.getByRole('button', { name: 'New World' }).click()
+      await page.getByLabel('Name').fill('O Porto Nevoento')
+      await page.getByRole('button', { name: 'Create World' }).last().click()
+      await page.waitForURL(/#\/worlds\//)
+      const id = page.url().split('/worlds/')[1].split('/')[0]
+      await page.getByRole('main').getByRole('button', { name: /Skip/i }).click()
+      await page.evaluate(async (worldId) => {
+        const db = window.__pwdb
+        const now = Date.now()
+        await db.characters.bulkAdd([
+          { id: 'c-joao', worldId, name: 'João Silva', aliases: [], description: 'Harbour pilot.', portraitImageId: null, tags: [], isAlive: true, color: '#2563eb', createdAt: now, updatedAt: now },
+          { id: 'c-maria', worldId, name: 'Maria Costa', aliases: [], description: 'Cartographer.', portraitImageId: null, tags: [], isAlive: true, color: '#db2777', createdAt: now, updatedAt: now },
+          { id: 'c-pedro', worldId, name: 'Pedro Alves', aliases: [], description: 'Watchman.', portraitImageId: null, tags: [], isAlive: true, color: '#059669', createdAt: now, updatedAt: now },
+        ])
+        await db.timelines.add({ id: 'tl-main', worldId, name: 'Principal', description: '', color: '#3b82f6', dayOffset: 0, createdAt: now, updatedAt: now })
+        await db.chapters.add({ id: 'ch-1', worldId, timelineId: 'tl-main', number: 1, title: 'O Cais', synopsis: '', notes: '', wordGoal: null, createdAt: now, updatedAt: now })
+        const text = [
+          'A neblina cobria o porto inteiro enquanto o sino batia no cais.',
+          '— Pois, Maria, eu não sei o que dizer sobre este caminho escuro hoje — disse João.',
+          '— Eu não quero esperar mais tempo aqui dentro desta sala fria — respondeu Maria.',
+          '— Pois, Maria, vamos esperar que o vento passe antes de sair da casa.',
+          '— O vento já está a acalmar lá fora perto do cais antigo.',
+          '— Pois, Maria, o barco não parte com esta chuva forte no porto.',
+          '— Podemos levar a lanterna e seguir pela estrada de pedra até ao muro.',
+          '— Pois, Maria, amanhã de manhã vemos o que ficou intacto.',
+          '— Vamos agora antes que a maré suba e cubra as pedras da ponte.',
+        ].join('\n\n')
+        await db.events.add({
+          id: 'ev-1', worldId, chapterId: 'ch-1', timelineId: 'tl-main', title: 'Manhã no cais', description: '',
+          sortOrder: 1, tags: [], locationMarkerId: null, involvedCharacterIds: ['c-joao', 'c-maria'],
+          mentionedCharacterIds: [], involvedItemIds: [], threadIds: [], motifIds: [],
+          travelDays: null, inWorldTime: null, structureBeat: null, status: 'draft',
+          povCharacterId: 'c-joao', tension: null, isFlashback: false, createdAt: now, updatedAt: now,
+        })
+        await db.sceneTexts.add({ id: 'st-1', worldId, eventId: 'ev-1', text, wordCount: text.split(/\s+/).length, updatedAt: now })
+      }, id)
+      await page.goto(`${BASE}/#/worlds/${id}/manuscript?view=read`, { waitUntil: 'load' })
+      await page.getByRole('button', { name: 'Speech pass', exact: true }).click()
+    },
+    ready: (page) => page.getByRole('complementary', { name: 'Speech pass' }).getByRole('list', { name: 'Spoken lines in this scene' }),
+  },
+  {
+    name: '167-character-speech', book: ILIAD, reading: false, fresh: true,
+    go: async (page) => {
+      await page.getByRole('button', { name: 'New World' }).click()
+      await page.getByLabel('Name').fill('O Porto Nevoento')
+      await page.getByRole('button', { name: 'Create World' }).last().click()
+      await page.waitForURL(/#\/worlds\//)
+      const id = page.url().split('/worlds/')[1].split('/')[0]
+      await page.getByRole('main').getByRole('button', { name: /Skip/i }).click()
+      await page.evaluate(async (worldId) => {
+        const db = window.__pwdb
+        const now = Date.now()
+        await db.characters.bulkAdd([
+          { id: 'c-joao', worldId, name: 'João Silva', aliases: [], description: 'Harbour pilot.', portraitImageId: null, tags: [], isAlive: true, color: '#2563eb', createdAt: now, updatedAt: now },
+          { id: 'c-maria', worldId, name: 'Maria Costa', aliases: [], description: 'Cartographer.', portraitImageId: null, tags: [], isAlive: true, color: '#db2777', createdAt: now, updatedAt: now },
+        ])
+        await db.timelines.add({ id: 'tl-main', worldId, name: 'Principal', description: '', color: '#3b82f6', dayOffset: 0, createdAt: now, updatedAt: now })
+        await db.chapters.add({ id: 'ch-1', worldId, timelineId: 'tl-main', number: 1, title: 'O Cais', synopsis: '', notes: '', wordGoal: null, createdAt: now, updatedAt: now })
+        const text = [
+          'A neblina cobria o porto inteiro enquanto o sino batia no cais.',
+          '— Pois, Maria, eu não sei o que dizer sobre este caminho escuro hoje — disse João.',
+          '— Eu não quero esperar mais tempo aqui dentro desta sala fria — respondeu Maria.',
+          '— Pois, Maria, vamos esperar que o vento passe antes de sair da casa?',
+          '— O vento já está a acalmar lá fora perto do cais antigo.',
+          '— Pois, Maria, o barco não parte com esta chuva forte no porto.',
+          '— Podemos levar a lanterna e seguir pela estrada de pedra até ao muro.',
+          '— Pois, Maria, amanhã de manhã vemos o que ficou intacto!',
+          '— Vamos agora antes que a maré suba e cubra as pedras da ponte.',
+        ].join('\n\n')
+        await db.events.add({
+          id: 'ev-1', worldId, chapterId: 'ch-1', timelineId: 'tl-main', title: 'Manhã no cais', description: '',
+          sortOrder: 1, tags: [], locationMarkerId: null, involvedCharacterIds: ['c-joao', 'c-maria'],
+          mentionedCharacterIds: [], involvedItemIds: [], threadIds: [], motifIds: [],
+          travelDays: null, inWorldTime: null, structureBeat: null, status: 'draft',
+          povCharacterId: 'c-joao', tension: null, isFlashback: false, createdAt: now, updatedAt: now,
+        })
+        await db.sceneTexts.add({ id: 'st-1', worldId, eventId: 'ev-1', text, wordCount: text.split(/\s+/).length, updatedAt: now })
+      }, id)
+      await page.goto(`${BASE}/#/worlds/${id}/characters/c-joao?tab=speech`, { waitUntil: 'load' })
+    },
+    ready: (page) => page.getByRole('region', { name: 'How they speak' }),
+  },
 ]
 
 const only = process.argv.slice(2)

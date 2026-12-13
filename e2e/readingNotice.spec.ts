@@ -2,6 +2,7 @@ import { test, expect } from '@playwright/test'
 import { resetDB } from './helpers/reset'
 import { settleNav } from './helpers/nav'
 import { settle } from './helpers/settle'
+import { ensureLibraryOpen } from './helpers/library'
 
 /**
  * RD-3: the dashboard is where the Library drops a reader, and it was the one
@@ -14,7 +15,7 @@ import { settle } from './helpers/settle'
 test('the landing screen says it is in reading mode, and how to leave', async ({ page }) => {
   test.setTimeout(180_000)
   await resetDB(page)
-  await page.getByRole('button', { name: 'Library', exact: true }).click()
+  await ensureLibraryOpen(page)
   await page.getByRole('button', { name: /^Download \(/ }).first().click()
   await expect(page).toHaveURL(/#\/worlds\//, { timeout: 60_000 })
   await page.waitForTimeout(1000)

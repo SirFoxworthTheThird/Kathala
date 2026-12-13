@@ -1,6 +1,7 @@
 import { test, expect, type Page } from '@playwright/test'
 import { resetDB } from './helpers/reset'
 import { serveCovers, refuseCovers } from './helpers/covers'
+import { ensureLibraryOpen } from './helpers/library'
 
 /**
  * Cover art on the Library cards.
@@ -13,8 +14,7 @@ import { serveCovers, refuseCovers } from './helpers/covers'
 
 async function openLibrary(page: Page) {
   await resetDB(page)
-  await page.getByRole('button', { name: 'Library', exact: true }).click()
-  await expect(page.getByRole('heading', { name: 'Library' })).toBeVisible()
+  await ensureLibraryOpen(page)
 }
 
 test('shows cover art for the books that link one', async ({ page }) => {

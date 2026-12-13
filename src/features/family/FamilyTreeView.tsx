@@ -5,10 +5,11 @@ import ReactFlow, {
   type Edge, type Node, type NodeTypes,
 } from 'reactflow'
 import 'reactflow/dist/style.css'
-import { ChevronDown, ChevronRight, Crown, GitFork, Pencil, X } from 'lucide-react'
+import { ChevronDown, ChevronRight, Crown, GitFork, Pencil, User, X } from 'lucide-react'
 import { PageHeader } from '@/components/PageHeader'
 import { EmptyState } from '@/components/EmptyState'
 import { ScreenMiniPreview } from '@/components/ScreenMiniPreview'
+import { PortraitImage } from '@/components/PortraitImage'
 import { Button } from '@/components/ui/button'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { useGate } from '@/db/hooks/ReadingGateContext'
@@ -16,6 +17,7 @@ import { familyLayout } from '@/lib/family'
 import { PARENT_WORDS, PARTNER_WORDS } from '@/lib/kinship'
 import { cn } from '@/lib/utils'
 import { useMediaQuery } from '@/lib/useMediaQuery'
+import { RelationsViewTabs } from '@/components/RelationsViewTabs'
 import { FamilySection } from './FamilySection'
 import { SuccessionPanel } from './SuccessionPanel'
 import { useFamily } from './useFamily'
@@ -28,12 +30,13 @@ import { useFamily } from './useFamily'
   this only draws it.
 */
 
-const NODE_W = 160
-const GAP_W = 200
+const NODE_W = 192
+const GAP_W = 232
 const ROW_H = 130
 
 interface PersonData {
   name: string
+  portraitImageId: string | null
   alive: boolean
   born: boolean
   offStage: boolean
@@ -48,12 +51,13 @@ interface PersonData {
 
 function PersonNode({ data }: { data: PersonData }) {
   const state = !data.born ? 'not born yet' : !data.alive ? 'dead' : null
+  const avatarTone = !data.born ? 'opacity-50' : !data.alive ? 'grayscale opacity-75' : ''
   return (
     <div
       data-person={data.name}
       data-state={state ?? 'living'}
       className={cn(
-        'flex flex-col gap-1 rounded-md border bg-[hsl(var(--card))] px-2 py-1.5 shadow',
+        'flex items-center gap-2 rounded-md border bg-[hsl(var(--card))] px-2 py-1.5 shadow',
         data.focus ? 'border-[hsl(var(--ring))]' : 'border-[hsl(var(--border))]',
         /*
           Not born yet: a dashed outline and the name in the muted ink, rather
@@ -76,26 +80,43 @@ function PersonNode({ data }: { data: PersonData }) {
       <Handle id="lt" type="target" position={Position.Left} isConnectable={false} style={{ opacity: 0 }} />
       <Handle id="rs" type="source" position={Position.Right} isConnectable={false} style={{ opacity: 0 }} />
       <Handle id="rt" type="target" position={Position.Right} isConnectable={false} style={{ opacity: 0 }} />
-      <div className="flex items-center gap-1">
-        <button type="button" className="nodrag min-w-0 flex-1 truncate text-left text-sm font-medium hover:underline" onClick={data.onOpen} aria-label={`Open ${data.name}`}>
-          {data.name}{!data.alive && data.born ? ' †' : ''}
-        </button>
-        {data.onEdit && (
-          <button type="button" className="nodrag text-[hsl(var(--muted-foreground))] hover:text-[hsl(var(--foreground))]" onClick={data.onEdit} aria-label={`Edit ${data.name}’s family`}>
-            <Pencil className="h-3 w-3" aria-hidden="true" />
+      {data.portraitImageId ? (
+        <PortraitImage
+          imageId={data.portraitImageId}
+          alt={data.name}
+          className={cn('pointer-events-none h-8 w-8 shrink-0 rounded-full object-cover', avatarTone)}
+          fallbackClassName={cn('h-8 w-8 shrink-0 rounded-full', avatarTone)}
+        />
+      ) : (
+        <div
+          aria-hidden="true"
+          className={cn('pointer-events-none flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[hsl(var(--muted))]', avatarTone)}
+        >
+          <User className="h-4 w-4 text-[hsl(var(--muted-foreground))]" />
+        </div>
+      )}
+      <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+        <div className="flex items-center gap-1">
+          <button type="button" className="nodrag min-w-0 flex-1 truncate text-left text-sm font-medium hover:underline" onClick={data.onOpen} aria-label={`Open ${data.name}`}>
+            {data.name}{!data.alive && data.born ? ' †' : ''}
           </button>
-        )}
-      </div>
-      <div className="flex items-center gap-1 text-[10px] text-[hsl(var(--muted-foreground))]">
-        {state && <span>{state}</span>}
-        {data.offStage && <span>never on stage</span>}
-        {data.hasChildren && (
-          <button type="button" className="nodrag ml-auto flex items-center gap-0.5 hover:text-[hsl(var(--foreground))]" onClick={data.onFold}
-            aria-label={data.isFolded ? `Unfold ${data.name}’s descendants` : `Fold ${data.name}’s descendants`} aria-expanded={!data.isFolded}>
-            {data.isFolded ? <ChevronRight className="h-3 w-3" aria-hidden="true" /> : <ChevronDown className="h-3 w-3" aria-hidden="true" />}
-            {data.isFolded && data.folded > 0 ? `+${data.folded}` : ''}
-          </button>
-        )}
+          {data.onEdit && (
+            <button type="button" className="nodrag text-[hsl(var(--muted-foreground))] hover:text-[hsl(var(--foreground))]" onClick={data.onEdit} aria-label={`Edit ${data.name}’s family`}>
+              <Pencil className="h-3 w-3" aria-hidden="true" />
+            </button>
+          )}
+        </div>
+        <div className="flex items-center gap-1 text-[10px] text-[hsl(var(--muted-foreground))]">
+          {state && <span>{state}</span>}
+          {data.offStage && <span>never on stage</span>}
+          {data.hasChildren && (
+            <button type="button" className="nodrag ml-auto flex items-center gap-0.5 hover:text-[hsl(var(--foreground))]" onClick={data.onFold}
+              aria-label={data.isFolded ? `Unfold ${data.name}’s descendants` : `Fold ${data.name}’s descendants`} aria-expanded={!data.isFolded}>
+              {data.isFolded ? <ChevronRight className="h-3 w-3" aria-hidden="true" /> : <ChevronDown className="h-3 w-3" aria-hidden="true" />}
+              {data.isFolded && data.folded > 0 ? `+${data.folded}` : ''}
+            </button>
+          )}
+        </div>
       </div>
       <Handle id="b" type="source" position={Position.Bottom} isConnectable={false} style={{ opacity: 0 }} />
     </div>
@@ -189,6 +210,11 @@ export default function FamilyTreeView() {
     [family, focusId, scope, generations, collapsed],
   )
 
+  const portraitById = useMemo(
+    () => new Map(people.map((c) => [c.id, c.portraitImageId ?? null])),
+    [people],
+  )
+
   const laidOut: Node<PersonData>[] = layout.nodes.map((n) => {
     const p = family.people.get(n.id)!
     return {
@@ -197,7 +223,7 @@ export default function FamilyTreeView() {
       position: { x: n.x, y: n.y },
       draggable: false,
       data: {
-        name: p.name, alive: p.alive, born: p.born, offStage: p.offStage,
+        name: p.name, portraitImageId: portraitById.get(n.id) ?? null, alive: p.alive, born: p.born, offStage: p.offStage,
         folded: n.folded, hasChildren: n.hasChildren, isFolded: collapsed.has(n.id), focus: n.id === focusId,
         onOpen: () => navigate(`/worlds/${bookId}/characters/${n.id}`),
         onFold: () => setCollapsed((c) => { const next = new Set(c); if (next.has(n.id)) next.delete(n.id); else next.add(n.id); return next }),
@@ -260,7 +286,8 @@ export default function FamilyTreeView() {
 
   const header = (
     <PageHeader icon={GitFork} title="Family tree" count={family.people.size}
-      description={gate.active ? 'The family as far as you have read.' : 'Parents, partners and children, as of the scene under the cursor.'}>
+      description={gate.active ? 'The family as far as you have read.' : 'Parents, partners and children, as of the scene under the cursor.'}
+      tabs={<RelationsViewTabs active="family" />}>
       {inFamily.length > 0 && (
         <>
           <div className="w-52">

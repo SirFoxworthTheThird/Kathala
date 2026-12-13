@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test'
 import { resetDB } from './helpers/reset'
 import { settle } from './helpers/settle'
+import { ensureLibraryOpen } from './helpers/library'
 
 /**
  * OP-5 and CD-2 are the same defect with two symptoms: nothing set the time
@@ -120,7 +121,7 @@ test.describe('The time cursor follows you', () => {
     // forward to wherever a chapter happened to be opened would hand them the
     // part they have not reached.
     await resetDB(page)
-    await page.getByRole('button', { name: 'Library', exact: true }).click()
+    await ensureLibraryOpen(page)
     await page.getByRole('button', { name: /^Download \(/ }).first().click()
     await expect(page).toHaveURL(/#\/worlds\//, { timeout: 60_000 })
     await page.waitForTimeout(1500)
@@ -152,7 +153,7 @@ test.describe('The time cursor follows you', () => {
     // reached, the arrival happened then, and the reader was taken back up the book to it.
     test.setTimeout(240_000)
     await resetDB(page)
-    await page.getByRole('button', { name: 'Library', exact: true }).click()
+    await ensureLibraryOpen(page)
     await page.getByRole('button', { name: /^Download \(/ }).first().click()
     await expect(page).toHaveURL(/#\/worlds\//, { timeout: 60_000 })
     await page.waitForTimeout(1500)
@@ -185,7 +186,7 @@ test.describe('The time cursor follows you', () => {
     // earlier chapter goes there, rather than to the reader's bookmark further on.
     test.setTimeout(240_000)
     await resetDB(page)
-    await page.getByRole('button', { name: 'Library', exact: true }).click()
+    await ensureLibraryOpen(page)
     await page.getByRole('button', { name: /^Download \(/ }).first().click()
     await expect(page).toHaveURL(/#\/worlds\//, { timeout: 60_000 })
     await page.waitForTimeout(1500)

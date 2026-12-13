@@ -1,10 +1,12 @@
 import type { ReactNode } from 'react'
 import { Button } from '@/components/ui/button'
 import { setProseCheckSettings } from '@/db/hooks/useProseChecks'
+import { setWorldDialogueStyle } from '@/db/hooks/useSpeech'
 import { updateWorld } from '@/db/hooks/useWorlds'
+import { DIALOGUE_STYLE_OPTIONS } from '@/lib/dialogue'
 import { PROSE_CHECK_DEFAULTS, proseSettings, type ProseCheckSettings } from '@/lib/proseChecks'
 import { plural } from '@/lib/plural'
-import type { World } from '@/types'
+import type { DialogueStyle, World } from '@/types'
 
 /*
   The prose checks' settings (editorial-plan.md, R6): every threshold, each
@@ -46,9 +48,31 @@ export function ProseCheckSettingsForm({ world }: { world: World }) {
   )
   const changed = Object.keys(world.proseChecks ?? {}).some((k) => (world.proseChecks as Record<string, unknown>)[k] !== (PROSE_CHECK_DEFAULTS as unknown as Record<string, unknown>)[k])
   const dismissed = world.proseDismissed?.length ?? 0
+  const dialogueStyle: DialogueStyle = world.dialogueStyle ?? 'auto'
+  const activeStyleInfo = DIALOGUE_STYLE_OPTIONS.find((o) => o.value === dialogueStyle)
 
   return (
     <div className="space-y-3">
+      <fieldset className="space-y-1 border-b border-[hsl(var(--border))] pb-3">
+        <label htmlFor="dialogue-style" className="block text-sm font-medium">
+          Dialogue punctuation (Speech &amp; Speech pass)
+        </label>
+        <div className="flex flex-wrap items-center gap-2">
+          <select
+            id="dialogue-style"
+            value={dialogueStyle}
+            onChange={(e) => void setWorldDialogueStyle(world.id, e.target.value as DialogueStyle)}
+            className="rounded border border-[hsl(var(--input))] bg-[hsl(var(--background))] px-2 py-1 text-xs text-[hsl(var(--foreground))] focus:outline-none focus:ring-1 focus:ring-[hsl(var(--ring))]"
+          >
+            {DIALOGUE_STYLE_OPTIONS.map((opt) => (
+              <option key={opt.value} value={opt.value}>{opt.label}</option>
+            ))}
+          </select>
+          {activeStyleInfo && (
+            <span className="text-xs text-[hsl(var(--muted-foreground))]">{activeStyleInfo.example}</span>
+          )}
+        </div>
+      </fieldset>
       {check('echoes', 'Echoes', <>
         A word said again within {num('echoSpan', 'Words between a word and its echo', 1)} words — twice and three times as far for a rarer word;
         three words said again within {num('phraseSpan', 'Words between a phrase and its echo', 1)} words.

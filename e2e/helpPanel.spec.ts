@@ -1,6 +1,7 @@
 import { test, expect, type Page } from '@playwright/test'
 import { resetDB } from './helpers/reset'
 import { settle } from './helpers/settle'
+import { ensureLibraryOpen } from './helpers/library'
 
 /**
  * Help should describe the app the reader is actually looking at.
@@ -19,7 +20,7 @@ test.describe('Help panel', () => {
 
   async function downloadBook(page: Page) {
     await resetDB(page)
-    await page.getByRole('button', { name: 'Library', exact: true }).click()
+    await ensureLibraryOpen(page)
     await page.getByRole('button', { name: /^Download \(/ }).first().click()
     await expect(page).toHaveURL(/#\/worlds\//, { timeout: 60_000 })
     await page.waitForTimeout(2000)
