@@ -663,7 +663,14 @@ a notice rather than the question the chapter rows ask, because there is no
 moment to ask you in the middle of reading.
 
 **Telling it how far you have got** is two taps: open **Book** on **Cards** and
-press **Read to here** on the chapter you have reached. The reading notice on the
+press **Read to here** on the chapter you have reached.
+
+When an edition has several volumes in a single world, **Reading volumes** on
+the dashboard opens each volume at its first chapter. Use **Next chapter** in
+the book to keep reading. At a volume break the button names the next volume.
+Your reading position carries across the volumes.
+
+The reading notice on the
 dashboard links straight to it. The previous/next steppers in the top bar work
 too, but they move a scene at a time, so they are for nudging along rather than
 for jumping.

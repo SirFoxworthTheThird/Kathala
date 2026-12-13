@@ -1005,3 +1005,33 @@ test('the chapter roll-up gives a reader the size but not the state', async ({ p
   await page.goto(`/#${world}/manuscript?view=cards`)
   await expect(rollupStatus.first()).toBeVisible({ timeout: 15_000 })
 })
+
+test('reading volumes open future chapters and preserve the bookmark when revisiting', async ({ page }) => {
+  await resetDB(page)
+  const worldId = await downloadLibraryBook(page, DEFAULT_BOOK)
+  const contents = page.getByRole('navigation', { name: 'Reading volumes', exact: true })
+  await expect(page.getByText('Reading mode is on', { exact: true })).toBeVisible()
+  await expect(contents).toHaveCount(0)
+
+  const [first, second] = await page.evaluate(async (id) => {
+    const db = (window as Window & { __pwdb: typeof import('../src/db/database').db }).__pwdb
+    const [opening, continuation] = await db.chapters.where('worldId').equals(id).sortBy('number')
+    await db.worlds.update(id, { readingVolumes: [
+      { title: 'The Opening', sourceRange: 'Book I', firstChapter: opening.number, lastChapter: opening.number },
+      { title: 'The Continuation', sourceRange: 'Book II', firstChapter: continuation.number, lastChapter: continuation.number },
+    ] })
+    return [opening.id, continuation.id]
+  }, worldId)
+
+  await contents.getByRole('button', { name: 'Volume 1 · Book I The Opening', exact: true }).click()
+  await expect(page).toHaveURL(new RegExp(`/manuscript/${first}$`))
+  const navigation = page.getByRole('navigation', { name: 'Volume navigation', exact: true })
+  await navigation.getByRole('button', { name: 'Start The Continuation', exact: true }).click()
+  await expect(page).toHaveURL(new RegExp(`/manuscript/${second}$`))
+  await navigation.getByRole('link', { name: 'Reading volumes', exact: true }).click()
+  const current = contents.getByRole('button', { name: 'Volume 2 · Book II The Continuation', exact: true })
+  await expect(current).toHaveAttribute('aria-current', 'true')
+  await contents.getByRole('button', { name: 'Volume 1 · Book I The Opening', exact: true }).click()
+  await navigation.getByRole('link', { name: 'Reading volumes', exact: true }).click()
+  await expect(current).toHaveAttribute('aria-current', 'true')
+})
