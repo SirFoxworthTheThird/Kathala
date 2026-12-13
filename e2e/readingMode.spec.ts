@@ -1014,7 +1014,12 @@ test('reading volumes open future chapters and preserve the bookmark when revisi
   await expect(contents).toHaveCount(0)
 
   const [first, second] = await page.evaluate(async (id) => {
-    const db = (window as Window & { __pwdb: typeof import('../src/db/database').db }).__pwdb
+    const db = (window as unknown as { __pwdb: {
+      chapters: { where: (field: string) => { equals: (world: string) => {
+        sortBy: (field: string) => Promise<Array<{ id: string; number: number }>>
+      } } }
+      worlds: { update: (world: string, changes: object) => Promise<unknown> }
+    } }).__pwdb
     const [opening, continuation] = await db.chapters.where('worldId').equals(id).sortBy('number')
     await db.worlds.update(id, { readingVolumes: [
       { title: 'The Opening', sourceRange: 'Book I', firstChapter: opening.number, lastChapter: opening.number },
