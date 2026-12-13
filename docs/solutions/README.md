@@ -16,3 +16,4 @@ are the lessons that are not, or not yet, rules.
 - [Project Gutenberg text writes its dashes in ASCII](gutenberg-ascii-dash.md) — Library, prose, dialogue
 - [Check a service worker across two deploys](service-worker-two-deploys.md) — PWA, testing
 - [Classify a browser-suite failure before calling it a regression](triage-e2e-failures.md) — testing, e2e, review
+- [The old view is still on screen just after the address changes](old-view-lingers-after-navigation.md) — testing, e2e, focus, routing
