@@ -109,6 +109,13 @@ export interface InWorldDate {
   day: number
 }
 
+export interface ReadingVolume {
+  title: string
+  sourceRange: string
+  firstChapter: number
+  lastChapter: number
+}
+
 export interface World {
   id: string
   /** Journal version (second plan, Part 1); read as `?? 1` — a world from before it has none. */
@@ -152,6 +159,8 @@ export interface World {
    * library worlds arrive with it on, which is the point of them.
    */
   readingMode?: boolean
+  /** Editorial divisions in narrative order, keyed by global chapter number. */
+  readingVolumes?: ReadingVolume[]
   /**
    * For a later book of a series in reading mode (issue #698, D-3): whether the
    * reader has read the books before it. Asked once, on opening; absent until

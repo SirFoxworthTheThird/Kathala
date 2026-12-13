@@ -1,5 +1,5 @@
 import { Suspense, useCallback, useEffect, useMemo, useState } from 'react'
-import { Outlet, useNavigate, useParams } from 'react-router-dom'
+import { Link, Outlet, useNavigate, useParams } from 'react-router-dom'
 import { PanelLeft, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Sheet } from '@/components/ui/sheet'
@@ -7,6 +7,8 @@ import { inBookChapterOrder } from '@/lib/timelineOrder'
 import { useAppStore } from '@/store'
 import { useGate } from '@/db/hooks/ReadingGateContext'
 import { useChapter, useChapters, useTimelines, useWorldChapters, useWorldEvents } from '@/db/hooks/useTimeline'
+import { useWorld } from '@/db/hooks/useWorlds'
+import { useOpenReadingChapter } from '@/db/hooks/useOpenReadingChapter'
 import { useReadingMode } from '@/db/hooks/useReading'
 import { chapterTimelines, isReadersBook } from '@/lib/readersBook'
 import { activateEvent } from '@/components/timeline/TimelineControls'
@@ -35,6 +37,8 @@ export default function TimelineScreen() {
   const { worldId, chapterId } = useParams<{ worldId: string; chapterId?: string }>()
   const navigate = useNavigate()
   const gate = useGate()
+  const world = useWorld(worldId ?? null)
+  const openReadingChapter = useOpenReadingChapter()
   const binderOpen = useAppStore((st) => st.binderOpen)
   const pageAside = useAppStore((st) => st.pageAside)
   const activeEventId = useAppStore((st) => st.activeEventId)
@@ -153,6 +157,11 @@ export default function TimelineScreen() {
     [timelineTab, setTimelineTab],
   )
 
+  const volumes = Array.isArray(world?.readingVolumes) ? world.readingVolumes : []
+  const volume = chapter && volumes.find(row => chapter.number >= row.firstChapter && chapter.number <= row.lastChapter)
+  const nextChapter = volume && chapter && chapters.find(row => row.number === chapter.number + 1)
+  const nextVolume = nextChapter && volumes.find(row => row.firstChapter === nextChapter.number)
+
   // No timeline, nothing to list: the whole book's own empty state says what to do.
   const binder = worldId && binderTimelineId ? (
     <Binder
@@ -182,6 +191,16 @@ export default function TimelineScreen() {
         </div>
       )}
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+        {gate.active && volume && worldId && (
+          <nav aria-label="Volume navigation" className="flex flex-wrap items-center justify-between gap-2 border-b px-4 py-2 text-sm">
+            <Link className="underline underline-offset-2" to={`/worlds/${worldId}`}>Reading volumes</Link>
+            {nextChapter && (
+              <Button variant="outline" size="sm" onClick={() => void openReadingChapter(nextChapter)}>
+                {nextVolume ? `Start ${nextVolume.title}` : 'Next chapter'}
+              </Button>
+            )}
+          </nav>
+        )}
         <Suspense fallback={null}>
           <Outlet context={context} />
         </Suspense>
