@@ -356,13 +356,17 @@ test.describe('the family tree', () => {
 
     await expect(node(page, 'Frances').locator('img')).toHaveCount(0)
 
-    // Keyboard arrow-key navigation preserves focus on the destination tab across route unmounts:
-    // focus Network → ArrowRight → Family tree is focused → ArrowLeft (without refocusing) → Network is focused.
+    // Focus follows every switch to the destination view's tab: a click here, then the arrow keys.
+    // The test does not focus the tab itself. For a frame after the address changes the outgoing
+    // view is still on screen, so a focus() made then can land on its tab, which is then removed —
+    // that made this test fail about half the time. A click, or a screen reader activating the
+    // tab, used to leave focus on the page once the old view went.
     await tablist.getByRole('tab', { name: 'Network' }).click()
     await expect(page).toHaveURL(new RegExp(`#/worlds/${worldId}/relationships$`))
     const networkTab = tablist.getByRole('tab', { name: 'Network' })
     const familyTab = tablist.getByRole('tab', { name: 'Family tree' })
-    await networkTab.focus()
+    await expect(networkTab).toHaveAttribute('aria-selected', 'true')
+    await expect(networkTab).toBeFocused()
     await page.keyboard.press('ArrowRight')
     await expect(page).toHaveURL(new RegExp(`#/worlds/${worldId}/family$`))
     await expect(familyTab).toHaveAttribute('aria-selected', 'true')

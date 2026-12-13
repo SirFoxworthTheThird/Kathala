@@ -11,9 +11,17 @@ const TABS: ReadonlyArray<{ id: RelationsTab; label: string; to: string; icon: t
 ]
 
 /**
- * Tab awaiting focus after an arrow-key route switch unmounts the outgoing
- * view and mounts the destination view's tablist. Cleared as soon as the
- * destination tab takes focus (or on any pointer click).
+ * Tab awaiting focus after a switch unmounts the outgoing view and mounts the
+ * destination view's tablist. Cleared as soon as the destination tab takes
+ * focus.
+ *
+ * Every switch sets it, a click as well as the arrow keys. It was the arrow
+ * keys only, so a tab activated any other way — a click, or a screen reader
+ * activating the other tab from browse mode, which the arrow-key path never
+ * sees since an unselected tab is out of the Tab order — was unmounted with
+ * focus on it, and focus fell to the top of the page. The outgoing view stays
+ * on screen for a frame after the address changes, which is also why a test
+ * that focused the tab itself right after a click sometimes focused the old one.
  */
 const pendingFocus: { tab: RelationsTab | null } = { tab: null }
 
@@ -44,10 +52,10 @@ export function RelationsViewTabs({ active }: { active: RelationsTab }) {
     if (idx !== -1) refs.current[idx]?.focus({ preventScroll: true })
   }, [active])
 
-  function select(tab: RelationsTab, fromKeyboard = false) {
+  function select(tab: RelationsTab) {
     const target = TABS.find((t) => t.id === tab)
     if (!target || !worldId) return
-    setPendingFocusTab(fromKeyboard && tab !== active ? tab : null)
+    setPendingFocusTab(tab !== active ? tab : null)
     if (tab !== active) navigate(`/worlds/${worldId}/${target.to}`)
   }
 
@@ -68,12 +76,12 @@ export function RelationsViewTabs({ active }: { active: RelationsTab }) {
             role="tab"
             aria-selected={selected}
             tabIndex={selected ? 0 : -1}
-            onClick={() => select(t.id, false)}
+            onClick={() => select(t.id)}
             onKeyDown={(e) => {
               if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
                 e.preventDefault()
                 const nextIdx = (idx + (e.key === 'ArrowRight' ? 1 : -1) + TABS.length) % TABS.length
-                select(TABS[nextIdx].id, true)
+                select(TABS[nextIdx].id)
               }
             }}
             className={cn(
