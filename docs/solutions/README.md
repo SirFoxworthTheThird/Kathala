@@ -1,0 +1,18 @@
+# Lessons
+
+What a piece of work taught, written down so the next change — by any agent or
+person — starts from it. How and when to add one is in
+[`.agents/skills/compound/SKILL.md`](../../.agents/skills/compound/SKILL.md).
+
+Search before you plan: `grep -ril <keyword> docs/solutions/`.
+
+Rules every change must follow live in [`CLAUDE.md`](../../CLAUDE.md); these
+are the lessons that are not, or not yet, rules.
+
+## Index
+
+- [A checker must read state the way the app does](checker-agrees-with-resolver.md) — continuity, state, eras
+- [Measure a text feature on the Library's books](measure-on-library-books.md) — Library, testing, prose
+- [Project Gutenberg text writes its dashes in ASCII](gutenberg-ascii-dash.md) — Library, prose, dialogue
+- [Check a service worker across two deploys](service-worker-two-deploys.md) — PWA, testing
+- [Classify a browser-suite failure before calling it a regression](triage-e2e-failures.md) — testing, e2e, review
