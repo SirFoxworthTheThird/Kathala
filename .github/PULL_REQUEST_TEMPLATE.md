@@ -2,9 +2,15 @@
 
 <!-- Explain what changed and why. -->
 
+Made with: <!-- Claude Code / Codex / Antigravity / by hand -->
+
 ## Validation
 
-<!-- List the tests and manual checks performed. -->
+<!-- At which commit: the type check, lint, the unit suite, the browser suite, mutants, and anything checked by hand. See .agents/skills/ship-change/SKILL.md. -->
+
+## Compound
+
+<!-- What this taught, and where it is now written down: a test, CLAUDE.md, or docs/solutions/<slug>.md. "Nothing new" is a fine answer. See .agents/skills/compound/SKILL.md. -->
 
 ## Books
 
