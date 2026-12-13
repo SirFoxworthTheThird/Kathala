@@ -1701,6 +1701,14 @@ const shots = [
     },
     ready: (page) => page.getByRole('region', { name: 'How they speak' }),
   },
+  {
+    name: '168-reading-speech', book: ALICE, reading: true,
+    go: async (page, id) => {
+      await page.goto(`${BASE}/#/worlds/${id}/manuscript`, { waitUntil: 'load' })
+      await page.getByRole('button', { name: 'Speech', exact: true }).click()
+    },
+    ready: (page) => page.locator('mark[data-speech-speaker]').first(),
+  },
 ]
 
 const only = process.argv.slice(2)

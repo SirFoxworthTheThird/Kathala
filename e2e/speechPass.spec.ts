@@ -355,8 +355,32 @@ test('Reading Mode offers read-only Speech highlights without pinning controls, 
   await expect(main.locator('mark[data-speech-unattributed]')).toHaveCount(0)
   await expect(main.locator(`[data-scene-event-id="${event2Id}"] mark[data-speech-speaker]`)).toHaveCount(0)
 
+  // Advance the reading cursor to Chapter 2 (which contains an attributed João line
+  // and an unattributed line "Talvez amanhã"): once reached, João's line lights up
+  // while the unattributed line still stays unmarked prose (no writer prompt).
+  await page.evaluate(({ wId, ev2 }) => {
+    const raw = localStorage.getItem('kathala-ui')
+    const parsed = raw ? JSON.parse(raw) : { state: {}, version: 0 }
+    parsed.state = {
+      ...(parsed.state ?? {}),
+      activeWorldId: wId,
+      activeEventId: ev2,
+      eventByWorld: { ...(parsed.state?.eventByWorld ?? {}), [wId]: ev2 },
+    }
+    localStorage.setItem('kathala-ui', JSON.stringify(parsed))
+  }, { wId: worldId, ev2: event2Id })
+  await page.reload({ waitUntil: 'load' })
+  await settle(page)
+
+  const speechBtnAfter = page.getByRole('button', { name: 'Speech', exact: true })
+  await speechBtnAfter.click()
+  await expect(speechBtnAfter).toHaveAttribute('aria-pressed', 'true')
+  await expect(main.locator(`[data-scene-event-id="${event2Id}"] mark[data-speech-speaker="${joaoId}"]`)).toHaveCount(1)
+  await expect(main.locator(`[data-scene-event-id="${event2Id}"]`)).toContainText('Talvez amanhã')
+  await expect(main.locator('mark[data-speech-unattributed]')).toHaveCount(0)
+
   // Toggle Speech back off: underlines clear cleanly.
-  await speechBtn.click()
-  await expect(speechBtn).toHaveAttribute('aria-pressed', 'false')
+  await speechBtnAfter.click()
+  await expect(speechBtnAfter).toHaveAttribute('aria-pressed', 'false')
   await expect(main.locator('mark[data-speech-speaker]')).toHaveCount(0)
 })

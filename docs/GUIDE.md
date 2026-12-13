@@ -3599,6 +3599,8 @@ two-person turn-taking — without requiring manual tagging or English-only rule
   have reached, with no controls to assign or pin speakers — while **In this
   scene** frames each character's portrait in their speech colour as a key.
 
+![Reading mode Speech highlights and In this scene colour key](images/168-reading-speech.png)
+
 ### Notes from beta readers
 
 Send a beta reader the book as a `.pwk` (**Export a .pwk copy…** in World
