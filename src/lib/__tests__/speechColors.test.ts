@@ -29,11 +29,18 @@ describe('assignSceneSpeechColors', () => {
     const colors = assignSceneSpeechColors(bennets.map((c) => c.id), byId)
 
     expect(colors.size).toBe(5)
-    // All 5 Bennets get 5 distinct palette entries instead of five dusty pinks.
+    // All 5 Bennets get 5 distinct palette entries spaced cleanly across the spectrum
+    // (at least 40° apart pairwise) instead of clustering on adjacent dusty pinks/reds.
     expect(new Set(colors.values()).size).toBe(5)
-    for (const hex of colors.values()) {
-      expect(SPEECH_PALETTE.some((p) => p.hex === hex)).toBe(true)
+    const hues = [...colors.values()].map((hex) => SPEECH_PALETTE.find((p) => p.hex === hex)!.hue)
+    let minGap = Infinity
+    for (let i = 0; i < hues.length; i++) {
+      for (let j = i + 1; j < hues.length; j++) {
+        const diff = Math.abs(hues[i] - hues[j]) % 360
+        minGap = Math.min(minGap, diff > 180 ? 360 - diff : diff)
+      }
     }
+    expect(minGap).toBeGreaterThanOrEqual(40)
   })
 
   it('preserves exact palette matches when characters already have distinct vivid hues', () => {

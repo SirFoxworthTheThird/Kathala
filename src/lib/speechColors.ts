@@ -72,12 +72,19 @@ function hueDistance(a: number, b: number): number {
   return diff > 180 ? 360 - diff : diff
 }
 
+/** Minimum hue separation before spreading a colliding speaker away from taken colours in the scene. */
+const MIN_HUE_GAP = 40
+
 /**
  * Assign distinct, deterministic speech colours for the speakers in a scene.
  *
  * Speakers are assigned in order (typically first-spoken order in the scene).
  * Each speaker claims the closest unused hue in `SPEECH_PALETTE` to their own
- * colour's hue (falling back to a deterministic hash of their id).
+ * colour's hue (falling back to a deterministic hash of their id) when that
+ * slot is at least `MIN_HUE_GAP` degrees away from every colour already taken
+ * in the scene; otherwise they take the unused slot maximally separated from
+ * the taken colours so clustered family palettes (like the five Bennets) spread
+ * across the full spectrum instead of crowding adjacent warm hues.
  */
 export function assignSceneSpeechColors(
   speakerIdsInOrder: readonly string[],
@@ -93,14 +100,43 @@ export function assignSceneSpeechColors(
     const char = charById.get(id)
     const targetHue = hexToHue(char?.color) ?? idToHue(id)
 
+    const minGapFromUsed = (idx: number): number => {
+      if (used.size === 0) return 360
+      let min = Infinity
+      for (const u of used) {
+        const d = hueDistance(SPEECH_PALETTE[idx].hue, SPEECH_PALETTE[u].hue)
+        if (d < min) min = d
+      }
+      return min
+    }
+
+    // First try the closest unused slot to the character's hue that clears MIN_HUE_GAP.
     let bestIdx = -1
     let bestDist = Infinity
     for (let i = 0; i < SPEECH_PALETTE.length; i++) {
       if (used.has(i)) continue
+      if (minGapFromUsed(i) < MIN_HUE_GAP) continue
       const d = hueDistance(targetHue, SPEECH_PALETTE[i].hue)
       if (d < bestDist) {
         bestDist = d
         bestIdx = i
+      }
+    }
+
+    // If every well-separated slot is gone (or the character's own hue collides with a taken one
+    // and we fall back), pick the unused slot maximizing minimum angular distance from used slots.
+    if (bestIdx < 0) {
+      let bestSpread = -1
+      bestDist = Infinity
+      for (let i = 0; i < SPEECH_PALETTE.length; i++) {
+        if (used.has(i)) continue
+        const spread = minGapFromUsed(i)
+        const d = hueDistance(targetHue, SPEECH_PALETTE[i].hue)
+        if (spread > bestSpread || (spread === bestSpread && d < bestDist)) {
+          bestSpread = spread
+          bestDist = d
+          bestIdx = i
+        }
       }
     }
 

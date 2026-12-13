@@ -570,12 +570,28 @@ test('Reading Mode Speech merges revealed identities, separates muted cast colou
   await expect(jekyllMarks.first()).toHaveAttribute('title', 'Dr Henry Jekyll')
   await expect(jekyllMarks.nth(1)).toHaveAttribute('title', 'Dr Henry Jekyll')
 
-  // 2. Categorical speech palette: all 3 dusty-pink Bennets get 3 distinct underline colours.
-  const bennetColors = await Promise.all(
-    [ids.elizabethId, ids.janeId, ids.lydiaId].map((id) =>
-      main.locator(`[data-scene-event-id="${ids.ev2Id}"] mark[data-speech-speaker="${id}"]`).first()
-        .evaluate((el) => getComputedStyle(el).textDecorationColor),
-    ),
-  )
+  // 2. Categorical speech palette: all 3 dusty-pink Bennets get 3 distinct high-contrast palette colours
+  //    (not their muted raw charColors), and each underline matches her portrait frame in "In this scene".
+  const rawMutedColors = new Set(['rgb(143, 109, 120)', 'rgb(154, 122, 130)', 'rgb(179, 108, 118)'])
+  const bennetPairs: Array<[string, string]> = [
+    [ids.elizabethId, 'Elizabeth Bennet'],
+    [ids.janeId, 'Jane Bennet'],
+    [ids.lydiaId, 'Lydia Bennet'],
+  ]
+  const bennetColors: string[] = []
+  for (const [id, name] of bennetPairs) {
+    const underline = await main
+      .locator(`[data-scene-event-id="${ids.ev2Id}"] mark[data-speech-speaker="${id}"]`)
+      .first()
+      .evaluate((el) => getComputedStyle(el).textDecorationColor)
+    expect(rawMutedColors.has(underline), `${name} underline should use categorical palette, not muted ${underline}`).toBe(false)
+    bennetColors.push(underline)
+
+    const row = scenePanel.getByRole('listitem').filter({ hasText: name })
+    const frame = row.locator('[data-speech-color]')
+    await expect(frame).toBeVisible()
+    const borderColor = await frame.evaluate((el) => getComputedStyle(el).borderTopColor)
+    expect(underline).toBe(borderColor)
+  }
   expect(new Set(bennetColors).size).toBe(3)
 })
