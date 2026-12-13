@@ -776,62 +776,60 @@ export default function RelationshipGraphView() {
             the right of Generate with AI. Its buttons wrap instead.
           */}
           <Panel position="top-left" style={allFactions.length > 0 ? { maxWidth: 'calc(100% - 9rem)' } : undefined}>
-            <div ref={toolbarRef} className="flex flex-col items-start gap-2">
+            <div ref={toolbarRef} className="flex flex-wrap items-center gap-2">
               {!gate.active && (
-                <div className="flex flex-wrap items-center gap-2">
+                <>
                   <Button size="sm" className="gap-1.5 shadow-md" onClick={() => { setPendingConn(null); setCreating(true) }} disabled={characters.length < 2}>
                     <Plus className="h-4 w-4" /> New Relationship
                   </Button>
                   <Button size="sm" variant="outline" className="gap-1.5 shadow-md" onClick={() => setAiOpen(true)}>
                     <Sparkles className="h-4 w-4" /> Generate with AI
                   </Button>
-                </div>
+                </>
               )}
 
               {/* Two ways to make a large cast readable: rearrange it, or draw
                   less of it. Without either, forty-five characters is a knot. */}
-              <div className="flex flex-wrap items-center gap-2">
-                <Button size="sm" variant="outline" className="gap-1.5 shadow-md" onClick={tidyUp} title="Rearrange the graph, discarding any cards you have moved by hand">
-                  <LayoutGrid className="h-4 w-4" /> Tidy up
-                </Button>
+              <Button size="sm" variant="outline" className="gap-1.5 shadow-md" onClick={tidyUp} title="Rearrange the graph, discarding any cards you have moved by hand">
+                <LayoutGrid className="h-4 w-4" /> Tidy up
+              </Button>
 
-                <div className="flex items-center gap-1.5 rounded-md border border-[hsl(var(--border))] bg-[hsl(var(--card))] px-2 py-1 shadow-md">
-                  <Focus className="h-3.5 w-3.5 text-[hsl(var(--muted-foreground))]" aria-hidden="true" />
-                  <select
-                    aria-label="Focus on one character"
-                    value={focusId ?? ''}
-                    onChange={(e) => setFocusId(e.target.value || null)}
-                    className="h-6 max-w-[10rem] rounded bg-transparent text-xs text-[hsl(var(--foreground))] focus:outline-none focus:ring-1 focus:ring-[hsl(var(--ring))]"
-                  >
-                    <option value="">Everyone</option>
-                    {characters.map((c) => (
-                      <option key={c.id} value={c.id}>{c.name}</option>
-                    ))}
-                  </select>
-                  {focusId && (
-                    <select
-                      aria-label="How far from them to show"
-                      value={focusDepth}
-                      onChange={(e) => setFocusDepth(Number(e.target.value))}
-                      className="h-6 rounded bg-transparent text-xs text-[hsl(var(--foreground))] focus:outline-none focus:ring-1 focus:ring-[hsl(var(--ring))]"
-                    >
-                      <option value={1}>who they know</option>
-                      <option value={2}>and who those know</option>
-                    </select>
-                  )}
-                </div>
-
+              <div className="flex items-center gap-1.5 rounded-md border border-[hsl(var(--border))] bg-[hsl(var(--card))] px-2 py-1 shadow-md">
+                <Focus className="h-3.5 w-3.5 text-[hsl(var(--muted-foreground))]" aria-hidden="true" />
+                <select
+                  aria-label="Focus on one character"
+                  value={focusId ?? ''}
+                  onChange={(e) => setFocusId(e.target.value || null)}
+                  className="h-6 max-w-[10rem] rounded bg-transparent text-xs text-[hsl(var(--foreground))] focus:outline-none focus:ring-1 focus:ring-[hsl(var(--ring))]"
+                >
+                  <option value="">Everyone</option>
+                  {characters.map((c) => (
+                    <option key={c.id} value={c.id}>{c.name}</option>
+                  ))}
+                </select>
                 {focusId && (
-                  <span className="rounded-md bg-[hsl(var(--card))] px-2 py-1 text-[11px] text-[hsl(var(--muted-foreground))] shadow-md">
-                    {nodes.length} of {characters.length} shown
-                  </span>
+                  <select
+                    aria-label="How far from them to show"
+                    value={focusDepth}
+                    onChange={(e) => setFocusDepth(Number(e.target.value))}
+                    className="h-6 rounded bg-transparent text-xs text-[hsl(var(--foreground))] focus:outline-none focus:ring-1 focus:ring-[hsl(var(--ring))]"
+                  >
+                    <option value={1}>who they know</option>
+                    <option value={2}>and who those know</option>
+                  </select>
                 )}
-
-                {/* A big cast fits on screen only at a zoom where the labels are
-                    illegible, so they are dropped — but silently dropping them
-                    would leave a reader thinking the graph has none. */}
-                <ZoomHint edgeCount={edges.length} />
               </div>
+
+              {focusId && (
+                <span className="rounded-md bg-[hsl(var(--card))] px-2 py-1 text-[11px] text-[hsl(var(--muted-foreground))] shadow-md">
+                  {nodes.length} of {characters.length} shown
+                </span>
+              )}
+
+              {/* A big cast fits on screen only at a zoom where the labels are
+                  illegible, so they are dropped — but silently dropping them
+                  would leave a reader thinking the graph has none. */}
+              <ZoomHint edgeCount={edges.length} />
             </div>
           </Panel>
           <Controls />
