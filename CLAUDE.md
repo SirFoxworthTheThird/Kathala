@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository. It is also the rules for every other agent here — Codex and Antigravity are sent to it by [`AGENTS.md`](AGENTS.md), which describes how the agents share the work: plan → work → review → compound, with the skills in `.agents/skills/` (Claude Code reaches them through `.claude/skills/`) and the lessons in `docs/solutions/`. Keep a rule here only if every change must follow it; a lesson goes to `docs/solutions/` (`.agents/skills/compound/SKILL.md`).
 
 ## Commands
 
