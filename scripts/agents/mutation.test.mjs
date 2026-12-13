@@ -41,7 +41,7 @@ describe('landed', () => {
 })
 
 describe('verdict', () => {
-  const base = { applied: true, gateOk: true, landed: true, testExit: 1, testOutput: '' }
+  const base = { kind: 'e2e', applied: true, gateOk: true, landed: true, testExit: 1, testOutput: '' }
   it('reads failing tests as killed and passing ones as survived', () => {
     expect(verdict(base)).toBe('KILLED')
     expect(verdict({ ...base, testExit: 0 })).toBe('SURVIVED')
@@ -51,7 +51,13 @@ describe('verdict', () => {
     expect(verdict({ ...base, landed: false })).toBe('NO-TARGET')
     expect(verdict({ ...base, gateOk: false })).toBe('BUILD-FAIL')
     // "2 failed" from a web server that never started is not two kills.
-    expect(verdict({ ...base, testOutput: 'Error: Process from config.webServer was not able to start.' })).toBe('BUILD-FAIL')
+    expect(verdict({ ...base, testOutput: 'Error: Process from config.webServer was not able to start. Exit code: 1' })).toBe('BUILD-FAIL')
+  })
+  it('reads a failing test that only quotes those words as a kill', () => {
+    // A unit test failing on CLAUDE.md printed the paragraph that warns about the phrase.
+    const quoted = 'may be `Process from config.webServer was not able to start`, because the mutant'
+    expect(verdict({ ...base, kind: 'unit', testOutput: `Error: Process from config.webServer was not able to start` })).toBe('KILLED')
+    expect(verdict({ ...base, testOutput: quoted })).toBe('KILLED')
   })
 })
 

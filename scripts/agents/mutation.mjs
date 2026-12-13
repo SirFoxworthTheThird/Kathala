@@ -54,18 +54,21 @@ export function landed(text, edits) {
  * What a run means.
  *
  * - `NO-TARGET`: the edits could not be applied, or did not land. Proves nothing.
- * - `BUILD-FAIL`: the gate (type check and lint) failed, or the e2e web server
- *   could not start. The tests never ran, so this proves nothing either.
+ * - `BUILD-FAIL`: the gate (type check and lint) failed, or, for a browser run,
+ *   Playwright's web server could not start. The tests never ran, so this
+ *   proves nothing either. Only Playwright's own `Error:` line counts: a unit
+ *   test's failure can quote the words — one failing on `CLAUDE.md` printed
+ *   the paragraph that warns about them, and was read as a build failure.
  * - `KILLED`: the tests failed with the mutant in place. The tests guard it.
  * - `SURVIVED`: the tests passed with the mutant in place. Nothing guards it.
  *
- * @param {{ applied: boolean, gateOk: boolean, landed: boolean, testExit: number | null, testOutput: string }} run
+ * @param {{ kind: 'unit' | 'e2e', applied: boolean, gateOk: boolean, landed: boolean, testExit: number | null, testOutput: string }} run
  * @returns {'NO-TARGET' | 'BUILD-FAIL' | 'KILLED' | 'SURVIVED'}
  */
 export function verdict(run) {
   if (!run.applied || !run.landed) return 'NO-TARGET'
   if (!run.gateOk) return 'BUILD-FAIL'
-  if (/was not able to start/.test(run.testOutput)) return 'BUILD-FAIL'
+  if (run.kind === 'e2e' && /Error: Process from config\.webServer was not able to start/.test(run.testOutput)) return 'BUILD-FAIL'
   return run.testExit === 0 ? 'SURVIVED' : 'KILLED'
 }
 

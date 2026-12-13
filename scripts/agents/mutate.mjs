@@ -56,7 +56,7 @@ function runOne(m, root) {
         ? sh(`npx vitest run ${m.tests.map(quote).join(' ')}`, root, 15 * 60_000)
         : sh(`npx playwright test ${m.tests.map(quote).join(' ')}${m.grep ? ` -g ${quote(m.grep)}` : ''} --trace off --retries=0 --reporter=line --workers=4`, root, 30 * 60_000)
     }
-    const v = verdict({ applied: true, gateOk: gate.code === 0, landed: isIn, testExit: test.code, testOutput: test.out })
+    const v = verdict({ kind: m.kind, applied: true, gateOk: gate.code === 0, landed: isIn, testExit: test.code, testOutput: test.out })
     const detail = v === 'BUILD-FAIL' ? (gate.code !== 0 ? gate.out : test.out).slice(-1500) : test.out.slice(-1500)
     return { verdict: v, detail }
   } finally {
