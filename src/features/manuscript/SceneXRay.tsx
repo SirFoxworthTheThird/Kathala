@@ -8,7 +8,6 @@ import { useAllLocationMarkers } from '@/db/hooks/useLocationMarkers'
 import type { Chapter, WorldEvent } from '@/types'
 import { sceneInBand } from '@/lib/sceneInBand'
 import { sceneCast, type CastMember, type CastThing } from '@/lib/sceneCast'
-import { charColor } from '@/lib/characterColor'
 import { cn } from '@/lib/utils'
 
 /**
@@ -205,6 +204,8 @@ export function SceneXRay({
   scrollRef,
   sceneCount,
   pass = null,
+  speechColorFor = null,
+  speechStatusFor = null,
   sheetOpen,
   onSheetOpenChange,
   hideFloatingTrigger = false,
@@ -223,6 +224,10 @@ export function SceneXRay({
    * left as.
    */
   pass?: ScenePass | null
+  /** While Speech is on, returns a speaker's categorical colour for the scene in view. */
+  speechColorFor?: ((eventId: string | null, characterId: string) => string | undefined) | null
+  /** While Speech is on in reading mode, returns a quiet notice when the scene has no attributed speakers. */
+  speechStatusFor?: ((eventId: string | null) => string | null) | null
   /** Controlled open state for the `< xl` bottom sheet (used when the trigger lives in `ReaderRow`). */
   sheetOpen?: boolean
   onSheetOpenChange?: (open: boolean) => void
@@ -264,7 +269,6 @@ export function SceneXRay({
     () => sceneCast({ event, characters, items, markers }),
     [event, characters, items, markers],
   )
-  const charById = useMemo(() => new Map(characters.map((c) => [c.id, c])), [characters])
 
   function toggle() {
     const next = !open
@@ -276,37 +280,48 @@ export function SceneXRay({
   const onStage = cast.characters.filter((c) => c.onStage)
   const remote = cast.characters.filter((c) => c.remote)
   const named = cast.characters.filter((c) => !c.onStage && !c.remote)
-  const person = (c: CastMember) => {
-    const char = charById.get(c.id)
-    return (
-      <Row key={c.id} to={`/worlds/${worldId}/characters/${c.id}`} name={c.name}
-        imageId={c.imageId} icon={User} quiet={!c.onStage} color={char ? charColor(char) : undefined} />
-    )
-  }
+  const person = (c: CastMember) => (
+    <Row key={c.id} to={`/worlds/${worldId}/characters/${c.id}`} name={c.name}
+      imageId={c.imageId} icon={User} quiet={!c.onStage} color={speechColorFor?.(eventId, c.id)} />
+  )
   const thing = (t: CastThing, to: string, icon: typeof User) => (
     <Row key={t.id} to={to} name={t.name} imageId={t.imageId} icon={icon} />
   )
-
-  const castList = cast.empty ? (
-    /*
-      Reachable, twice over: a scene need not name anyone, four in five name no
-      items, and before the first observer callback no scene is in view at all.
-    */
-    <p className="px-1.5 py-1 text-xs text-[hsl(var(--muted-foreground))]">
-      Nothing recorded for this scene yet.
+  const speechStatus = !pass ? (speechStatusFor?.(eventId) ?? null) : null
+  const speechNotice = speechStatus ? (
+    <p
+      role="status"
+      className="mb-2 rounded-md border border-[hsl(var(--border))] bg-[hsl(var(--muted))]/40 px-2 py-1.5 text-xs text-[hsl(var(--muted-foreground))]"
+    >
+      {speechStatus}
     </p>
-  ) : (
+  ) : null
+
+  const castList = (
     <>
-      {onStage.length > 0 && <Group title="Here">{onStage.map(person)}</Group>}
-      {remote.length > 0 && <Group title="On the line">{remote.map(person)}</Group>}
-      {named.length > 0 && <Group title="Spoken of">{named.map(person)}</Group>}
-      {cast.location && (
-        <Group title="Place">{thing(cast.location, `/worlds/${worldId}/maps`, MapPin)}</Group>
-      )}
-      {cast.items.length > 0 && (
-        <Group title="Things">
-          {cast.items.map((i) => thing(i, `/worlds/${worldId}/items/${i.id}`, Package))}
-        </Group>
+      {speechNotice}
+      {cast.empty ? (
+        /*
+          Reachable, twice over: a scene need not name anyone, four in five name no
+          items, and before the first observer callback no scene is in view at all.
+        */
+        <p className="px-1.5 py-1 text-xs text-[hsl(var(--muted-foreground))]">
+          Nothing recorded for this scene yet.
+        </p>
+      ) : (
+        <>
+          {onStage.length > 0 && <Group title="Here">{onStage.map(person)}</Group>}
+          {remote.length > 0 && <Group title="On the line">{remote.map(person)}</Group>}
+          {named.length > 0 && <Group title="Spoken of">{named.map(person)}</Group>}
+          {cast.location && (
+            <Group title="Place">{thing(cast.location, `/worlds/${worldId}/maps`, MapPin)}</Group>
+          )}
+          {cast.items.length > 0 && (
+            <Group title="Things">
+              {cast.items.map((i) => thing(i, `/worlds/${worldId}/items/${i.id}`, Package))}
+            </Group>
+          )}
+        </>
       )}
     </>
   )
@@ -406,7 +421,24 @@ export function SceneXRay({
             </div>
           )}
         </div>
+        {speechStatus && !open && (
+          <p
+            role="status"
+            className="pointer-events-auto mt-2 max-w-[16rem] rounded-md border border-[hsl(var(--border))] bg-[hsl(var(--card))] px-2.5 py-1.5 text-xs text-[hsl(var(--muted-foreground))] shadow-md"
+          >
+            {speechStatus}
+          </p>
+        )}
       </aside>
+
+      {speechStatus && !drawer && (
+        <p
+          role="status"
+          className="pointer-events-none fixed left-1/2 top-28 z-20 -translate-x-1/2 rounded-full border border-[hsl(var(--border))] bg-[hsl(var(--card))]/95 px-3 py-1 text-xs text-[hsl(var(--muted-foreground))] shadow-md backdrop-blur-sm xl:hidden"
+        >
+          {speechStatus}
+        </p>
+      )}
 
       {/*
         A drawer below `lg`, opened from a small floating button.

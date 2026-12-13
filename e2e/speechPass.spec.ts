@@ -319,25 +319,32 @@ test('Reading Mode offers read-only Speech highlights without pinning controls, 
   await expect(speechBtn).toBeVisible()
   await expect(speechBtn).toHaveAttribute('aria-pressed', 'false')
 
-  // "In this scene" frames each character's portrait in their speech colour even before toggling Speech on.
+  // "In this scene" keeps portraits unframed while Speech is off.
   const scenePanel = page.getByRole('complementary', { name: 'In this scene' })
   await expect(scenePanel).toBeVisible()
   const joaoRow = scenePanel.getByRole('listitem').filter({ hasText: 'João Silva' })
   const mariaRow = scenePanel.getByRole('listitem').filter({ hasText: 'Maria Costa' })
-  await expect(joaoRow.locator('[data-speech-color="#2563eb"]')).toBeVisible()
-  await expect(mariaRow.locator('[data-speech-color="#db2777"]')).toBeVisible()
-  const joaoBorder = await joaoRow.locator('[data-speech-color="#2563eb"]').evaluate((el) => getComputedStyle(el).borderTopColor)
-  const mariaBorder = await mariaRow.locator('[data-speech-color="#db2777"]').evaluate((el) => getComputedStyle(el).borderTopColor)
-  expect(joaoBorder).toBe('rgb(37, 99, 235)')
-  expect(mariaBorder).toBe('rgb(219, 39, 119)')
+  await expect(joaoRow).toBeVisible()
+  await expect(mariaRow).toBeVisible()
+  await expect(scenePanel.locator('[data-speech-color]')).toHaveCount(0)
 
   // Toggle Speech on: reached Chapter 1 lines underline in matching speaker colours,
-  // while "In this scene" stays open and no pinning/assignment controls appear.
+  // "In this scene" stays open and frames speaking characters' portraits in those exact colours,
+  // and no pinning/assignment controls appear.
   await speechBtn.click()
   await expect(speechBtn).toHaveAttribute('aria-pressed', 'true')
   await expect(scenePanel).toBeVisible()
   await expect(page.getByRole('complementary', { name: 'Speech pass' })).toHaveCount(0)
   await expect(page.getByRole('combobox', { name: /Speaker for/ })).toHaveCount(0)
+
+  const joaoFrame = joaoRow.locator('[data-speech-color="#2563eb"]')
+  const mariaFrame = mariaRow.locator('[data-speech-color="#db2777"]')
+  await expect(joaoFrame).toBeVisible()
+  await expect(mariaFrame).toBeVisible()
+  const joaoBorder = await joaoFrame.evaluate((el) => getComputedStyle(el).borderTopColor)
+  const mariaBorder = await mariaFrame.evaluate((el) => getComputedStyle(el).borderTopColor)
+  expect(joaoBorder).toBe('rgb(37, 99, 235)')
+  expect(mariaBorder).toBe('rgb(219, 39, 119)')
 
   const main = page.getByRole('main')
   const joaoMarks = main.locator(`[data-scene-event-id="${event1Id}"] mark[data-speech-speaker="${joaoId}"]`)
@@ -379,8 +386,196 @@ test('Reading Mode offers read-only Speech highlights without pinning controls, 
   await expect(main.locator(`[data-scene-event-id="${event2Id}"]`)).toContainText('Talvez amanhã')
   await expect(main.locator('mark[data-speech-unattributed]')).toHaveCount(0)
 
-  // Toggle Speech back off: underlines clear cleanly.
+  // Toggle Speech back off: both underlines and portrait frames clear cleanly.
   await speechBtnAfter.click()
   await expect(speechBtnAfter).toHaveAttribute('aria-pressed', 'false')
   await expect(main.locator('mark[data-speech-speaker]')).toHaveCount(0)
+  await expect(scenePanel.locator('[data-speech-color]')).toHaveCount(0)
+})
+
+test('Reading Mode Speech merges revealed identities, separates muted cast colours, and notes scenes with no named speakers', async ({ page }) => {
+  test.setTimeout(120_000)
+  await resetDB(page)
+
+  const ids = await page.evaluate(async () => {
+    const db = (window as unknown as {
+      __pwdb: {
+        worlds: { add: (r: Record<string, unknown>) => Promise<unknown> }
+        timelines: { add: (r: Record<string, unknown>) => Promise<unknown> }
+        chapters: { add: (r: Record<string, unknown>) => Promise<unknown> }
+        events: { add: (r: Record<string, unknown>) => Promise<unknown> }
+        characters: { add: (r: Record<string, unknown>) => Promise<unknown> }
+        sceneTexts: { add: (r: Record<string, unknown>) => Promise<unknown> }
+      }
+    }).__pwdb
+
+    const now = Date.now()
+    const worldId = 'w-speech-reader-edge'
+    const timelineId = 'tl-edge'
+    const ch1Id = 'ch-edge-1'
+    const ch2Id = 'ch-edge-2'
+    const ev1Id = 'ev-edge-1'
+    const ev2Id = 'ev-edge-2'
+    const elizabethId = 'char-elizabeth'
+    const janeId = 'char-jane'
+    const lydiaId = 'char-lydia'
+    const jekyllId = 'char-jekyll'
+    const hydeId = 'char-hyde'
+
+    await db.worlds.add({
+      id: worldId,
+      name: 'Drawing Room & Fog',
+      description: 'Reader speech edge cases',
+      coverImageId: null,
+      theme: null,
+      readingMode: true,
+      continuityStaleThreshold: 5,
+      createdAt: now,
+      updatedAt: now,
+    })
+    await db.timelines.add({
+      id: timelineId,
+      worldId,
+      name: 'Main',
+      description: '',
+      color: '#3b82f6',
+      createdAt: now,
+    })
+    await db.chapters.add({
+      id: ch1Id, worldId, timelineId, number: 1, title: 'The Drawing Room',
+      synopsis: '', notes: '', wordGoal: null, createdAt: now, updatedAt: now,
+    })
+    await db.chapters.add({
+      id: ch2Id, worldId, timelineId, number: 2, title: 'The Confession',
+      synopsis: '', notes: '', wordGoal: null, createdAt: now, updatedAt: now,
+    })
+
+    // Three muted dusty-pink characters (like Pride and Prejudice Bennets) plus a Jekyll/Hyde revealedAs pair.
+    for (const char of [
+      { id: elizabethId, name: 'Elizabeth Bennet', color: '#8f6d78', aliases: [] as string[] },
+      { id: janeId, name: 'Jane Bennet', color: '#9a7a82', aliases: [] as string[] },
+      { id: lydiaId, name: 'Lydia Bennet', color: '#b36c76', aliases: [] as string[] },
+      { id: jekyllId, name: 'Dr Henry Jekyll', color: '#2563eb', aliases: [] as string[] },
+      {
+        id: hydeId,
+        name: 'Edward Hyde',
+        color: '#dc2626',
+        aliases: ['Hyde'],
+        revealedAs: { characterId: jekyllId, eventId: ev2Id },
+      },
+    ]) {
+      await db.characters.add({
+        ...char,
+        worldId,
+        description: '',
+        portraitImageId: null,
+        tags: [],
+        isAlive: true,
+        createdAt: now,
+        updatedAt: now,
+      })
+    }
+
+    // Scene 1: 3-person room with ONLY unattributed dialogue -> Speech shows quiet notice and 0 frames.
+    const scene1Prose = [
+      '"Have you heard that Netherfield Park is let at last?"',
+      '"Indeed I have not."',
+    ].join('\n\n')
+
+    // Scene 2: Three muted Bennets speak by name + Hyde speaks by name + a bare line pinned to hydeId
+    // (resolveCast maps involvedCharacterIds, so the pin is the real case where SpeechPass needs gate.identityOf).
+    const scene2Prose = [
+      '"We must call upon him," said Elizabeth Bennet.',
+      '"He seems very agreeable," replied Jane Bennet.',
+      '"I mean to dance every set!" cried Lydia Bennet.',
+      '"Keep away from my door," snapped Edward Hyde.',
+      '"Step back from the lantern."',
+    ].join('\n\n')
+
+    await db.events.add({
+      id: ev1Id, worldId, chapterId: ch1Id, timelineId, title: 'Morning tea', description: '',
+      locationMarkerId: null, involvedCharacterIds: [elizabethId, janeId, lydiaId, jekyllId],
+      mentionedCharacterIds: [], involvedItemIds: [], tags: [], sortOrder: 1,
+      travelDays: null, inWorldTime: null, tension: null, structureBeat: null, threadIds: [],
+      status: 'draft', povCharacterId: elizabethId, isFlashback: false, createdAt: now, updatedAt: now,
+    })
+    await db.events.add({
+      id: ev2Id, worldId, chapterId: ch2Id, timelineId, title: 'The letter', description: '',
+      locationMarkerId: null, involvedCharacterIds: [elizabethId, janeId, lydiaId, hydeId],
+      mentionedCharacterIds: [], involvedItemIds: [], tags: [], sortOrder: 1,
+      travelDays: null, inWorldTime: null, tension: null, structureBeat: null, threadIds: [],
+      speechPins: [{
+        id: 'pin-hyde-lantern',
+        quote: '"Step back from the lantern."',
+        prefix: 'snapped Edward Hyde.\n\n',
+        suffix: '',
+        speakerId: hydeId,
+      }],
+      status: 'draft', povCharacterId: elizabethId, isFlashback: false, createdAt: now, updatedAt: now,
+    })
+    await db.sceneTexts.add({
+      id: 'st-edge-1', worldId, eventId: ev1Id, text: scene1Prose,
+      wordCount: scene1Prose.split(/\s+/).length, updatedAt: now,
+    })
+    await db.sceneTexts.add({
+      id: 'st-edge-2', worldId, eventId: ev2Id, text: scene2Prose,
+      wordCount: scene2Prose.split(/\s+/).length, updatedAt: now,
+    })
+
+    // Start parked at Chapter 1.
+    const raw = localStorage.getItem('kathala-ui')
+    const parsed = raw ? JSON.parse(raw) : { state: {}, version: 0 }
+    parsed.state = {
+      ...(parsed.state ?? {}),
+      activeWorldId: worldId,
+      activeEventId: ev1Id,
+      eventByWorld: { ...(parsed.state?.eventByWorld ?? {}), [worldId]: ev1Id },
+    }
+    localStorage.setItem('kathala-ui', JSON.stringify(parsed))
+
+    return { worldId, ev1Id, ev2Id, elizabethId, janeId, lydiaId, jekyllId }
+  })
+
+  await page.goto(`/#/worlds/${ids.worldId}/manuscript`, { waitUntil: 'load' })
+  await settle(page)
+
+  // On Scene 1 (all unattributed dialogue), turning Speech on displays a quiet notice instead of doing nothing silently.
+  await page.getByRole('button', { name: 'Speech', exact: true }).click()
+  const scenePanel = page.getByRole('complementary', { name: 'In this scene' })
+  await expect(scenePanel.getByRole('status')).toHaveText('No speakers named in this scene.')
+  await expect(scenePanel.locator('[data-speech-color]')).toHaveCount(0)
+
+  // Advance cursor to Chapter 2 where the reveal happens and all 3 muted Bennets + Hyde speak.
+  await page.evaluate(({ wId, ev2 }) => {
+    const raw = localStorage.getItem('kathala-ui')
+    const parsed = raw ? JSON.parse(raw) : { state: {}, version: 0 }
+    parsed.state = {
+      ...(parsed.state ?? {}),
+      activeWorldId: wId,
+      activeEventId: ev2,
+      eventByWorld: { ...(parsed.state?.eventByWorld ?? {}), [wId]: ev2 },
+    }
+    localStorage.setItem('kathala-ui', JSON.stringify(parsed))
+  }, { wId: ids.worldId, ev2: ids.ev2Id })
+  await page.reload({ waitUntil: 'load' })
+  await settle(page)
+
+  await page.getByRole('button', { name: 'Speech', exact: true }).click()
+  const main = page.getByRole('main')
+
+  // 1. Revealed identity: both Hyde's named line and the bare line pinned to hydeId
+  //    are credited to Dr Henry Jekyll via gate.identityOf.
+  const jekyllMarks = main.locator(`[data-scene-event-id="${ids.ev2Id}"] mark[data-speech-speaker="${ids.jekyllId}"]`)
+  await expect(jekyllMarks).toHaveCount(2)
+  await expect(jekyllMarks.first()).toHaveAttribute('title', 'Dr Henry Jekyll')
+  await expect(jekyllMarks.nth(1)).toHaveAttribute('title', 'Dr Henry Jekyll')
+
+  // 2. Categorical speech palette: all 3 dusty-pink Bennets get 3 distinct underline colours.
+  const bennetColors = await Promise.all(
+    [ids.elizabethId, ids.janeId, ids.lydiaId].map((id) =>
+      main.locator(`[data-scene-event-id="${ids.ev2Id}"] mark[data-speech-speaker="${id}"]`).first()
+        .evaluate((el) => getComputedStyle(el).textDecorationColor),
+    ),
+  )
+  expect(new Set(bennetColors).size).toBe(3)
 })
