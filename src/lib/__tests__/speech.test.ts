@@ -590,23 +590,26 @@ describe('multilingual abbreviated titles and sentence breaks', () => {
   })
 
   it('preserves multilingual title abbreviations inside colon-introduced trailing sentences', () => {
-    const afonso = makeChar('af', 'Afonso da Maia')
-    const kowalski = makeChar('kow', 'Jan Kowalski')
-    const mary = makeChar('mar', 'Mary')
+    const srSilva = makeChar('sr-s', 'Sr. Silva')
+    const sraSilva = makeChar('sra-s', 'Sra. Silva')
+    const plkKowalski = makeChar('plk-k', 'Płk. Kowalski')
+    const annaKowalski = makeChar('anna-k', 'Anna Kowalski')
 
+    // Shared surnames (`Silva`, `Kowalski`) mean the title BEFORE the abbreviation dot is
+    // required to identify the speaker; breaking the sentence at `sr.` or `Płk.` would lose it.
     const res = attributeSceneSpeech({
-      event: makeEvent('e1', [afonso.id, kowalski.id, mary.id]),
+      event: makeEvent('e1', [srSilva.id, sraSilva.id, plkKowalski.id, annaKowalski.id]),
       prose: [
-        'A sala calou-se. D. Afonso pousou a chávena e disse:',
+        'A sala calou-se. O sr. Silva pousou a chávena e disse:',
         '— Amanhã partimos cedo.',
-        'Mary stepped back. Płk. Kowalski rose and said:',
+        'Anna stepped back. Płk. Kowalski rose and said:',
         '— Czas ruszać.',
       ].join('\n\n'),
-      characters: [afonso, kowalski, mary],
+      characters: [srSilva, sraSilva, plkKowalski, annaKowalski],
     })
     expect(res.turns.map((t) => ({ speaker: t.speakerId, source: t.source }))).toEqual([
-      { speaker: 'af', source: 'beat' },
-      { speaker: 'kow', source: 'beat' },
+      { speaker: 'sr-s', source: 'beat' },
+      { speaker: 'plk-k', source: 'beat' },
     ])
   })
 
