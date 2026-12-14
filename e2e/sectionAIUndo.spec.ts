@@ -16,6 +16,28 @@ test.describe('Journalled bulk AI section imports preserve Undo', () => {
     await dismissFirstRunGuide(page)
 
     const main = page.getByRole('main')
+    // Both lore tables in one read, so the pair can never straddle a write.
+    const loreCounts = () => page.evaluate(async (id) => {
+      const db = (window as { __pwdb?: never }).__pwdb as unknown as {
+        transaction: (mode: string, tables: string[], fn: () => Promise<unknown>) => Promise<unknown>
+        lorePages: { where: (k: string) => { equals: (v: string) => { count: () => Promise<number> } } }
+        loreCategories: { where: (k: string) => { equals: (v: string) => { count: () => Promise<number> } } }
+      }
+      let counts = { pages: -1, cats: -1 }
+      await db.transaction('r', ['lorePages', 'loreCategories'], async () => {
+        counts = {
+          pages: await db.lorePages.where('worldId').equals(id).count(),
+          cats: await db.loreCategories.where('worldId').equals(id).count(),
+        }
+      })
+      return counts
+    }, worldId)
+    // The first counts that differ from `from`: polled until they move, and that reading kept.
+    const firstMoved = async (from: { pages: number; cats: number }) => {
+      let seen = from
+      await expect.poll(async () => (seen = await loreCounts()), { timeout: 15_000 }).not.toEqual(from)
+      return seen
+    }
 
     // 1. Create a character manually so there is an existing edit on the Undo stack.
     await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('link', { name: 'Characters' }).click()
@@ -105,32 +127,24 @@ test.describe('Journalled bulk AI section imports preserve Undo', () => {
     // Single Undo removes both lore pages AND both auto-created categories.
     await undoBtn.click()
     await settle(page)
-    const loreCountsAfterUndo = await page.evaluate(async (id) => {
-      const db = (window as { __pwdb?: never }).__pwdb as unknown as {
-        lorePages: { where: (k: string) => { equals: (v: string) => { count: () => Promise<number> } } }
-        loreCategories: { where: (k: string) => { equals: (v: string) => { count: () => Promise<number> } } }
-      }
-      return {
-        pages: await db.lorePages.where('worldId').equals(id).count(),
-        cats: await db.loreCategories.where('worldId').equals(id).count(),
-      }
-    }, worldId)
-    expect(loreCountsAfterUndo).toEqual({ pages: 0, cats: 0 })
+    /*
+      Waited for, then read whole. The click returns before the undo has
+      committed — it reads the journal first, then writes in one transaction —
+      and `settle` can see a still screen before it lands. The two counts used
+      to be separate reads taken once, so one straddled the commit and reported
+      2 pages and 0 categories (3 runs in 16 with four workers): an undo that
+      looked half done and was not, since the journal showed it whole.
+
+      Not a plain poll for the answer, which would wait straight through a
+      genuinely half-done undo. Wait for the counts to move, and then the first
+      reading that moved must be all of it.
+    */
+    expect(await firstMoved({ pages: 2, cats: 2 })).toEqual({ pages: 0, cats: 0 })
 
     // Redo restores both lore pages AND both categories.
     await expect(redoBtn).toBeEnabled()
     await redoBtn.click()
     await settle(page)
-    const loreCountsAfterRedo = await page.evaluate(async (id) => {
-      const db = (window as { __pwdb?: never }).__pwdb as unknown as {
-        lorePages: { where: (k: string) => { equals: (v: string) => { count: () => Promise<number> } } }
-        loreCategories: { where: (k: string) => { equals: (v: string) => { count: () => Promise<number> } } }
-      }
-      return {
-        pages: await db.lorePages.where('worldId').equals(id).count(),
-        cats: await db.loreCategories.where('worldId').equals(id).count(),
-      }
-    }, worldId)
-    expect(loreCountsAfterRedo).toEqual({ pages: 2, cats: 2 })
+    expect(await firstMoved({ pages: 0, cats: 0 })).toEqual({ pages: 2, cats: 2 })
   })
 })

@@ -47,7 +47,14 @@ test.describe('World management', () => {
     await page.getByRole('button', { name: 'Create World' }).last().click()
     await expect(page).toHaveURL(/#\/worlds\//)
 
-    await page.getByText('Kathala').click()
+    /*
+      The top bar's way back, by its name. A page-wide `getByText('Kathala')`
+      raced the navigation: the address changes before the world selector is
+      gone, and the selector's own heading and the Library column's notes also
+      say "Kathala", so the lookup failed strict mode on four matches (3 runs in
+      8 on development). The button exists only once the world's top bar is drawn.
+    */
+    await page.getByRole('banner').getByRole('button', { name: 'Go to world list' }).click()
     await expect(page).toHaveURL('/#/')
     await expect(page.getByText('Westeros')).toBeVisible()
   })

@@ -25,13 +25,6 @@ async function toggleReadingMode(page: Page, worldId: string, on: boolean) {
   const pressed = (await toggle.getAttribute('aria-pressed')) === 'true'
   if (pressed !== on) {
     await toggle.click()
-    if (!on) {
-      // Turning reading mode off asks for confirmation.
-      const confirm = page.getByRole('button', { name: 'Turn off reading mode' })
-      if (await confirm.isVisible({ timeout: 2_000 }).catch(() => false)) {
-        await confirm.click()
-      }
-    }
     await expect(toggle).toHaveAttribute('aria-pressed', String(on), { timeout: 10_000 })
   }
 }
