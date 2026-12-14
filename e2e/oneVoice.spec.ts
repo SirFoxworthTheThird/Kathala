@@ -217,15 +217,25 @@ test.describe('Smaller faults, measured (UX-1-20, UX-3-27)', () => {
   test('a page not reached yet is headed as a heading is, capitalised', async ({ page }) => {
     const worldId = await dracula(page, true)
     // The last item the book introduces: not reached at the first scene.
-    const items = await rows(page, 'items') as Array<{ id: string }>
+    const items = await rows(page, 'items') as Array<{ id: string; name: string }>
+    const main = page.getByRole('main')
+    const notReached = main.getByText('You have not reached this item yet')
     let shown = false
     for (const item of items.slice().reverse()) {
       await page.goto(`/#/worlds/${worldId}/items/${item.id}`, { waitUntil: 'load' })
-      const heading = page.getByRole('heading', { level: 2, name: 'Item', exact: true })
-      if (await heading.isVisible({ timeout: 10_000 }).catch(() => false)) { shown = true; break }
+      /*
+        Wait for *this* item's page before asking which kind it is. A change of
+        hash is not a page load, so the previous item's page is still drawn when
+        `goto` returns — and `isVisible` does not wait (its `timeout` is
+        ignored). The loop used to read that lingering page, stop on an item the
+        reader had in fact reached, and find the sentence gone a moment later:
+        3 runs in 16 with four workers.
+      */
+      await expect(main.getByRole('heading', { level: 2, name: item.name, exact: true }).or(notReached)).toBeVisible()
+      if (await notReached.isVisible()) { shown = true; break }
     }
-    expect(shown, 'an item not reached yet, headed "Item"').toBe(true)
-    await expect(page.getByText('You have not reached this item yet')).toBeVisible()
+    expect(shown, 'an item not reached yet').toBe(true)
+    await expect(main.getByRole('heading', { level: 2, name: 'Item', exact: true })).toBeVisible()
     // The word as the sentence uses it, gone from the heading.
     await expect(page.getByRole('heading', { name: 'item', exact: true })).toHaveCount(0)
   })

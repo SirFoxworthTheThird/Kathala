@@ -17,3 +17,4 @@ are the lessons that are not, or not yet, rules.
 - [Check a service worker across two deploys](service-worker-two-deploys.md) — PWA, testing
 - [Classify a browser-suite failure before calling it a regression](triage-e2e-failures.md) — testing, e2e, review
 - [The old view is still on screen just after the address changes](old-view-lingers-after-navigation.md) — testing, e2e, focus, routing
+- [A click returns before its write commits — wait for the change, then read it whole](read-after-click-waits-for-write.md) — testing, e2e, undo, IndexedDB

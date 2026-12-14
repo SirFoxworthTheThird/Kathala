@@ -1,7 +1,7 @@
 ---
 title: The old view is still on screen just after the address changes
 tags: [testing, e2e, focus, accessibility, routing]
-learned-in: "the family tree flake fix"
+learned-in: "the family tree flake fix; the flaky-tests fix (worlds, oneVoice)"
 ---
 
 **What happened.** `familyTree.spec.ts` clicked **Network**, waited for the
@@ -30,3 +30,20 @@ click.
   on a doomed element, and hides a missing focus move.
 - When a view is replaced by navigation, decide where focus goes. If the
   control that caused it lives in both views, send it to the new copy.
+
+**It came back twice more.** `worlds.spec.ts` clicked `getByText('Kathala')`
+just after creating a world: the address had changed, the selector was still
+drawn, and its heading and the Library column's notes also say "Kathala", so the
+lookup failed strict mode (3 runs in 8). `oneVoice.spec.ts` stepped through item
+pages with `page.goto` — a change of hash, not a page load — and asked
+`isVisible` which kind of page it was on. `isVisible` does not wait, so it read
+the previous item's page (3 runs in 16 under load). The second shape is now a
+check: `src/lib/__tests__/e2eWaits.test.ts` fails any spec that passes a
+`timeout` to `isVisible` or `isHidden`, since Playwright ignores it.
+
+- `page.goto` to another hash of the same app returns with the old view still
+  drawn. Wait for something only the destination has — for a page that can
+  open two ways, `expect(a.or(b)).toBeVisible()` — before asking which.
+- Reach a control by a name only the destination gives it (the top bar's
+  "Go to world list"), not by text the page you are leaving may also show.
+
