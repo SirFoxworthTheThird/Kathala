@@ -723,8 +723,8 @@ describe('multilingual abbreviated titles and sentence breaks', () => {
     })
     expect(ngFull.turns[0]).toMatchObject({ speakerId: 'wng', source: 'named' })
 
-    // Lowercase-starting character names (`d’Artagnan`, `van Dijk`) after an ordinary word
-    // or another character's name still break at the full stop so colon beats stay unambiguous.
+    // Lowercase-starting character names (`d’Artagnan`, `van Dijk`) after an ordinary word,
+    // a capitalized place name (`Rome.`), or another character's name still break at the full stop.
     const lowerStart = attributeSceneSpeech({
       event: makeEvent('e3', [anna.id, dartagnan.id, bob.id]),
       prose: [
@@ -732,10 +732,13 @@ describe('multilingual abbreviated titles and sentence breaks', () => {
         '“En garde!”',
         'He met Anna. d’Artagnan said:',
         '“Once more!”',
+        'Anna left Rome. d’Artagnan said:',
+        '“Follow me!”',
       ].join('\n\n'),
       characters: [anna, dartagnan, bob],
     })
     expect(lowerStart.turns.map((t) => ({ speaker: t.speakerId, source: t.source }))).toEqual([
+      { speaker: 'dart', source: 'beat' },
       { speaker: 'dart', source: 'beat' },
       { speaker: 'dart', source: 'beat' },
     ])
