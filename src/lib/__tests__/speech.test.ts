@@ -452,3 +452,198 @@ describe('computeBookSpeechPatterns (self-relative, multilingual)', () => {
     expect(res.turns.map((t) => t.speakerId)).toEqual(['jekyll', 'utterson'])
   })
 })
+
+describe('multilingual abbreviated titles and sentence breaks', () => {
+  it('matches multi-word titled names with or without periods, lowercase prose titles, and non-breaking spaces without bridging ordinary given names', () => {
+    const mrBennet = makeChar('mr-b', 'Mr Bennet')
+    const mrsBennet = makeChar('mrs-b', 'Mrs Bennet')
+    const srSilva = makeChar('sr-s', 'Sr. Silva')
+    const sraSilva = makeChar('sra-s', 'Sra Silva')
+    const dAfonso = makeChar('d-a', 'D. Afonso')
+    const villefort = makeChar('vil', 'M. de Villefort')
+    const marek = makeChar('mar', 'Ks. Marek')
+    const arbitrary = makeChar('arb', 'Tzt. Sato')
+    const joaoSilva = makeChar('js', 'João Silva')
+    const joaoCosta = makeChar('jc', 'João Costa')
+    const pedroSilva = makeChar('ps', 'Pedro Silva')
+
+    // English: stored without period, prose has period and non-breaking space;
+    // proper name stays case-sensitive (`mr. bennet` must not match).
+    const elizabeth = makeChar('eliz', 'Elizabeth Bennet')
+    const en = attributeSceneSpeech({
+      event: makeEvent('e1', [mrBennet.id, mrsBennet.id, elizabeth.id]),
+      prose: [
+        '“No more have I,” said Mr. Bennet; “and I am glad.”',
+        'The girls stared at their father. Mrs.\u00A0Bennet said only, “Nonsense!”',
+        '“Indeed,” said mr. bennet.',
+      ].join('\n\n'),
+      characters: [mrBennet, mrsBennet, elizabeth],
+    })
+    expect(en.turns.map((t) => ({ speaker: t.speakerId, source: t.source }))).toEqual([
+      { speaker: 'mr-b', source: 'named' },
+      { speaker: 'mrs-b', source: 'named' },
+      { speaker: null, source: 'unattributed' },
+    ])
+
+    // Portuguese: lowercase `o sr. Silva` / `a sra. Silva` match `Sr. Silva` / `Sra Silva`
+    // even when surname `Silva` is shared; `D. Afonso` matches with or without period.
+    const pt = attributeSceneSpeech({
+      event: makeEvent('e2', [srSilva.id, sraSilva.id, dAfonso.id]),
+      prose: [
+        '— Não sei — disse o sr. Silva.',
+        '— Pois eu sei — respondeu a sra. Silva.',
+        '— Vamos já — ordenou D Afonso.',
+        '— Exacto — concordou sr. silva.',
+      ].join('\n\n'),
+      characters: [srSilva, sraSilva, dAfonso],
+    })
+    expect(pt.turns.map((t) => t.speakerId)).toEqual(['sr-s', 'sra-s', 'd-a', null])
+
+    // French non-breaking spaces + arbitrary/Polish period-terminated titles matching without period.
+    const intl = attributeSceneSpeech({
+      event: makeEvent('e3', [villefort.id, marek.id, arbitrary.id]),
+      prose: [
+        '« C’est clair », dit M.\u00A0de\u00A0Villefort.',
+        '— Dobrze — powiedział Ks Marek.',
+        '“Agreed,” said Tzt Sato.',
+      ].join('\n\n'),
+      characters: [villefort, marek, arbitrary],
+    })
+    expect(intl.turns.map((t) => t.speakerId)).toEqual(['vil', 'mar', 'arb'])
+
+    // Ordinary multi-word personal name MUST NOT match across a sentence-ending period.
+    // All three characters share both first and last name tokens so only the full name can match.
+    const noBridge = attributeSceneSpeech({
+      event: makeEvent('e4', [joaoSilva.id, joaoCosta.id, pedroSilva.id]),
+      prose: [
+        '“Não,” disse João. Silva entrou na sala.',
+        '“Sim,” disse João Silva.',
+      ].join('\n\n'),
+      characters: [joaoSilva, joaoCosta, pedroSilva],
+    })
+    expect(noBridge.turns.map((t) => t.speakerId)).toEqual([null, 'js'])
+  })
+
+  it('ignores abbreviation periods in clause-adjacent narration across scripts and languages while keeping real sentence breaks intact', () => {
+    const seward = makeChar('sew', 'John Seward')
+    const villaca = makeChar('vil', 'Vilaça')
+    const ana = makeChar('ana', 'Ana Martins')
+    const villefort = makeChar('gvil', 'Gérard de Villefort')
+    const rossi = makeChar('ros', 'Marco Rossi')
+    const kowalski = makeChar('kow', 'Jan Kowalski')
+    const nikolai = makeChar('nik', 'Николай Петров')
+    const mary = makeChar('mar', 'Mary')
+    const mariaRu = makeChar('mru', 'Мария')
+    const vanDijk = makeChar('vd', 'Willem van Dijk')
+
+    // Positive cases across English, Portuguese, French, Italian, Polish, Dutch, Russian:
+    // - `Dr.` (English), `snr.` (Portuguese lowercase), `Dr.ª` (internal ordinal dot),
+    //   `M. de` (single-letter + lowercase particle), `Dott.` (Italian),
+    //   `Płk.` (unlisted Polish Title-Case consonant-only contraction),
+    //   `p.` (Polish lowercase single-letter consonant),
+    //   `Св.` (unlisted Cyrillic Title-Case consonant-only contraction),
+    //   `Cap.` (capitalized-only title abbr), `Bsp. van` (lowercase continuation after dot).
+    const positive = attributeSceneSpeech({
+      event: makeEvent('e1', [seward.id, villaca.id, ana.id, villefort.id, rossi.id, kowalski.id, nikolai.id, vanDijk.id]),
+      prose: [
+        '“Calm down,” said Dr. Seward.',
+        '— Muito bem — respondeu o snr. Vilaça.',
+        '— Entendido — disse a Dr.ª Ana.',
+        '« C’est parfait ! », dit M. de Villefort.',
+        '«Va bene», disse il Dott. Rossi.',
+        '— Naprzód — rozkazał Płk. Kowalski.',
+        '— Zgoda — odparł p. Kowalski.',
+        '«Мы идём!», — произнёс Св. Николай.',
+        '«Va bene così», disse Cap. Rossi.',
+        '„Goed,“ zei Bsp. van Dijk.',
+      ].join('\n\n'),
+      characters: [seward, villaca, ana, villefort, rossi, kowalski, nikolai, vanDijk],
+    })
+    expect(positive.turns.map((t) => ({ speaker: t.speakerId, source: t.source }))).toEqual([
+      { speaker: 'sew', source: 'named' },
+      { speaker: 'vil', source: 'named' },
+      { speaker: 'ana', source: 'named' },
+      { speaker: 'gvil', source: 'named' },
+      { speaker: 'ros', source: 'named' },
+      { speaker: 'kow', source: 'named' },
+      { speaker: 'kow', source: 'named' },
+      { speaker: 'nik', source: 'named' },
+      { speaker: 'ros', source: 'named' },
+      { speaker: 'vd', source: 'named' },
+    ])
+
+    // Negative guards: every one of these periods IS a real sentence break and must NOT credit the next sentence's character.
+    const guards = attributeSceneSpeech({
+      event: makeEvent('e2', [mary.id, mariaRu.id, rossi.id]),
+      prose: [
+        '“No,” said I. Mary laughed.',
+        '«Нет, не надо», — сказал я. Мария засмеялась.',
+        '“Wait,” she whispered... Mary entered.',
+        '“No,” he pulled off his cap. Mary laughed.',
+        '“No,” he switched off BBC. Mary laughed.',
+        '“No,” he asked why. Mary laughed.',
+        '“No,” said he. Mary laughed.',
+      ].join('\n\n'),
+      characters: [mary, mariaRu, rossi],
+    })
+    expect(guards.turns.map((t) => t.speakerId)).toEqual([null, null, null, null, null, null, null])
+  })
+
+  it('preserves multilingual title abbreviations inside colon-introduced trailing sentences', () => {
+    const afonso = makeChar('af', 'Afonso da Maia')
+    const kowalski = makeChar('kow', 'Jan Kowalski')
+    const mary = makeChar('mar', 'Mary')
+
+    const res = attributeSceneSpeech({
+      event: makeEvent('e1', [afonso.id, kowalski.id, mary.id]),
+      prose: [
+        'A sala calou-se. D. Afonso pousou a chávena e disse:',
+        '— Amanhã partimos cedo.',
+        'Mary stepped back. Płk. Kowalski rose and said:',
+        '— Czas ruszać.',
+      ].join('\n\n'),
+      characters: [afonso, kowalski, mary],
+    })
+    expect(res.turns.map((t) => ({ speaker: t.speakerId, source: t.source }))).toEqual([
+      { speaker: 'af', source: 'beat' },
+      { speaker: 'kow', source: 'beat' },
+    ])
+  })
+
+  it('blocks off-cast full names from being stolen by a relative in the scene cast and never extracts abbreviation tokens as standalone names', () => {
+    const jane = makeChar('jane', 'Jane Bennet')
+    const bingley = makeChar('bing', 'Charles Bingley')
+    const mrsBennet = makeChar('mrs-b', 'Mrs Bennet')
+    const draAna = makeChar('dra', 'Dr.ª Ana')
+    const dottRossi = makeChar('dott', 'Dott. Rossi')
+
+    // Mrs Bennet is NOT in this scene's cast: `"said Mrs. Bennet"` must stay unattributed
+    // instead of letting in-cast `Jane Bennet`'s standalone surname `"Bennet"` steal it.
+    const offCast = attributeSceneSpeech({
+      event: makeEvent('e1', [jane.id, bingley.id]),
+      prose: '“This was a lucky idea of mine!” said Mrs. Bennet.',
+      characters: [jane, bingley, mrsBennet],
+    })
+    expect(offCast.turns[0].speakerId).toBeNull()
+
+    // Pair absence with presence: once Mrs Bennet IS in the cast, the same line attributes to her.
+    const inCast = attributeSceneSpeech({
+      event: makeEvent('e2', [jane.id, bingley.id, mrsBennet.id]),
+      prose: '“This was a lucky idea of mine!” said Mrs. Bennet.',
+      characters: [jane, bingley, mrsBennet],
+    })
+    expect(inCast.turns[0]).toMatchObject({ speakerId: 'mrs-b', source: 'named' })
+
+    // Internal-dot / title abbreviations (`Dr.ª`, `Dott.`) are never extracted as standalone character names.
+    const noTitleOnly = attributeSceneSpeech({
+      event: makeEvent('e3', [draAna.id, dottRossi.id]),
+      prose: [
+        '— Bom dia — disse a Dr.ª.',
+        '«Buongiorno a tutti», disse il Dott.',
+      ].join('\n\n'),
+      characters: [draAna, dottRossi],
+    })
+    expect(noTitleOnly.turns.map((t) => t.speakerId)).toEqual([null, null])
+  })
+})
+
