@@ -647,6 +647,109 @@ describe('multilingual abbreviated titles and sentence breaks', () => {
       characters: [draAna, dottRossi],
     })
     expect(noTitleOnly.turns.map((t) => t.speakerId)).toEqual([null, null])
+
+    // Equal-length tie-break: when an in-cast character and an off-cast character share
+    // an alias of the same length, the in-cast character wins over the off-cast blocker.
+    const inCastCount = makeChar('edmond', 'Edmond Dantès', { aliases: ['The Count'] })
+    const offCastCount = makeChar('morcerf', 'Fernand Mondego', { aliases: ['The Count'] })
+    const tie = attributeSceneSpeech({
+      event: makeEvent('e4', [inCastCount.id, jane.id]),
+      prose: '“Wait,” said The Count.',
+      characters: [inCastCount, offCastCount, jane],
+    })
+    expect(tie.turns[0]).toMatchObject({ speakerId: 'edmond', source: 'named' })
+
+    // Alternation guard: an intervening narration paragraph naming an off-cast relative
+    // (`Mrs Bennet entered.`) still halts two-person alternation, while an unnamed beat lets it proceed.
+    const halted = attributeSceneSpeech({
+      event: makeEvent('e5', [jane.id, bingley.id]),
+      prose: [
+        '“Hello,” said Jane.',
+        'Mrs Bennet entered.',
+        '“Goodbye.”',
+      ].join('\n\n'),
+      characters: [jane, bingley, mrsBennet],
+    })
+    expect(halted.turns.map((t) => ({ speaker: t.speakerId, source: t.source }))).toEqual([
+      { speaker: 'jane', source: 'named' },
+      { speaker: null, source: 'unattributed' },
+    ])
+
+    const proceeds = attributeSceneSpeech({
+      event: makeEvent('e6', [jane.id, bingley.id]),
+      prose: [
+        '“Hello,” said Jane.',
+        'The clock struck nine.',
+        '“Goodbye.”',
+      ].join('\n\n'),
+      characters: [jane, bingley, mrsBennet],
+    })
+    expect(proceeds.turns.map((t) => ({ speaker: t.speakerId, source: t.source }))).toEqual([
+      { speaker: 'jane', source: 'named' },
+      { speaker: 'bing', source: 'alternation' },
+    ])
+  })
+
+  it('handles vowel initials while preserving sentence boundaries after consonant-only character names and before lowercase-starting names', () => {
+    const ng = makeChar('ng', 'Ng')
+    const weiNg = makeChar('wng', 'Wei Ng')
+    const anna = makeChar('anna', 'Anna')
+    const mary = makeChar('mary', 'Mary')
+    const bob = makeChar('bob', 'Bob')
+    const dartagnan = makeChar('dart', 'd’Artagnan')
+    const vanDijk = makeChar('vd', 'Willem van Dijk')
+    const silva = makeChar('sil', 'António Silva')
+
+    // Capital single-letter vowel initial (`A.` ≠ `I`) is an initial, not a sentence break.
+    const vowelInitial = attributeSceneSpeech({
+      event: makeEvent('e0', [silva.id, mary.id, bob.id]),
+      prose: '“Indeed,” said A. Silva.',
+      characters: [silva, mary, bob],
+    })
+    expect(vowelInitial.turns[0]).toMatchObject({ speakerId: 'sil', source: 'named' })
+
+    // Consonant-only complete character names (`Ng`, `Wei Ng`) still end a sentence cleanly.
+    const ngSolo = attributeSceneSpeech({
+      event: makeEvent('e1', [ng.id, mary.id, bob.id]),
+      prose: '“No,” said Ng. Mary laughed.',
+      characters: [ng, mary, bob],
+    })
+    expect(ngSolo.turns[0]).toMatchObject({ speakerId: 'ng', source: 'named' })
+
+    const ngFull = attributeSceneSpeech({
+      event: makeEvent('e2', [weiNg.id, mary.id, bob.id]),
+      prose: '“No,” said Wei Ng. Mary laughed.',
+      characters: [weiNg, mary, bob],
+    })
+    expect(ngFull.turns[0]).toMatchObject({ speakerId: 'wng', source: 'named' })
+
+    // Lowercase-starting character names (`d’Artagnan`, `van Dijk`) after an ordinary word
+    // or another character's name still break at the full stop so colon beats stay unambiguous.
+    const lowerStart = attributeSceneSpeech({
+      event: makeEvent('e3', [anna.id, dartagnan.id, bob.id]),
+      prose: [
+        'Anna sat. d’Artagnan said:',
+        '“En garde!”',
+        'He met Anna. d’Artagnan said:',
+        '“Once more!”',
+      ].join('\n\n'),
+      characters: [anna, dartagnan, bob],
+    })
+    expect(lowerStart.turns.map((t) => ({ speaker: t.speakerId, source: t.source }))).toEqual([
+      { speaker: 'dart', source: 'beat' },
+      { speaker: 'dart', source: 'beat' },
+    ])
+
+    const afterKnownName = attributeSceneSpeech({
+      event: makeEvent('e4', [anna.id, vanDijk.id, bob.id]),
+      prose: [
+        'He met Anna. van Dijk said:',
+        '“Goed, laten we gaan.”',
+      ].join('\n\n'),
+      characters: [anna, vanDijk, bob],
+    })
+    expect(afterKnownName.turns[0]).toMatchObject({ speakerId: 'vd', source: 'beat' })
   })
 })
+
 

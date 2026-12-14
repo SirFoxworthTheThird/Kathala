@@ -137,6 +137,8 @@ const TITLE_CASE_SHORT_RE = /^\p{Lu}\p{Ll}{1,4}$/u
 const LOWER_OR_ORDINAL_RE = /^[\p{Ll}\p{Lo}]/u
 const SINGLE_LETTER_RE = /^\p{L}$/u
 const TRAILING_TOKEN_RE = /(?:^|[^\p{L}\p{N}])(\p{L}+)$/u
+/** Lowercase nobiliary particles that follow a short Title-Case title abbreviation (`Mev. van Dijk`, `Bar. von Weber`, `Vte. de Villefort`). */
+const NOBILIARY_PARTICLE_RE = /^(?:de|da|do|dos|das|del|della|dello|degli|delle|di|du|des|van|von|der|den|ten|ter|op|la|le|el|al|af|av|zu|zum|zur)(?:\s+(?:\p{Lu}|$)|\s*$)/u
 
 interface NamePattern {
   characterId: string
@@ -146,12 +148,32 @@ interface NamePattern {
   blocker?: boolean
 }
 
+interface CompiledNameEntry {
+  clean: string
+  source: string
+  flags: string
+  regex: RegExp
+  length: number
+  isCjk: boolean
+  foldedTokens: string[]
+}
+
+interface PreparedBookContext {
+  knownNameTokens: ReadonlySet<string>
+  compiledByRaw: Map<string, CompiledNameEntry>
+  namesByCharId: Map<string, string[]>
+}
+
 function escapeRegExp(s: string): string {
   return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 }
 
 function foldPart(s: string): string {
   return s.replace(/\.+$/, '').trim().toLowerCase()
+}
+
+function extractNameParts(full: string): string[] {
+  return full.split(/\s+/).map((p) => p.replace(/^[“"‘']|[”"’'.]+$/g, '').trim()).filter(Boolean)
 }
 
 /**
@@ -164,15 +186,46 @@ function foldPart(s: string): string {
  *   contraction-style title abbreviations in any Latin/Cyrillic/Greek language
  *   without enumerating every language's titles.
  */
-function isTitleAbbreviation(token: string): boolean {
+function isTitleAbbreviation(token: string, knownNameTokens?: ReadonlySet<string>): boolean {
   if (!token) return false
   const lower = token.toLowerCase()
   if (CASE_INSENSITIVE_TITLE_ABBRS.has(lower)) return true
   if (UPPER_START_RE.test(token)) {
     if (CAPITALIZED_TITLE_ABBRS.has(lower)) return true
-    if (TITLE_CASE_SHORT_RE.test(token) && !VOWEL_RE.test(token)) return true
+    if (TITLE_CASE_SHORT_RE.test(token) && !VOWEL_RE.test(token) && !knownNameTokens?.has(lower)) {
+      return true
+    }
   }
   return false
+}
+
+/**
+ * Collect lowercase non-title personal name tokens from `characters` (e.g. `ng`,
+ * `anna`, `mary`) so complete character names followed by a full stop (`said Ng. Mary laughed.`,
+ * `He met Anna. van Dijk said:`) are never mistaken for consonant-only or short title abbreviations.
+ */
+function collectCharacterNameTokens(characters: readonly Character[]): Set<string> {
+  const out = new Set<string>()
+  for (const ch of characters) {
+    for (const full of allNames(ch)) {
+      const trimmed = full.trim()
+      if (!trimmed || LEADING_ARTICLE.test(trimmed)) continue
+      const rawTokens = trimmed.split(/\s+/).filter(Boolean)
+      for (let i = 0; i < rawTokens.length; i++) {
+        const raw = rawTokens[i]
+        const isFinal = i === rawTokens.length - 1
+        // Period-terminated non-final tokens (`Mr.`, `D.`, `Płk.`, `Ks.`) are abbreviations, not full names.
+        if (raw.endsWith('.') && !isFinal) continue
+        const clean = raw.replace(/^[“"‘']|[”"’'.]+$/g, '').trim()
+        if (!clean || clean.includes('.')) continue
+        const lower = clean.toLowerCase()
+        if (NON_NAME_PARTS.has(lower) || CASE_INSENSITIVE_TITLE_ABBRS.has(lower)) continue
+        if (!isFinal && (SINGLE_LETTER_RE.test(clean) || isTitleAbbreviation(clean))) continue
+        out.add(lower)
+      }
+    }
+  }
+  return out
 }
 
 /**
@@ -180,7 +233,11 @@ function isTitleAbbreviation(token: string): boolean {
  * than a sentence-ending full stop, using language-agnostic structural cues
  * plus multilingual title abbreviations.
  */
-function isAbbreviationDot(text: string, dotIndex: number): boolean {
+function isAbbreviationDot(
+  text: string,
+  dotIndex: number,
+  knownNameTokens?: ReadonlySet<string>,
+): boolean {
   if (text[dotIndex] !== '.') return false
 
   const before = text.slice(0, dotIndex)
@@ -190,36 +247,43 @@ function isAbbreviationDot(text: string, dotIndex: number): boolean {
 
   const after = text.slice(dotIndex + 1)
   // Internal abbreviation period immediately followed by a lowercase or ordinal
-  // letter with no space (`Sr.ª`, `Dr.ª`, `Ex.mo`, `Sig.ra`, `Dott.ssa`, `M.me`).
+  // letter with no space (`Sr.ª`, `Dr.ª`, `Eng.º`, `Ex.mo`, `Sig.ra`, `Dott.ssa`, `M.me`).
   if (after.length > 0 && LOWER_OR_ORDINAL_RE.test(after)) return true
 
-  // Short token followed by whitespace and a lowercase continuation
-  // (`M. de Villefort`, `Dr. van Helsing`, `Sr. da Silva`, `v. ex.ª`, `p. ex.`).
-  if (token.length <= 6 && token !== 'I') {
+  // Short Title-Case abbreviation (not a known character name) followed by whitespace
+  // and a lowercase nobiliary particle (`Mev. van Dijk`, `Bar. von Weber`, `Vte. de Villefort`).
+  // Rejects lowercase sentence-ending words (`Anna sat. d’Artagnan said:`) and ordinary
+  // names (`He met Anna. van Dijk said:`).
+  if (
+    token.length >= 2
+    && token.length <= 4
+    && UPPER_START_RE.test(token)
+    && !knownNameTokens?.has(token.toLowerCase())
+  ) {
     const afterSpace = after.replace(/^\s+/, '')
-    if (afterSpace.length > 0 && afterSpace.length < after.length && /^\p{Ll}/u.test(afterSpace)) {
+    if (afterSpace.length > 0 && afterSpace.length < after.length && NOBILIARY_PARTICLE_RE.test(afterSpace)) {
       return true
     }
   }
 
-  // Single-letter initial or title (`D. Afonso`, `M. Morrel`, `J. K.`, `S. Pedro`,
-  // `p. Kowalski`, `v. s.^a`), excluding English `"I."` and lowercase single
-  // vowels (`a.`, `e.`, `é.`, `o.`, `y.`, `я.`) which can end a sentence.
+  // Single-letter initial or title (`D. Afonso`, `M. Morrel`, `A. Silva`, `J. K.`,
+  // `p. Kowalski`, `v. s.^a`), excluding English `"I."`, known single-letter character
+  // names, and lowercase single vowels (`a.`, `e.`, `é.`, `o.`, `y.`, `я.`) which can end a sentence.
   if (SINGLE_LETTER_RE.test(token)) {
-    if (token === 'I') return false
+    if (token === 'I' || knownNameTokens?.has(token.toLowerCase())) return false
     if (UPPER_START_RE.test(token)) return true
     return !VOWEL_RE.test(token)
   }
 
-  return isTitleAbbreviation(token)
+  return isTitleAbbreviation(token, knownNameTokens)
 }
 
 /** True when `text` contains a real sentence terminator (ignoring abbreviation dots). */
-function hasSentenceBreak(text: string): boolean {
+function hasSentenceBreak(text: string, knownNameTokens?: ReadonlySet<string>): boolean {
   for (let i = 0; i < text.length; i++) {
     const ch = text[i]
     if (!SENTENCE_END.test(ch)) continue
-    if (ch === '.' && isAbbreviationDot(text, i)) continue
+    if (ch === '.' && isAbbreviationDot(text, i, knownNameTokens)) continue
     return true
   }
   return false
@@ -234,10 +298,10 @@ function flexLeadCase(escapedBase: string, rawBase: string): string {
   return `[${escapeRegExp(upper)}${escapeRegExp(lower)}]${escapedBase.slice(first.length)}`
 }
 
-function buildNameRegex(clean: string): { source: string; flags: string } {
+function buildNameRegex(clean: string): { source: string; flags: string; isCjk: boolean } {
   const isCjk = CJK_SCRIPT.test(clean)
   if (isCjk) {
-    return { source: escapeRegExp(clean), flags: 'gu' }
+    return { source: escapeRegExp(clean), flags: 'gu', isCjk }
   }
   // Match cased proper names case-sensitively so `"Long"` / `"March"` / `"The Count"`
   // cannot match lowercase words in narration.
@@ -247,7 +311,7 @@ function buildNameRegex(clean: string): { source: string; flags: string } {
 
   if (tokens.length <= 1) {
     const escaped = escapeRegExp(clean)
-    return { source: `(?<![\\p{L}\\p{N}])${escaped}(?![\\p{L}\\p{N}])`, flags }
+    return { source: `(?<![\\p{L}\\p{N}])${escaped}(?![\\p{L}\\p{N}])`, flags, isCjk }
   }
 
   // For multi-word names, allow optional trailing `.` on non-final abbreviated
@@ -275,7 +339,38 @@ function buildNameRegex(clean: string): { source: string; flags: string } {
   })
 
   const body = compiledTokens.join('\\s+')
-  return { source: `(?<![\\p{L}\\p{N}])${body}(?![\\p{L}\\p{N}])`, flags }
+  return { source: `(?<![\\p{L}\\p{N}])${body}(?![\\p{L}\\p{N}])`, flags, isCjk }
+}
+
+function getCompiledName(raw: string, cache?: Map<string, CompiledNameEntry>): CompiledNameEntry | null {
+  const clean = raw.trim()
+  if (!clean) return null
+  const hit = cache?.get(clean)
+  if (hit) return hit
+  const { source, flags, isCjk } = buildNameRegex(clean)
+  const entry: CompiledNameEntry = {
+    clean,
+    source,
+    flags,
+    regex: new RegExp(source, flags),
+    length: clean.length,
+    isCjk,
+    foldedTokens: isCjk ? [] : extractNameParts(clean).map(foldPart).filter(Boolean),
+  }
+  cache?.set(clean, entry)
+  return entry
+}
+
+function prepareBookContext(characters: readonly Character[]): PreparedBookContext {
+  const knownNameTokens = collectCharacterNameTokens(characters)
+  const compiledByRaw = new Map<string, CompiledNameEntry>()
+  const namesByCharId = new Map<string, string[]>()
+  for (const ch of characters) {
+    const names = allNames(ch).filter((n) => n.trim().length > 0)
+    namesByCharId.set(ch.id, names)
+    for (const n of names) getCompiledName(n, compiledByRaw)
+  }
+  return { knownNameTokens, compiledByRaw, namesByCharId }
 }
 
 /**
@@ -292,12 +387,10 @@ function buildNameRegex(clean: string): { source: string; flags: string } {
 function compileMatchers(
   candidates: readonly Character[],
   offCast: readonly Character[] = [],
+  prepared?: PreparedBookContext,
 ): NamePattern[] {
   const fullByChar = new Map<string, string[]>()
   const partOwners = new Map<string, Set<string>>()
-
-  const extractParts = (full: string): string[] =>
-    full.split(/\s+/).map((p) => p.replace(/^[“"‘']|[”"’'.]+$/g, '').trim()).filter(Boolean)
 
   const isStandalonePartEligible = (part: string): boolean => {
     // Skip internal-dot abbreviations (`Dr.ª`, `Sr.ª`, `Ex.mo`, `Sig.ra`, `Dott.ssa`).
@@ -309,11 +402,11 @@ function compileMatchers(
   }
 
   for (const ch of candidates) {
-    const names = allNames(ch).filter((n) => n.trim().length > 0)
+    const names = prepared?.namesByCharId.get(ch.id) ?? allNames(ch).filter((n) => n.trim().length > 0)
     fullByChar.set(ch.id, names)
     for (const full of names) {
       if (LEADING_ARTICLE.test(full.trim())) continue
-      const parts = extractParts(full)
+      const parts = extractNameParts(full)
       if (parts.length <= 1) continue
       for (const part of parts) {
         if (!isStandalonePartEligible(part)) continue
@@ -327,15 +420,23 @@ function compileMatchers(
 
   const patterns: NamePattern[] = []
   const seen = new Set<string>()
-  const add = (characterId: string, raw: string, blocker = false) => {
-    const clean = raw.trim()
-    if (!clean) return
-    const { source, flags } = buildNameRegex(clean)
-    const dedupe = `${blocker ? 'B' : characterId}\0${source}\0${flags}`
-    if (seen.has(dedupe)) return
+  const inCastTokens = new Set<string>()
+  const inCastCjk: string[] = []
+  const cache = prepared?.compiledByRaw
+
+  const add = (characterId: string, raw: string, blocker = false): CompiledNameEntry | null => {
+    const entry = getCompiledName(raw, cache)
+    if (!entry) return null
+    const dedupe = `${blocker ? 'B' : characterId}\0${entry.source}\0${entry.flags}`
+    if (seen.has(dedupe)) return entry
     seen.add(dedupe)
 
-    patterns.push({ characterId, regex: new RegExp(source, flags), length: clean.length, blocker })
+    patterns.push({ characterId, regex: entry.regex, length: entry.length, blocker })
+    if (!blocker) {
+      if (entry.isCjk) inCastCjk.push(entry.clean)
+      else for (const tok of entry.foldedTokens) inCastTokens.add(tok)
+    }
+    return entry
   }
 
   for (const [id, names] of fullByChar) {
@@ -345,7 +446,7 @@ function compileMatchers(
   for (const ch of candidates) {
     for (const full of fullByChar.get(ch.id) ?? []) {
       if (LEADING_ARTICLE.test(full.trim())) continue
-      const parts = extractParts(full)
+      const parts = extractNameParts(full)
       if (parts.length <= 1) continue
       for (const part of parts) {
         if (!isStandalonePartEligible(part)) continue
@@ -356,12 +457,19 @@ function compileMatchers(
       }
     }
   }
-  // Register off-cast characters' full names/aliases as span blockers so e.g.
-  // `"Mrs. Bennet"` (out of cast) is never stolen by in-cast `"Jane Bennet"`'s
-  // shorter surname `"Bennet"`.
+  // Register off-cast characters' full names/aliases as span blockers ONLY when
+  // they overlap an in-cast token (or CJK substring), so e.g. `"Mrs. Bennet"`
+  // (out of cast) blocks in-cast `"Jane Bennet"`'s shorter surname `"Bennet"`
+  // without compiling or running dozens of unrelated off-cast regexes per scene.
   for (const ch of offCast) {
-    for (const full of allNames(ch)) {
-      if (full.trim()) add(ch.id, full, true)
+    const names = prepared?.namesByCharId.get(ch.id) ?? allNames(ch)
+    for (const full of names) {
+      const entry = getCompiledName(full, cache)
+      if (!entry) continue
+      const overlaps = entry.isCjk
+        ? inCastCjk.some((c) => entry.clean.includes(c))
+        : entry.foldedTokens.some((t) => inCastTokens.has(t))
+      if (overlaps) add(ch.id, full, true)
     }
   }
 
@@ -376,7 +484,12 @@ interface Mention {
   end: number
 }
 
-function findMentions(text: string, patterns: readonly NamePattern[], baseOffset = 0): Mention[] {
+function findMentions(
+  text: string,
+  patterns: readonly NamePattern[],
+  baseOffset = 0,
+  includeBlockers = false,
+): Mention[] {
   if (!text || patterns.length === 0) return []
   const hits: Mention[] = []
   const claimed: Array<[number, number]> = []
@@ -388,7 +501,7 @@ function findMentions(text: string, patterns: readonly NamePattern[], baseOffset
       const end = start + m[0].length
       if (claimed.some(([a, b]) => start < b && end > a)) continue
       claimed.push([start, end])
-      if (!p.blocker) {
+      if (!p.blocker || includeBlockers) {
         hits.push({ characterId: p.characterId, start: baseOffset + start, end: baseOffset + end })
       }
     }
@@ -427,12 +540,15 @@ function narrationSlices(
 }
 
 /** The last sentence of a narration stretch (everything after the final `.!?。！？`, ignoring abbreviation dots). */
-function trailingSentence(text: string): { text: string; offset: number } {
+function trailingSentence(
+  text: string,
+  knownNameTokens?: ReadonlySet<string>,
+): { text: string; offset: number } {
   const trimmed = text.trimEnd()
   let lastBreak = -1
   for (let i = trimmed.length - 1; i >= 0; i--) {
     if (SENTENCE_END.test(trimmed[i]) && i < trimmed.length - 1) {
-      if (trimmed[i] === '.' && isAbbreviationDot(trimmed, i)) {
+      if (trimmed[i] === '.' && isAbbreviationDot(trimmed, i, knownNameTokens)) {
         continue
       }
       lastBreak = i
@@ -460,6 +576,7 @@ function pickFromNarration(
   spans: readonly { start: number; end: number }[],
   mentions: readonly Mention[],
   spokenMentionIds: ReadonlySet<string>,
+  knownNameTokens?: ReadonlySet<string>,
 ): { speakerId: string; source: 'named' | 'beat' } | null {
   if (mentions.length === 0) return null
 
@@ -468,7 +585,7 @@ function pickFromNarration(
   // A trailing sentence ending in `:` / `:--` introduces the *next* paragraph's speech,
   // not the already-closed quote before it (e.g. `Coming close to Arthur, he said:--`).
   const trailingColonStart = COLON_INTRO.test(afterLast)
-    ? lastSpan.end + trailingSentence(afterLast).offset
+    ? lastSpan.end + trailingSentence(afterLast, knownNameTokens).offset
     : Infinity
 
   const direct = new Set<string>()
@@ -477,11 +594,11 @@ function pickFromNarration(
     const isAdjacent = spans.some((s) => {
       if (m.start >= s.end) {
         const between = plainText.slice(s.end, m.start)
-        return between.length <= 55 && !hasSentenceBreak(between)
+        return between.length <= 55 && !hasSentenceBreak(between, knownNameTokens)
       }
       if (m.end <= s.start) {
         const between = plainText.slice(m.end, s.start)
-        return between.length <= 55 && !hasSentenceBreak(between)
+        return between.length <= 55 && !hasSentenceBreak(between, knownNameTokens)
       }
       return false
     })
@@ -511,7 +628,7 @@ function pickFromNarration(
   // (e.g. `João fechou a porta. “Não vou.”`).
   const beforeFirst = plainText.slice(paraBounds.start, firstSpan.start)
   if (!HAS_WORD.test(beforeFirst)) return null
-  const leadSentence = trailingSentence(beforeFirst)
+  const leadSentence = trailingSentence(beforeFirst, knownNameTokens)
   if (leadSentence.text.trim().length > 90) return null
   const sentenceStart = paraBounds.start + leadSentence.offset
   const beatMentions = mentions.filter((m) => m.start >= sentenceStart && m.end <= firstSpan.start)
@@ -554,16 +671,16 @@ export interface AttributeSceneInput {
   identityOf?: (characterId: string) => string
 }
 
-/**
- * Extract and attribute every spoken turn in a single scene.
- */
-export function attributeSceneSpeech({
-  event,
-  prose,
-  characters,
-  dialogueStyle = 'auto',
-  identityOf,
-}: AttributeSceneInput): SceneSpeech {
+function attributeSceneSpeechWithContext(
+  {
+    event,
+    prose,
+    characters,
+    dialogueStyle = 'auto',
+    identityOf,
+  }: AttributeSceneInput,
+  prepared?: PreparedBookContext,
+): SceneSpeech {
   const plain = plainScene(prose)
   const spans = extractDialogueSpans(plain, dialogueStyle)
   if (spans.length === 0) {
@@ -591,7 +708,8 @@ export function attributeSceneSpeech({
     ? characters.filter((c) => !matchPoolIds.has(mapId(c.id)))
     : []
 
-  const matchers = compileMatchers(matchPool, offCast)
+  const knownNameTokens = prepared?.knownNameTokens ?? collectCharacterNameTokens(characters)
+  const matchers = compileMatchers(matchPool, offCast, prepared)
   const placedPins = resolvePins(event.id, plain.text, event.speechPins)
 
   // Group spans by paragraph.
@@ -636,7 +754,7 @@ export function attributeSceneSpeech({
       })
       const distinctLocalSpeakers = new Set(
         perSpan
-          .map((x) => pickFromNarration(plain.text, x.localBounds, [x.sp], x.local, new Set())?.speakerId)
+          .map((x) => pickFromNarration(plain.text, x.localBounds, [x.sp], x.local, new Set(), knownNameTokens)?.speakerId)
           .filter((id): id is string => !!id),
       )
       if (distinctLocalSpeakers.size >= 2) {
@@ -671,7 +789,7 @@ export function attributeSceneSpeech({
       colonBeatCache.set(p, null)
       return null
     }
-    const last = trailingSentence(tail)
+    const last = trailingSentence(tail, knownNameTokens)
     const mentions = findMentions(last.text, matchers, sliceStart + last.offset)
     const unique = [...new Set(mentions.map((m) => m.characterId))]
     const result = unique.length === 1 ? unique[0] : null
@@ -682,7 +800,9 @@ export function attributeSceneSpeech({
   const narrationParagraphHasNames = (p: number): boolean => {
     if (p < 0 || p >= plain.paragraphs.length || spansByParagraph.has(p) || plain.paragraphs[p].verse) return false
     const { start, end } = paragraphBounds(plain, p)
-    return findMentions(plain.text.slice(start, end), matchers, start).length > 0
+    // Keep off-cast blocker mentions visible so an intervening narration beat naming
+    // an off-cast relative (`Mrs Bennet entered.`) still halts two-person alternation.
+    return findMentions(plain.text.slice(start, end), matchers, start, true).length > 0
   }
 
   const allTurns: SpeechTurn[] = []
@@ -758,7 +878,7 @@ export function attributeSceneSpeech({
 
     // 3. Same-paragraph narration match (direct clause-adjacent tag, or short leading beat).
     if (!speakerId) {
-      const picked = pickFromNarration(plain.text, draft.bounds, turnSpans, draft.narrationMentions, spokenMentionIds)
+      const picked = pickFromNarration(plain.text, draft.bounds, turnSpans, draft.narrationMentions, spokenMentionIds, knownNameTokens)
       if (picked) {
         speakerId = mapId(picked.speakerId)
         source = picked.source
@@ -816,6 +936,13 @@ export function attributeSceneSpeech({
   }
 }
 
+/**
+ * Extract and attribute every spoken turn in a single scene.
+ */
+export function attributeSceneSpeech(input: AttributeSceneInput): SceneSpeech {
+  return attributeSceneSpeechWithContext(input)
+}
+
 export interface BookSpeechScene {
   event: Pick<WorldEvent, 'id' | 'chapterId' | 'title' | 'sortOrder' | 'involvedCharacterIds' | 'remoteCharacterIds' | 'speechPins'>
   prose: string
@@ -831,17 +958,21 @@ export function attributeBookSpeech(
   dialogueStyle: DialogueStyle = 'auto',
   identityOf?: (characterId: string) => string,
 ): { byScene: Map<string, SceneSpeech>; allTurns: SpeechTurn[] } {
+  const prepared = prepareBookContext(characters)
   const byScene = new Map<string, SceneSpeech>()
   const allTurns: SpeechTurn[] = []
   for (const s of scenes) {
     if (!s.prose.trim()) continue
-    const result = attributeSceneSpeech({
-      event: s.event,
-      prose: s.prose,
-      characters,
-      dialogueStyle,
-      identityOf,
-    })
+    const result = attributeSceneSpeechWithContext(
+      {
+        event: s.event,
+        prose: s.prose,
+        characters,
+        dialogueStyle,
+        identityOf,
+      },
+      prepared,
+    )
     byScene.set(s.event.id, result)
     allTurns.push(...result.turns)
   }
