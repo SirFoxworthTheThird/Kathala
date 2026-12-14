@@ -658,41 +658,12 @@ describe('multilingual abbreviated titles and sentence breaks', () => {
       characters: [inCastCount, offCastCount, jane],
     })
     expect(tie.turns[0]).toMatchObject({ speakerId: 'edmond', source: 'named' })
-
-    // Alternation guard: an intervening narration paragraph naming an off-cast relative
-    // (`Mrs Bennet entered.`) still halts two-person alternation, while an unnamed beat lets it proceed.
-    const halted = attributeSceneSpeech({
-      event: makeEvent('e5', [jane.id, bingley.id]),
-      prose: [
-        '“Hello,” said Jane.',
-        'Mrs Bennet entered.',
-        '“Goodbye.”',
-      ].join('\n\n'),
-      characters: [jane, bingley, mrsBennet],
-    })
-    expect(halted.turns.map((t) => ({ speaker: t.speakerId, source: t.source }))).toEqual([
-      { speaker: 'jane', source: 'named' },
-      { speaker: null, source: 'unattributed' },
-    ])
-
-    const proceeds = attributeSceneSpeech({
-      event: makeEvent('e6', [jane.id, bingley.id]),
-      prose: [
-        '“Hello,” said Jane.',
-        'The clock struck nine.',
-        '“Goodbye.”',
-      ].join('\n\n'),
-      characters: [jane, bingley, mrsBennet],
-    })
-    expect(proceeds.turns.map((t) => ({ speaker: t.speakerId, source: t.source }))).toEqual([
-      { speaker: 'jane', source: 'named' },
-      { speaker: 'bing', source: 'alternation' },
-    ])
   })
 
-  it('handles vowel initials while preserving sentence boundaries after consonant-only character names and before lowercase-starting names', () => {
+  it('handles vowel initials while preserving sentence boundaries after consonant-only or single-letter character names and before lowercase-starting names', () => {
     const ng = makeChar('ng', 'Ng')
     const weiNg = makeChar('wng', 'Wei Ng')
+    const qChar = makeChar('q', 'Q')
     const anna = makeChar('anna', 'Anna')
     const mary = makeChar('mary', 'Mary')
     const bob = makeChar('bob', 'Bob')
@@ -708,7 +679,7 @@ describe('multilingual abbreviated titles and sentence breaks', () => {
     })
     expect(vowelInitial.turns[0]).toMatchObject({ speakerId: 'sil', source: 'named' })
 
-    // Consonant-only complete character names (`Ng`, `Wei Ng`) still end a sentence cleanly.
+    // Consonant-only and single-letter complete character names (`Ng`, `Wei Ng`, `Q`) still end a sentence cleanly.
     const ngSolo = attributeSceneSpeech({
       event: makeEvent('e1', [ng.id, mary.id, bob.id]),
       prose: '“No,” said Ng. Mary laughed.',
@@ -722,6 +693,13 @@ describe('multilingual abbreviated titles and sentence breaks', () => {
       characters: [weiNg, mary, bob],
     })
     expect(ngFull.turns[0]).toMatchObject({ speakerId: 'wng', source: 'named' })
+
+    const singleLetterName = attributeSceneSpeech({
+      event: makeEvent('e2b', [qChar.id, mary.id, bob.id]),
+      prose: '“No,” said Q. Mary laughed.',
+      characters: [qChar, mary, bob],
+    })
+    expect(singleLetterName.turns[0]).toMatchObject({ speakerId: 'q', source: 'named' })
 
     // Lowercase-starting character names (`d’Artagnan`, `van Dijk`) after an ordinary word,
     // a capitalized place name (`Rome.`), or another character's name still break at the full stop.

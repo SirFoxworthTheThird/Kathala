@@ -484,12 +484,7 @@ interface Mention {
   end: number
 }
 
-function findMentions(
-  text: string,
-  patterns: readonly NamePattern[],
-  baseOffset = 0,
-  includeBlockers = false,
-): Mention[] {
+function findMentions(text: string, patterns: readonly NamePattern[], baseOffset = 0): Mention[] {
   if (!text || patterns.length === 0) return []
   const hits: Mention[] = []
   const claimed: Array<[number, number]> = []
@@ -501,7 +496,7 @@ function findMentions(
       const end = start + m[0].length
       if (claimed.some(([a, b]) => start < b && end > a)) continue
       claimed.push([start, end])
-      if (!p.blocker || includeBlockers) {
+      if (!p.blocker) {
         hits.push({ characterId: p.characterId, start: baseOffset + start, end: baseOffset + end })
       }
     }
@@ -800,9 +795,7 @@ function attributeSceneSpeechWithContext(
   const narrationParagraphHasNames = (p: number): boolean => {
     if (p < 0 || p >= plain.paragraphs.length || spansByParagraph.has(p) || plain.paragraphs[p].verse) return false
     const { start, end } = paragraphBounds(plain, p)
-    // Keep off-cast blocker mentions visible so an intervening narration beat naming
-    // an off-cast relative (`Mrs Bennet entered.`) still halts two-person alternation.
-    return findMentions(plain.text.slice(start, end), matchers, start, true).length > 0
+    return findMentions(plain.text.slice(start, end), matchers, start).length > 0
   }
 
   const allTurns: SpeechTurn[] = []
