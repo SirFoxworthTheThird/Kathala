@@ -3,9 +3,11 @@ import { Link } from 'react-router-dom'
 import { ArrowRight, MessageSquareQuote, RotateCcw, X } from 'lucide-react'
 import type { Character, WorldEvent } from '@/types'
 import { useCharacters } from '@/db/hooks/useCharacters'
+import { useGate } from '@/db/hooks/ReadingGateContext'
 import { useWorld } from '@/db/hooks/useWorlds'
 import { pinSpeechTurn, unpinSpeechTurn } from '@/db/hooks/useSpeech'
 import { charColor } from '@/lib/characterColor'
+import { assignSceneSpeechColors } from '@/lib/speechColors'
 import type { ManuscriptChapter } from '@/lib/manuscriptCompile'
 import { plural } from '@/lib/plural'
 import { prosePassRollup, type ProsePassRollup } from '@/lib/prosePassNav'
@@ -17,7 +19,10 @@ import type { ScenePass } from './SceneXRay'
 /*
   The speech pass on Read: spoken turns underlined in each speaker's colour on
   the page, and listed beside the page to isolate one character or a
-  two-character exchange, or pin ambiguous lines with one click.
+  two-character exchange, or pin ambiguous lines with one click. In reading mode
+  (`readOnly`), only the coloured underlines are drawn — gated to reached scenes
+  and revealed speakers — while the "In this scene" panel stays in place as the
+  colour key, with no controls to assign or pin speakers.
 */
 
 const UNATTRIBUTED = '__unattributed__'
@@ -37,14 +42,22 @@ export interface SpeechPass {
   paragraphDimmed: (eventId: string, p: number) => boolean
   /** A span of a scene's prose with spoken stretches underlined in each speaker's colour. */
   marked: (eventId: string, p: number, s: number, text: string) => ReactNode
-  side: ScenePass
+  /** Per-scene categorical speech colour for a speaker with attributed lines in that scene. */
+  colorFor: (eventId: string | null, characterId: string) => string | undefined
+  /** Quiet reader-mode notice when the scene in view has no attributed speakers to underline. */
+  statusFor: (eventId: string | null) => string | null
+  /** Writer-only side panel for filtering and pinning speakers; null in reading mode. */
+  side: ScenePass | null
 }
 
 export function useSpeechPass(
   worldId: string | null,
   chapters: readonly ManuscriptChapter[],
   events: readonly WorldEvent[],
+  options: { readOnly?: boolean } = {},
 ): SpeechPass | null {
+  const readOnly = Boolean(options.readOnly)
+  const gate = useGate()
   const world = useWorld(worldId)
   const characters = useCharacters(worldId)
   const [focusIds, setFocusIds] = useState<string[]>([])
@@ -62,7 +75,7 @@ export function useSpeechPass(
     const eventById = new Map(events.map((e) => [e.id, e]))
     const scenes = chapters.flatMap((ch) =>
       ch.scenes
-        .filter((s) => s.written && s.text.trim().length > 0)
+        .filter((s) => s.written && s.text.trim().length > 0 && (!readOnly || !gate.active || gate.hasReached(s.eventId)))
         .map((s) => {
           const ev = eventById.get(s.eventId)
           if (!ev) return null
@@ -70,8 +83,8 @@ export function useSpeechPass(
         })
         .filter((x): x is { event: WorldEvent; prose: string } => x !== null),
     )
-    return attributeBookSpeech(scenes, characters, dialogueStyle).byScene
-  }, [worldId, chapters, events, characters, dialogueStyle])
+    return attributeBookSpeech(scenes, characters, dialogueStyle, gate.active ? gate.identityOf : undefined).byScene
+  }, [worldId, chapters, events, characters, dialogueStyle, readOnly, gate])
 
   const charById = useMemo(() => new Map(characters.map((c) => [c.id, c])), [characters])
   const eventById = useMemo(() => new Map(events.map((e) => [e.id, e])), [events])
@@ -80,8 +93,37 @@ export function useSpeechPass(
   return useMemo(() => {
     if (!worldId) return null
 
-    const focusSet = new Set(focusIds)
+    const focusSet = readOnly ? new Set<string>() : new Set(focusIds)
     const rangesCache = new Map<string, Array<{ start: number; end: number; turn: SpeechTurn }>>()
+    const colorsCache = new Map<string, Map<string, string>>()
+
+    const colorsOf = (eventId: string): Map<string, string> => {
+      let cached = colorsCache.get(eventId)
+      if (!cached) {
+        const scene = byScene.get(eventId)
+        const speakerIds = (scene?.turns ?? [])
+          .map((t) => t.speakerId)
+          .filter((id): id is string => !!id && charById.has(id))
+        cached = assignSceneSpeechColors(speakerIds, charById)
+        colorsCache.set(eventId, cached)
+      }
+      return cached
+    }
+
+    const colorFor = (eventId: string | null, characterId: string): string | undefined => {
+      if (!eventId) return undefined
+      return colorsOf(eventId).get(characterId)
+    }
+
+    const statusFor = (eventId: string | null): string | null => {
+      if (!readOnly || !eventId) return null
+      if (gate.active && !gate.hasReached(eventId)) return null
+      const scene = byScene.get(eventId)
+      if (!scene || scene.turns.length === 0) return 'No spoken lines in this scene.'
+      if (colorsOf(eventId).size === 0) return 'No speakers named in this scene.'
+      return null
+    }
+
     const rangesOf = (eventId: string) => {
       let cached = rangesCache.get(eventId)
       if (!cached) {
@@ -109,6 +151,7 @@ export function useSpeechPass(
       const here = rangesOf(eventId).filter((r) => r.end > at && r.start < end)
       if (here.length === 0) return text
 
+      const sceneColors = colorsOf(eventId)
       const out: ReactNode[] = []
       let from = at
       for (const r of here) {
@@ -120,14 +163,14 @@ export function useSpeechPass(
         const speaker = r.turn.speakerId ? charById.get(r.turn.speakerId) : undefined
         const slice = text.slice(a - at, b - at)
         if (speaker) {
-          const color = charColor(speaker)
+          const color = sceneColors.get(speaker.id) ?? charColor(speaker)
           const emphasized = focusSet.size === 0 || focusSet.has(speaker.id)
           out.push(
             <mark
               key={a}
               data-speech-speaker={speaker.id}
               data-speech-source={r.turn.source}
-              title={`${speaker.name} (${SOURCE_LABEL[r.turn.source]})`}
+              title={readOnly ? speaker.name : `${speaker.name} (${SOURCE_LABEL[r.turn.source]})`}
               className={cn(
                 'rounded-sm bg-transparent text-inherit underline decoration-2 underline-offset-4',
                 !emphasized && 'opacity-50',
@@ -137,6 +180,9 @@ export function useSpeechPass(
               {slice}
             </mark>,
           )
+        } else if (readOnly) {
+          // Reading mode never prompts the reader to assign speakers or leaks unrevealed cast.
+          out.push(slice)
         } else {
           out.push(
             <mark
@@ -170,7 +216,9 @@ export function useSpeechPass(
     return {
       paragraphDimmed,
       marked,
-      side: {
+      colorFor,
+      statusFor,
+      side: readOnly ? null : {
         name: 'Speech pass',
         icon: MessageSquareQuote,
         list: (observedEventId: string | null) => {
@@ -199,6 +247,7 @@ export function useSpeechPass(
               }}
               characters={characters}
               charById={charById}
+              colorFor={(id) => (activeEventId ? colorsOf(activeEventId).get(id) : undefined)}
               focusIds={focusIds}
               onToggleFocus={toggleFocus}
               onClearFocus={() => setFocusIds([])}
@@ -212,7 +261,7 @@ export function useSpeechPass(
         },
       },
     }
-  }, [worldId, byScene, sceneOrder, characters, charById, eventById, chapterNumById, focusIds, unattributedOnly, overrideScene])
+  }, [worldId, readOnly, gate, byScene, sceneOrder, characters, charById, eventById, chapterNumById, focusIds, unattributedOnly, overrideScene])
 }
 
 function SpeechPassList({
@@ -225,6 +274,7 @@ function SpeechPassList({
   onJumpToScene,
   characters,
   charById,
+  colorFor,
   focusIds,
   onToggleFocus,
   onClearFocus,
@@ -240,6 +290,7 @@ function SpeechPassList({
   onJumpToScene: (targetId: string) => void
   characters: readonly Character[]
   charById: ReadonlyMap<string, Character>
+  colorFor: (characterId: string) => string | undefined
   focusIds: readonly string[]
   onToggleFocus: (id: string) => void
   onClearFocus: () => void
@@ -351,7 +402,7 @@ function SpeechPassList({
                     )}
                     title={active ? `Remove ${char.name} from focus` : `Focus on ${char.name} (pick up to 2 for an exchange)`}
                   >
-                    <span className="h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: charColor(char) }} aria-hidden="true" />
+                    <span className="h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: colorFor(char.id) ?? charColor(char) }} aria-hidden="true" />
                     <span className="max-w-[100px] truncate">{char.name}</span>
                     <span className="tabular-nums opacity-75">{count}</span>
                   </button>
@@ -404,7 +455,7 @@ function SpeechPassList({
                   <li
                     key={turn.key}
                     className="rounded-md border border-[hsl(var(--border))] bg-[hsl(var(--background))] px-2 py-1.5 text-xs"
-                    style={speaker ? { borderLeftWidth: '3px', borderLeftColor: charColor(speaker) } : undefined}
+                    style={speaker ? { borderLeftWidth: '3px', borderLeftColor: colorFor(speaker.id) ?? charColor(speaker) } : undefined}
                   >
                     <button
                       type="button"

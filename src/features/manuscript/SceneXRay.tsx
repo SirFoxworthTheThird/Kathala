@@ -122,11 +122,23 @@ function useSceneInView(scrollRef: RefObject<HTMLDivElement | null>, sceneCount:
  * lookup for the character also matched *The White Rabbit's House* and *White
  * Rabbit's Pocket Watch*.
  */
-function Row({ to, name, imageId, icon, quiet }: {
+function Row({ to, name, imageId, icon, quiet, color }: {
   to: string; name: string; imageId: string | null; icon: typeof User
   /** Named by someone on stage rather than present. */
   quiet?: boolean
+  /** Character's speech/identity colour, drawn around their portrait as a visual key. */
+  color?: string
 }) {
+  const portrait = (
+    <PortraitImage
+      imageId={imageId}
+      alt=""
+      zoomable
+      fallbackIcon={icon}
+      className={cn('h-10 w-10 shrink-0 rounded-md object-cover', quiet && 'opacity-60 saturate-50')}
+      fallbackClassName="h-10 w-10 shrink-0 rounded-md"
+    />
+  )
   return (
     /*
       No hover highlight on the row.
@@ -142,14 +154,15 @@ function Row({ to, name, imageId, icon, quiet }: {
         Someone spoken of is drawn back a little, so being present reads at a
         glance rather than by finding which heading a row sits under.
       */}
-      <PortraitImage
-        imageId={imageId}
-        alt=""
-        zoomable
-        fallbackIcon={icon}
-        className={cn('h-10 w-10 shrink-0 rounded-md object-cover', quiet && 'opacity-60 saturate-50')}
-        fallbackClassName="h-10 w-10 shrink-0 rounded-md"
-      />
+      {color ? (
+        <span
+          data-speech-color={color}
+          className={cn('inline-flex shrink-0 rounded-lg border-2 p-0.5', quiet && 'opacity-70')}
+          style={{ borderColor: color }}
+        >
+          {portrait}
+        </span>
+      ) : portrait}
       <span className={cn(
         'min-w-0 flex-1 truncate text-sm',
         quiet ? 'italic text-[hsl(var(--muted-foreground))]' : 'text-[hsl(var(--foreground))]',
@@ -191,6 +204,8 @@ export function SceneXRay({
   scrollRef,
   sceneCount,
   pass = null,
+  speechColorFor = null,
+  speechStatusFor = null,
   sheetOpen,
   onSheetOpenChange,
   hideFloatingTrigger = false,
@@ -209,6 +224,10 @@ export function SceneXRay({
    * left as.
    */
   pass?: ScenePass | null
+  /** While Speech is on, returns a speaker's categorical colour for the scene in view. */
+  speechColorFor?: ((eventId: string | null, characterId: string) => string | undefined) | null
+  /** While Speech is on in reading mode, returns a quiet notice when the scene has no attributed speakers. */
+  speechStatusFor?: ((eventId: string | null) => string | null) | null
   /** Controlled open state for the `< xl` bottom sheet (used when the trigger lives in `ReaderRow`). */
   sheetOpen?: boolean
   onSheetOpenChange?: (open: boolean) => void
@@ -263,32 +282,46 @@ export function SceneXRay({
   const named = cast.characters.filter((c) => !c.onStage && !c.remote)
   const person = (c: CastMember) => (
     <Row key={c.id} to={`/worlds/${worldId}/characters/${c.id}`} name={c.name}
-      imageId={c.imageId} icon={User} quiet={!c.onStage} />
+      imageId={c.imageId} icon={User} quiet={!c.onStage} color={speechColorFor?.(eventId, c.id)} />
   )
   const thing = (t: CastThing, to: string, icon: typeof User) => (
     <Row key={t.id} to={to} name={t.name} imageId={t.imageId} icon={icon} />
   )
-
-  const castList = cast.empty ? (
-    /*
-      Reachable, twice over: a scene need not name anyone, four in five name no
-      items, and before the first observer callback no scene is in view at all.
-    */
-    <p className="px-1.5 py-1 text-xs text-[hsl(var(--muted-foreground))]">
-      Nothing recorded for this scene yet.
+  const speechStatus = !pass ? (speechStatusFor?.(eventId) ?? null) : null
+  const speechNotice = speechStatus ? (
+    <p
+      role="status"
+      className="mb-2 rounded-md border border-[hsl(var(--border))] bg-[hsl(var(--muted))]/40 px-2 py-1.5 text-xs text-[hsl(var(--muted-foreground))]"
+    >
+      {speechStatus}
     </p>
-  ) : (
+  ) : null
+
+  const castList = (
     <>
-      {onStage.length > 0 && <Group title="Here">{onStage.map(person)}</Group>}
-      {remote.length > 0 && <Group title="On the line">{remote.map(person)}</Group>}
-      {named.length > 0 && <Group title="Spoken of">{named.map(person)}</Group>}
-      {cast.location && (
-        <Group title="Place">{thing(cast.location, `/worlds/${worldId}/maps`, MapPin)}</Group>
-      )}
-      {cast.items.length > 0 && (
-        <Group title="Things">
-          {cast.items.map((i) => thing(i, `/worlds/${worldId}/items/${i.id}`, Package))}
-        </Group>
+      {speechNotice}
+      {cast.empty ? (
+        /*
+          Reachable, twice over: a scene need not name anyone, four in five name no
+          items, and before the first observer callback no scene is in view at all.
+        */
+        <p className="px-1.5 py-1 text-xs text-[hsl(var(--muted-foreground))]">
+          Nothing recorded for this scene yet.
+        </p>
+      ) : (
+        <>
+          {onStage.length > 0 && <Group title="Here">{onStage.map(person)}</Group>}
+          {remote.length > 0 && <Group title="On the line">{remote.map(person)}</Group>}
+          {named.length > 0 && <Group title="Spoken of">{named.map(person)}</Group>}
+          {cast.location && (
+            <Group title="Place">{thing(cast.location, `/worlds/${worldId}/maps`, MapPin)}</Group>
+          )}
+          {cast.items.length > 0 && (
+            <Group title="Things">
+              {cast.items.map((i) => thing(i, `/worlds/${worldId}/items/${i.id}`, Package))}
+            </Group>
+          )}
+        </>
       )}
     </>
   )
@@ -388,7 +421,24 @@ export function SceneXRay({
             </div>
           )}
         </div>
+        {speechStatus && !open && (
+          <p
+            role="status"
+            className="pointer-events-auto mt-2 max-w-[16rem] rounded-md border border-[hsl(var(--border))] bg-[hsl(var(--card))] px-2.5 py-1.5 text-xs text-[hsl(var(--muted-foreground))] shadow-md"
+          >
+            {speechStatus}
+          </p>
+        )}
       </aside>
+
+      {speechStatus && !drawer && (
+        <p
+          role="status"
+          className="pointer-events-none fixed left-1/2 top-28 z-20 -translate-x-1/2 rounded-full border border-[hsl(var(--border))] bg-[hsl(var(--card))]/95 px-3 py-1 text-xs text-[hsl(var(--muted-foreground))] shadow-md backdrop-blur-sm xl:hidden"
+        >
+          {speechStatus}
+        </p>
+      )}
 
       {/*
         A drawer below `lg`, opened from a small floating button.

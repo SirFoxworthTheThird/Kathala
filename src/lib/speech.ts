@@ -381,7 +381,10 @@ export function attributeSceneSpeech({
   const mapId = (id: string) => (identityOf ? identityOf(id) : id)
 
   // Eligible cast: on-stage + remote characters recorded on this scene.
-  const castIds = [...new Set([...event.involvedCharacterIds, ...(event.remoteCharacterIds ?? [])])]
+  // Keep both raw ids and their revealed-identity heads so scenes work whether
+  // `characters` is pre-grouped (`useCharacters` in reading mode) or ungrouped.
+  const rawCast = [...event.involvedCharacterIds, ...(event.remoteCharacterIds ?? [])]
+  const castIds = [...new Set([...rawCast, ...rawCast.map(mapId)])]
   const explicitCast = castIds.map((id) => charById.get(id)).filter((c): c is Character => !!c)
 
   // Fallback when a scene has no cast recorded yet: allow same-paragraph name
@@ -487,8 +490,9 @@ export function attributeSceneSpeech({
 
   const allTurns: SpeechTurn[] = []
   let prevActive: SpeechTurn | null = null
-  const twoPersonIds = hasExplicitCast && explicitCast.length === 2
-    ? [mapId(explicitCast[0].id), mapId(explicitCast[1].id)] as const
+  const uniqueCastIds = [...new Set(explicitCast.map((c) => mapId(c.id)))]
+  const twoPersonIds = hasExplicitCast && uniqueCastIds.length === 2
+    ? [uniqueCastIds[0], uniqueCastIds[1]] as const
     : null
 
   for (const draft of drafts) {

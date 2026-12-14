@@ -431,4 +431,24 @@ describe('computeBookSpeechPatterns (self-relative, multilingual)', () => {
     expect(hanakoProfile.exclamationShare).toBe(1)
     expect(taroProfile.sceneShare + hanakoProfile.sceneShare).toBeCloseTo(1, 5)
   })
+
+  it('maps scene involvedCharacterIds through identityOf after a revealed identity merges', () => {
+    // Once Hyde is revealed to be Jekyll, the gated roster carries only Jekyll (with Hyde as an alias),
+    // while earlier scenes still list Hyde's id in involvedCharacterIds.
+    const jekyll = makeChar('jekyll', 'Dr Henry Jekyll', { aliases: ['Edward Hyde', 'Hyde'] })
+    const utterson = makeChar('utterson', 'Gabriel Utterson')
+    const prose = [
+      '“Keep out of my way,” snapped Hyde.',
+      '“I only wished to speak,” replied Utterson.',
+    ].join('\n\n')
+
+    const res = attributeSceneSpeech({
+      event: makeEvent('e1', ['hyde', 'utterson']),
+      prose,
+      characters: [jekyll, utterson],
+      identityOf: (id) => (id === 'hyde' ? 'jekyll' : id),
+    })
+
+    expect(res.turns.map((t) => t.speakerId)).toEqual(['jekyll', 'utterson'])
+  })
 })

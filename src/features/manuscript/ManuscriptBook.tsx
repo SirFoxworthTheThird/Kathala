@@ -140,7 +140,7 @@ export function ManuscriptBook({ worldId, book, readingMode, scrollRef, target =
   const pass = useSpoilerPass(spoilerPass && !readingMode ? worldId : null, manuscript)
   const chapterOf = useCallback((eventId: string) => eventById.get(eventId)?.chapterId, [eventById])
   const prose = useProsePass(prosePass && !readingMode ? worldId : null, manuscript.chapters, chapterOf)
-  const speech = useSpeechPass(speechPass && !readingMode ? worldId : null, manuscript.chapters, book.events)
+  const speech = useSpeechPass(speechPass ? worldId : null, manuscript.chapters, book.events, { readOnly: readingMode })
   const textOf = useCallback((eventId: string) => manuscript.chapters.flatMap((c) => c.scenes).find((s) => s.eventId === eventId)?.text ?? '', [manuscript])
   const [chosen, unchoose] = useReactionTarget(scrollRef, reacting && readingMode, textOf)
   const [noteSelection, clearNoteSelection] = useReactionTarget(scrollRef, !readingMode && manuscript.writtenScenes > 0, textOf, { selectionOnly: true })
@@ -623,7 +623,9 @@ export function ManuscriptBook({ worldId, book, readingMode, scrollRef, target =
           events={book.events}
           scrollRef={scrollRef}
           sceneCount={manuscript.totalScenes}
-          pass={speech ? speech.side : prose ? prose.side : pass ? { name: 'Spoiler pass', icon: BookKey, list: pass.list } : null}
+          pass={speech?.side ?? (prose ? prose.side : pass ? { name: 'Spoiler pass', icon: BookKey, list: pass.list } : null)}
+          speechColorFor={speech ? speech.colorFor : null}
+          speechStatusFor={speech && readingMode ? speech.statusFor : null}
           sheetOpen={sceneSheetOpen}
           onSheetOpenChange={onSceneSheetOpenChange}
           hideFloatingTrigger={hideFloatingSceneTrigger}
@@ -860,7 +862,7 @@ export function ReaderRow({ book, scrollRef, children }: { book: ManuscriptBookD
           for the author*, *Read aloud* and why it could not, *Contents* and the
           type were three lines over the prose (UX-1-8).
         */}
-        <div className="flex flex-wrap items-center justify-end gap-2 [&_#read-aloud-reason]:sr-only [&_[data-reader-label]]:sr-only [&_button]:pointer-coarse:min-h-11 [&_button]:pointer-coarse:min-w-11">
+        <div className="flex flex-wrap items-center justify-end gap-1.5 sm:gap-2 [&_#read-aloud-reason]:sr-only [&_[data-reader-label]]:sr-only [&_button]:pointer-coarse:min-h-11 [&_button]:pointer-coarse:min-w-11">
           {children}
           {contents}
           <button

@@ -871,7 +871,7 @@ export default function TimelineView() {
           )}
         </>
       )}
-      {showRead && !gate.active && book.manuscript.writtenScenes > 0 && (
+      {showRead && !readingMode && !gate.active && book.manuscript.writtenScenes > 0 && (
         <>
           <Button size="sm" variant="outline" className={cn(toolBtn, spoilerPass && 'border-[hsl(var(--ring))] bg-[hsl(var(--accent))]')} aria-pressed={spoilerPass} onClick={() => { setSpoilerPass((on) => !on); setProsePass(false); setSpeechPass(false); setReadNotesOpen(false) }}>
             <BookKey className="h-4 w-4" /> Spoiler pass
@@ -1120,6 +1120,16 @@ export default function TimelineView() {
                 >
                   <Users className="h-4 w-4" aria-hidden="true" />
                 </Button>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className={speechPass ? 'border-[hsl(var(--ring))] bg-[hsl(var(--accent))]' : ''}
+                  aria-pressed={speechPass}
+                  title={speechPass ? 'Hide speaker colours on dialogue' : 'Highlight each speaker’s dialogue in their colour'}
+                  onClick={() => setSpeechPass((on) => !on)}
+                >
+                  <MessageSquareQuote className="h-4 w-4" aria-hidden="true" /> <span data-reader-label>Speech</span>
+                </Button>
                 <ReaderNotesControls worldId={worldId!} worldName={world?.name ?? ''} book={book} reacting={reacting} onReacting={setReacting} />
                 <ReadAloudButton on={readAloud} onToggle={() => setReadAloud((on) => !on)} />
               </ReaderRow>
@@ -1134,7 +1144,7 @@ export default function TimelineView() {
             target={pageTarget}
             spoilerPass={spoilerPass && !gate.active}
             prosePass={prosePass && !gate.active}
-            speechPass={speechPass && !gate.active}
+            speechPass={speechPass}
             notesOpen={readNotesOpen && !gate.active}
             onNotesOpenChange={(o) => { setReadNotesOpen(o); if (o) { setSpoilerPass(false); setProsePass(false); setSpeechPass(false) } }}
             reacting={reacting && readingMode}
