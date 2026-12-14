@@ -182,8 +182,6 @@ function isTitleAbbreviation(token: string): boolean {
  */
 function isAbbreviationDot(text: string, dotIndex: number): boolean {
   if (text[dotIndex] !== '.') return false
-  // Ellipsis (`..`, `...`) is never a title abbreviation dot.
-  if (text[dotIndex - 1] === '.' || text[dotIndex + 1] === '.') return false
 
   const before = text.slice(0, dotIndex)
   const tokenMatch = TRAILING_TOKEN_RE.exec(before)

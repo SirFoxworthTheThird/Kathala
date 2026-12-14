@@ -537,25 +537,25 @@ describe('multilingual abbreviated titles and sentence breaks', () => {
     const vanDijk = makeChar('vd', 'Willem van Dijk')
 
     // Positive cases across English, Portuguese, French, Italian, Polish, Dutch, Russian:
-    // - `Dr.` (English), `snr.` (Portuguese lowercase), `Dr.ª` (internal ordinal dot),
+    // - `Dr.` (English), `snr.` (Portuguese lowercase), `Eng.º` (unlisted prefix + internal ordinal dot),
     //   `M. de` (single-letter + lowercase particle), `Dott.` (Italian),
     //   `Płk.` (unlisted Polish Title-Case consonant-only contraction),
     //   `p.` (Polish lowercase single-letter consonant),
     //   `Св.` (unlisted Cyrillic Title-Case consonant-only contraction),
-    //   `Cap.` (capitalized-only title abbr), `Bsp. van` (lowercase continuation after dot).
+    //   `Cap.` (capitalized-only title abbr), `Mev. van` (unlisted vowel-containing abbr + lowercase particle).
     const positive = attributeSceneSpeech({
       event: makeEvent('e1', [seward.id, villaca.id, ana.id, villefort.id, rossi.id, kowalski.id, nikolai.id, vanDijk.id]),
       prose: [
         '“Calm down,” said Dr. Seward.',
         '— Muito bem — respondeu o snr. Vilaça.',
-        '— Entendido — disse a Dr.ª Ana.',
+        '— Entendido — disse o Eng.º Martins.',
         '« C’est parfait ! », dit M. de Villefort.',
         '«Va bene», disse il Dott. Rossi.',
         '— Naprzód — rozkazał Płk. Kowalski.',
         '— Zgoda — odparł p. Kowalski.',
         '«Мы идём!», — произнёс Св. Николай.',
         '«Va bene così», disse Cap. Rossi.',
-        '„Goed,“ zei Bsp. van Dijk.',
+        '„Goed,“ zei Mev. van Dijk.',
       ].join('\n\n'),
       characters: [seward, villaca, ana, villefort, rossi, kowalski, nikolai, vanDijk],
     })
@@ -578,7 +578,7 @@ describe('multilingual abbreviated titles and sentence breaks', () => {
       prose: [
         '“No,” said I. Mary laughed.',
         '«Нет, не надо», — сказал я. Мария засмеялась.',
-        '“Wait,” she whispered... Mary entered.',
+        '“Wait,” said Dr... Mary entered.',
         '“No,” he pulled off his cap. Mary laughed.',
         '“No,” he switched off BBC. Mary laughed.',
         '“No,” he asked why. Mary laughed.',
