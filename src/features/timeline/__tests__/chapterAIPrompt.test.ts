@@ -36,6 +36,14 @@ describe('ChapterAIDialog prompt', () => {
       const prompt = build(isUpdate)
       expect(prompt).not.toContain('"tension": null')
     })
+
+    it(`${mode}: asks for character state as changes only (Part B2), never a null place`, () => {
+      const prompt = build(isUpdate)
+      // The import says only what an entry gives (`saidBy`), so the prompt asks for no more.
+      expect(prompt).toMatch(/ONLY where something about a character changes/)
+      expect(prompt).not.toMatch(/EVERY character × EVERY event/)
+      expect(prompt).not.toContain('"currentLocationMarkerId": null')
+    })
   }
 })
 

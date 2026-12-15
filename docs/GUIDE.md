@@ -937,6 +937,27 @@ AI's output small, so even a full novel fits in one response without getting cut
 off — Kathala expands the compact spec back into the full model on import, so
 nothing is lost.
 
+The spec can carry most of what you would otherwise set by hand:
+
+- **Places.** A scene's place and where a character goes become real
+  [places](#maps), ready to pin on a map later. Characters stand there until the
+  story moves them, and items they pick up are in their hands from that scene on.
+- **Family.** Parents (birth, adoptive or step) and partners, drawn in the
+  [family tree](#family-tree).
+- **Who people turn out to be.** A character revealed as another at a scene,
+  names and aliases that change part-way, and off-stage figures such as
+  ancestors.
+- **Factions.** Members who join and leave at given scenes, and how factions
+  stand toward each other.
+- **Lore and secrets.** Lore pages linked to the people and places they are
+  about, shown from a given scene; secrets with their spoiler words.
+- **Custom fields.** The spec can define its own [custom fields](#custom-fields)
+  and fill them in.
+
+Each character's state is recorded only where it changes, as if you had entered
+it yourself. A place or note you set later at an earlier scene carries forward
+until the next change.
+
 > **Tip:** you don't need a polished manuscript. A detailed synopsis, an outline,
 > or a wiki-style summary all work — the more detail you give, the richer the
 > generated world.
@@ -2802,7 +2823,9 @@ asked for.
 text to an AI assistant (via a copy-paste prompt, like the world generator) and
 have it fill in the scenes, character states, and a dramatic-**tension** rating
 for each scene — the ratings feed the pacing curve in the Manuscript. *Generate*
-drafts a new chapter; *Update* re-derives an existing one from its prose.
+drafts a new chapter; *Update* re-derives an existing one from its prose. The AI
+records a character's state only where it changes. Anything it leaves out, such
+as where they are or what they carry, stays as it was.
 
 ---
 
@@ -3805,6 +3828,18 @@ section and added to the **world you're already in** — no new world is created
    without ever creating duplicates. The result banner reports how many were
    added, updated, and left unchanged.
 
+Beyond names and descriptions, the AI can say:
+
+- a name a character goes by **from a scene on**, and an alias the reader only
+  learns at a scene;
+- that a character is **revealed as** another;
+- that someone is **off stage**, never in a scene, like an ancestor;
+- values for your world's own [custom fields](#custom-fields), which the prompt
+  lists by name.
+
+Scenes are named by their titles, so add your chapters first. A scene or field
+that doesn't match anything is left out.
+
 ![Generate characters with AI](images/26-generate-characters.png)
 
 > **Images: upload or link.** For a character's portrait — and likewise for item
@@ -4696,6 +4731,9 @@ prompt, describe your story, and paste back the JSON to add a batch of items to
 the current world. It follows the same flow as
 [generating characters](#generate-characters-with-ai) — new items are created and
 items with a matching name are updated in place, so re-running never duplicates.
+The AI can also mark an item as a **stock** (rations, arrows) that several
+people hold at once, or as one whose condition **stays in its era**, and fill in
+your item custom fields.
 
 An item's detail page also lists every lore page linked to it. In a world with
 multiple timelines, **Cross-Timeline Appearances** records where an artefact
@@ -4943,6 +4981,10 @@ the prompt, describe your story, and paste the JSON back. Each relationship's tw
 endpoints reference characters by name — only pairs where **both** already exist
 are imported (unknown names are ignored). A new pair is created; a pair that
 already has a relationship is updated in place, so you can re-run safely.
+A relationship can also say it is **family**: which of the two is the parent
+(birth, adoptive or step), or that they are partners (married, partnered or
+betrothed). These pairs appear in the [family tree](#family-tree). Siblings
+need no entry of their own: give each of them their parent.
 
 Because relationships are **snapshot-aware**, the prompt also captures how a bond
 *evolves*: each relationship can carry a list of **changes**, and each change
@@ -5174,7 +5216,10 @@ one that was there from the start. Each card also says when it was last touched
 world, and paste the JSON back. Pages are filed into **categories** by name
 (created automatically); a page with a matching title is updated in place rather
 than duplicated — same flow as
-[generating characters](#generate-characters-with-ai).
+[generating characters](#generate-characters-with-ai). A page can name the
+characters, items, places and factions it is about. Those that exist are
+linked, and adding more later adds to the links. A page can also name the scene
+a reader may see it from.
 
 Each page has a Markdown editor with an **Edit / Preview** toggle. The preview
 draws headings, quotes and lists, and `**bold**`, `*emphasis*` and `` `code` ``
@@ -5225,7 +5270,9 @@ paste the JSON back. New factions are created and factions with a matching name
 are updated in place (their members are merged in, never dropped). Faction
 **members** reference characters by name — only names that already exist in the
 world are linked (unknown names are ignored, and no characters are created), so
-generate your cast first.
+generate your cast first. A member can **join** and **leave** at named scenes
+(and leave for good). The same JSON can set how factions **stand** toward each
+other: allied, neutral or hostile.
 
 Regions and location markers can name an **owning faction**. Those assignments
 appear under **Territories** on the faction detail panel, and any Lore pages
@@ -5275,7 +5322,9 @@ and paste the JSON back. A fact's `origin`, `readerLearnsAt`, and each reveal
 reference **existing scenes by title** and **existing characters by name** — so
 add your timeline and cast first. Anything that doesn't match is simply left
 unlinked (the fact is still created). A fact with a matching title is updated in
-place (its reveals merged in), so re-running never duplicates.
+place (its reveals merged in), so re-running never duplicates. A fact can
+also list the **words that give it away**, flagged in your prose before the
+reader learns it (below).
 
 **Words that give it away.** Once a fact has a scene in *Reader learns at*,
 it asks for the words that would give it away before then — a name, a

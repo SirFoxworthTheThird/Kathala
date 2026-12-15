@@ -52,7 +52,7 @@ function buildPrompt(
 
   return `You are helping me extract character location moves from narrative prose in Kathala (worldId: "${worldId}").
 
-I will paste travel narrative text below this prompt. Read it carefully and extract which character is at which location at each event.
+I will paste travel narrative text below this prompt. Read it carefully and extract which character is at which location at each scene.
 
 Output ONLY a JSON array — no explanation, no markdown fences, no trailing text.
 
@@ -66,7 +66,7 @@ ${charList}
 ── Locations ──
 ${locationList}
 
-── Events ──
+── Scenes ──
 ${eventList}
 
 ═══════════════════════════════════════════════

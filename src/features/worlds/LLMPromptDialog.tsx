@@ -10,30 +10,43 @@ import { parseWorldSpec, worldSpecStats, createWorldFromSpec } from '@/lib/world
 // model's output limit and truncate.
 // ---------------------------------------------------------------------------
 
-const PROMPT = `You are helping me import my story into Kathala, a story-tracking app. Read the story I provide and output a compact "story spec" as JSON that Kathala expands on import.
+export const PROMPT = `You are helping me import my story into Kathala, a story-tracking app. Read the story I provide and output a compact "story spec" as JSON that Kathala expands on import.
 
 Output ONLY the raw JSON — no explanation, no markdown fences.
 
 TWO RULES THAT KEEP THE OUTPUT SMALL (so long stories don't get cut off):
 1. Reference everything BY NAME — never invent ids/UUIDs.
-2. Give character state as CHANGES only. Add a "changes" entry for a character solely when something changes for them at that event (they first appear, move, gain/lose an item, die, or their situation shifts). Do NOT repeat unchanged state every scene.
+2. Give character state as CHANGES only. Add a "changes" entry for a character solely when something changes for them at that event (they first appear, move, gain/lose an item, die, or their situation shifts), and in it give ONLY what changed. Do NOT repeat unchanged state every scene.
 
 SHAPE:
 {
   "format": "kathala-spec",
   "version": 1,
   "world": { "name": "<title>", "description": "<1-2 sentences>" },
+  "fields": [
+    { "for": "character|item|place", "name": "<a custom field>", "type": "text|longText|number|yesNo|choice|choices", "options": ["<for choice/choices>"] }
+  ],
   "characters": [
-    { "name": "<full name>", "aliases": ["<nickname>"], "description": "<role & key traits>", "tags": ["protagonist"], "alive": true }
+    { "name": "<full name>", "aliases": ["<nickname>"], "description": "<role & key traits>", "tags": ["protagonist"], "alive": true, "fields": { "<field name>": "<value>" } },
+    { "name": "<someone revealed to be someone else>", "revealedAs": { "who": "<other character>", "at": "<event id>" } },
+    { "name": "<someone renamed>", "nameChanges": [ { "at": "<event id>", "name": "<new name>" } ], "aliasesFrom": [ { "alias": "<alias>", "at": "<event id>" } ] },
+    { "name": "<an ancestor who never appears>", "offStage": true }
   ],
   "items": [
-    { "name": "<item>", "description": "<why it matters>", "icon": "weapon|armor|potion|scroll|ring|key|treasure|book|artifact|other" }
+    { "name": "<item>", "description": "<why it matters>", "icon": "weapon|armor|potion|scroll|ring|key|treasure|book|artifact|other", "collective": false }
+  ],
+  "places": [
+    { "name": "<place>", "description": "<what it is>", "type": "city|town|dungeon|landmark|building|region", "fields": { "<field name>": "<value>" } }
   ],
   "factions": [
-    { "name": "<group>", "description": "<purpose>", "members": ["<char name>", { "name": "<char name>", "role": "Leader" }] }
+    { "name": "<group>", "description": "<purpose>", "members": ["<char name>", { "name": "<char name>", "role": "Leader", "joins": "<event id>", "leaves": "<event id>" }] }
+  ],
+  "factionStances": [
+    { "a": "<faction>", "b": "<faction>", "stance": "allied|neutral|hostile", "notes": "<why>" }
   ],
   "relationships": [
-    { "a": "<char>", "b": "<char>", "label": "mentor|rival|siblings|lover|allies|enemy", "strength": "weak|moderate|strong|bond", "sentiment": "positive|neutral|negative|complex", "description": "<optional>" }
+    { "a": "<char>", "b": "<char>", "label": "mentor|rival|siblings|lover|allies|enemy", "strength": "weak|moderate|strong|bond", "sentiment": "positive|neutral|negative|complex", "description": "<optional>",
+      "family": { "parent": "<a or b>", "kind": "birth|adoptive|step" } }
   ],
   "chapters": [
     {
@@ -44,6 +57,7 @@ SHAPE:
           "id": "e1",
           "title": "<short event title>",
           "description": "<what happens>",
+          "place": "<where it happens>",
           "characters": ["<names present in the scene>"],
           "pov": "<name, or omit>",
           "mentioned": ["<names referenced but absent>"],
@@ -60,18 +74,23 @@ SHAPE:
     }
   ],
   "lore": [
-    { "category": "Magic|History|Geography|Religion|...", "title": "<page title>", "body": "<markdown>" }
+    { "category": "Magic|History|Geography|Religion|...", "title": "<page title>", "body": "<markdown>", "links": ["<names it is about>"], "visibleFrom": "<event id, or omit>" }
   ],
   "knowledge": [
-    { "title": "<secret, e.g. 'The king is dead'>", "description": "<what it is>", "origin": "<event id where it becomes true>", "readerLearnsAt": "<event id, or omit>", "revealedTo": [ { "who": "<name>", "at": "<event id>" } ] }
+    { "title": "<secret, e.g. 'The king is dead'>", "description": "<what it is>", "origin": "<event id where it becomes true>", "readerLearnsAt": "<event id, or omit>", "revealedTo": [ { "who": "<name>", "at": "<event id>" } ], "spoilerWords": ["<words that give it away>"] }
   ]
 }
 
 GUIDANCE:
 - Divide the story into chapters (roughly one per major scene or act), 1-5 events each, in order.
 - Every name in characters/pov/members/relationships/changes must match a character "name" (or alias).
-- Put an "id" slug (e.g. "e1", "e2") on an event only if a knowledge entry needs to point at it. Slugs must be unique.
-- tension (1-5), beat, and knowledge are optional — include them when the story supports it.
+- Put an "id" slug (e.g. "e1", "e2") on an event only if another entry needs to point at it (knowledge, reveals, renames, joins/leaves, visibleFrom). Slugs must be unique.
+- "places" describes the story's places. An event's "place" and a change's "location" name places too, and a place not in "places" is made the first time it is named — so use the same spelling each time.
+- "family" puts a pair in the family tree: { "parent": <the parent's name, one of a or b>, "kind": … } for parent and child, or { "partner": "married|partnered|betrothed" } for partners. Siblings need no family entry: give each of them their parent.
+- "revealedAs": this character turns out to be another one (Hyde is Jekyll). "offStage": someone who never appears in a scene, like an ancestor.
+- "collective": true for a stock (rations, arrows) several people hold some of at once.
+- "fields" defines custom fields; each character, item or place fills them by name in its own "fields". Use them only if the story calls for tracking something the shape above has no place for.
+- tension (1-5), beat, knowledge, fields and the other optional parts — include them when the story supports it.
 - Omit fields you have nothing for (empty arrays are fine too). Every field is optional except world.name and chapters.
 - Output ONLY the JSON object, starting with { and ending with }.
 
