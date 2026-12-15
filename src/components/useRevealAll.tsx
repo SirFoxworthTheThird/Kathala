@@ -58,8 +58,10 @@ export function useRevealAll(worldId: string | null): {
         open={confirming}
         onOpenChange={setConfirming}
         title="Show the whole book?"
-        description="Viewing all chapters drops back to the full world — every character, place and subplot, including the ones the story has not introduced yet. Step the cursor instead to keep reading spoiler-free."
-        confirmLabel="Show everything"
+        description={world?.seriesId
+          ? 'Viewing all chapters reveals the current book’s cast and items, plus those you know from earlier books. Step the cursor to reveal the current book as you go.'
+          : 'Viewing all chapters drops back to the full world — every character, place and subplot, including the ones the story has not introduced yet. Step the cursor instead to keep reading spoiler-free.'}
+        confirmLabel={world?.seriesId ? 'Show this book' : 'Show everything'}
         destructive={false}
         onConfirm={() => setActiveEventId(null)}
       />

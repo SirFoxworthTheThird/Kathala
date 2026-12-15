@@ -10,6 +10,7 @@ import { EVENT_STATUSES, eventStatusConfig } from '@/lib/eventStatus'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from '@/db/database'
 import { useWorld, updateWorld } from '@/db/hooks/useWorlds'
+import { useOpenReadingChapter } from '@/db/hooks/useOpenReadingChapter'
 import { useSeriesOf } from '@/db/hooks/useSeries'
 import { useCharacters } from '@/db/hooks/useCharacters'
 import { useGate } from '@/db/hooks/ReadingGateContext'
@@ -91,6 +92,7 @@ function SectionHeading({ icon: Icon, children, aside }: { icon: ElementType; ch
 export default function WorldDashboardView() {
   const { worldId } = useParams<{ worldId: string }>()
   const navigate = useNavigate()
+  const openReadingChapter = useOpenReadingChapter()
   const { setActiveEventId, setCheckerOpen } = useAppStore()
 
   const world               = useWorld(worldId ?? null)
@@ -620,6 +622,35 @@ export default function WorldDashboardView() {
             </div>
           )}
         </aside>
+      )}
+
+      {gate.active && worldId && Array.isArray(world?.readingVolumes) && world.readingVolumes.length > 0 && (
+        <nav aria-label="Reading volumes" className="rounded-lg border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-4">
+          <SectionHeading icon={BookOpen}>Reading volumes</SectionHeading>
+          <ol className="grid gap-2 sm:grid-cols-2">
+            {world.readingVolumes.map((volume, index) => {
+              const chapter = chapters.find(row => row.number === volume.firstChapter)
+              if (!chapter) return null
+              const current = gate.chapterNumber !== null &&
+                gate.chapterNumber >= volume.firstChapter && gate.chapterNumber <= volume.lastChapter
+              return (
+                <li key={chapter.id}>
+                  <Button
+                    variant="outline"
+                    aria-current={current ? 'true' : undefined}
+                    className="h-auto w-full justify-start whitespace-normal py-2 text-left"
+                    onClick={() => void openReadingChapter(chapter)}
+                  >
+                    <span>
+                      <span className="block text-xs text-[hsl(var(--muted-foreground))]">Volume {index + 1} · {volume.sourceRange}</span>
+                      <span className="block">{volume.title}</span>
+                    </span>
+                  </Button>
+                </li>
+              )
+            })}
+          </ol>
+        </nav>
       )}
 
       {/* Suggestions are prompts to go and build something — "add your first

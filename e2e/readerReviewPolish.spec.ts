@@ -25,13 +25,6 @@ async function toggleReadingMode(page: Page, worldId: string, on: boolean) {
   const pressed = (await toggle.getAttribute('aria-pressed')) === 'true'
   if (pressed !== on) {
     await toggle.click()
-    if (!on) {
-      // Turning reading mode off asks for confirmation.
-      const confirm = page.getByRole('button', { name: 'Turn off reading mode' })
-      if (await confirm.isVisible({ timeout: 2_000 }).catch(() => false)) {
-        await confirm.click()
-      }
-    }
     await expect(toggle).toHaveAttribute('aria-pressed', String(on), { timeout: 10_000 })
   }
 }
@@ -150,9 +143,8 @@ test.describe('Reader review polish', () => {
   })
 
   test('Library dialog does not flash 0-count shelves while loading', async ({ page }) => {
-    await resetDB(page)
-
-    // Hold the catalogue response so we can inspect the exact loading state.
+    // Hold the catalogue response before booting so we inspect the exact
+    // loading state of the auto-opened desktop Library column.
     let release!: () => void
     const held = new Promise<void>((r) => { release = r })
     await page.route('**/library/index.json*', async (route) => {
@@ -160,7 +152,8 @@ test.describe('Reader review polish', () => {
       await route.continue()
     })
 
-    await page.getByRole('button', { name: 'Library', exact: true }).click()
+    await resetDB(page)
+    await expect(page.getByRole('heading', { name: 'Library', exact: true })).toBeVisible({ timeout: 10_000 })
     await expect(page.getByText('Loading…')).toBeVisible({ timeout: 10_000 })
     await expect(page.getByRole('tab', { name: /Books you can read/ })).toHaveCount(0)
     await expect(page.getByRole('tab', { name: /Structure only/ })).toHaveCount(0)

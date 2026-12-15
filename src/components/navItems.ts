@@ -1,6 +1,6 @@
 import {
   LayoutDashboard, BookOpen, CalendarDays, Users, Map,
-  Package, Network, Spline, BookMarked, Shield, KeyRound, Settings, ListChecks, Library, GitFork,
+  Package, Network, Spline, BookMarked, Shield, KeyRound, Settings, ListChecks, Library,
 } from 'lucide-react'
 
 export type NavTier = 'core' | 'extended' | 'footer'
@@ -39,7 +39,6 @@ export const navItems: NavItem[] = [
   { to: 'maps',          label: 'Maps',       icon: Map,             end: false, tier: 'core' },
   { to: 'items',         label: 'Items',      icon: Package,         end: false, tier: 'extended' },
   { to: 'relationships', label: 'Relations',  icon: Network,         end: false, tier: 'extended' },
-  { to: 'family',        label: 'Family',     icon: GitFork,         end: false, tier: 'extended' },
   { to: 'arc',           label: 'Arc',        icon: Spline,          end: false, tier: 'extended' },
   { to: 'lore',          label: 'Lore',       icon: BookMarked,      end: false, tier: 'extended' },
   { to: 'factions',      label: 'Factions',   icon: Shield,          end: false, tier: 'extended' },
@@ -62,11 +61,16 @@ export function visibleNavItems({ readingMode }: { readingMode: boolean }): NavI
     .map((n) => (n.readingLabel ? { ...n, label: n.readingLabel } : n))
 }
 
-/** Extract the top-level world route segment (`'lore'`, `'arc'`, `''`, …) from a router pathname. */
+/**
+ * Extract the top-level world route segment (`'lore'`, `'arc'`, `''`, …) from a
+ * router pathname. `/family` shares the Relations destination, so it maps to
+ * `'relationships'`.
+ */
 export function activeNavSegment(pathname: string): string | null {
-  const m = pathname.match(/^\/worlds\/[^/]+(?:\/([^/]+))?/)
+  const m = pathname.match(/^\/worlds\/[^/]+(?:\/([^/]+))?/i)
   if (!m) return null
-  return m[1] ?? ''
+  const seg = (m[1] ?? '').toLowerCase()
+  return seg === 'family' ? 'relationships' : seg
 }
 
 export interface PartitionedNav {
@@ -98,7 +102,7 @@ export function partitionNavItems({
   const core = visible.filter((n) => n.tier === 'core')
   const allStoryTools = visible.filter((n) => n.tier === 'extended')
   const footer = visible.filter((n) => n.tier === 'footer')
-  const pinnedSet = new Set(pinnedNavTools)
+  const pinnedSet = new Set(pinnedNavTools.map((t) => (t === 'family' ? 'relationships' : t)))
   const shownStoryTools = storyToolsOpen
     ? allStoryTools
     : allStoryTools.filter((n) => pinnedSet.has(n.to) || n.to === activeSegment)

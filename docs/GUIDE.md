@@ -386,9 +386,13 @@ an older version, its cached files are kept until you reload or close it.
 ## The library
 
 **Library** on the world selector lists worlds built from published
-books and downloads them straight into your browser. Nothing is uploaded and no
-account is needed — a downloaded world is an ordinary world you own outright,
-which you can edit, export, or delete like any other.
+books and downloads them straight into your browser. On a wide screen it docks
+as a collapsible column on the right — open by default when you have no worlds
+yet so you can browse straight away, and remembering your choice once you fold
+it away or reopen it with the **Library** button in the header. On phones and
+narrower screens **Library** opens the same catalogue as a dialog. Nothing is
+uploaded and no account is needed — a downloaded world is an ordinary world you
+own outright, which you can edit, export, or delete like any other.
 
 The shelf is behind two tabs, because the books are two different offers. Each
 tab carries its count, so you can see the shape of the catalogue before opening
@@ -601,6 +605,9 @@ it will not do:
 - **It never overrides *All chapters*.** If you have chosen to see the whole
   book, reading does not quietly close that again.
 
+In a series, **View all chapters** shows the current book’s cast and items, plus
+those you already know from earlier books you’ve marked as read.
+
 **You can listen to it.** **Read aloud** in the same row reads the book to you
 from the scene on screen, a sentence at a time, each one marked as it is
 spoken. Your place moves on as you listen, as it does as you read, and never
@@ -659,7 +666,14 @@ a notice rather than the question the chapter rows ask, because there is no
 moment to ask you in the middle of reading.
 
 **Telling it how far you have got** is two taps: open **Book** on **Cards** and
-press **Read to here** on the chapter you have reached. The reading notice on the
+press **Read to here** on the chapter you have reached.
+
+When an edition has several volumes in a single world, **Reading volumes** on
+the dashboard opens each volume at its first chapter. Use **Next chapter** in
+the book to keep reading. At a volume break the button names the next volume.
+Your reading position carries across the volumes.
+
+The reading notice on the
 dashboard links straight to it. The previous/next steppers in the top bar work
 too, but they move a scene at a time, so they are for nudging along rather than
 for jumping.
@@ -3567,6 +3581,39 @@ every dismissal. The defaults were set by running the checks over the Library's
 published novels: they find about four things in a 2,500-word scene of one.
 The settings and the dismissals travel with the book in its backup.
 
+### Speech pass
+
+**Speech pass**, beside **Prose pass** on Read, reads the dialogue in your
+written scenes across quotation marks (`“…”`, `"…"`, `„…“`, `‘…’`), quotation
+dashes (`—`, `–`, `―`, and ASCII `--` at paragraph start), guillemets (`«…»`,
+`»…«`), and corner brackets (`「…」`, `『…』`), attributing lines from each scene's
+cast, character aliases, clause-local narration, colon-introduced beats, and
+two-person turn-taking — without requiring manual tagging or English-only rules.
+
+![Speech pass](images/166-speech-pass.png)
+
+- Each attributed line is underlined in its speaker's colour on the page;
+  heuristic attributions (turn-taking or colon beats) carry an **Inferred**
+  badge, and ambiguous lines in crowded rooms stay **Unattributed** with a
+  dashed amber underline so you can assign them with one click.
+- Click one speaker chip in the side card to isolate their lines on the page, or
+  click a second speaker to focus on a two-character exchange while the rest of
+  the scene dims.
+- Manual speaker pins (or **Not dialogue** marks for signs and epigraphs) anchor
+  to the words themselves, follow scenes across splits and joins, and travel
+  with the book in `.pwk` backups. If your book mixes punctuation traditions,
+  choose a specific **Dialogue punctuation** style under **World settings →
+  Prose checks**.
+- In **reading mode**, **Speech** in the reader row toggles those same speaker
+  underlines on or off in read-only form — gated to scenes and characters you
+  have reached, with no controls to assign or pin speakers. While **Speech** is
+  on, speakers are assigned distinct high-contrast colours per scene (so colours
+  may shift between scenes as the cast changes), and **In this scene** frames
+  each speaking character's portrait in their matching colour as a key (or
+  quietly notes when no speakers are named in that scene).
+
+![Reading mode Speech highlights and In this scene colour key](images/168-reading-speech.png)
+
 ### Notes from beta readers
 
 Send a beta reader the book as a `.pwk` (**Export a .pwk copy…** in World
@@ -3784,6 +3831,12 @@ Opening a character gives you a tabbed profile:
   never seen. Scenes they are in on the phone are counted apart too, and listed
   under **On the phone in**: *Appearances 0 · 3 on the phone* is a voice the
   reader hears and never sees.
+- **Speech** — every spoken line attributed to this character across the book,
+  grouped by scene, together with self-relative speech patterns (cadence,
+  question and exclamation rates, share of dialogue in their scenes, distinctive
+  words compared against the rest of the cast, and similar-rhythm notes — all
+  language-agnostic). In Reading mode, it shows only the lines spoken up to your
+  reading place.
 - **Goals** — their inner life (see below).
 - **Relationships**, **Lore**, and **Factions** — their connections and
   affiliations.
@@ -3795,6 +3848,8 @@ someone who turns out to have survived appears alive when the book shows their
 return. Moving the cursor back restores what was known before the correction.
 
 ![Character detail](images/07-character-detail.png)
+
+![Character Speech tab](images/167-character-speech.png)
 
 **Recorded state is not an entrance.** *Current State* and a scene's **cast** are
 two different records, and both are worth keeping. A saved state says *where this
@@ -4821,9 +4876,11 @@ line under its title in a result, not the same line twice.
 
 ## Relationships
 
-The Relationships graph visualises how your cast connects. Each edge is a
-labelled, colour-coded relationship (allies, rivals, family, lovers…), and the
-graph is fully pannable/zoomable with a minimap.
+**Relations** brings together two views of how your cast connects behind the
+**Network** and **Family tree** tabs in the header. The **Network** graph
+visualises how your cast connects across allies, rivals, family, and lovers:
+each edge is labelled and colour-coded, and the graph is fully pannable and
+zoomable with a minimap.
 
 Create a relationship with the form or drag from one character node to another.
 Relationships may be bidirectional or directed, and carry a label, strength,
@@ -4902,9 +4959,11 @@ it happens.
 
 ## Family tree
 
-Who is whose parent, child and partner, drawn as a tree that follows the story:
-births, deaths and marriages happen at their scenes, and a succession passes down
-the line as people die.
+Found under **Relations → Family tree** (or directly from a character's
+**Family** section), this view draws who is whose parent, child and partner —
+with each character's portrait on their card — as a tree that follows the story:
+births, deaths and marriages happen at their scenes, and a succession passes
+down the line as people die.
 
 **Saying who is family.** A character's **Overview** has a **Family** section.
 **Add a parent**, **Add a partner** and **Add a child** each ask who, of what kind,

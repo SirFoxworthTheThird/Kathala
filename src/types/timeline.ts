@@ -37,6 +37,20 @@ export interface Chapter {
 
 export type EventStatus = 'idea' | 'outline' | 'draft' | 'revised' | 'final'
 
+/**
+ * A writer's explicit speaker assignment on one spoken stretch of a scene.
+ * Anchored to its words (`noteAnchor.ts`) so edits elsewhere in the scene
+ * do not shift it. `speakerId: null` marks a quoted span as non-dialogue
+ * (e.g. a sign, a title, or an epigraph).
+ */
+export interface SpeechPin {
+  id: string
+  quote: string
+  prefix: string
+  suffix: string
+  speakerId: string | null
+}
+
 export interface WorldEvent {
   id: string
   worldId: string
@@ -78,6 +92,8 @@ export interface WorldEvent {
   povCharacterId: string | null
   /** Marks the event as a flashback/retrospective — suppresses present-state continuity checks. */
   isFlashback: boolean
+  /** Optional text-anchored manual speaker overrides for Speech & Speech pass. */
+  speechPins?: SpeechPin[]
   createdAt: number
   updatedAt: number
   /** Operation-journal bookkeeping (#115); absent on pre-v52 records. */

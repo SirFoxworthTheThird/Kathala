@@ -48,6 +48,7 @@ import { cn } from '@/lib/utils'
 import type { Character, Relationship, RelationshipSentiment, RelationshipStrength, RelationshipSnapshot } from '@/types'
 import { useGate } from '@/db/hooks/ReadingGateContext'
 import { layoutRelationshipGraph, neighbourhood } from './graphLayout'
+import { RelationsViewTabs } from '@/components/RelationsViewTabs'
 import { bookPosition } from '@/lib/bookOrder'
 
 // ─── Custom Node ────────────────────────────────────────────────────────────
@@ -673,27 +674,47 @@ export default function RelationshipGraphView() {
     ? `Ch. ${createStartChapter.number} — ${createStartChapter.title}${createStartEvent ? ` / ${createStartEvent.title}` : ''}`
     : null
 
+  const topBar = (
+    <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-[hsl(var(--border))] bg-[hsl(var(--card))] px-4 py-2">
+      <div className="flex items-center gap-2">
+        <Network className="h-4 w-4 shrink-0 text-[hsl(var(--muted-foreground))]" aria-hidden="true" />
+        <h1 className="text-base font-semibold leading-tight text-[hsl(var(--foreground))]">Relations</h1>
+        {relationships.length > 0 && (
+          <span className="shrink-0 rounded-full bg-[hsl(var(--muted))] px-1.5 py-0.5 text-xs font-medium tabular-nums text-[hsl(var(--muted-foreground))]">
+            {relationships.length}
+          </span>
+        )}
+      </div>
+      <RelationsViewTabs active="network" />
+    </div>
+  )
+
   if (characters.length === 0) {
     return (
-      <EmptyState
-        icon={Network}
-        preview={<ScreenMiniPreview kind="relations" />}
-        title="No relationships yet"
-        description="Define how characters know and feel about each other."
-        action={
-          <Button onClick={() => navigate(`/worlds/${worldId}/characters`)}>
-            <Plus className="h-4 w-4" /> Add Relationship
-          </Button>
-        }
-        className="h-full"
-      />
+      <div className="flex h-full flex-col">
+        {topBar}
+        <EmptyState
+          icon={Network}
+          preview={<ScreenMiniPreview kind="relations" />}
+          title="No relationships yet"
+          description="Define how characters know and feel about each other."
+          action={
+            <Button onClick={() => navigate(`/worlds/${worldId}/characters`)}>
+              <Plus className="h-4 w-4" /> Add Relationship
+            </Button>
+          }
+          className="flex-1"
+        />
+      </div>
     )
   }
 
   return (
-    <div className="relative flex h-full">
-      {/* The theme's own ground: it stayed navy under Paper's cream and Gothic's red-black (UX-3-6). */}
-      <div className="flex-1 relative" style={{ background: 'hsl(var(--background))' }}>
+    <div className="flex h-full flex-col">
+      {topBar}
+      <div className="relative flex min-h-0 flex-1">
+        {/* The theme's own ground: it stayed navy under Paper's cream and Gothic's red-black (UX-3-6). */}
+        <div className="flex-1 relative" style={{ background: 'hsl(var(--background))' }}>
         <ReactFlow
           nodes={nodes}
           edges={edges}
@@ -755,62 +776,60 @@ export default function RelationshipGraphView() {
             the right of Generate with AI. Its buttons wrap instead.
           */}
           <Panel position="top-left" style={allFactions.length > 0 ? { maxWidth: 'calc(100% - 9rem)' } : undefined}>
-            <div ref={toolbarRef} className="flex flex-col items-start gap-2">
+            <div ref={toolbarRef} className="flex flex-wrap items-center gap-2">
               {!gate.active && (
-                <div className="flex flex-wrap items-center gap-2">
+                <>
                   <Button size="sm" className="gap-1.5 shadow-md" onClick={() => { setPendingConn(null); setCreating(true) }} disabled={characters.length < 2}>
                     <Plus className="h-4 w-4" /> New Relationship
                   </Button>
                   <Button size="sm" variant="outline" className="gap-1.5 shadow-md" onClick={() => setAiOpen(true)}>
                     <Sparkles className="h-4 w-4" /> Generate with AI
                   </Button>
-                </div>
+                </>
               )}
 
               {/* Two ways to make a large cast readable: rearrange it, or draw
                   less of it. Without either, forty-five characters is a knot. */}
-              <div className="flex flex-wrap items-center gap-2">
-                <Button size="sm" variant="outline" className="gap-1.5 shadow-md" onClick={tidyUp} title="Rearrange the graph, discarding any cards you have moved by hand">
-                  <LayoutGrid className="h-4 w-4" /> Tidy up
-                </Button>
+              <Button size="sm" variant="outline" className="gap-1.5 shadow-md" onClick={tidyUp} title="Rearrange the graph, discarding any cards you have moved by hand">
+                <LayoutGrid className="h-4 w-4" /> Tidy up
+              </Button>
 
-                <div className="flex items-center gap-1.5 rounded-md border border-[hsl(var(--border))] bg-[hsl(var(--card))] px-2 py-1 shadow-md">
-                  <Focus className="h-3.5 w-3.5 text-[hsl(var(--muted-foreground))]" aria-hidden="true" />
-                  <select
-                    aria-label="Focus on one character"
-                    value={focusId ?? ''}
-                    onChange={(e) => setFocusId(e.target.value || null)}
-                    className="h-6 max-w-[10rem] rounded bg-transparent text-xs text-[hsl(var(--foreground))] focus:outline-none focus:ring-1 focus:ring-[hsl(var(--ring))]"
-                  >
-                    <option value="">Everyone</option>
-                    {characters.map((c) => (
-                      <option key={c.id} value={c.id}>{c.name}</option>
-                    ))}
-                  </select>
-                  {focusId && (
-                    <select
-                      aria-label="How far from them to show"
-                      value={focusDepth}
-                      onChange={(e) => setFocusDepth(Number(e.target.value))}
-                      className="h-6 rounded bg-transparent text-xs text-[hsl(var(--foreground))] focus:outline-none focus:ring-1 focus:ring-[hsl(var(--ring))]"
-                    >
-                      <option value={1}>who they know</option>
-                      <option value={2}>and who those know</option>
-                    </select>
-                  )}
-                </div>
-
+              <div className="flex items-center gap-1.5 rounded-md border border-[hsl(var(--border))] bg-[hsl(var(--card))] px-2 py-1 shadow-md">
+                <Focus className="h-3.5 w-3.5 text-[hsl(var(--muted-foreground))]" aria-hidden="true" />
+                <select
+                  aria-label="Focus on one character"
+                  value={focusId ?? ''}
+                  onChange={(e) => setFocusId(e.target.value || null)}
+                  className="h-6 max-w-[10rem] rounded bg-transparent text-xs text-[hsl(var(--foreground))] focus:outline-none focus:ring-1 focus:ring-[hsl(var(--ring))]"
+                >
+                  <option value="">Everyone</option>
+                  {characters.map((c) => (
+                    <option key={c.id} value={c.id}>{c.name}</option>
+                  ))}
+                </select>
                 {focusId && (
-                  <span className="rounded-md bg-[hsl(var(--card))] px-2 py-1 text-[11px] text-[hsl(var(--muted-foreground))] shadow-md">
-                    {nodes.length} of {characters.length} shown
-                  </span>
+                  <select
+                    aria-label="How far from them to show"
+                    value={focusDepth}
+                    onChange={(e) => setFocusDepth(Number(e.target.value))}
+                    className="h-6 rounded bg-transparent text-xs text-[hsl(var(--foreground))] focus:outline-none focus:ring-1 focus:ring-[hsl(var(--ring))]"
+                  >
+                    <option value={1}>who they know</option>
+                    <option value={2}>and who those know</option>
+                  </select>
                 )}
-
-                {/* A big cast fits on screen only at a zoom where the labels are
-                    illegible, so they are dropped — but silently dropping them
-                    would leave a reader thinking the graph has none. */}
-                <ZoomHint edgeCount={edges.length} />
               </div>
+
+              {focusId && (
+                <span className="rounded-md bg-[hsl(var(--card))] px-2 py-1 text-[11px] text-[hsl(var(--muted-foreground))] shadow-md">
+                  {nodes.length} of {characters.length} shown
+                </span>
+              )}
+
+              {/* A big cast fits on screen only at a zoom where the labels are
+                  illegible, so they are dropped — but silently dropping them
+                  would leave a reader thinking the graph has none. */}
+              <ZoomHint edgeCount={edges.length} />
             </div>
           </Panel>
           <Controls />
@@ -1060,9 +1079,10 @@ export default function RelationshipGraphView() {
           initialB={pendingConn?.b ?? ''}
         />
       )}
-      {worldId && (
-        <GenerateRelationshipsDialog open={aiOpen} onOpenChange={setAiOpen} worldId={worldId} />
-      )}
+        {worldId && (
+          <GenerateRelationshipsDialog open={aiOpen} onOpenChange={setAiOpen} worldId={worldId} />
+        )}
+      </div>
     </div>
   )
 }

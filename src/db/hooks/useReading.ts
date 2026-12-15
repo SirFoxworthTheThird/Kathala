@@ -4,7 +4,7 @@ import { db, bibleOf } from '@/db/database'
 import { useActiveEventId, useAppStore } from '@/store'
 import { useWorld } from '@/db/hooks/useWorlds'
 import {
-  firstAppearances, hiddenCount, isRevealed, mapGatewayFirstAppearances, readingProgress, revealed, sortKeysByEvent,
+  firstAppearances, hiddenCount, isRevealed, mapGatewayFirstAppearances, readingProgress, sortKeysByEvent,
   type Appearance, type ReadingProgress, type SortKey,
 } from '@/lib/spoilers'
 import { nameAt, aliasesAt, type Named } from '@/lib/characterNames'
@@ -163,7 +163,8 @@ export function useReadingGate(worldId: string | null): ReadingGate {
         db.mapLayers.where('worldId').equals(bibleOf(worldId)).toArray(),
         db.itemCustody.where('worldId').equals(worldId).toArray(),
       ])
-      return { events, chapters, charSnaps, itemPlacements, locSnaps, itemSnaps, regionSnaps, characters, items, markers, layers, custody, earlierMet: await metEarlier(worldId) }
+      const book = await db.worlds.get(worldId)
+      return { events, chapters, charSnaps, itemPlacements, locSnaps, itemSnaps, regionSnaps, characters, items, markers, layers, custody, inSeries: !!book?.seriesId, earlierMet: await metEarlier(worldId) }
     },
     [worldId, readingMode],
     null,
@@ -247,9 +248,16 @@ export function useReadingGate(worldId: string | null): ReadingGate {
       ...firstSeen.keys(),
     ])
 
+    // At the end of a series book, people and items still need a recorded
+    // appearance in this book or an earlier book the reader has read.
+    const sharedRoster = data.inSeries && cursor === null
+      ? new Set([...data.characters, ...data.items].map(row => row.id))
+      : null
+    const visible = (id: string) => isRevealed(id, firstSeen, sharedRoster?.has(id) ? Infinity : cursor)
+
     // Reveals reached at the cursor whose head the reader has met: see `identityOf`.
     const heads = revealedHeads(data.characters, (c) =>
-      revealReached(c, cursor, (id) => sortKeyByEvent.get(id)) && isRevealed(c.revealedAs!.characterId, firstSeen, cursor))
+      revealReached(c, cursor, (id) => sortKeyByEvent.get(id)) && visible(c.revealedAs!.characterId))
 
     return {
       active: true,
@@ -258,8 +266,8 @@ export function useReadingGate(worldId: string | null): ReadingGate {
       identityOf: (id) => heads.get(id) ?? id,
       selves: (id) => [id, ...[...heads].filter(([, head]) => head === id).map(([member]) => member)],
       group: (records) => presentRoster(records, heads),
-      isRevealed: (entityId: string) => isRevealed(entityId, firstSeen, cursor),
-      filter: <T extends { id: string }>(records: readonly T[]) => revealed(records, firstSeen, cursor),
+      isRevealed: visible,
+      filter: <T extends { id: string }>(records: readonly T[]) => records.filter((row) => visible(row.id)),
       hidden: <T extends { id: string }>(records: readonly T[]) => hiddenCount(records, firstSeen, cursor),
       hiddenCounts: {
         characters: hiddenCount(data.characters, firstSeen, cursor),
@@ -282,7 +290,7 @@ export function useReadingGate(worldId: string | null): ReadingGate {
         return at === undefined || at <= cursor
       },
       linksRevealed: (entityIds) => {
-        if (cursor === null || !entityIds || entityIds.length === 0) return true
+        if (!entityIds || entityIds.length === 0) return true
         /*
           Only ids this gate has a model for hold a record back.
 
@@ -300,7 +308,7 @@ export function useReadingGate(worldId: string | null): ReadingGate {
           A character, item or place that never appears is still in a roster, so
           it stays hidden and the fault that rule exists for stays fixed.
         */
-        return entityIds.every((id) => !modelled.has(id) || isRevealed(id, firstSeen, cursor))
+        return entityIds.every((id) => !modelled.has(id) || visible(id))
       },
       names: (records) => records.map((c) => {
         const renamed = !!(c.nameChanges?.length || c.aliasesFrom?.length)

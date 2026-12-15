@@ -1,6 +1,7 @@
 import { test, expect, type Page } from '@playwright/test'
 import { resetDB } from './helpers/reset'
 import { settle } from './helpers/settle'
+import { ensureLibraryOpen } from './helpers/library'
 
 /**
  * Two shelves on the world selector.
@@ -21,7 +22,7 @@ async function newWorld(page: Page, name: string) {
 }
 
 async function downloadBook(page: Page, title: string) {
-  await page.getByRole('button', { name: 'Library', exact: true }).click()
+  await ensureLibraryOpen(page)
   const row = page.locator('li', { hasText: title }).first()
   await row.getByRole('button', { name: /^Download \(/ }).click()
   await expect(page).toHaveURL(/#\/worlds\//, { timeout: 120_000 })
