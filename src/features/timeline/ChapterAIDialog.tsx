@@ -217,27 +217,19 @@ OUTPUT FORMAT
     // ... 2–5 events total, sortOrder increments by 1. Rate every event's "tension" (1–5) so the pacing curve is populated.
   ],
   "characterSnapshots": [
-    // One entry per character PER EVENT
+    // One entry per character at an event where something about them CHANGES — give ONLY what changes
     {
       "id": "<new uuid>",
       "worldId": "${worldId}",
       "characterId": "<char id from list>",
       "eventId": "<id of the specific event>",
-      "isAlive": true,
-${hasLocations
-  ? `      "currentLocationMarkerId": "<markerId where this character is, or null>",
-      "currentMapLayerId": "<mapLayerId matching the markerId, or null>",`
-  : `      "currentLocationMarkerId": null,
-      "currentMapLayerId": null,`}
-      "inventoryItemIds": ${hasItems ? '["<item id if this character is carrying this item during this event, otherwise []>"]' : '[]'},
-      "inventoryNotes": "",
-      "statusNotes": "<1–2 sentences: what this character is doing or experiencing>",
-      "travelModeId": null,
-      "sortKey": null,
-      "createdAt": ${ts},
-      "updatedAt": ${ts}
+      "statusNotes": "<1–2 sentences: what this character is doing or experiencing now>"${hasLocations ? `,
+      "currentLocationMarkerId": "<markerId where they are now — only if they moved>",
+      "currentMapLayerId": "<mapLayerId matching that markerId>"` : ''}${hasItems ? `,
+      "inventoryItemIds": ["<every item id they carry from this event on — only if that changed>"]` : ''},
+      "isAlive": false
     }
-    // Repeat for every character × event combination
+    // Omit a field to leave it as it was. Omit "isAlive" unless they die (false) or come back (true).
   ]${hasRelationships ? `,
   "relationshipSnapshots": [
     // One entry per relationship PER EVENT where the relationship is active or changes
@@ -267,15 +259,15 @@ ${isUpdate ? `1. The chapter.id MUST be exactly "${chapterToUpdate!.chapter.id}"
    All event ids, snapshot ids and relationship snapshot ids must be new UUIDs (v4 format).
 2. Every characterId in events and snapshots MUST be one of the ids listed above.
 3. Every itemId in involvedItemIds and inventoryItemIds MUST be one of the item ids listed above.
-4. Write a characterSnapshot for EVERY character × EVERY event combination. Carry forward last known state if a character is not present.
-5. Set isAlive: false in any snapshot after the event where the character dies.
+4. Write a characterSnapshot ONLY where something about a character changes at that event: they first appear, their situation shifts, they move, gain or lose an item, or die. Give only the fields that change — a field left out stays as it was, so never repeat unchanged state.
+5. Set isAlive: false at the event where the character dies (and only there).
 6. Set eventId in each snapshot to the id of the specific event it belongs to.
 7. sortOrder in events starts at 0 and increments by 1.${hasLocations ? `
-8. Character snapshots: set currentLocationMarkerId + currentMapLayerId to where the character is. Use null if unknown.
+8. Character snapshots: when a character moves, set currentLocationMarkerId + currentMapLayerId to where they are now. Leave both out if they did not move or you don't know.
 9. Events: set locationMarkerId to where the event takes place, or null.
 10. Do NOT invent new location IDs — only use the markerId values listed above.` : `
-8. No locations defined yet — leave currentLocationMarkerId and currentMapLayerId as null.`}${hasItems ? `
-${hasLocations ? '11' : '9'}. Set inventoryItemIds on character snapshots to the items each character is carrying at that event. Use only item ids from the list above.` : ''}${hasRelationships ? `
+8. No locations defined yet — leave currentLocationMarkerId and currentMapLayerId out.`}${hasItems ? `
+${hasLocations ? '11' : '9'}. When what a character carries changes, set inventoryItemIds to EVERY item they carry from that event on (not just the new one). Use only item ids from the list above.` : ''}${hasRelationships ? `
 ${hasLocations ? (hasItems ? '12' : '11') : (hasItems ? '10' : '9')}. Every relationshipId in relationshipSnapshots MUST be one of the ids listed above.
 ${hasLocations ? (hasItems ? '13' : '12') : (hasItems ? '11' : '10')}. Include a relationshipSnapshot for each relationship that plays a role in this chapter, for each relevant event. Omit relationships with no bearing on this chapter.` : ''}
 ${hasLocations ? (hasItems ? (hasRelationships ? '14' : '12') : (hasRelationships ? '12' : '11')) : (hasItems ? (hasRelationships ? '11' : '10') : (hasRelationships ? '10' : '9'))}. Output ONLY the JSON object, starting with { and ending with }.

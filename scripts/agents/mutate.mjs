@@ -17,7 +17,7 @@
 import { readFileSync, writeFileSync, appendFileSync } from 'node:fs'
 import { spawnSync } from 'node:child_process'
 import path from 'node:path'
-import { applyEdits, landed, readMutants, verdict } from './mutation.mjs'
+import { applyEdits, dirtyTargets, landed, readMutants, verdict } from './mutation.mjs'
 
 function args(argv) {
   const out = { file: null, root: process.cwd(), only: null, kind: null, log: null }
@@ -68,6 +68,12 @@ function main() {
   const opts = args(process.argv.slice(2))
   const all = readMutants(JSON.parse(readFileSync(opts.file, 'utf8')))
   const todo = all.filter((m) => (!opts.only || opts.only.has(m.name)) && (!opts.kind || m.kind === opts.kind))
+  const files = [...new Set(todo.map((m) => m.file))]
+  const before = dirtyTargets(sh(`git status --porcelain -- ${files.map(quote).join(' ')}`, opts.root, 60_000).out)
+  if (before.length) {
+    console.error(`A file to mutate is not as git has it — a run killed part-way leaves its mutant behind:\n  ${before.join('\n  ')}\nCommit or restore it (git checkout -- <file>) first.`)
+    process.exit(1)
+  }
   const touched = new Set()
   const tally = {}
   for (const m of todo) {

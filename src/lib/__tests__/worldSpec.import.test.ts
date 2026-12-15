@@ -2,6 +2,11 @@ import 'fake-indexeddb/auto'
 import { describe, it, expect, beforeEach } from 'vitest'
 import { db } from '@/db/database'
 import { createWorldFromSpec, type WorldSpec } from '@/lib/worldSpec'
+import { sayPerson } from '@/db/hooks/useSnapshots'
+import { createLocationMarker } from '@/db/hooks/useLocationMarkers'
+import { personAtScene } from '@/lib/stateAt'
+import { storyOf } from '@/lib/stateEngine'
+import type { PersonRecord } from '@/lib/personState'
 
 beforeEach(async () => {
   await db.delete()
@@ -44,12 +49,13 @@ describe('createWorldFromSpec', () => {
     const aria = characters.find((c) => c.name === 'Aria')!
     expect(aria).toBeDefined()
 
-    // Snapshot inventory references the real imported item id.
+    // Aria holds the Sunblade from the scene she takes it up: custody, on the real item id.
     const items = await db.items.where('worldId').equals(worldId).toArray()
     const sunblade = items.find((i) => i.name === 'Sunblade')!
-    const ariaSnaps = await db.characterSnapshots.where('worldId').equals(worldId).toArray()
-    const ariaInv = ariaSnaps.find((s) => s.characterId === aria.id && (s.inventoryItemIds?.length ?? 0) > 0)
-    expect(ariaInv?.inventoryItemIds).toEqual([sunblade.id])
+    const custody = await db.itemCustody.where('worldId').equals(worldId).toArray()
+    expect(custody).toEqual([expect.objectContaining({ itemId: sunblade.id, holderId: aria.id })])
+    const records = await db.characterSnapshots.where('worldId').equals(worldId).toArray()
+    expect(records.every((r) => !('inventoryItemIds' in r))).toBe(true)
 
     // Faction membership resolved by name.
     const memberships = await db.factionMemberships.where('worldId').equals(worldId).toArray()
@@ -68,4 +74,35 @@ describe('createWorldFromSpec', () => {
     // No scene prose is generated.
     expect(await db.sceneTexts.where('worldId').equals(worldId).count()).toBe(0)
   })
+
+  it('keeps a place the writer sets later: an imported record does not say "nowhere"', async () => {
+    const worldId = await createWorldFromSpec({
+      world: { name: 'W' },
+      characters: [{ name: 'Aria' }],
+      chapters: [
+        { title: 'One', events: [{ title: 'e1', characters: ['Aria'], changes: [{ who: 'Aria', note: 'Brave.' }] }] },
+        { title: 'Two', events: [{ title: 'e2', characters: ['Aria'] }] },
+        { title: 'Three', events: [{ title: 'e3', characters: ['Aria'], changes: [{ who: 'Aria', note: 'Tired.' }] }] },
+      ],
+    })
+    const aria = (await db.characters.where('worldId').equals(worldId).first())!
+    const byTitle = new Map((await db.events.where('worldId').equals(worldId).toArray()).map((e) => [e.title, e.id]))
+    const keep = await createLocationMarker({ worldId, mapLayerId: null, name: 'Keep', description: '', iconType: 'building' })
+    await sayPerson(worldId, aria.id, byTitle.get('e1')!, { currentLocationMarkerId: keep.id, currentMapLayerId: null, statusNotes: 'Afraid.' })
+
+    const story = storyOf(
+      await db.events.where('worldId').equals(worldId).toArray(),
+      await db.chapters.where('worldId').equals(worldId).toArray(),
+      await db.timelines.where('worldId').equals(worldId).toArray(),
+    )
+    const records = (await db.characterSnapshots.where('worldId').equals(worldId).toArray()) as PersonRecord[]
+    const at = (title: string) => personAtScene(records, byTitle.get(title)!, story)
+    // Still at the Keep two scenes on, where the import only noted she was tired.
+    expect(at('e2')?.currentLocationMarkerId).toBe(keep.id)
+    expect(at('e3')?.currentLocationMarkerId).toBe(keep.id)
+    expect(at('e3')?.statusNotes).toBe('Tired.')
+    // The correction at e1 reaches e2, where the import said nothing new.
+    expect(at('e2')?.statusNotes).toBe('Afraid.')
+  })
 })
+

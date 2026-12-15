@@ -440,7 +440,8 @@ test('help answers the question a reader actually has', async ({ page }) => {
   await page.getByRole('button', { name: 'Help' }).click()
   await settle(page)
 
-  const reading = await page.getByRole('button', { expanded: false }).allTextContents()
+  const help = page.getByRole('dialog', { name: 'Help' })
+  const reading = await help.locator('button[aria-expanded]').allTextContents()
   expect(reading.some((t) => t.includes('Reading a book')), `sections: ${reading.join(' | ')}`).toBe(true)
   // And the ones describing screens a reader does not have are gone.
   expect(reading.some((t) => t.includes('Database health'))).toBe(false)
@@ -454,7 +455,7 @@ test('help answers the question a reader actually has', async ({ page }) => {
   await settle(page)
   await page.getByRole('button', { name: 'Help' }).click()
   await settle(page)
-  const writing = await page.getByRole('button', { expanded: false }).allTextContents()
+  const writing = await help.locator('button[aria-expanded]').allTextContents()
   expect(writing.some((t) => t.includes('Database health'))).toBe(true)
   expect(writing.some((t) => t.includes('Reading a book'))).toBe(false)
 })

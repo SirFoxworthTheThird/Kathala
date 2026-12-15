@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { applyEdits, landed, readMutants, verdict } from './mutation.mjs'
+import { applyEdits, dirtyTargets, landed, readMutants, verdict } from './mutation.mjs'
 
 /*
   The mutation runner's pure half (`mutation.mjs`). Each rule here is one that
@@ -74,3 +74,11 @@ describe('readMutants', () => {
     expect(() => readMutants([{ ...one, edits: [{ old: 'a' }] }])).toThrow(/edit/)
   })
 })
+
+describe('dirtyTargets', () => {
+  it('names the files git reports as changed, and none when the tree is clean', () => {
+    expect(dirtyTargets('')).toEqual([])
+    expect(dirtyTargets(' M src/lib/speech.ts\n?? src/lib/new.ts\n')).toEqual(['src/lib/speech.ts', 'src/lib/new.ts'])
+  })
+})
+

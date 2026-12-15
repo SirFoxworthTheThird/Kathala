@@ -14,6 +14,10 @@ import { setSceneText } from '@/db/hooks/useManuscript'
 import { pendingUndo, redoLast, undoLast } from '@/db/hooks/useOperations'
 import { applyChapterAIImport, type ChapterAIImportData } from '@/db/hooks/useChapterAIImport'
 import type { Chapter, CharacterSnapshot, RelationshipSnapshot, WorldEvent } from '@/types'
+import { createLocationMarker } from '@/db/hooks/useLocationMarkers'
+import { personAtScene } from '@/lib/stateAt'
+import { storyOf } from '@/lib/stateEngine'
+import type { PersonRecord } from '@/lib/personState'
 
 beforeEach(async () => {
   await db.delete()
@@ -335,4 +339,36 @@ describe('applyChapterAIImport', () => {
     expect((await db.characterGoals.get(goal.id))?.startEventId).toBeNull()
     expect((await db.characterGoals.get(goal.id))?.endEventId).toBeNull()
   })
+
+  it('an entry says only what it gives: a note, an item or a place left out stays as it was', async () => {
+    const { world, tl, alice, bob, key, e1 } = await seedWorld()
+    const keep = await createLocationMarker({ worldId: world.id, mapLayerId: null, name: 'Keep', description: '', iconType: 'building' })
+    await sayPerson(world.id, alice.id, e1.id, { currentLocationMarkerId: keep.id, currentMapLayerId: null })
+    const now = Date.now()
+    const ev = (id: string, sortOrder: number) => ({
+      id, worldId: world.id, chapterId: 'ch-2', timelineId: tl.id, title: id, description: '',
+      locationMarkerId: null, involvedCharacterIds: [alice.id, bob.id], mentionedCharacterIds: [], involvedItemIds: [],
+      tags: [], sortOrder, travelDays: null, inWorldTime: null, tension: null, structureBeat: null, status: 'draft',
+      povCharacterId: null, isFlashback: false, threadIds: [], createdAt: now, updatedAt: now,
+    }) as WorldEvent
+    await applyChapterAIImport({
+      chapter: { id: 'ch-2', worldId: world.id, timelineId: tl.id, number: 2, title: 'Two', synopsis: '', notes: '', wordGoal: null, createdAt: now, updatedAt: now } as Chapter,
+      events: [ev('ev-a', 0)],
+      characterSnapshots: [
+        // As the old prompt wrote every entry: a null place where unknown, empty notes, no inventory.
+        { id: 's1', worldId: world.id, characterId: alice.id, eventId: 'ev-a', isAlive: true, currentLocationMarkerId: null, currentMapLayerId: null, statusNotes: '', inventoryNotes: '' } as unknown as CharacterSnapshot,
+        // A change: Bob's note.
+        { id: 's2', worldId: world.id, characterId: bob.id, eventId: 'ev-a', statusNotes: 'Crossing' } as unknown as CharacterSnapshot,
+      ],
+    }, false)
+
+    const story = storyOf(await db.events.where('worldId').equals(world.id).toArray(), await db.chapters.where('worldId').equals(world.id).toArray(), [tl])
+    const records = (await db.characterSnapshots.where('worldId').equals(world.id).toArray()) as PersonRecord[]
+    const alicesAt = personAtScene(records.filter((r) => r.characterId === alice.id), 'ev-a', story)
+    expect(alicesAt?.statusNotes).toBe('Carrying the key')
+    expect(alicesAt?.currentLocationMarkerId).toBe(keep.id)
+    expect(await inventoryOf(world.id, alice.id, 'ev-a')).toEqual([key.id])
+    expect(personAtScene(records.filter((r) => r.characterId === bob.id), 'ev-a', story)?.statusNotes).toBe('Crossing')
+  })
 })
+

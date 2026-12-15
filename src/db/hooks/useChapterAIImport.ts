@@ -1,4 +1,5 @@
 import { db } from '@/db/database'
+import type { PersonSaid } from '@/lib/personState'
 import type { Chapter, CharacterSnapshot, RelationshipSnapshot, WorldEvent } from '@/types'
 import { giveTo, inventoryOf, takeFrom } from './useCustody'
 import { journalGroup } from './useOperations'
@@ -11,6 +12,26 @@ export interface ChapterAIImportData {
   events: WorldEvent[]
   characterSnapshots: CharacterSnapshot[]
   relationshipSnapshots?: RelationshipSnapshot[]
+}
+
+/**
+ * What an AI's character entry says, and only that (Part B2). The prompt asks
+ * for changes only, so a field left out is not said: an empty note does not
+ * clear the last one, and a place of null — what the prompt used to ask for
+ * where the place was unknown — does not put them nowhere.
+ */
+export function saidBy(snap: Partial<CharacterSnapshot>): PersonSaid {
+  const said: PersonSaid = {}
+  if (typeof snap.isAlive === 'boolean') said.isAlive = snap.isAlive
+  if (snap.revived !== undefined) said.revived = snap.revived
+  if (typeof snap.currentLocationMarkerId === 'string' && snap.currentLocationMarkerId) {
+    said.currentLocationMarkerId = snap.currentLocationMarkerId
+    said.currentMapLayerId = snap.currentMapLayerId ?? null
+  }
+  if (typeof snap.travelModeId === 'string' && snap.travelModeId) said.travelModeId = snap.travelModeId
+  if (typeof snap.statusNotes === 'string' && snap.statusNotes.trim()) said.statusNotes = snap.statusNotes
+  if (typeof snap.inventoryNotes === 'string' && snap.inventoryNotes.trim()) said.inventoryNotes = snap.inventoryNotes
+  return said
 }
 
 /**
@@ -99,35 +120,27 @@ export async function applyChapterAIImport(
       for (const ev of sortedEvents) {
         const evSnaps = data.characterSnapshots.filter((s) => s.eventId === ev.id)
         for (const snap of evSnaps) {
-          await sayPerson(worldId, snap.characterId, snap.eventId, {
-            isAlive: snap.isAlive,
-            ...(snap.revived !== undefined ? { revived: snap.revived } : {}),
-            currentLocationMarkerId: snap.currentLocationMarkerId ?? null,
-            currentMapLayerId: snap.currentMapLayerId ?? null,
-            travelModeId: snap.travelModeId ?? null,
-            statusNotes: snap.statusNotes ?? '',
-            inventoryNotes: snap.inventoryNotes ?? '',
-          })
+          await sayPerson(worldId, snap.characterId, snap.eventId, saidBy(snap))
         }
 
         // Custody diff in two passes (gains before losses) so a hand-off from A
         // to B in the same scene records one clean transfer instead of drop+give.
+        // An entry with no inventory says nothing about what they carry.
+        const carrying = evSnaps.filter((snap) => Array.isArray(snap.inventoryItemIds))
         const beforeByChar = new Map<string, string[]>()
-        for (const snap of evSnaps) {
+        for (const snap of carrying) {
           beforeByChar.set(snap.characterId, await inventoryOf(worldId, snap.characterId, ev.id))
         }
-        for (const snap of evSnaps) {
+        for (const snap of carrying) {
           const before = beforeByChar.get(snap.characterId) ?? []
-          const after = snap.inventoryItemIds ?? []
-          for (const itemId of after) {
+          for (const itemId of snap.inventoryItemIds!) {
             if (!before.includes(itemId)) await giveTo(worldId, itemId, ev.id, snap.characterId)
           }
         }
-        for (const snap of evSnaps) {
+        for (const snap of carrying) {
           const before = beforeByChar.get(snap.characterId) ?? []
-          const after = snap.inventoryItemIds ?? []
           for (const itemId of before) {
-            if (!after.includes(itemId)) await takeFrom(worldId, itemId, ev.id, snap.characterId)
+            if (!snap.inventoryItemIds!.includes(itemId)) await takeFrom(worldId, itemId, ev.id, snap.characterId)
           }
         }
 

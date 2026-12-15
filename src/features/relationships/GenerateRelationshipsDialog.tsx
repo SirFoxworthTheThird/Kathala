@@ -2,7 +2,7 @@ import { GenerateSectionDialog } from '@/features/ai'
 import { parseRelationshipsSpec, addRelationshipsToWorld } from '@/lib/sectionImport'
 import type { SpecRelationship } from '@/lib/sectionImport'
 
-const PROMPT = `You are helping me populate my story in Kathala, a story-tracking app. Output ONLY a compact JSON list of RELATIONSHIPS between characters — no explanation, no markdown fences.
+export const PROMPT = `You are helping me populate my story in Kathala, a story-tracking app. Output ONLY a compact JSON list of RELATIONSHIPS between characters — no explanation, no markdown fences.
 
 SHAPE:
 {
@@ -11,6 +11,7 @@ SHAPE:
     {
       "a": "<character name>", "b": "<character name>",
       "label": "mentor", "strength": "strong", "sentiment": "positive", "description": "<optional>",
+      "family": { "parent": "<a or b: whichever is the parent>", "kind": "birth" },
       "changes": [
         { "at": "<event title>", "label": "rivals", "sentiment": "negative", "description": "<what shifted>" },
         { "at": "<later event title>", "label": "reconciled", "sentiment": "positive" }
@@ -25,6 +26,7 @@ GUIDANCE:
 - "strength" is one of: weak, moderate, strong, bond. "sentiment" is one of: positive, neutral, negative, complex.
 - The top-level "label"/"strength"/"sentiment" are the relationship's DEFAULT (starting) state.
 - Relationships change over the story. Use "changes" to record how the bond shifts at specific EVENTS: each "at" is an EXISTING event title (add your timeline/events first), and it sets the state from that event onward. Omitted fields inherit the current state; set "ended": true when the relationship breaks off. Skip "changes" for bonds that never change.
+- "family" puts the pair in the family tree. For a parent and child, { "parent": <the parent's name — one of "a" or "b">, "kind": birth | adoptive | step }. For partners, { "partner": married | partnered | betrothed }. Omit "family" for bonds that aren't family. Siblings need no family entry: give each of them their parent.
 - Give each unordered pair of characters at most one relationship.
 - Output ONLY the JSON object, starting with { and ending with }.
 
