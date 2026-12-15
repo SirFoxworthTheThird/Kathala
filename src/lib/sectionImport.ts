@@ -208,12 +208,11 @@ async function applyAiFields(
 function linkResolver(worldId: string) {
   return {
     async load(): Promise<(kind: FieldLinkKind, name: string) => string | null> {
-      const w = bibleOf(worldId)
       const [chars, items, places, factions] = await Promise.all([
-        db.characters.where('worldId').equals(w).toArray(),
-        db.items.where('worldId').equals(w).toArray(),
-        db.locationMarkers.where('worldId').equals(w).toArray(),
-        db.factions.where('worldId').equals(w).toArray(),
+        db.characters.where('worldId').equals(bibleOf(worldId)).toArray(),
+        db.items.where('worldId').equals(bibleOf(worldId)).toArray(),
+        db.locationMarkers.where('worldId').equals(bibleOf(worldId)).toArray(),
+        db.factions.where('worldId').equals(bibleOf(worldId)).toArray(),
       ])
       const byName = {
         character: characterIdsByName(chars),
