@@ -4,8 +4,13 @@ import { useMapLayers } from '@/db/hooks/useMapLayers'
 import { useAllLocationMarkers } from '@/db/hooks/useLocationMarkers'
 import { parseLocationsSpec, addLocationsToWorld, countLocations, formatLocationTree } from '@/lib/sectionImport'
 import type { SpecLocation } from '@/lib/sectionImport'
+import { fieldsGuidance } from '@/lib/aiFields'
+import { useCustomFieldDefs } from '@/db/hooks/useCustomFields'
+import { useWorld } from '@/db/hooks/useWorlds'
+import type { CustomFieldDef } from '@/types'
 
-function buildPrompt(existingTree: string): string {
+export function buildLocationsPrompt(existingTree: string, fields: CustomFieldDef[] = [], calendar = false): string {
+  const fieldLines = fieldsGuidance(fields, { calendar })
   const existingBlock = existingTree
     ? `
 PLACES ALREADY IN THIS WORLD (indentation shows nesting) — do NOT recreate these; only ADD new places or nest new children under one of them. To add under an existing place, reuse its EXACT name as a parent and put the new place in its "children" (a matching name is updated in place, never duplicated). A line in [square brackets] is a FLOOR/LEVEL of the place above it (e.g. "[Ground floor]"); the places indented under it live on that floor — reuse those exact names, and treat the floor as part of that place:
@@ -44,7 +49,7 @@ GUIDANCE:
 - "children" means "places contained within this place" (a city inside a kingdom, a room inside an inn). Nest as deep as makes sense; a place with no sub-places just omits "children".
 - "levels" is ONLY for a place that is one footprint stacked into FLOORS you switch between — a castle, tower, keep, ship, or multi-storey building. Each level has a "name" (e.g. "Dungeons", "Ground floor", "First floor") and its own "children" (the rooms/locations on that floor), ordered bottom to top. Use "levels" OR "children" on a place, not both. Most outdoor/geographic places use "children", not "levels".
 - "name" is required; "description" and "type" are optional. "type" is one of: city, town, dungeon, landmark, building, region, custom — pick the closest.
-- If a place from "PLACES ALREADY IN THIS WORLD" above should gain sub-places, include it by its exact name with the new sub-places under "children"; otherwise don't repeat it.
+${fieldLines ? `${fieldLines.replace('- "fields" fills', '- "fields" (on any place) fills')}\n` : ''}- If a place from "PLACES ALREADY IN THIS WORLD" above should gain sub-places, include it by its exact name with the new sub-places under "children"; otherwise don't repeat it.
 - Output ONLY the JSON object, starting with { and ending with }.
 
 MY STORY / WORLD:
@@ -60,7 +65,12 @@ interface Props {
 export function GenerateLocationsDialog({ open, onOpenChange, worldId }: Props) {
   const layers = useMapLayers(worldId)
   const markers = useAllLocationMarkers(worldId)
-  const prompt = useMemo(() => buildPrompt(formatLocationTree(layers ?? [], markers ?? [])), [layers, markers])
+  const fields = useCustomFieldDefs(worldId, 'place')
+  const calendar = !!useWorld(worldId)?.calendar
+  const prompt = useMemo(
+    () => buildLocationsPrompt(formatLocationTree(layers ?? [], markers ?? []), fields, calendar),
+    [layers, markers, fields, calendar],
+  )
 
   return (
     <GenerateSectionDialog<SpecLocation[]>

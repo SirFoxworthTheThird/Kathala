@@ -10,11 +10,17 @@ import type {
   Character, Item, Faction, FactionMembership, Relationship, RelationshipSnapshot,
   RelationshipStrength, RelationshipSentiment, LoreCategory, LorePage,
   KnowledgeFact, KnowledgeReveal, MapLayer, LocationMarker, LocationIconType, BlobEntry,
+  CustomFieldKind, CustomValue, FactionRelationship, FactionStance, FieldLinkKind,
 } from '@/types'
 import type { RowsChange } from '@/types/operation'
-import type {
-  SpecCharacter, SpecItem, SpecFaction, SpecLore, SpecKnowledge, SpecReveal,
+import {
+  cleanWords, kinshipFor, kinshipLabel,
+  type SpecCharacter, type SpecItem, type SpecFaction, type SpecFactionStance, type SpecLore,
+  type SpecKnowledge, type SpecReveal, type SpecFamily, type SpecNameChange, type SpecAliasFrom,
 } from '@/lib/worldSpec'
+import { checkValue } from '@/lib/customFields'
+import { fromAiValue } from '@/lib/aiFields'
+import { sayFieldValue, setFixedValue } from '@/db/hooks/useCustomFields'
 
 const STRENGTHS: RelationshipStrength[] = ['weak', 'moderate', 'strong', 'bond']
 const SENTIMENTS: RelationshipSentiment[] = ['positive', 'neutral', 'negative', 'complex']
@@ -73,7 +79,7 @@ function changedFields<T extends object>(existing: T, patch: Partial<T>): Partia
   for (const k of Object.keys(patch) as (keyof T)[]) {
     const nv = patch[k]
     const ov = existing[k]
-    const differs = Array.isArray(nv) || Array.isArray(ov)
+    const differs = (nv !== null && typeof nv === 'object') || (ov !== null && typeof ov === 'object')
       ? JSON.stringify(nv) !== JSON.stringify(ov ?? null)
       : nv !== ov
     if (differs) out[k] = nv
@@ -100,6 +106,125 @@ function extractArray(text: string, field: string): { list?: unknown[]; error?: 
   return { error: `Expected a JSON array of ${field}, or an object with a "${field}" array.` }
 }
 
+/** A string field, or undefined. */
+const str = (v: unknown): string | undefined => (typeof v === 'string' ? v : undefined)
+
+/** A list of strings, or undefined. */
+const strings = (v: unknown): string[] | undefined =>
+  Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : undefined
+
+/** `{ "<field name>": value }`, or undefined. */
+const fieldsOf = (v: unknown): Record<string, unknown> | undefined =>
+  v && typeof v === 'object' && !Array.isArray(v) ? v as Record<string, unknown> : undefined
+
+/** `[{ at, name }]`: names a character goes by from a scene on. */
+function nameChangesOf(v: unknown): SpecNameChange[] | undefined {
+  if (!Array.isArray(v)) return undefined
+  return v.flatMap((x) => {
+    const r = x as Record<string, unknown> | null
+    return r && typeof r.at === 'string' && typeof r.name === 'string' && r.name.trim() ? [{ at: r.at, name: r.name }] : []
+  })
+}
+
+/** `[{ alias, at }]`: aliases that become known at a scene. */
+function aliasesFromOf(v: unknown): SpecAliasFrom[] | undefined {
+  if (!Array.isArray(v)) return undefined
+  return v.flatMap((x) => {
+    const r = x as Record<string, unknown> | null
+    return r && typeof r.at === 'string' && typeof r.alias === 'string' && r.alias.trim() ? [{ alias: r.alias, at: r.at }] : []
+  })
+}
+
+/** Scene titles → ids in this book, first occurrence winning. */
+async function eventIdsByTitle(worldId: string): Promise<Map<string, string>> {
+  const out = new Map<string, string>()
+  for (const e of await db.events.where('worldId').equals(worldId).toArray()) if (!out.has(key(e.title))) out.set(key(e.title), e.id)
+  return out
+}
+
+/** Character names, aliases and later names → ids. */
+function characterIdsByName(chars: readonly Character[]): Map<string, string> {
+  const out = new Map<string, string>()
+  for (const c of chars) {
+    for (const n of [c.name, ...(c.aliases ?? []), ...(c.nameChanges ?? []).map((x) => x.name)]) {
+      if (n?.trim() && !out.has(key(n))) out.set(key(n), c.id)
+    }
+  }
+  return out
+}
+
+/**
+ * A record's custom field values from an AI, by field name, written through the
+ * same checked writes as the field editor: a fixed field's value on the record,
+ * an over-time field's values (`[{ "at": "<scene>", "value": … }]`) at their
+ * scenes. A name no field has, or a value the field refuses, is skipped.
+ * Returns whether anything was said. Called inside the import's transaction.
+ */
+async function applyAiFields(
+  worldId: string,
+  kind: CustomFieldKind,
+  entityId: string,
+  fields: Record<string, unknown> | undefined,
+  resolveEvent: (title: string | undefined) => string | null,
+): Promise<boolean> {
+  if (!fields) return false
+  const defs = (await db.customFieldDefs.where('worldId').equals(bibleOf(worldId)).toArray()).filter((d) => d.kind === kind)
+  if (defs.length === 0) return false
+  const calendar = (await db.worlds.get(worldId))?.calendar ?? null
+  const resolveLink = linkResolver(worldId)
+  const links = await resolveLink.load()
+  let said = false
+  for (const [name, raw] of Object.entries(fields)) {
+    const def = defs.find((d) => key(d.name) === key(name))
+    if (!def) continue
+    try {
+      if (def.overTime) {
+        const entries = Array.isArray(raw) ? raw : [raw]
+        for (const entry of entries) {
+          const e = entry as { at?: unknown; value?: unknown } | null
+          const eventId = resolveEvent(typeof e?.at === 'string' ? e.at : undefined)
+          if (!eventId) continue
+          await sayFieldValue(worldId, def.id, entityId, eventId, fromAiValue(def, e?.value, links))
+          said = true
+        }
+      } else {
+        const value = fromAiValue(def, raw, links)
+        const checked = checkValue(def, value, calendar)
+        if (!checked.ok) continue
+        const table = kind === 'character' ? db.characters : kind === 'item' ? db.items : db.locationMarkers
+        const record = await table.get(entityId) as { customValues?: Record<string, CustomValue> } | undefined
+        if (JSON.stringify(record?.customValues?.[def.id] ?? null) === JSON.stringify(checked.value)) continue
+        await setFixedValue(worldId, def.id, entityId, value)
+        said = true
+      }
+    } catch {
+      // A value the field refuses — the wrong type, a choice it does not have — is left out.
+    }
+  }
+  return said
+}
+
+/** Record names → ids for a link field, by its kind. */
+function linkResolver(worldId: string) {
+  return {
+    async load(): Promise<(kind: FieldLinkKind, name: string) => string | null> {
+      const [chars, items, places, factions] = await Promise.all([
+        db.characters.where('worldId').equals(bibleOf(worldId)).toArray(),
+        db.items.where('worldId').equals(bibleOf(worldId)).toArray(),
+        db.locationMarkers.where('worldId').equals(bibleOf(worldId)).toArray(),
+        db.factions.where('worldId').equals(bibleOf(worldId)).toArray(),
+      ])
+      const byName = {
+        character: characterIdsByName(chars),
+        item: new Map(items.map((i) => [key(i.name), i.id])),
+        place: new Map(places.map((m) => [key(m.name), m.id])),
+        faction: new Map(factions.map((f) => [key(f.name), f.id])),
+      }
+      return (kind, name) => byName[kind].get(key(name)) ?? null
+    },
+  }
+}
+
 // ── Characters ────────────────────────────────────────────────────────────────
 
 /** Parse and lightly validate a characters-only spec. */
@@ -111,6 +236,7 @@ export function parseCharactersSpec(text: string): { characters?: SpecCharacter[
     if (!raw || typeof raw !== 'object') continue
     const c = raw as Record<string, unknown>
     if (typeof c.name !== 'string' || !c.name.trim()) continue
+    const revealed = c.revealedAs as Record<string, unknown> | undefined
     characters.push({
       name: c.name,
       aliases: Array.isArray(c.aliases) ? c.aliases.filter((a): a is string => typeof a === 'string') : undefined,
@@ -118,6 +244,12 @@ export function parseCharactersSpec(text: string): { characters?: SpecCharacter[
       tags: Array.isArray(c.tags) ? c.tags.filter((t): t is string => typeof t === 'string') : undefined,
       alive: typeof c.alive === 'boolean' ? c.alive : undefined,
       color: typeof c.color === 'string' ? c.color : undefined,
+      offStage: typeof c.offStage === 'boolean' ? c.offStage : undefined,
+      revealedAs: revealed && typeof revealed.who === 'string' && typeof revealed.at === 'string'
+        ? { who: revealed.who, at: revealed.at } : undefined,
+      nameChanges: nameChangesOf(c.nameChanges),
+      aliasesFrom: aliasesFromOf(c.aliasesFrom),
+      fields: fieldsOf(c.fields),
     })
   }
   if (characters.length === 0) return { error: 'No characters with a "name" were found in that JSON.' }
@@ -135,6 +267,48 @@ function characterPatch(sc: SpecCharacter): Partial<Character> {
   if (tags.length) patch.tags = tags
   if (typeof sc.alive === 'boolean') patch.isAlive = sc.alive
   if (sc.color) patch.color = sc.color
+  if (typeof sc.offStage === 'boolean') patch.offStage = sc.offStage
+  return patch
+}
+
+/**
+ * What a character says over the story: names from a scene on, aliases known
+ * from a scene, a reveal as another. Each scene is a title in this book, each
+ * person a name; what does not resolve is left out. Merged onto `current`, so a
+ * name change or alias already there is kept.
+ */
+function characterTimePatch(
+  sc: SpecCharacter,
+  current: Pick<Character, 'id' | 'aliases' | 'nameChanges' | 'aliasesFrom' | 'revealedAs'>,
+  resolveEvent: (title: string | undefined) => string | null,
+  resolveChar: (name: string | undefined) => string | null,
+): Partial<Character> {
+  const patch: Partial<Character> = {}
+  const changes = [...(current.nameChanges ?? [])]
+  for (const n of sc.nameChanges ?? []) {
+    const eventId = resolveEvent(n.at)
+    const name = n.name.trim()
+    if (!eventId || !name) continue
+    const i = changes.findIndex((x) => x.eventId === eventId)
+    if (i >= 0) changes[i] = { eventId, name }
+    else changes.push({ eventId, name })
+  }
+  if (changes.length) patch.nameChanges = changes
+  const from = [...(current.aliasesFrom ?? [])]
+  const aliases = [...current.aliases]
+  for (const a of sc.aliasesFrom ?? []) {
+    const eventId = resolveEvent(a.at)
+    const alias = a.alias.trim()
+    if (!eventId || !alias) continue
+    const i = from.findIndex((x) => key(x.alias) === key(alias))
+    if (i >= 0) from[i] = { alias, eventId }
+    else from.push({ alias, eventId })
+    if (!aliases.some((x) => key(x) === key(alias))) aliases.push(alias)
+  }
+  if (from.length) { patch.aliasesFrom = from; patch.aliases = aliases }
+  const head = resolveChar(sc.revealedAs?.who)
+  const at = resolveEvent(sc.revealedAs?.at)
+  if (head && at && head !== current.id) patch.revealedAs = { characterId: head, eventId: at }
   return patch
 }
 
@@ -149,12 +323,16 @@ export async function addCharactersToWorld(
 ): Promise<SectionMergeResult> {
   const existing = await db.characters.where('worldId').equals(bibleOf(worldId)).toArray()
   const byName = new Map(existing.map((c) => [key(c.name), c]))
+  const eventIdByTitle = await eventIdsByTitle(worldId)
+  const resolveEvent = (title: string | undefined) => (title ? eventIdByTitle.get(key(title)) ?? null : null)
   const seen = new Set<string>()
   const now = Date.now()
   const toAdd: Character[] = []
   const updates: { id: string; patch: Partial<Character> }[] = []
   const addedNames: string[] = []
   const updatedNames: string[] = []
+  /** Each entry's record, for what needs every id first: reveals, and the fields. */
+  const placed: { sc: SpecCharacter; record: Character; isNew: boolean; name: string }[] = []
   let skipped = 0
 
   for (const sc of characters) {
@@ -166,13 +344,10 @@ export async function addCharactersToWorld(
 
     const match = byName.get(k)
     if (match) {
-      const patch = changedFields(match, characterPatch(sc))
-      if (Object.keys(patch).length) { updates.push({ id: match.id, patch }); updatedNames.push(name) }
-      else skipped++
+      placed.push({ sc, record: match, isNew: false, name })
       continue
     }
-    addedNames.push(name)
-    toAdd.push({
+    const record: Character = {
       id: generateId(), worldId, name,
       aliases: (sc.aliases ?? []).map((a) => a.trim()).filter(Boolean),
       description: sc.description?.trim() ?? '',
@@ -180,19 +355,44 @@ export async function addCharactersToWorld(
       tags: (sc.tags ?? []).filter(Boolean),
       isAlive: sc.alive ?? true,
       color: sc.color ?? null,
+      ...(sc.offStage ? { offStage: true } : {}),
       createdAt: now, updatedAt: now,
-    })
+    }
+    placed.push({ sc, record, isNew: true, name })
   }
 
-  if (toAdd.length > 0 || updates.length > 0) {
-    const label = sectionImportLabel('character', 'characters', toAdd.length, updatedNames.length)
+  // A reveal may name someone added in this same batch.
+  const charIdByName = characterIdsByName([...existing, ...placed.filter((p) => p.isNew).map((p) => p.record)])
+  const resolveChar = (name: string | undefined) => (name ? charIdByName.get(key(name)) ?? null : null)
+  const withFields: { id: string; fields: Record<string, unknown>; name: string; isNew: boolean }[] = []
+  for (const { sc, record, isNew, name } of placed) {
+    const timed = characterTimePatch(sc, record, resolveEvent, resolveChar)
+    if (isNew) {
+      toAdd.push({ ...record, ...timed })
+      addedNames.push(name)
+    } else {
+      const patch = changedFields(record, { ...characterPatch(sc), ...timed })
+      if (Object.keys(patch).length) updates.push({ id: record.id, patch })
+    }
+    if (sc.fields) withFields.push({ id: record.id, fields: sc.fields, name, isNew })
+  }
+
+  const fieldsSaid = new Set<string>()
+  const pendingUpdated = new Set(updates.map((u) => u.id))
+  if (toAdd.length > 0 || updates.length > 0 || withFields.length > 0) {
     await journalGroup(
       () => db.transaction('rw', db.tables, async () => {
         for (const c of toAdd) await journalCreate('character', db.characters, c)
         for (const u of updates) await journalUpdate('character', db.characters, u.id, { ...u.patch, updatedAt: now })
+        for (const f of withFields) if (await applyAiFields(worldId, 'character', f.id, f.fields, resolveEvent)) fieldsSaid.add(f.id)
       }),
-      { label },
+      { label: sectionImportLabel('character', 'characters', toAdd.length, new Set([...pendingUpdated, ...withFields.filter((f) => !f.isNew).map((f) => f.id)]).size) },
     )
+  }
+  for (const p of placed) {
+    if (p.isNew) continue
+    if (pendingUpdated.has(p.record.id) || fieldsSaid.has(p.record.id)) updatedNames.push(p.name)
+    else skipped++
   }
   return { added: toAdd.length, updated: updatedNames.length, skipped, addedNames, updatedNames }
 }
@@ -213,6 +413,9 @@ export function parseItemsSpec(text: string): { items?: SpecItem[]; error?: stri
       description: typeof i.description === 'string' ? i.description : undefined,
       icon: typeof i.icon === 'string' ? i.icon : undefined,
       tags: Array.isArray(i.tags) ? i.tags.filter((t): t is string => typeof t === 'string') : undefined,
+      collective: typeof i.collective === 'boolean' ? i.collective : undefined,
+      staysInEra: typeof i.staysInEra === 'boolean' ? i.staysInEra : undefined,
+      fields: fieldsOf(i.fields),
     })
   }
   if (items.length === 0) return { error: 'No items with a "name" were found in that JSON.' }
@@ -227,6 +430,8 @@ function itemPatch(si: SpecItem): Partial<Item> {
   if (icon) patch.iconType = icon
   const tags = (si.tags ?? []).filter(Boolean)
   if (tags.length) patch.tags = tags
+  if (typeof si.collective === 'boolean') patch.isCollective = si.collective
+  if (typeof si.staysInEra === 'boolean') patch.staysInEra = si.staysInEra
   return patch
 }
 
@@ -237,11 +442,15 @@ export async function addItemsToWorld(
 ): Promise<SectionMergeResult> {
   const existing = await db.items.where('worldId').equals(bibleOf(worldId)).toArray()
   const byName = new Map(existing.map((i) => [key(i.name), i]))
+  const eventIdByTitle = await eventIdsByTitle(worldId)
+  const resolveEvent = (title: string | undefined) => (title ? eventIdByTitle.get(key(title)) ?? null : null)
   const seen = new Set<string>()
   const toAdd: Item[] = []
   const updates: { id: string; patch: Partial<Item> }[] = []
   const addedNames: string[] = []
   const updatedNames: string[] = []
+  const matched: { id: string; name: string }[] = []
+  const withFields: { id: string; fields: Record<string, unknown>; isNew: boolean }[] = []
   let skipped = 0
 
   for (const si of items) {
@@ -254,41 +463,83 @@ export async function addItemsToWorld(
     const match = byName.get(k)
     if (match) {
       const patch = changedFields(match, itemPatch(si))
-      if (Object.keys(patch).length) { updates.push({ id: match.id, patch }); updatedNames.push(name) }
-      else skipped++
+      if (Object.keys(patch).length) updates.push({ id: match.id, patch })
+      matched.push({ id: match.id, name })
+      if (si.fields) withFields.push({ id: match.id, fields: si.fields, isNew: false })
       continue
     }
     addedNames.push(name)
+    const id = generateId()
     toAdd.push({
-      id: generateId(), worldId, name,
+      id, worldId, name,
       description: si.description?.trim() ?? '',
       iconType: si.icon?.trim() || 'other',
       imageId: null,
       tags: (si.tags ?? []).filter(Boolean),
+      ...(si.collective ? { isCollective: true } : {}),
+      ...(si.staysInEra ? { staysInEra: true } : {}),
     })
+    if (si.fields) withFields.push({ id, fields: si.fields, isNew: true })
   }
 
-  if (toAdd.length > 0 || updates.length > 0) {
-    const label = sectionImportLabel('item', 'items', toAdd.length, updatedNames.length)
+  const fieldsSaid = new Set<string>()
+  const patched = new Set(updates.map((u) => u.id))
+  if (toAdd.length > 0 || updates.length > 0 || withFields.length > 0) {
+    const label = sectionImportLabel('item', 'items', toAdd.length, new Set([...patched, ...withFields.filter((f) => !f.isNew).map((f) => f.id)]).size)
     await journalGroup(
       () => db.transaction('rw', db.tables, async () => {
         for (const item of toAdd) await journalCreate('item', db.items, item)
         for (const u of updates) await journalUpdate('item', db.items, u.id, u.patch)
+        for (const f of withFields) if (await applyAiFields(worldId, 'item', f.id, f.fields, resolveEvent)) fieldsSaid.add(f.id)
       }),
       { label },
     )
+  }
+  for (const m of matched) {
+    if (patched.has(m.id) || fieldsSaid.has(m.id)) updatedNames.push(m.name)
+    else skipped++
   }
   return { added: toAdd.length, updated: updatedNames.length, skipped, addedNames, updatedNames }
 }
 
 // ── Factions ──────────────────────────────────────────────────────────────────
 
-/** Parse and lightly validate a factions-only spec. */
-export function parseFactionsSpec(text: string): { factions?: SpecFaction[]; error?: string } {
+/** What a factions import holds: the factions, and how factions stand toward each other. */
+export interface FactionsImport {
+  factions: SpecFaction[]
+  stances: SpecFactionStance[]
+}
+
+const STANCES: FactionStance[] = ['allied', 'neutral', 'hostile']
+
+/** `[{ a, b, stance, notes }]` between factions, by name. */
+function stancesOf(v: unknown): SpecFactionStance[] {
+  if (!Array.isArray(v)) return []
+  return v.flatMap((x) => {
+    const r = x as Record<string, unknown> | null
+    if (!r || typeof r.a !== 'string' || !r.a.trim() || typeof r.b !== 'string' || !r.b.trim()) return []
+    return [{
+      a: r.a, b: r.b,
+      stance: STANCES.includes(r.stance as FactionStance) ? r.stance as FactionStance : undefined,
+      notes: str(r.notes),
+    }]
+  })
+}
+
+/**
+ * Parse and lightly validate a factions-only spec: `factions`, and, in the same
+ * object, `stances` between factions. Either may come alone.
+ */
+export function parseFactionsSpec(text: string): { factions?: SpecFaction[]; stances?: SpecFactionStance[]; error?: string } {
+  let stances: SpecFactionStance[] = []
+  try {
+    const data = JSON.parse(stripCodeFence(text)) as unknown
+    if (data && typeof data === 'object' && !Array.isArray(data)) stances = stancesOf((data as Record<string, unknown>).stances)
+  } catch { /* extractArray reports it */ }
   const { list, error } = extractArray(text, 'factions')
-  if (error) return { error }
+  if (error && !(stances.length && error !== INVALID_JSON_MESSAGE)) return { error }
   const factions: SpecFaction[] = []
-  for (const raw of list!) {
+  for (const raw of list ?? []) {
     if (!raw || typeof raw !== 'object') continue
     const f = raw as Record<string, unknown>
     if (typeof f.name !== 'string' || !f.name.trim()) continue
@@ -299,7 +550,13 @@ export function parseFactionsSpec(text: string): { factions?: SpecFaction[]; err
         else if (m && typeof m === 'object') {
           const mm = m as Record<string, unknown>
           if (typeof mm.name === 'string' && mm.name.trim()) {
-            members!.push({ name: mm.name, role: typeof mm.role === 'string' ? mm.role : undefined })
+            members!.push({
+              name: mm.name,
+              role: str(mm.role),
+              joins: str(mm.joins),
+              leaves: str(mm.leaves),
+              leavesForGood: typeof mm.leavesForGood === 'boolean' ? mm.leavesForGood : undefined,
+            })
           }
         }
       }
@@ -312,8 +569,8 @@ export function parseFactionsSpec(text: string): { factions?: SpecFaction[]; err
       members,
     })
   }
-  if (factions.length === 0) return { error: 'No factions with a "name" were found in that JSON.' }
-  return { factions }
+  if (factions.length === 0 && stances.length === 0) return { error: 'No factions with a "name" were found in that JSON.' }
+  return { factions, stances }
 }
 
 function factionPatch(sf: SpecFaction): Partial<Faction> {
@@ -335,28 +592,28 @@ function factionPatch(sf: SpecFaction): Partial<Faction> {
 export async function addFactionsToWorld(
   worldId: string,
   factions: SpecFaction[],
+  stances: SpecFactionStance[] = [],
 ): Promise<SectionMergeResult> {
   const existingFactions = await db.factions.where('worldId').equals(bibleOf(worldId)).toArray()
   const byName = new Map(existingFactions.map((f) => [key(f.name), f]))
 
   const chars = await db.characters.where('worldId').equals(bibleOf(worldId)).toArray()
-  const charIdByName = new Map<string, string>()
-  for (const c of chars) {
-    charIdByName.set(key(c.name), c.id)
-    for (const a of c.aliases ?? []) if (a?.trim()) charIdByName.set(key(a), c.id)
-  }
+  const charIdByName = characterIdsByName(chars)
+  const eventIdByTitle = await eventIdsByTitle(worldId)
+  const resolveEvent = (title: string | undefined) => (title ? eventIdByTitle.get(key(title)) ?? null : null)
 
   // Existing memberships per faction, so updates only add what's missing.
   const allMemberships = await db.factionMemberships.where('worldId').equals(bibleOf(worldId)).toArray()
-  const memberIdsByFaction = new Map<string, Set<string>>()
+  const membershipByFaction = new Map<string, Map<string, FactionMembership>>()
   for (const m of allMemberships) {
-    if (!memberIdsByFaction.has(m.factionId)) memberIdsByFaction.set(m.factionId, new Set())
-    memberIdsByFaction.get(m.factionId)!.add(m.characterId)
+    if (!membershipByFaction.has(m.factionId)) membershipByFaction.set(m.factionId, new Map())
+    if (!membershipByFaction.get(m.factionId)!.has(m.characterId)) membershipByFaction.get(m.factionId)!.set(m.characterId, m)
   }
 
   const now = Date.now()
   const factionsToAdd: Faction[] = []
   const membershipsToAdd: FactionMembership[] = []
+  const membershipUpdates: { id: string; patch: Partial<FactionMembership> }[] = []
   const updates: { id: string; patch: Partial<Faction> }[] = []
   const seen = new Set<string>()
   const addedNames: string[] = []
@@ -364,20 +621,34 @@ export async function addFactionsToWorld(
   let skipped = 0
   let colorIx = existingFactions.length
 
-  /** Resolve the spec's members to (characterId, role), de-duped. */
-  function resolveMembers(sf: SpecFaction): { charId: string; role: string | null }[] {
-    const out: { charId: string; role: string | null }[] = []
+  interface ResolvedMember { charId: string; role: string | null; startEventId: string | null; endEventId: string | null; leavesForGood?: boolean }
+  /** Resolve the spec's members to their character, role, and the scenes they join and leave at; de-duped. */
+  function resolveMembers(sf: SpecFaction): ResolvedMember[] {
+    const out: ResolvedMember[] = []
     const used = new Set<string>()
     for (const m of sf.members ?? []) {
       const memberName = typeof m === 'string' ? m : m?.name
-      const role = typeof m === 'string' ? null : (m?.role?.trim() || null)
+      const spec = typeof m === 'string' ? undefined : m
       const charId = memberName ? charIdByName.get(key(memberName)) : undefined
       if (!charId || used.has(charId)) continue
       used.add(charId)
-      out.push({ charId, role })
+      const endEventId = resolveEvent(spec?.leaves)
+      out.push({
+        charId,
+        role: spec?.role?.trim() || null,
+        startEventId: resolveEvent(spec?.joins),
+        endEventId,
+        ...(spec?.leavesForGood && endEventId ? { leavesForGood: true } : {}),
+      })
     }
     return out
   }
+  const membership = (factionId: string, m: ResolvedMember): FactionMembership => ({
+    id: generateId(), worldId, factionId, characterId: m.charId,
+    role: m.role, startEventId: m.startEventId, endEventId: m.endEventId,
+    ...(m.leavesForGood ? { leavesForGood: true } : {}),
+    notes: '', createdAt: now, updatedAt: now,
+  })
 
   for (const sf of factions) {
     const name = sf.name?.trim()
@@ -389,16 +660,25 @@ export async function addFactionsToWorld(
     const match = byName.get(k)
     if (match) {
       const patch = changedFields(match, factionPatch(sf))
-      const existingMembers = memberIdsByFaction.get(match.id) ?? new Set<string>()
+      const existingMembers = membershipByFaction.get(match.id) ?? new Map<string, FactionMembership>()
       let addedMember = false
-      for (const { charId, role } of resolveMembers(sf)) {
-        if (existingMembers.has(charId)) continue
-        existingMembers.add(charId)
+      for (const m of resolveMembers(sf)) {
+        const current = existingMembers.get(m.charId)
+        if (current) {
+          // A member already there: what the AI now says about their role and scenes.
+          const said: Partial<FactionMembership> = {}
+          if (m.role) said.role = m.role
+          if (m.startEventId) said.startEventId = m.startEventId
+          if (m.endEventId) said.endEventId = m.endEventId
+          if (m.leavesForGood) said.leavesForGood = true
+          const memberPatch = changedFields(current, said)
+          if (Object.keys(memberPatch).length) { membershipUpdates.push({ id: current.id, patch: memberPatch }); addedMember = true }
+          continue
+        }
+        const row = membership(match.id, m)
+        existingMembers.set(m.charId, row)
         addedMember = true
-        membershipsToAdd.push({
-          id: generateId(), worldId, factionId: match.id, characterId: charId,
-          role, startEventId: null, endEventId: null, notes: '', createdAt: now, updatedAt: now,
-        })
+        membershipsToAdd.push(row)
       }
       const changed = Object.keys(patch).length > 0 || addedMember
       if (Object.keys(patch).length) updates.push({ id: match.id, patch })
@@ -417,26 +697,56 @@ export async function addFactionsToWorld(
       tags: (sf.tags ?? []).filter(Boolean),
       createdAt: now, updatedAt: now,
     })
-    for (const { charId, role } of resolveMembers(sf)) {
-      membershipsToAdd.push({
-        id: generateId(), worldId, factionId, characterId: charId,
-        role, startEventId: null, endEventId: null, notes: '', createdAt: now, updatedAt: now,
-      })
-    }
+    for (const m of resolveMembers(sf)) membershipsToAdd.push(membership(factionId, m))
   }
 
-  if (factionsToAdd.length > 0 || membershipsToAdd.length > 0 || updates.length > 0) {
-    const label = sectionImportLabel('faction', 'factions', factionsToAdd.length, updatedNames.length)
+  // Stances between factions, existing or added above, by name.
+  const factionIdByName = new Map([...existingFactions, ...factionsToAdd].map((f) => [key(f.name), f.id]))
+  const existingStances = await db.factionRelationships.where('worldId').equals(bibleOf(worldId)).toArray()
+  const stancesToAdd: FactionRelationship[] = []
+  const stanceUpdates: { id: string; patch: Partial<FactionRelationship> }[] = []
+  const stancePairs = new Set<string>()
+  for (const st of stances) {
+    const aId = factionIdByName.get(key(st.a))
+    const bId = factionIdByName.get(key(st.b))
+    if (!aId || !bId || aId === bId) { skipped++; continue }
+    const pk = [aId, bId].sort().join('::')
+    if (stancePairs.has(pk)) { skipped++; continue }
+    stancePairs.add(pk)
+    const label = `${st.a.trim()} ↔ ${st.b.trim()}`
+    const current = existingStances.find((r) => [r.factionAId, r.factionBId].sort().join('::') === pk)
+    if (current) {
+      const said: Partial<FactionRelationship> = {}
+      if (st.stance) said.stance = st.stance
+      if (st.notes?.trim()) said.notes = st.notes.trim()
+      const patch = changedFields(current, said)
+      if (Object.keys(patch).length) { stanceUpdates.push({ id: current.id, patch }); updatedNames.push(label) }
+      else skipped++
+      continue
+    }
+    stancesToAdd.push({
+      id: generateId(), worldId, factionAId: aId, factionBId: bId,
+      stance: st.stance ?? 'neutral', notes: st.notes?.trim() ?? '',
+      createdAt: now, updatedAt: now,
+    })
+    addedNames.push(label)
+  }
+
+  if (factionsToAdd.length > 0 || membershipsToAdd.length > 0 || updates.length > 0 || membershipUpdates.length > 0 || stancesToAdd.length > 0 || stanceUpdates.length > 0) {
+    const label = sectionImportLabel('faction', 'factions', factionsToAdd.length + stancesToAdd.length, updatedNames.length)
     await journalGroup(
       () => db.transaction('rw', db.tables, async () => {
         for (const f of factionsToAdd) await journalCreate('faction', db.factions, f)
         for (const m of membershipsToAdd) await journalCreate('factionMembership', db.factionMemberships, m)
         for (const u of updates) await journalUpdate('faction', db.factions, u.id, { ...u.patch, updatedAt: now })
+        for (const u of membershipUpdates) await journalUpdate('factionMembership', db.factionMemberships, u.id, { ...u.patch, updatedAt: now })
+        for (const r of stancesToAdd) await journalCreate('factionRelationship', db.factionRelationships, r)
+        for (const u of stanceUpdates) await journalUpdate('factionRelationship', db.factionRelationships, u.id, { ...u.patch, updatedAt: now })
       }),
       { label },
     )
   }
-  return { added: factionsToAdd.length, updated: updatedNames.length, skipped, addedNames, updatedNames }
+  return { added: factionsToAdd.length + stancesToAdd.length, updated: updatedNames.length, skipped, addedNames, updatedNames }
 }
 
 // ── Relationships ─────────────────────────────────────────────────────────────
@@ -467,6 +777,19 @@ export interface SpecRelationship {
   description?: string
   /** Per-event snapshots capturing how the relationship changes over time. */
   changes?: SpecRelationshipChange[]
+  /** Family, for the family tree: which of the pair is the parent, or that they are partners. */
+  family?: SpecFamily
+}
+
+/** `{ parent, kind }` or `{ partner }`, or undefined. */
+function familyOf(v: unknown): SpecFamily | undefined {
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return undefined
+  const f = v as Record<string, unknown>
+  const family: SpecFamily = {}
+  if (typeof f.parent === 'string') family.parent = f.parent
+  if (typeof f.kind === 'string') family.kind = f.kind as SpecFamily['kind']
+  if (typeof f.partner === 'string') family.partner = f.partner as SpecFamily['partner']
+  return Object.keys(family).length ? family : undefined
 }
 
 /** Parse and lightly validate a relationships-only spec. */
@@ -502,6 +825,7 @@ export function parseRelationshipsSpec(text: string): { relationships?: SpecRela
       sentiment: SENTIMENTS.includes(r.sentiment as RelationshipSentiment) ? r.sentiment as RelationshipSentiment : undefined,
       description: typeof r.description === 'string' ? r.description : undefined,
       changes,
+      family: familyOf(r.family),
     })
   }
   if (relationships.length === 0) return { error: 'No relationships with both an "a" and "b" character were found in that JSON.' }
@@ -578,16 +902,11 @@ export async function addRelationshipsToWorld(
   relationships: SpecRelationship[],
 ): Promise<SectionMergeResult> {
   const chars = await db.characters.where('worldId').equals(bibleOf(worldId)).toArray()
-  const charIdByName = new Map<string, string>()
-  for (const c of chars) {
-    charIdByName.set(key(c.name), c.id)
-    for (const a of c.aliases ?? []) if (a?.trim()) charIdByName.set(key(a), c.id)
-  }
+  const charIdByName = characterIdsByName(chars)
+  const resolveChar = (name: string | undefined) => (name ? charIdByName.get(key(name)) ?? null : null)
 
   // Event title → id (first occurrence wins), for resolving change `at` refs.
-  const events = await db.events.where('worldId').equals(worldId).toArray()
-  const eventIdByTitle = new Map<string, string>()
-  for (const e of events) if (!eventIdByTitle.has(key(e.title))) eventIdByTitle.set(key(e.title), e.id)
+  const eventIdByTitle = await eventIdsByTitle(worldId)
 
   const existing = await db.relationships.where('worldId').equals(bibleOf(worldId)).toArray()
   const byPair = new Map(existing.map((r) => [pairKey(r.characterAId, r.characterBId), r]))
@@ -610,9 +929,14 @@ export async function addRelationshipsToWorld(
     seen.add(pk)
     const label = `${sr.a.trim()} ↔ ${sr.b.trim()}`
 
+    const kinship = kinshipFor(sr.family, aId, bId, resolveChar)
     const match = byPair.get(pk)
     if (match) {
-      const patch = changedFields(match, relationshipPatch(sr))
+      const said = relationshipPatch(sr)
+      // A family link the AI gives keeps a birth order the family tree already set.
+      if (kinship) said.kinship = kinship.kind === 'parent' && match.kinship?.kind === 'parent' && match.kinship.order !== undefined
+        ? { ...kinship, order: match.kinship.order } : kinship
+      const patch = changedFields(match, said)
       const base: RelBase = {
         label: (patch.label ?? match.label),
         strength: (patch.strength ?? match.strength),
@@ -630,12 +954,13 @@ export async function addRelationshipsToWorld(
     addedNames.push(label)
     const rel: Relationship = {
       id: generateId(), worldId, characterAId: aId, characterBId: bId,
-      label: sr.label?.trim() || 'connected',
+      label: sr.label?.trim() || kinshipLabel(kinship) || 'connected',
       strength: sr.strength ?? 'moderate',
       sentiment: sr.sentiment ?? 'neutral',
       description: sr.description?.trim() ?? '',
       isBidirectional: true,
       startEventId: null,
+      ...(kinship ? { kinship } : {}),
       createdAt: now, updatedAt: now,
     }
     toAdd.push(rel)
@@ -678,6 +1003,8 @@ export function parseLoreSpec(text: string): { lore?: SpecLore[]; error?: string
       category: typeof l.category === 'string' ? l.category : undefined,
       body: typeof l.body === 'string' ? l.body : undefined,
       tags: Array.isArray(l.tags) ? l.tags.filter((t): t is string => typeof t === 'string') : undefined,
+      links: strings(l.links),
+      visibleFrom: str(l.visibleFrom),
     })
   }
   if (lore.length === 0) return { error: 'No lore pages with a "title" were found in that JSON.' }
@@ -699,6 +1026,15 @@ export async function addLoreToWorld(
   const categoryIdByName = new Map<string, string>()
   for (const c of existingCats) categoryIdByName.set(key(c.name), c.id)
   let categoryOrder = existingCats.length
+
+  // What a page links to, by name: characters, items, places, factions.
+  const link = await linkResolver(worldId).load()
+  const entityFor = (name: string): string | null =>
+    link('character', name) ?? link('item', name) ?? link('place', name) ?? link('faction', name)
+  const linksFor = (names: string[] | undefined): string[] =>
+    [...new Set((names ?? []).map(entityFor).filter((x): x is string => !!x))]
+  const eventIdByTitle = await eventIdsByTitle(worldId)
+  const resolveEvent = (title: string | undefined) => (title ? eventIdByTitle.get(key(title)) ?? null : null)
 
   const now = Date.now()
   const categoriesToAdd: LoreCategory[] = []
@@ -737,6 +1073,10 @@ export async function addLoreToWorld(
       const tags = (sl.tags ?? []).filter(Boolean)
       if (tags.length) patch.tags = tags
       if (sl.category?.trim()) patch.categoryId = categoryFor(sl.category)
+      const links = linksFor(sl.links)
+      if (links.some((id) => !match.linkedEntityIds.includes(id))) patch.linkedEntityIds = [...new Set([...match.linkedEntityIds, ...links])]
+      const visibleFrom = resolveEvent(sl.visibleFrom)
+      if (visibleFrom) patch.visibleFromEventId = visibleFrom
       const pruned = changedFields(match, patch)
       if (Object.keys(pruned).length) { updates.push({ id: match.id, patch: pruned }); updatedNames.push(title) }
       else skipped++
@@ -750,8 +1090,8 @@ export async function addLoreToWorld(
       body: sl.body?.trim() ?? '',
       tags: (sl.tags ?? []).filter(Boolean),
       coverImageId: null,
-      linkedEntityIds: [],
-      visibleFromEventId: null,
+      linkedEntityIds: linksFor(sl.links),
+      visibleFromEventId: resolveEvent(sl.visibleFrom),
       createdAt: now, updatedAt: now,
     })
   }
@@ -810,6 +1150,7 @@ export function parseKnowledgeSpec(text: string): { knowledge?: SpecKnowledge[];
       origin: typeof k.origin === 'string' ? k.origin : undefined,
       readerLearnsAt: typeof k.readerLearnsAt === 'string' ? k.readerLearnsAt : undefined,
       revealedTo,
+      spoilerWords: strings(k.spoilerWords),
     })
   }
   if (knowledge.length === 0) return { error: 'No knowledge facts with a "title" were found in that JSON.' }
@@ -836,11 +1177,7 @@ export async function addKnowledgeToWorld(
     ref ? eventIdByTitle.get(key(ref)) ?? null : null
 
   const chars = await db.characters.where('worldId').equals(bibleOf(worldId)).toArray()
-  const charIdByName = new Map<string, string>()
-  for (const c of chars) {
-    charIdByName.set(key(c.name), c.id)
-    for (const a of c.aliases ?? []) if (a?.trim()) charIdByName.set(key(a), c.id)
-  }
+  const charIdByName = characterIdsByName(chars)
 
   const allReveals = await db.knowledgeReveals.where('worldId').equals(worldId).toArray()
   const revealKeysByFact = new Map<string, Set<string>>()
@@ -887,6 +1224,8 @@ export async function addKnowledgeToWorld(
       if (origin) patch.originEventId = origin
       const reader = resolveEvent(sk.readerLearnsAt)
       if (reader) patch.readerLearnsAtEventId = reader
+      const words = cleanWords(sk.spoilerWords)
+      if (words.length) patch.spoilerWords = cleanWords([...(match.spoilerWords ?? []), ...words])
       const pruned = changedFields(match, patch)
 
       const existingKeys = revealKeysByFact.get(match.id) ?? new Set<string>()
@@ -907,12 +1246,14 @@ export async function addKnowledgeToWorld(
 
     addedNames.push(title)
     const factId = generateId()
+    const spoilerWords = cleanWords(sk.spoilerWords)
     factsToAdd.push({
       id: factId, worldId, title,
       description: sk.description?.trim() ?? '',
       tags: (sk.tags ?? []).filter(Boolean),
       readerLearnsAtEventId: resolveEvent(sk.readerLearnsAt),
       originEventId: resolveEvent(sk.origin),
+      ...(spoilerWords.length ? { spoilerWords } : {}),
       createdAt: now, updatedAt: now,
     })
     for (const { characterId, eventId } of resolveReveals(sk)) {
@@ -951,6 +1292,8 @@ export interface SpecLocation {
   children?: SpecLocation[]
   /** Floors of this place (a castle's dungeons, ground floor, upper floors…). */
   levels?: SpecLevel[]
+  /** Custom field values, by field name. */
+  fields?: Record<string, unknown>
 }
 
 const LOCATION_ICON_TYPES: LocationIconType[] = ['city', 'town', 'dungeon', 'landmark', 'building', 'region', 'custom']
@@ -973,7 +1316,7 @@ function noteUnknownKeys(o: Record<string, unknown>, known: readonly string[], i
   for (const k of Object.keys(o)) if (!known.includes(k)) into.add(k)
 }
 
-const LOCATION_KEYS = ['name', 'description', 'type', 'children', 'levels'] as const
+const LOCATION_KEYS = ['name', 'description', 'type', 'children', 'levels', 'fields'] as const
 const LEVEL_KEYS = ['name', 'children'] as const
 
 function parseLocationNodes(list: unknown[], unknown?: Set<string>): SpecLocation[] {
@@ -989,6 +1332,7 @@ function parseLocationNodes(list: unknown[], unknown?: Set<string>): SpecLocatio
       type: typeof l.type === 'string' ? l.type : undefined,
       children: Array.isArray(l.children) ? parseLocationNodes(l.children, unknown) : undefined,
       levels: Array.isArray(l.levels) ? parseLevelNodes(l.levels, unknown) : undefined,
+      fields: fieldsOf(l.fields),
     })
   }
   return out
@@ -1227,6 +1571,8 @@ export async function addLocationsToWorld(
   let added = 0, updated = 0, skipped = 0
   const addedNames: string[] = []
   const updatedNames: string[] = []
+  const eventIdByTitle = await eventIdsByTitle(worldId)
+  const resolveEvent = (title: string | undefined) => (title ? eventIdByTitle.get(key(title)) ?? null : null)
 
   // Global, world-wide index: place name → its (single) marker. First occurrence
   // wins, so a name that somehow already repeats collapses to one canonical place.
@@ -1378,7 +1724,8 @@ export async function addLocationsToWorld(
           structural = true
         }
         if (Object.keys(pruned).length) await journalUpdate('location', db.locationMarkers, existing.id, { ...pruned, updatedAt: now })
-        if (Object.keys(pruned).length > 0 || structural) { updated++; updatedNames.push(name) }
+        const fieldsSaid = await applyAiFields(worldId, 'place', existing.id, node.fields, resolveEvent)
+        if (Object.keys(pruned).length > 0 || structural || fieldsSaid) { updated++; updatedNames.push(name) }
         else skipped++
         if (!node.levels?.length && node.children && node.children.length > 0 && subId) await placeNodes(node.children, subId)
         continue
@@ -1403,6 +1750,7 @@ export async function addLocationsToWorld(
         createdAt: now, updatedAt: now,
       }
       await journalCreate('location', db.locationMarkers, marker)
+      await applyAiFields(worldId, 'place', marker.id, node.fields, resolveEvent)
       markerByName.set(k, marker)
       added++; addedNames.push(name)
       if (hasLevels) await placeLevels(marker, node.levels!)
