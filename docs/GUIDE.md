@@ -6293,11 +6293,14 @@ stay where they are, to ask again when you use them.
 
 The **Help** panel (the ? icon, top-right) is available on every screen with
 in-app explanations of each concept — the time cursor, snapshots, timelines,
-maps, playback, and the rest.
+Prose pass and Speech pass, maps, playback, and the rest. In reading mode it
+shows **Reading a book** (covering **In this scene**, **Speech**, **Read aloud**,
+and reader notes) and hides writer-only topics and authoring instructions.
 
 The Help panel also lists keyboard shortcuts: **Ctrl/⌘+K** opens search,
+**Ctrl/⌘+Z** and **Ctrl+Shift+Z / Ctrl+Y** undo and redo while writing,
 **Shift+click** selects a scene range, arrow keys and **Enter** navigate search
-or continuity results, and **Esc** closes panels or cancels inline edits.
+results, and **Esc** closes panels or cancels inline edits.
 
 ![Help panel](images/19-help.png)
 
