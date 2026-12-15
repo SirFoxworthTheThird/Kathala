@@ -97,3 +97,22 @@ export function readMutants(data) {
     return /** @type {Mutant} */ (m)
   })
 }
+
+/**
+ * The files a run would mutate that already differ from git, from
+ * `git status --porcelain -- <files>`: refused before the first mutant.
+ *
+ * A run restores each file in a `finally`, which a run killed outright —
+ * a session restart, a SIGKILL — never reaches, so it leaves its mutant in the
+ * file. The next run reads that mutant as the original and restores it after
+ * every mutant, so the tree keeps it; it happened in the #795 review. A file
+ * with changes of its own is refused for the same reason: the run could not
+ * tell them from a mutant.
+ *
+ * @param {string} porcelain
+ * @returns {string[]} the paths that are not as git has them
+ */
+export function dirtyTargets(porcelain) {
+  return porcelain.split('\n').map((l) => l.trimEnd()).filter(Boolean).map((l) => l.slice(3))
+}
+
