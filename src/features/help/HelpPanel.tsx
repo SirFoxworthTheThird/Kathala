@@ -8,6 +8,7 @@ import { activeNavSegment } from '@/components/navItems'
 import {
   filterHelpTopics,
   partitionHelpTopics,
+  topicTitle,
   type HelpTopicId,
   type HelpTopicMeta,
 } from '@/lib/helpTopics'
@@ -169,7 +170,7 @@ const TOPIC_BODY: Record<HelpTopicId, () => React.ReactNode> = {
 
   'find-export': () => (
     <>
-      <P>On the Manuscript's Page and Read, use <B>Find &amp; Replace</B> across every scene, or export the book as Markdown, HTML, plain text, Word (<code>.docx</code>), or EPUB. A scene's revision <B>History</B> is on its card.</P>
+      <P>On the Manuscript's Page and Read, use <B>Find &amp; Replace</B> across every scene, or export the book as Markdown, HTML, plain text, Word (<code>.docx</code>), EPUB, or PDF (<B>Reading copy</B>, <B>Print interior</B>, or <B>Submission</B> layouts). A scene's revision <B>History</B> is on its card.</P>
     </>
   ),
 
@@ -470,7 +471,7 @@ function TopicRow({
         aria-expanded={open}
         className="flex w-full items-center justify-between gap-2 px-5 py-3 text-left text-sm font-semibold text-[hsl(var(--foreground))] hover:bg-[hsl(var(--accent))] transition-colors"
       >
-        <span>{topic.title}</span>
+        <span>{topicTitle(topic, readingMode)}</span>
         {open
           ? <ChevronDown aria-hidden="true" className="h-3.5 w-3.5 shrink-0 text-[hsl(var(--muted-foreground))]" />
           : <ChevronRight aria-hidden="true" className="h-3.5 w-3.5 shrink-0 text-[hsl(var(--muted-foreground))]" />

@@ -7,6 +7,8 @@ import {
   filterHelpTopics,
   isTopicVisible,
   partitionHelpTopics,
+  topicGroup,
+  topicTitle,
   visibleHelpTopics,
 } from '@/lib/helpTopics'
 
@@ -20,6 +22,9 @@ describe('helpTopics', () => {
 
     for (const topic of HELP_TOPICS) {
       expect(groupIds.has(topic.group), `unknown group ${topic.group} on ${topic.id}`).toBe(true)
+      if (topic.readerGroup !== undefined) {
+        expect(groupIds.has(topic.readerGroup), `unknown readerGroup ${topic.readerGroup} on ${topic.id}`).toBe(true)
+      }
       if (topic.route !== undefined) {
         const nav = navByTo.get(topic.route)
         expect(nav, `unknown route "${topic.route}" on ${topic.id}`).toBeDefined()
@@ -56,11 +61,26 @@ describe('helpTopics', () => {
     }
   })
 
-  it('omits the Checking & AI group in reading mode and includes it in writing mode', () => {
-    const readerGroups = partitionHelpTopics('', true).groups.map((g) => g.id)
-    const writerGroups = partitionHelpTopics('', false).groups.map((g) => g.id)
-    expect(readerGroups).not.toContain('ai-checks')
-    expect(writerGroups).toContain('ai-checks')
+  it('omits writer-only groups in reading mode and renames Manuscript to Book under Basics', () => {
+    const readerPartition = partitionHelpTopics('', true)
+    const writerPartition = partitionHelpTopics('', false)
+
+    const readerGroupIds = readerPartition.groups.map((g) => g.id)
+    const writerGroupIds = writerPartition.groups.map((g) => g.id)
+
+    expect(readerGroupIds).not.toContain('ai-checks')
+    expect(readerGroupIds).not.toContain('writing')
+    expect(writerGroupIds).toContain('ai-checks')
+    expect(writerGroupIds).toContain('writing')
+
+    const manuscriptTopic = HELP_TOPICS.find((t) => t.id === 'manuscript')!
+    expect(topicTitle(manuscriptTopic, true)).toBe('Book: chapters & scenes')
+    expect(topicTitle(manuscriptTopic, false)).toBe('Manuscript: chapters & scenes')
+    expect(topicGroup(manuscriptTopic, true)).toBe('basics')
+    expect(topicGroup(manuscriptTopic, false)).toBe('writing')
+
+    const readerBasics = readerPartition.groups.find((g) => g.id === 'basics')!
+    expect(readerBasics.topics.map((t) => t.id)).toContain('manuscript')
   })
 
   it('picks relevant contextual topics for each screen and respects reading mode', () => {
@@ -83,6 +103,16 @@ describe('helpTopics', () => {
 
     // Curly apostrophe normalisation.
     expect(filterHelpTopics('Writer’s Brief', false).map((t) => t.id)).toEqual(['writers-brief'])
+
+    // Mode-aware titles: searching "book chapters" matches manuscript in reading mode,
+    // while searching "manuscript chapters" does not match it in reading mode.
+    expect(filterHelpTopics('book chapters', true).map((t) => t.id)).toContain('manuscript')
+    expect(filterHelpTopics('manuscript chapters', true).map((t) => t.id)).not.toContain('manuscript')
+    expect(filterHelpTopics('manuscript chapters', false).map((t) => t.id)).toContain('manuscript')
+
+    // PDF export layouts are searchable for writers and hidden from readers.
+    expect(filterHelpTopics('pdf print interior', false).map((t) => t.id)).toEqual(['find-export'])
+    expect(filterHelpTopics('pdf print interior', true)).toEqual([])
 
     // Writer-only topics & writer-only phrases inside shared topics are invisible in reading mode.
     for (const writerQuery of ['guillemets', 'save state', 'generate with ai', 'undo']) {

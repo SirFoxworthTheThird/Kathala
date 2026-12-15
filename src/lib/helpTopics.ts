@@ -62,7 +62,11 @@ export type HelpTopicId =
 export interface HelpTopicMeta {
   id: HelpTopicId
   title: string
+  /** Reader-facing title when a screen is named differently in reading mode (e.g. Book vs Manuscript). */
+  readerTitle?: string
   group: HelpGroupId
+  /** Reader-facing group when the writer group does not exist in reading mode. */
+  readerGroup?: HelpGroupId
   writerOnly?: boolean
   readerOnly?: boolean
   /** Optional navItems destination segment (`''` for Dashboard, `'maps'`, etc.). */
@@ -130,7 +134,9 @@ export const HELP_TOPICS: readonly HelpTopicMeta[] = [
   {
     id: 'manuscript',
     title: 'Manuscript: chapters & scenes',
+    readerTitle: 'Book: chapters & scenes',
     group: 'writing',
+    readerGroup: 'basics',
     route: 'manuscript',
     routeLabel: 'Open Manuscript',
     readerRouteLabel: 'Open Book',
@@ -162,7 +168,7 @@ export const HELP_TOPICS: readonly HelpTopicMeta[] = [
     writerOnly: true,
     route: 'manuscript',
     routeLabel: 'Open Manuscript',
-    keywords: 'find and replace search manuscript export markdown html plain text word docx epub scene revision history card',
+    keywords: 'find and replace search manuscript export markdown html plain text word docx epub pdf reading copy print interior submission layouts scene revision history card',
   },
   {
     id: 'structure',
@@ -478,10 +484,18 @@ function normalize(text: string): string {
   return text.toLowerCase().replace(/[\u2018\u2019]/g, "'")
 }
 
+export function topicTitle(topic: HelpTopicMeta, readingMode: boolean): string {
+  return readingMode && topic.readerTitle ? topic.readerTitle : topic.title
+}
+
+export function topicGroup(topic: HelpTopicMeta, readingMode: boolean): HelpGroupId {
+  return readingMode && topic.readerGroup ? topic.readerGroup : topic.group
+}
+
 /**
- * Filters visible topics by a whitespace-separated query against titles and
- * mode-appropriate keywords (so writer-only copy inside shared sections cannot
- * be matched while in reading mode).
+ * Filters visible topics by a whitespace-separated query against mode-appropriate
+ * titles and keywords (so writer-only copy inside shared sections cannot be
+ * matched while in reading mode).
  */
 export function filterHelpTopics(query: string, readingMode: boolean): HelpTopicMeta[] {
   const visible = visibleHelpTopics(readingMode)
@@ -489,7 +503,7 @@ export function filterHelpTopics(query: string, readingMode: boolean): HelpTopic
   if (tokens.length === 0) return visible
   return visible.filter((topic) => {
     const modeKeywords = readingMode ? (topic.readerKeywords ?? '') : (topic.writerKeywords ?? '')
-    const haystack = normalize(`${topic.title} ${topic.keywords} ${modeKeywords}`)
+    const haystack = normalize(`${topicTitle(topic, readingMode)} ${topic.keywords} ${modeKeywords}`)
     return tokens.every((tok) => haystack.includes(tok))
   })
 }
@@ -514,7 +528,7 @@ export function partitionHelpTopics(segment: string | null, readingMode: boolean
   const groups = HELP_GROUPS
     .map((g) => ({
       ...g,
-      topics: remaining.filter((t) => t.group === g.id),
+      topics: remaining.filter((t) => topicGroup(t, readingMode) === g.id),
     }))
     .filter((g) => g.topics.length > 0)
 
