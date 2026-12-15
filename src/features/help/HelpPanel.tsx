@@ -622,7 +622,7 @@ export function HelpPanel() {
               }}
               aria-label="Search help"
               placeholder="Search topics, features, shortcuts…"
-              className="w-full rounded-md border border-[hsl(var(--border))] bg-[hsl(var(--background))] py-1.5 pl-8 pr-8 text-[13px] text-[hsl(var(--foreground))] placeholder:text-[hsl(var(--muted-foreground))] focus:border-[hsl(var(--ring))] focus:outline-none"
+              className="w-full rounded-md border border-[hsl(var(--input))] bg-[hsl(var(--background))] py-1.5 pl-8 pr-8 text-[13px] text-[hsl(var(--foreground))] placeholder:text-[hsl(var(--muted-foreground))] focus:border-[hsl(var(--ring))] focus:outline-none"
             />
             {query && (
               <button
