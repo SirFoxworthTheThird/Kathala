@@ -6291,11 +6291,15 @@ stay where they are, to ask again when you use them.
 
 ## Help
 
-The **Help** panel (the ? icon, top-right) is available on every screen with
-in-app explanations of each concept — the time cursor, snapshots, timelines,
-Prose pass and Speech pass, maps, playback, and the rest. In reading mode it
-shows **Reading a book** (covering **In this scene**, **Speech**, **Read aloud**,
-and reader notes) and hides writer-only topics and authoring instructions.
+The **Help** panel (the ? icon, top-right) is available on every screen and
+opens with an **On this screen** section already expanded for the view you are
+on, a **search box** that filters across topic titles and keywords and expands
+matches, and the remaining topics grouped by area (**Basics**, **Writing &
+revision**, **Worldbuilding**, **Maps & time**, **Checking & AI**, and
+**Search, data & shortcuts**). Screen topics include a shortcut button to open
+that view directly. In reading mode it leads with **Reading a book** (covering
+**In this scene**, **Speech**, **Read aloud**, and reader notes) and hides
+writer-only topics, search matches, and authoring instructions.
 
 The Help panel also lists keyboard shortcuts: **Ctrl/⌘+K** opens search,
 **Ctrl/⌘+Z** and **Ctrl+Shift+Z / Ctrl+Y** undo and redo while writing,
