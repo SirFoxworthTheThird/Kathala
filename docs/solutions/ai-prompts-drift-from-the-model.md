@@ -1,7 +1,7 @@
 ---
 title: An AI prompt is an interface to the model — test its example against its parser, and its import against the store
 tags: [ai, import, testing, person-state]
-learned-in: "the Generate with AI audit"
+learned-in: "#799"
 ---
 
 **What happened.** The Generate with AI prompts were written once and then left
