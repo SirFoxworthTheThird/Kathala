@@ -990,6 +990,34 @@ for (const name of SHARED) {
   })
 }
 
+/*
+  How far a world's prose has moved on this device (#814 review). A scene's
+  text is saved outside the journal (\`setSceneText\`), so folder sync could not
+  see a prose-only edit; a count of rows and the latest time it was written
+  missed an edit stamped by a clock running behind, and a clear. Every write to
+  the table moves this on, whatever path made it — a save, a clear, a split, an
+  import — kept in \`localStorage\` so a hook can move it without waiting, and
+  device-local, as the journal is.
+*/
+const PROSE_REVISION = 'kathala-prose-revision:'
+
+/** How many times this world's prose has been written on this device. */
+export function proseRevision(worldId: string): number {
+  try { return Number(localStorage.getItem(PROSE_REVISION + worldId)) || 0 } catch { return 0 }
+}
+
+/** Set it, for a test playing several devices in one browser. */
+export function setProseRevision(worldId: string, revision: number): void {
+  try { localStorage.setItem(PROSE_REVISION + worldId, String(revision)) } catch { /* no storage: nothing to keep */ }
+}
+
+function proseWritten(worldId: unknown) {
+  if (typeof worldId === 'string') setProseRevision(worldId, proseRevision(worldId) + 1)
+}
+db.sceneTexts.hook('creating', (_key, obj) => { proseWritten(obj.worldId) })
+db.sceneTexts.hook('updating', (_mods, _key, obj) => { proseWritten(obj.worldId) })
+db.sceneTexts.hook('deleting', (_key, obj) => { proseWritten(obj?.worldId) })
+
 // Another tab's write to the worlds reaches this one as a mutation event, not through the hooks above.
 Dexie.on('storagemutated', (parts) => {
   if (!Object.keys(parts).some((k) => k.startsWith(`idb://${db.name}/worlds/`)) || !db.isOpen()) return

@@ -1,6 +1,6 @@
 import 'fake-indexeddb/auto'
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
-import { db } from '@/db/database'
+import { db, proseRevision, setProseRevision } from '@/db/database'
 import { applyWorldImport, serializeWorldForSync } from '@/lib/exportImport'
 import { updateEvent } from '@/db/hooks/useTimeline'
 import { deleteCharacter } from '@/db/hooks/useCharacters'
@@ -83,6 +83,8 @@ interface Device {
   binding: FolderBinding
   /** The last copy it and the folder both held (#808): kept per device, as the folder-sync store is. */
   ancestor: string | null
+  /** How often its prose was written (#814 review): per device, as \`localStorage\` is. */
+  proseRevision: number
 }
 
 function newDevice(name: string): Device {
@@ -91,6 +93,7 @@ function newDevice(name: string): Device {
     image: null,
     journal: [],
     ancestor: null,
+    proseRevision: 0,
     binding: {
       worldId: W,
       handle: place.handle,
@@ -118,6 +121,8 @@ async function on<T>(device: Device, fn: () => Promise<T>): Promise<T> {
   await clearAll()
   if (device.image) await applyWorldImport(JSON.parse(device.image), 'replace')
   if (device.journal.length) await db.operations.bulkPut(device.journal)
+  // Restoring the image wrote its prose, which this device did not do now.
+  setProseRevision(W, device.proseRevision)
   await saveAncestor(W, device.ancestor)
   // The folder-sync store is one per browser, so each device's binding is put back too.
   await saveFolderBinding(device.binding)
@@ -125,6 +130,7 @@ async function on<T>(device: Device, fn: () => Promise<T>): Promise<T> {
   device.image = await serializeWorldForSync(W)
   device.journal = await db.operations.where('worldId').equals(W).toArray()
   device.ancestor = await loadAncestor(W)
+  device.proseRevision = proseRevision(W)
   return result
 }
 
@@ -675,6 +681,104 @@ describe.each(PLACES)('a world shared through $name', ({ make }) => {
       expect((await db.events.get('ev-1'))!.title).toBe('The Meeting')
       // Nobody typing: the same look takes it.
       expect(await autoSaveToFolder(W, { mayPull: true, stillMayPull: () => true, load: async () => b.binding, transportFor: () => place.transport })).toBe('pulled')
+    })
+  })
+
+  // ── Found in the second review (#814) ──────────────────────────────────────
+
+  const proseOf = async (eventId: string) => db.sceneTexts.where('eventId').equals(eventId).toArray()
+
+  /** Both devices holding \`texts\` as their scenes' prose, saved by A and loaded by B. */
+  async function twoDevicesWithProse(texts: Record<string, string>) {
+    const { a, b } = await twoDevices()
+    tick()
+    await on(a, async () => {
+      for (const [id, text] of Object.entries(texts)) await setSceneText(W, id, text)
+      tick()
+      expect(await look(a)).toBe('saved')
+    })
+    tick()
+    await on(b, async () => { expect(await look(b)).toBe('pulled') })
+    return { a, b }
+  }
+
+  it('a prose edit stamped by a clock running behind still reaches the folder (#814 review)', async () => {
+    const { b } = await twoDevicesWithProse({ 'ev-1': 'The ferry left.', 'ev-2': 'The crossing.' })
+    tick()
+    await on(b, async () => {
+      const now = clock
+      clock -= 60_000
+      await setSceneText(W, 'ev-1', 'The ferry left at noon.')
+      clock = now
+      expect(await stateOf(b)).toBe('local-ahead')
+      expect(await look(b)).toBe('saved')
+    })
+    expect(JSON.parse(place.read(FILE)).sceneTexts.find((t: { eventId: string }) => t.eventId === 'ev-1').text).toBe('The ferry left at noon.')
+  })
+
+  it('the word count is the chosen draft’s, never the other draft’s (#814 review)', async () => {
+    const { a, b } = await twoDevicesWithProse({ 'ev-1': 'one' })
+    tick()
+    await on(a, async () => { await setSceneText(W, 'ev-1', 'two words'); tick(); expect(await look(a)).toBe('saved') })
+    tick()
+    await on(b, async () => {
+      await setSceneText(W, 'ev-1', 'local')
+      const load = await previewSyncFile(W, (await readSyncCopy(b.binding, place.transport))!.text, await syncBase(b.binding))
+      await load.apply('merge', 'local')
+      expect((await proseOf('ev-1')).map((t) => [t.text, t.wordCount])).toEqual([['local', 1]])
+      await load.apply('merge', 'incoming')
+      expect((await proseOf('ev-1')).map((t) => [t.text, t.wordCount])).toEqual([['two words', 2]])
+    })
+  })
+
+  it('two first drafts of one scene are one scene’s prose: asked about, and one row either way (#814 review)', async () => {
+    const { a, b } = await twoDevices()
+    tick()
+    await on(a, async () => { await setSceneText(W, 'ev-1', 'A’s first draft.'); tick(); expect(await look(a)).toBe('saved') })
+    tick()
+    await on(b, async () => {
+      await setSceneText(W, 'ev-1', 'B’s first draft.')
+      const load = await previewSyncFile(W, (await readSyncCopy(b.binding, place.transport))!.text, await syncBase(b.binding))
+      expect(load.preview.conflicts.map((c) => [c.entity, c.fields.map((f) => [f.field, f.local, f.incoming])])).toEqual([
+        ['Prose', [['text', 'B’s first draft.', 'A’s first draft.']]],
+      ])
+      await load.apply('merge', 'local')
+      expect((await proseOf('ev-1')).map((t) => t.text)).toEqual(['B’s first draft.'])
+      await load.apply('merge', 'incoming')
+      expect((await proseOf('ev-1')).map((t) => t.text)).toEqual(['A’s first draft.'])
+    })
+  })
+
+  it('prose cleared on one device, unchanged on the other, is cleared there too, and not written back (#814 review)', async () => {
+    const { a, b } = await twoDevicesWithProse({ 'ev-1': 'Words to be cut.' })
+    tick()
+    await on(a, async () => { await setSceneText(W, 'ev-1', ''); tick(); expect(await look(a)).toBe('saved') })
+    tick()
+    await on(b, async () => {
+      expect(await look(b)).toBe('pulled')
+      expect(await proseOf('ev-1')).toEqual([])
+      tick()
+      expect(await look(b)).toBe('in-sync')
+    })
+    expect(JSON.parse(place.read(FILE)).sceneTexts ?? []).toEqual([])
+  })
+
+  it('prose cleared on one device and rewritten on the other is asked about, keeping either (#814 review)', async () => {
+    const { a, b } = await twoDevicesWithProse({ 'ev-1': 'Words to be cut.' })
+    tick()
+    await on(a, async () => { await setSceneText(W, 'ev-1', ''); tick(); expect(await look(a)).toBe('saved') })
+    tick()
+    await on(b, async () => {
+      await setSceneText(W, 'ev-1', 'Words rewritten here.')
+      expect(await look(b)).toBe('conflict-copy')
+      const load = await previewSyncFile(W, (await readSyncCopy(b.binding, place.transport))!.text, await syncBase(b.binding))
+      expect(load.preview.conflicts.map((c) => [c.entity, c.fields.map((f) => [f.field, f.local, f.incoming])])).toEqual([
+        ['Prose', [['text', 'Words rewritten here.', undefined]]],
+      ])
+      await load.apply('merge', 'local')
+      expect((await proseOf('ev-1')).map((t) => t.text)).toEqual(['Words rewritten here.'])
+      await load.apply('merge', 'incoming')
+      expect(await proseOf('ev-1')).toEqual([])
     })
   })
 })

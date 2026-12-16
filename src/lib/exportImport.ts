@@ -38,6 +38,7 @@ import { sparseWorld, type PersonRecord } from '@/lib/personState'
 import { canAskWhereToSave, downloadBlob } from '@/lib/download'
 import { noteExported } from '@/lib/backupStanding'
 import { storyOf } from '@/lib/stateEngine'
+import { wordCount } from '@/lib/manuscript'
 import { blobToBase64, base64ToBlob, blobManifest, isListed, type BlobFile } from '@/lib/blobSync'
 
 /**
@@ -1809,6 +1810,77 @@ function mergeTable<T extends { id: string }>(
 }
 
 /**
+ * A world's prose merged (#814 review), as \`mergeTable\` merges a table, with
+ * three differences a scene's text needs:
+ *
+ * - **By scene, not by row.** Each copy's first save of a scene mints its own
+ *   row id, so two first drafts of one scene were two rows, both kept, and
+ *   never asked about. Rows are matched by \`eventId\`, and this device's id is
+ *   kept.
+ * - **A missing row is a clear.** Clearing a scene deletes its row, and prose is
+ *   outside the journal, so no tombstone says so. Against the ancestor, a row
+ *   one copy lacks that the other has unchanged was cleared, and goes; one the
+ *   other copy edited meanwhile is a conflict. \`removed\` lists the rows here
+ *   to delete.
+ * - **The word count follows the text chosen,** never merged on its own.
+ */
+function mergeProse(
+  incoming: SceneText[],
+  local: SceneText[],
+  prefer: ConflictPreference,
+  label: (r: SceneText) => string,
+  base: MergeBase,
+): { result: SceneText[]; added: number; updated: number; conflicts: RecordConflict[]; removed: string[] } {
+  const ancestors = [...(base.ancestor?.values() ?? [])] as SceneText[]
+  const ancestorByEvent = new Map(ancestors.map((r) => [r.eventId, r]))
+  const ancestorOf = (r: SceneText) => (base.ancestor?.get(r.id) as SceneText | undefined) ?? ancestorByEvent.get(r.eventId)
+  const localByEvent = new Map(local.map((r) => [r.eventId, r]))
+  const incomingByEvent = new Map(incoming.map((r) => [r.eventId, r]))
+  const counted = (r: SceneText): SceneText => ({ ...r, wordCount: r.text.trim() ? wordCount(r.text) : 0 })
+  const result: SceneText[] = []
+  const conflicts: RecordConflict[] = []
+  const removed: string[] = []
+  let added = 0, updated = 0
+
+  for (const loc of local) {
+    const inc = incomingByEvent.get(loc.eventId)
+    const anc = ancestorOf(loc)
+    if (!inc) {
+      if (!anc) { result.push(loc); continue } // written here only
+      updated++
+      if (loc.text === anc.text) { removed.push(loc.id); continue } // cleared there, unchanged here
+      // Written here, cleared there: both changed it.
+      const clear = prefer === 'incoming'
+      conflicts.push({ id: loc.id, label: label(loc), fields: [{ field: 'text', local: loc.text, incoming: undefined, kept: clear ? 'incoming' : 'local' }] })
+      if (clear) removed.push(loc.id)
+      else result.push(loc)
+      continue
+    }
+    const theirs = { ...inc, id: loc.id }
+    if (sameRecord(loc, theirs)) { result.push(loc); continue }
+    const merged = anc
+      ? mergeAgainst(loc, theirs, { ...anc, id: loc.id }, prefer)
+      : mergeRecords(loc, theirs, prefer, changedBy(loc, theirs, base.at))
+    result.push(counted(merged.record))
+    const asked = merged.conflicts.filter((f) => f.field === 'text')
+    if (asked.length > 0) conflicts.push({ id: loc.id, label: label(loc), fields: asked })
+    if (asked.length > 0 || merged.record.text !== loc.text) updated++
+  }
+  for (const inc of incoming) {
+    if (localByEvent.has(inc.eventId)) continue
+    const anc = ancestorOf(inc)
+    if (!anc) { result.push(counted(inc)); added++; continue }
+    if (inc.text === anc.text) continue // cleared here, unchanged there
+    // Cleared here, written there: both changed it.
+    updated++
+    const keepClear = prefer === 'local'
+    conflicts.push({ id: inc.id, label: label(inc), fields: [{ field: 'text', local: undefined, incoming: inc.text, kept: keepClear ? 'local' : 'incoming' }] })
+    if (!keepClear) result.push(counted(inc))
+  }
+  return { result, added, updated, conflicts, removed }
+}
+
+/**
  * Parse and validate a .pwk JSON string, diff it against the current world in
  * the DB, and return a human-readable preview plus the parsed data object so
  * the caller can execute without re-parsing.
@@ -1845,7 +1917,7 @@ async function previewOf(parsed: WorldExportFile, base?: BaseArg): Promise<Merge
   // A scene's prose, named by its scene, either copy's title (#808 review): both
   // copies' texts changed is the conflict most worth showing before a merge.
   const sceneTitle = new Map([...localEvents, ...parsed.events].map((e) => [e.id, e.title]))
-  const prose = mergeTable(parsed.sceneTexts ?? [], localProse, 'newer', (t) => sceneTitle.get(t.eventId) ?? '', tableBase(part, 'sceneTexts'))
+  const prose = mergeProse(parsed.sceneTexts ?? [], localProse, 'newer', (t) => sceneTitle.get(t.eventId) ?? '', tableBase(part, 'sceneTexts'))
   const chars = mergeTable(parsed.characters, localChars, 'newer', named, tableBase(part, 'characters'))
   const evts  = mergeTable(parsed.events, localEvents, 'newer', named, tableBase(part, 'events'))
   const chaps = mergeTable(parsed.chapters, localChapters, 'newer', named, tableBase(part, 'chapters'))
@@ -1869,8 +1941,7 @@ async function previewOf(parsed: WorldExportFile, base?: BaseArg): Promise<Merge
       ...chaps.conflicts.map((c) => ({ ...c, entity: 'Chapter' })),
       ...locs.conflicts.map((c) => ({ ...c, entity: 'Location' })),
       ...itms.conflicts.map((c) => ({ ...c, entity: 'Item' })),
-      // The word count follows the text; it is the text that is chosen between.
-      ...prose.conflicts.map((c) => ({ ...c, entity: 'Prose', fields: c.fields.filter((f) => f.field === 'text') })).filter((c) => c.fields.length > 0),
+      ...prose.conflicts.map((c) => ({ ...c, entity: 'Prose' })),
     ],
   }
 }
@@ -1997,6 +2068,8 @@ export async function applyWorldImport(
     db.successions.where('worldId').equals(bibleOf(worldId)).toArray(),
   ])
 
+  const prose = mergeProse(parsed.sceneTexts ?? [], localSceneTexts, prefer, () => '', tableBase(part, 'sceneTexts'))
+
   const merged = {
     // The world's own record, merged as any record is: it is on the journal (second plan, Part 1),
     // so a name or a calendar changed here is as much this device's work as a scene.
@@ -2032,7 +2105,7 @@ export async function applyWorldImport(
     knowledgeReveals:     mergeTable(parsed.knowledgeReveals ?? [], localKnowledgeReveals, 'newer', undefined, tableBase(part, 'knowledgeReveals')).result,
     characterGoals:       mergeTable(parsed.characterGoals ?? [], localCharacterGoals, 'newer', undefined, tableBase(part, 'characterGoals')).result,
     // As the reader chose in Load (#808 review): prose both copies changed is listed there, so the choice is theirs.
-    sceneTexts:           mergeTable(parsed.sceneTexts ?? [], localSceneTexts, prefer, undefined, tableBase(part, 'sceneTexts')).result,
+    sceneTexts:           prose.result,
     plotThreads:          mergeTable(parsed.plotThreads ?? [], localPlotThreads, 'newer', undefined, tableBase(part, 'plotThreads')).result,
     motifs:               mergeTable(parsed.motifs ?? [], localMotifs, 'newer', undefined, tableBase(part, 'motifs')).result,
     proseNotes:           mergeTable(parsed.proseNotes ?? [], localProseNotes, 'newer', undefined, tableBase(part, 'proseNotes')).result,
@@ -2082,6 +2155,8 @@ export async function applyWorldImport(
     const dexieTable = (db as unknown as Record<string, Table<unknown, string> | undefined>)[table]
     if (dexieTable?.bulkDelete) await dexieTable.bulkDelete(ids)
   }
+  // Prose cleared on the other copy (#814 review): no tombstone says so, the merge does.
+  if (prose.removed.length > 0) await db.sceneTexts.bulkDelete(prose.removed)
 
   // A record edited after its deletion was kept (see applyTombstones), so its
   // headstone is stale — leaving it would delete the record on the next merge.

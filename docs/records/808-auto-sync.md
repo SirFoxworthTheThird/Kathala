@@ -108,6 +108,17 @@ The owner's review of #814 found five gaps, and the Codex review a sixth; each i
 6. **An edit made while a pull read the folder was merged over** (the Codex review). The pull decided at its look, then read the file and its pictures. An edit made meanwhile was merged with the folder's copy, emptying its Undo. The version and the typing guard are now checked again just before the merge. A change in either puts the pull off. The merge reads and writes the store as one import, so what could still land in between is narrowed to that import's own reads.
 5. **An edit made during an upload was counted as written.** The version was read after the file was written. It is now read before the world is collected for the file. This predates #808.
 
+### The second review
+
+The owner's second review found four more gaps in prose, each reproduced over both places and fixed:
+
+7. **A prose edit stamped by a clock running behind didn't reach the folder.** The prose mark (row count and latest time) didn't move when an edit was stamped before another scene's latest time. Every write to `sceneTexts` now moves a per-world prose revision on this device (`proseRevision`, a Dexie hook that also catches clears, splits and imports). That revision is in the sync version, and no clock moves it.
+8. **The word count could come from the rejected draft.** It was merged as a field of its own. It's now recomputed from whichever text the merge keeps.
+9. **Two first drafts of one scene were both kept, and never asked about.** Each device's first save mints its own row id. Prose is now matched by scene (`eventId`) in both the preview and the merge, keeping this device's row id, so the two drafts are a conflict and either choice leaves one row.
+10. **A cleared scene came back.** Clearing deletes the row, and prose leaves no tombstone. Against the ancestor, a row the other copy lacks and this copy has unchanged was cleared there, and is now deleted here. One this copy rewrote meanwhile is a conflict, and the choice decides it. The reverse case, cleared here and rewritten there, is a conflict too.
+
+The round-trip harness keeps each device's prose revision with its journal: one browser's `localStorage` is shared by the simulated devices, as the lesson from #808 says.
+
 ## Not done, and why
 
 - **No automatic merge where both moved** — the owner's choice, so Undo is never emptied over work this device hasn't synced.

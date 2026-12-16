@@ -1,5 +1,5 @@
 import { saveFolderBinding, loadFolderBinding, clearFolderBinding, checkPermission, saveAncestor, loadAncestor, type FolderBinding } from '@/lib/folderSync'
-import { db, bibleOf } from '@/db/database'
+import { db, bibleOf, proseRevision } from '@/db/database'
 import { latestSeq } from '@/db/hooks/useOperations'
 import { resolveFolderSyncState, conflictCopyName, numberedName, planSyncAction, MERGED_UNSAVED, type FolderSyncState } from '@/lib/folderSyncState'
 import { fileWorld, sameWorldFile } from '@/lib/syncFile'
@@ -109,19 +109,13 @@ export async function syncVersion(key: string): Promise<number | string> {
 }
 
 /**
- * How far a world's prose has moved (#808 review): its scenes' texts are saved
- * outside the journal (\`setSceneText\`), so the journal's seq never saw a
- * scene written, and a prose-only edit read as *Up to date* — never saved to the
- * folder, and open to being written over by a pull. How many texts there are,
- * and when the latest was written, moves on every save, clear and split.
+ * How far a world's prose has moved here (#808 review): its scenes' texts are
+ * saved outside the journal, so its seq never saw one written. The count of
+ * every write to them on this device (\`proseRevision\`), which no clock moves.
  */
 async function proseMark(worldId: string): Promise<string> {
-  let count = 0, latest = 0
-  await db.sceneTexts.where('worldId').equals(worldId).each((t) => {
-    count++
-    if ((t.updatedAt ?? 0) > latest) latest = t.updatedAt ?? 0
-  })
-  return count ? `~p${count}.${latest}` : ''
+  const revision = proseRevision(worldId)
+  return revision ? `~p${revision}` : ''
 }
 
 /**
