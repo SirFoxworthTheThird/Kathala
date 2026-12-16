@@ -5,7 +5,11 @@ import { applyWorldImport, serializeWorldForSync } from '@/lib/exportImport'
 import { updateEvent } from '@/db/hooks/useTimeline'
 import { deleteCharacter } from '@/db/hooks/useCharacters'
 import { moveTo, inPositionOrder } from '@/lib/fractionalOrder'
-import { readFolderSyncState, pushWorldToFolder, markPulled } from '@/features/worlds/folderSyncRunner'
+import { readFolderSyncState, pushWorldToFolder, markPulled, readSyncCopy } from '@/features/worlds/folderSyncRunner'
+import { folderTransport } from '@/lib/transports/folder'
+import type { SyncTransport } from '@/lib/syncTransport'
+import { FakeFolder, setFolderClock } from '@/test/fakeFolder'
+import { MemoryTransport } from '@/test/memoryTransport'
 import type { FolderBinding } from '@/lib/folderSync'
 import type { Operation } from '@/types/operation'
 
@@ -24,49 +28,33 @@ import type { Operation } from '@/types/operation'
 const W = 'w-folder'
 const FILE = 'Divergent.pwk'
 
-// ── A folder both devices can see ───────────────────────────────────────────
-// Only the parts of the File System Access API the runner actually touches.
+// ── A place both devices can see ────────────────────────────────────────────
+// The same exchange is run over a folder on disk (\`folderTransport\` over a
+// stand-in handle) and over a place held in memory (\`MemoryTransport\`): the
+// runner goes through \`SyncTransport\` (#807), so it must not care which.
 
-interface StoredFile { text: string; lastModified: number }
-
-// No captured closures: the runner persists the handle into IndexedDB, and a
-// function on it would fail to structured-clone where a real handle does not.
-class FakeFolder {
-  files = new Map<string, StoredFile>()
-
-  read(name: string): string {
-    const f = this.files.get(name)
-    if (!f) throw new Error(`no such file: ${name}`)
-    return f.text
-  }
-
-  // A prototype method, deliberately: an arrow-function property would be an
-  // *own* property of the instance and structured clone would refuse it, where
-  // a real directory handle clones fine. The Map is captured rather than `this`
-  // for the same reason it is not aliased — it is the only part needed here.
-  async getFileHandle(name: string, opts?: { create?: boolean }) {
-    const files = this.files
-    if (!files.has(name) && !opts?.create) {
-      throw new DOMException(`no such file: ${name}`, 'NotFoundError')
-    }
-    return {
-      getFile: async () => {
-        const f = files.get(name)
-        if (!f) throw new DOMException('gone', 'NotFoundError')
-        return { lastModified: f.lastModified, text: async () => f.text }
-      },
-      createWritable: async () => {
-        let buffer = ''
-        return {
-          write: async (chunk: string) => { buffer += chunk },
-          // The filesystem stamps the file, not the writer — which is exactly
-          // what the runner reads back rather than trusting its own clock.
-          close: async () => { files.set(name, { text: buffer, lastModified: clock }) },
-        }
-      },
-    }
-  }
+interface Place {
+  handle: FileSystemDirectoryHandle
+  transport: SyncTransport
+  read(name: string): string
 }
+
+const PLACES: Array<{ name: string; make: () => Place }> = [
+  {
+    name: 'a folder on disk',
+    make: () => {
+      const f = new FakeFolder()
+      return { handle: f.handle, transport: folderTransport(f.handle), read: (n) => f.read(n) }
+    },
+  },
+  {
+    name: 'a place held in memory',
+    make: () => {
+      const m = new MemoryTransport(() => clock)
+      return { handle: {} as FileSystemDirectoryHandle, transport: m, read: (n) => m.read(n) }
+    },
+  },
+]
 
 // ── Clock ───────────────────────────────────────────────────────────────────
 // Real timestamps decide which side wins a scalar conflict, so the test has to
@@ -77,7 +65,7 @@ let clock = 1_000_000
 /** Comfortably past MODIFIED_TOLERANCE_MS, so a write is seen as a real change. */
 function tick(ms = 5_000) { clock += ms }
 
-let folder: FakeFolder
+let place: Place
 
 // ── Devices ─────────────────────────────────────────────────────────────────
 // One process, one IndexedDB, so a "device" is its own disk image: a .pwk of
@@ -98,7 +86,7 @@ function newDevice(name: string): Device {
     journal: [],
     binding: {
       worldId: W,
-      handle: folder as unknown as FileSystemDirectoryHandle,
+      handle: place.handle,
       fileName: FILE,
       lastSyncedAt: 0,
     },
@@ -131,12 +119,12 @@ async function on<T>(device: Device, fn: () => Promise<T>): Promise<T> {
 
 /** Take the folder's copy and fold it into whatever this device already has. */
 async function pull(device: Device) {
-  await applyWorldImport(JSON.parse(folder.read(FILE)), 'merge')
-  device.binding = await markPulled(W, device.binding)
+  await applyWorldImport(JSON.parse((await readSyncCopy(device.binding, place.transport))!), 'merge')
+  device.binding = await markPulled(W, device.binding, {}, place.transport)
 }
 
 async function stateOf(device: Device) {
-  return (await readFolderSyncState(W, device.binding)).state
+  return (await readFolderSyncState(W, device.binding, place.transport)).state
 }
 
 // ── The world both devices start from ───────────────────────────────────────
@@ -176,13 +164,15 @@ async function storyState() {
 beforeEach(async () => {
   clock = 1_000_000
   vi.spyOn(Date, 'now').mockImplementation(() => clock)
-  folder = new FakeFolder()
+  setFolderClock(() => clock)
   await clearAll()
 })
 
 afterEach(() => { vi.restoreAllMocks() })
 
-describe('a world shared through a synced folder', () => {
+describe.each(PLACES)('a world shared through $name', ({ make }) => {
+  beforeEach(() => { place = make() })
+
   it('converges after both devices edit offline and exchange through the folder', async () => {
     const a = newDevice('A')
     const b = newDevice('B')
@@ -192,14 +182,14 @@ describe('a world shared through a synced folder', () => {
       await seed()
       expect(await stateOf(a)).toBe('never-synced')
       tick()
-      a.binding = await pushWorldToFolder(W, a.binding)
+      a.binding = await pushWorldToFolder(W, a.binding, place.transport)
       expect(await stateOf(a)).toBe('in-sync')
     })
 
     // B picks it up from the folder for the first time.
     await on(b, async () => {
-      await applyWorldImport(JSON.parse(folder.read(FILE)), 'replace')
-      b.binding = await markPulled(W, b.binding)
+      await applyWorldImport(JSON.parse(place.read(FILE)), 'replace')
+      b.binding = await markPulled(W, b.binding, {}, place.transport)
       expect(await stateOf(b)).toBe('in-sync')
     })
 
@@ -222,7 +212,7 @@ describe('a world shared through a synced folder', () => {
     // A gets to the folder first.
     tick()
     await on(a, async () => {
-      a.binding = await pushWorldToFolder(W, a.binding)
+      a.binding = await pushWorldToFolder(W, a.binding, place.transport)
     })
 
     // ── B comes back to a folder that moved under it ────────────────────────
@@ -240,7 +230,7 @@ describe('a world shared through a synced folder', () => {
       expect(ev?.involvedCharacterIds).toEqual(['c-ana'])
 
       tick()
-      b.binding = await pushWorldToFolder(W, b.binding)
+      b.binding = await pushWorldToFolder(W, b.binding, place.transport)
     })
 
     // ── A catches up ────────────────────────────────────────────────────────
@@ -272,12 +262,12 @@ describe('a world shared through a synced folder', () => {
         event({ id: 'ev-c', title: 'C', sortOrder: 3 }),
       ])
       tick()
-      a.binding = await pushWorldToFolder(W, a.binding)
+      a.binding = await pushWorldToFolder(W, a.binding, place.transport)
     })
 
     await on(b, async () => {
-      await applyWorldImport(JSON.parse(folder.read(FILE)), 'replace')
-      b.binding = await markPulled(W, b.binding)
+      await applyWorldImport(JSON.parse(place.read(FILE)), 'replace')
+      b.binding = await markPulled(W, b.binding, {}, place.transport)
     })
 
     /**
@@ -302,7 +292,7 @@ describe('a world shared through a synced folder', () => {
     await on(a, async () => {
       await drag('ev-c', 0)
       tick()
-      a.binding = await pushWorldToFolder(W, a.binding)
+      a.binding = await pushWorldToFolder(W, a.binding, place.transport)
     })
 
     // B, not yet knowing about that, drags B to the end.
@@ -312,7 +302,7 @@ describe('a world shared through a synced folder', () => {
       expect(await stateOf(b)).toBe('conflict')
       await pull(b)
       tick()
-      b.binding = await pushWorldToFolder(W, b.binding)
+      b.binding = await pushWorldToFolder(W, b.binding, place.transport)
     })
 
     const order = async () =>
@@ -333,12 +323,12 @@ describe('a world shared through a synced folder', () => {
     await on(a, async () => {
       await seed()
       tick()
-      a.binding = await pushWorldToFolder(W, a.binding)
+      a.binding = await pushWorldToFolder(W, a.binding, place.transport)
     })
 
     await on(b, async () => {
-      await applyWorldImport(JSON.parse(folder.read(FILE)), 'replace')
-      b.binding = await markPulled(W, b.binding)
+      await applyWorldImport(JSON.parse(place.read(FILE)), 'replace')
+      b.binding = await markPulled(W, b.binding, {}, place.transport)
     })
 
     // A deletes Ana. The tombstone is what will carry that across.
@@ -347,7 +337,7 @@ describe('a world shared through a synced folder', () => {
       await deleteCharacter('c-ana')
       expect(await db.characters.get('c-ana')).toBeUndefined()
       tick()
-      a.binding = await pushWorldToFolder(W, a.binding)
+      a.binding = await pushWorldToFolder(W, a.binding, place.transport)
     })
 
     // B still holds her, and merging must not read "absent here" as "new there".
@@ -361,8 +351,8 @@ describe('a world shared through a synced folder', () => {
     // edit made after the deletion means someone still wanted the record.
     const c = newDevice('C')
     await on(c, async () => {
-      await applyWorldImport(JSON.parse(folder.read(FILE)), 'replace')
-      c.binding = await markPulled(W, c.binding)
+      await applyWorldImport(JSON.parse(place.read(FILE)), 'replace')
+      c.binding = await markPulled(W, c.binding, {}, place.transport)
       // Re-create it locally, later than the tombstone, then merge again.
       await db.characters.put(character({ name: 'Ana the Quick', updatedAt: clock + 10_000 }) as never)
       await pull(c)

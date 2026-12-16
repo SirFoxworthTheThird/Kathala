@@ -4902,7 +4902,8 @@ it. Undo brings back either.
 **Include research files**, above **Export a .pwk copy…** in World Settings →
 Cloud Sync, says how much the files come to, and can be unticked to take the
 research without them. It is the one place to choose: the world card's exports
-and the sync folder's own file always carry the files. Above 200 MB of files it starts
+and the sync folder always carry the files (the folder keeps them in its `blobs`
+folder, beside its `.pwk`, as it does pictures). Above 200 MB of files it starts
 unticked, with a warning, because a copy that large may not open again in a
 browser. Loading a copy made without them keeps the files already here, and
 an item whose file is in neither says *File not in this copy*, with **Choose the
@@ -6194,13 +6195,30 @@ file-sync service. Once a folder is chosen, Kathala saves to it on its own, half
 a minute after you stop. **Save** writes the world now; **Load** shows you what
 the folder's copy holds before anything is applied.
 
+**Pictures are kept beside the file, once.** Maps, portraits and other pictures
+you uploaded go in a `blobs` folder next to the `.pwk`, one file each, named
+by a fingerprint of the picture (its SHA-256); the `.pwk` lists them. A picture
+is written there the first time it is saved and never again, so fixing a typo
+writes the `.pwk` and nothing else, and a file-sync service only has the text
+to send. Two worlds in one folder that use the same picture share its file.
+Pictures linked from the web are kept as links, as always.
+
+The folder's `.pwk` is therefore not a whole copy on its own: to move a world by
+hand, or keep a copy somewhere else, use **Export a .pwk copy…** (below), which
+holds everything in one file. An older version of Kathala cannot open the
+folder's file, and says so rather than opening it without its pictures, so
+update Kathala on every machine that shares the folder. If **Load** finds the
+`.pwk` has arrived before some of its pictures — a file-sync service still at
+work — it loads nothing and says how many have not arrived yet; try again once
+the folder has finished syncing.
+
 This depends on one browser feature, the folder picker, and not every browser
 has it. Chrome, Edge, Opera, Vivaldi and the desktop app do; Firefox and Safari
 do not, **Brave blocks it deliberately and offers no way to switch it back on**,
 and no browser on a phone or tablet has it. Being Chromium-based is not enough
 on its own. Where it is missing, the panel says so and offers a **.pwk export**
-instead — that works everywhere, and it is the same file the folder copy would
-have held, pictures included. You just choose where it goes each time rather
+instead — that works everywhere, and it holds everything the folder would, its
+pictures inside the one file. You just choose where it goes each time rather
 than Kathala keeping it up to date for you.
 
 **Choosing a folder reads it first.** Setting up a second machine usually means
@@ -6253,7 +6271,8 @@ scenes, chapters, places and items it adds or changes. Its two choices:
   saying how many chapters and scenes go, and since Undo cannot take it back, it
   writes this device's copy to the folder beside the other first —
   `My_World (this device before loading 2026-11-30 1412).pwk` — so you can
-  import that file to return to it.
+  import that file to return to it. That copy, like a conflict copy, is a whole
+  file with its pictures inside it, so **Import World** brings it back as it was.
 
 The preview scrolls if it is long; **Cancel** and Escape leave without changing
 anything.
@@ -6277,7 +6296,7 @@ anything.
   reader, who need not see the book's earlier drafts. Where it has
   [research](#research) files, **Include research files** says how much they
   come to. This is the one place to leave them out: the world card's exports,
-  and the folder's own file, always carry them.
+  and the sync folder, always carry them.
 
 The panel shows where the folder stands relative to this device, in the same
 words as the top bar:
