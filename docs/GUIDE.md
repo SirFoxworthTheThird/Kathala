@@ -6195,6 +6195,17 @@ file-sync service. Once a folder is chosen, Kathala saves to it on its own, half
 a minute after you stop. **Save** writes the world now; **Load** shows you what
 the folder's copy holds before anything is applied.
 
+**Taking the newer copy on its own.** When you open the world, or come back to
+Kathala — switching back to its tab or window, unlocking your phone, coming back
+online — it looks at the folder. If another device has saved a newer copy and
+you have changed nothing here since the two last matched, Kathala takes it
+without asking, and the panel and top bar say **Up to date**. It does not do
+this while you are typing: with the cursor in a field, or a scene's prose not
+yet saved, it waits and looks again shortly after. Like **Load**, taking the
+newer copy starts **Undo** afresh. If you *have* changed something here too,
+nothing is taken on its own: your work goes to a conflict copy (below) and
+**Load** lets you combine the two.
+
 **Pictures are kept beside the file, once.** Maps, portraits and other pictures
 you uploaded go in a `blobs` folder next to the `.pwk`, one file each, named
 by a fingerprint of the picture (its SHA-256); the `.pwk` lists them. A picture
@@ -6250,17 +6261,20 @@ scenes, chapters, places and items it adds or changes. Its two choices:
   two people rearranging different scenes both get their way, and both devices
   end up with the same sequence.
 
-  Once this device has saved to the folder, Kathala knows when the two copies
-  last matched, so a record only one of them has changed since is taken as that
-  copy has it — a description rewritten on your laptop simply arrives, whatever
-  you choose below. Only a single value — a name, a description, a status —
-  that **both** copies changed is listed, under **Changed in both copies**, with
-  the two versions side by side, and you choose which wins: **Most recent**,
-  **Keep mine**, or **Use theirs**. The line under **Smart merge** says which
-  your choice takes. Where this device has never saved to the folder, it
-  cannot tell who changed what, and the list is headed **Different in the two
-  copies** instead. The world's own settings — its name, description,
-  calendar and targets — are merged the same way.
+  Once this device has saved to the folder, or loaded from it, Kathala keeps a
+  copy of the world as the two last matched, and compares each value with it.
+  So whatever only one copy changed since is taken as that copy has it, value
+  by value: a character's name changed on your phone and her description
+  rewritten on your laptop both arrive, whatever you choose below, and no
+  device's clock decides it. Only a single value — a name, a description, a
+  status — that **both** copies changed, differently, is listed, under
+  **Changed in both copies**, with the two versions side by side, and you
+  choose which wins: **Most recent**, **Keep mine**, or **Use theirs**. The line
+  under **Smart merge** says which your choice takes. Where this device has
+  never saved to the folder or loaded from it, it cannot tell who changed what,
+  and the list is headed **Different in the two copies** instead. The world's
+  own settings — its name, description, calendar and targets — are merged the
+  same way.
 
   Anything you deleted stays deleted — deletions travel with the file rather
   than reappearing because the other copy still had them. If you deleted
@@ -6306,7 +6320,7 @@ words as the top bar:
 | **Not saved yet** | *Not saved yet* | Nothing of this world's is in the folder yet; the first save writes it. |
 | **Up to date** | *Backed up* and when | The folder holds the same version as this device. |
 | **Unsaved changes** | *Saving — last* and when | You have edits the folder hasn't received yet; auto-save sends them. |
-| **Newer copy in folder** | *Newer copy in folder* | Another device saved to this folder — **Load** to catch up. |
+| **Newer copy in folder** | *Newer copy in folder* | Another device saved to this folder. Taken on its own when you come back to Kathala with nothing changed here; **Load** to take it now. |
 | **Saved to a conflict copy** | *Conflict copy saved* | You edited here *and* another device saved — see below. |
 | **Backup paused** | *Backup paused* | The browser no longer lets Kathala at the folder — see below. |
 

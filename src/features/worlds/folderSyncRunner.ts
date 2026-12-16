@@ -1,12 +1,13 @@
-import { saveFolderBinding, loadFolderBinding, clearFolderBinding, checkPermission, type FolderBinding } from '@/lib/folderSync'
+import { saveFolderBinding, loadFolderBinding, clearFolderBinding, checkPermission, saveAncestor, loadAncestor, type FolderBinding } from '@/lib/folderSync'
 import { db, bibleOf } from '@/db/database'
 import { latestSeq } from '@/db/hooks/useOperations'
-import { resolveFolderSyncState, conflictCopyName, numberedName, MERGED_UNSAVED, type FolderSyncState } from '@/lib/folderSyncState'
+import { resolveFolderSyncState, conflictCopyName, numberedName, planSyncAction, MERGED_UNSAVED, type FolderSyncState } from '@/lib/folderSyncState'
 import { fileWorld, sameWorldFile } from '@/lib/syncFile'
 import { SyncRevConflict, type SyncMeta, type SyncTransport, type WriteCondition } from '@/lib/syncTransport'
 import { folderTransport } from '@/lib/transports/folder'
-import { diffBlobs, hydrateSyncFile } from '@/lib/blobSync'
-import { exportSyncData, exportSyncFiles } from './cloudSyncHelpers'
+import { diffBlobs, hydrateSyncFile, MissingPictures } from '@/lib/blobSync'
+import { exportSyncData, exportSyncFiles, previewSyncFile } from './cloudSyncHelpers'
+import type { SyncBase } from '@/lib/exportImport'
 
 /**
  * The synced place's side of folder sync: reading the bound file's timestamp,
@@ -37,13 +38,13 @@ async function writeWorld(
   name: string,
   transport: SyncTransport,
   condition: WriteCondition = {},
-): Promise<SyncMeta> {
+): Promise<{ meta: SyncMeta; json: string }> {
   const { json, files } = await exportSyncFiles(worldId)
   const there = files.size ? await transport.listBlobs() : new Map<string, number>()
   const whole = [...there].filter(([sha256, size]) => files.get(sha256)?.data.size === size).map(([sha256]) => sha256)
   const { toUpload } = diffBlobs(files.keys(), whole)
   for (const sha256 of toUpload) await transport.writeBlob(sha256, files.get(sha256)!.data)
-  return transport.writeText(name, json, condition)
+  return { meta: await transport.writeText(name, json, condition), json }
 }
 
 /** This device's picture of an id, for a synced copy to take rather than read from the place. */
@@ -117,6 +118,8 @@ export async function loadSyncBinding(worldId: string): Promise<FolderBinding | 
   }
   await saveFolderBinding(adopted)
   await clearFolderBinding(worldId)
+  // Nothing of the series' has been agreed with this folder yet.
+  await saveAncestor(key, null)
   return adopted
 }
 
@@ -150,6 +153,9 @@ export async function readFolderSyncState(
       lastSyncedSeq: binding.lastSyncedSeq,
       fileModified,
       lastPushedFileModified: binding.lastPushedFileModified,
+      fileRev: meta?.rev,
+      lastPushedRev: binding.lastPushedRev,
+      revIsTime: transport.kind === 'folder',
     }),
     localSeq,
     fileModified,
@@ -178,13 +184,14 @@ export async function pushWorldToFolder(
   // The place gives back the file's timestamp rather than this device's clock:
   // it is the authority, and it may round or skew. Comparing our own clock
   // against its value is what would produce phantom conflicts.
-  const written = await writeWorld(worldId, binding.fileName, transport, condition)
+  const { meta: written, json } = await writeWorld(worldId, binding.fileName, transport, condition)
   const seq = await syncVersion(worldId)
   const next: FolderBinding = {
     ...binding,
     lastSyncedAt: Date.now(),
     lastSyncedSeq: seq,
     lastPushedFileModified: written.modified,
+    lastPushedRev: written.rev,
     baseAt,
   }
   // Writing the bound file ends the divergence; the side copy stays on disk as
@@ -192,6 +199,8 @@ export async function pushWorldToFolder(
   delete next.conflictFileName
   delete next.conflictSince
   await saveFolderBinding(next)
+  // What was written is now what both hold: the ancestor of the next merge (#808).
+  await saveAncestor(binding.worldId, json)
   return next
 }
 
@@ -254,20 +263,27 @@ export async function clearConflictCopy(binding: FolderBinding): Promise<FolderB
  * recorded is one no journal has (`MERGED_UNSAVED`), so the world reads as
  * *Unsaved changes* and auto-save writes the merge out, and when the copies
  * last agreed is not known until it has.
+ *
+ * `pulled`: the folder's file as the load read it. Either way it is the last
+ * copy both this device and the folder have held, and so the ancestor of the
+ * next merge (#808): what this device kept of its own is a change since it.
+ * Without it, the file is read again.
  */
 export async function markPulled(
   worldId: string,
   binding: FolderBinding,
-  options: { kept?: boolean } = {},
+  options: { kept?: boolean; pulled?: string } = {},
   transport: SyncTransport = transportOf(binding),
 ): Promise<FolderBinding> {
   const seq = await syncVersion(worldId)
-  const fileModified = await readFileModified(binding, transport)
+  const meta = await transport.readMeta(binding.fileName)
+  await saveAncestor(binding.worldId, options.pulled ?? (await transport.readText(binding.fileName))?.text ?? null)
   const next: FolderBinding = {
     ...binding,
     lastSyncedAt: Date.now(),
     lastSyncedSeq: options.kept ? MERGED_UNSAVED : seq,
-    lastPushedFileModified: fileModified,
+    lastPushedFileModified: meta?.modified,
+    lastPushedRev: meta?.rev,
     baseAt: Date.now(),
   }
   if (options.kept) delete next.baseAt
@@ -287,8 +303,15 @@ export async function mergeKept(worldId: string, json: string): Promise<boolean>
   return !sameWorldFile(json, await exportSyncData(worldId))
 }
 
-/** When this device and the folder last held the same, for a merge to tell whose a change is (`changedBy`). */
-export const syncBase = (binding: FolderBinding): number | undefined => binding.baseAt
+/**
+ * When this device and the folder last held the same, and what they held then,
+ * for a merge to tell whose a change is: the ancestor where there is one (#808),
+ * field by field; the time, by this device's clock, for what it does not hold.
+ */
+export async function syncBase(binding: FolderBinding): Promise<SyncBase> {
+  const { readAncestor } = await import('@/lib/exportImport')
+  return { at: binding.baseAt, ancestor: readAncestor(await loadAncestor(binding.worldId)) }
+}
 
 /**
  * What choosing a folder found there (D-1, UX-6-1):
@@ -316,6 +339,7 @@ export async function bindFolder(
   const file = await transport.readText(fileName)
   if (!file) {
     await saveFolderBinding(fresh)
+    await saveAncestor(key, null)
     return { found: 'empty', binding: fresh }
   }
   const held = fileWorld(file.text)
@@ -330,14 +354,17 @@ export async function bindFolder(
   const inline = await hydrateSyncFile(file.text, { local: localPicture, remote: (sha256) => transport.readBlob(sha256) }).catch(() => null)
   if (inline !== null && sameWorldFile(inline, await exportSyncData(key))) {
     const now = Date.now()
-    const binding: FolderBinding = { ...fresh, lastSyncedAt: now, lastSyncedSeq: seq, lastPushedFileModified: file.meta.modified, baseAt: now }
+    const binding: FolderBinding = { ...fresh, lastSyncedAt: now, lastSyncedSeq: seq, lastPushedFileModified: file.meta.modified, lastPushedRev: file.meta.rev, baseAt: now }
     await saveFolderBinding(binding)
+    await saveAncestor(key, inline)
     return { found: 'same', binding }
   }
   // As `loadSyncBinding` adopts a folder: recorded as if the file were written
   // by another device after the last save from here, which it may have been.
   const binding: FolderBinding = { ...fresh, lastSyncedSeq: seq, lastPushedFileModified: 0 }
   await saveFolderBinding(binding)
+  // The two have not agreed on anything yet.
+  await saveAncestor(key, null)
   return { found: 'differs', binding }
 }
 
@@ -345,6 +372,7 @@ export async function bindFolder(
 export async function bindBeside(key: string, handle: FileSystemDirectoryHandle, fileName: string): Promise<FolderBinding> {
   const binding: FolderBinding = { worldId: key, handle, fileName, lastSyncedAt: 0 }
   await saveFolderBinding(binding)
+  await saveAncestor(key, null)
   return binding
 }
 
@@ -358,55 +386,108 @@ export async function worldCounts(key: string): Promise<{ chapters: number; scen
   return { chapters, scenes }
 }
 
-/** What auto-save did with one look at the folder. */
-export type AutoSaved = 'unbound' | 'no-permission' | 'in-sync' | 'remote-ahead' | 'conflict-copy' | 'saved'
+/** What sync did with one look at the folder. */
+export type AutoSaved = 'unbound' | 'no-permission' | 'busy' | 'in-sync' | 'remote-ahead' | 'pulled' | 'conflict-copy' | 'saved'
+
+/** A look at the folder per world at a time: one already running is not started again beside it. */
+const inFlight = new Set<string>()
+
+export interface SyncOptions {
+  /**
+   * Whether a newer copy may be taken now, where this device has no edits
+   * since the two last agreed (#808). The caller says no while someone is
+   * writing — prose not yet saved, an editor in focus — since a merge rewrites
+   * the store under them. Absent, nothing is pulled: auto-save after an edit
+   * only ever writes.
+   */
+  mayPull?: boolean
+  /** The binding, for a test to give. */
+  load?: (worldId: string) => Promise<FolderBinding | null>
+  /** The place a binding keeps its world in, for a test to give. */
+  transportFor?: (binding: FolderBinding) => SyncTransport
+}
 
 /**
- * Auto-save's one look at the folder, 30 s after the last change
- * (`useAutoFolderSync`). A book of a series is saved as its series is, whole,
- * to the series' folder (#698).
- *
- * It writes only when it cannot destroy anything. The folder is usually shared
- * between the author's machines, so a copy there that another device wrote is
- * never written over: with no edits here it is left to be loaded, and with
- * edits here too, this device's work goes to a side copy. `load` reads the
- * binding, and is the test's to give.
+ * Take the folder's newer copy, where this device has no edits since the two
+ * last agreed (#808). A merge against what both last held: with nothing
+ * changed here, it takes every change the folder's copy made. It waits —
+ * returning false, and changing nothing — where it cannot be sure of that: no
+ * ancestor, pictures not yet arrived, or anything the merge would have to ask
+ * about.
  */
-export async function autoSaveToFolder(
-  worldId: string,
-  load: (worldId: string) => Promise<FolderBinding | null> = loadSyncBinding,
-  transportFor: (binding: FolderBinding) => SyncTransport = transportOf,
-): Promise<AutoSaved> {
+async function pullFromFolder(binding: FolderBinding, transport: SyncTransport): Promise<boolean> {
+  const base = await syncBase(binding)
+  if (!base.ancestor) return false
+  let json: string | null
+  try {
+    json = await readSyncCopy(binding, transport)
+  } catch (e) {
+    if (e instanceof MissingPictures) return false
+    throw e
+  }
+  if (json === null) return false
+  const load = await previewSyncFile(binding.worldId, json, base)
+  if (load.preview.conflicts.length > 0) return false
+  await load.apply('merge')
+  const pulled = load.read()
+  await markPulled(binding.worldId, binding, { kept: await mergeKept(binding.worldId, pulled), pulled }, transport)
+  return true
+}
+
+/**
+ * Sync's one look at the folder: 30 s after the last change
+ * (\`useAutoFolderSync\`), and, with \`mayPull\`, when the world opens or the app
+ * is come back to (#808). A book of a series is synced as its series is, whole,
+ * with the series' folder (#698).
+ *
+ * It does only what cannot destroy anything (\`planSyncAction\`). The folder is
+ * usually shared between the author's machines, so a copy there that another
+ * device wrote is never written over: with no edits here it is taken, where
+ * that may be done now, and otherwise left to be loaded; with edits here too,
+ * this device's work goes to a side copy.
+ */
+export async function autoSaveToFolder(worldId: string, options: SyncOptions = {}): Promise<AutoSaved> {
+  const { load = loadSyncBinding, transportFor = transportOf, mayPull = false } = options
   const binding = await load(worldId)
   if (!binding) return 'unbound'
   // Only proceed if the user already granted permission this session.
   // Auto-save cannot show a permission prompt (no user gesture).
   if (!(await checkPermission(binding.handle))) return 'no-permission'
-  const transport = transportFor(binding)
-  const { state, meta } = await readFolderSyncState(binding.worldId, binding, transport)
-  if (state === 'in-sync') return 'in-sync'
-  if (state === 'conflict') {
-    // Both sides moved. Writing the bound file would destroy the other
-    // device's work; writing nothing would strand this one. A side copy
-    // keeps both, without the author having to notice anything.
-    await pushConflictCopy(binding.worldId, binding, transport)
-    return 'conflict-copy'
-  }
-  // remote-ahead: the folder has work we don't, and we have none of our
-  // own to lose. Leave it for the user to load.
-  if (state === 'remote-ahead') return 'remote-ahead'
-  // never-synced or local-ahead: nothing there to lose at this look. Written
-  // only if that is still so when the write comes, since the pictures and the
-  // file take time to make; another device writing in between makes this a
-  // conflict. The rev is the place's own, from this look: a server's ETag is
-  // not a timestamp.
-  const condition: WriteCondition = meta ? { expectedRev: meta.rev } : { expectAbsent: true }
+  if (inFlight.has(binding.worldId)) return 'busy'
+  inFlight.add(binding.worldId)
   try {
-    await pushWorldToFolder(binding.worldId, binding, transport, condition)
-  } catch (e) {
-    if (!(e instanceof SyncRevConflict)) throw e
-    await pushConflictCopy(binding.worldId, binding, transport)
-    return 'conflict-copy'
+    return await lookOnce(binding, transportFor(binding), mayPull)
+  } finally {
+    inFlight.delete(binding.worldId)
   }
-  return 'saved'
+}
+
+async function lookOnce(binding: FolderBinding, transport: SyncTransport, mayPull: boolean): Promise<AutoSaved> {
+  // Twice at most: a write the place refuses, because another device wrote in
+  // between, is planned again from a fresh look rather than written over.
+  for (let attempt = 0; ; attempt++) {
+    const { state, meta } = await readFolderSyncState(binding.worldId, binding, transport)
+    const action = planSyncAction(state, { mayPull })
+    if (action === 'none') return 'in-sync'
+    if (action === 'wait') return 'remote-ahead'
+    if (action === 'auto-pull') return (await pullFromFolder(binding, transport)) ? 'pulled' : 'remote-ahead'
+    if (action === 'conflict-copy' || attempt > 0) {
+      // Both sides moved. Writing the bound file would destroy the other
+      // device's work; writing nothing would strand this one. A side copy
+      // keeps both, without the author having to notice anything.
+      await pushConflictCopy(binding.worldId, binding, transport)
+      return 'conflict-copy'
+    }
+    // auto-push: nothing there to lose at this look. Written only if that is
+    // still so when the write comes, since the pictures and the file take time
+    // to make. The rev is the place's own, from this look: a server's ETag is
+    // not a timestamp.
+    const condition: WriteCondition = meta ? { expectedRev: meta.rev } : { expectAbsent: true }
+    try {
+      await pushWorldToFolder(binding.worldId, binding, transport, condition)
+      return 'saved'
+    } catch (e) {
+      if (!(e instanceof SyncRevConflict)) throw e
+    }
+  }
 }

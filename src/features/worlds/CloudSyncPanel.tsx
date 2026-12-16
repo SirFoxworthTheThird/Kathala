@@ -181,7 +181,7 @@ export function CloudSyncPanel({ worldId, worldName }: { worldId: string; worldN
       if (json === null) { setStatus({ text: `There is no “${binding.fileName}” in the folder to load.`, error: true }); return }
       // Preview diff before committing — shows LoadPreviewDialog. The base says
       // which of the differences this device made and which the folder's copy did.
-      const result = await previewSyncFile(binding.worldId, json, syncBase(binding))
+      const result = await previewSyncFile(binding.worldId, json, await syncBase(binding))
       setLoadPreview(result)
     } catch (e) {
       setStatus({ text: (e as Error).message, error: true })
@@ -203,7 +203,7 @@ export function CloudSyncPanel({ worldId, worldName }: { worldId: string; worldN
       // read it as the folder being ahead of us — unless a merge kept work of
       // ours the folder lacks, which then has to reach it.
       const kept = mode === 'merge' && await mergeKept(binding.worldId, loadPreview.read())
-      await markPulled(binding.worldId, binding, { kept })
+      await markPulled(binding.worldId, binding, { kept, pulled: loadPreview.read() })
       setStatus({ text: mode === 'merge'
         ? `Loaded and merged — ${clockSaid(Date.now())}.${kept ? ' What this device had that the folder did not is saved to it next.' : ''}`
         : `Loaded, replacing this device’s copy — ${clockSaid(Date.now())}.${keptAs ? ` This device’s copy was kept in the folder as “${keptAs}”.` : ''}` })

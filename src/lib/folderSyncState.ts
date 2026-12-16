@@ -36,6 +36,16 @@ export interface FolderSyncInput {
   fileModified?: number
   /** The file's lastModified immediately after our last write. */
   lastPushedFileModified?: number
+  /**
+   * The place's own version of the file now, and as this device last wrote or
+   * read it (#808). Where both are known and the place's rev is not a time (a
+   * server's ETag), whether the file moved is read from them, exactly, rather
+   * than from timestamps.
+   */
+  fileRev?: string
+  lastPushedRev?: string
+  /** The place's rev is its \`lastModified\` (a folder): compare times, with their tolerance. */
+  revIsTime?: boolean
 }
 
 /**
@@ -58,7 +68,10 @@ export function resolveFolderSyncState(input: FolderSyncInput): FolderSyncState 
   // changed wholesale, so treat it as dirty rather than assume it is clean.
   const localDirty = localSeq !== lastSyncedSeq
 
-  const remoteChanged = fileModified - lastPushedFileModified > MODIFIED_TOLERANCE_MS
+  const byRev = !input.revIsTime && input.fileRev !== undefined && input.lastPushedRev !== undefined
+  const remoteChanged = byRev
+    ? input.fileRev !== input.lastPushedRev
+    : fileModified - lastPushedFileModified > MODIFIED_TOLERANCE_MS
 
   if (localDirty && remoteChanged) return 'conflict'
   if (localDirty) return 'local-ahead'
@@ -73,6 +86,32 @@ export function resolveFolderSyncState(input: FolderSyncInput): FolderSyncState 
  */
 export function canAutoPush(state: FolderSyncState): boolean {
   return state === 'never-synced' || state === 'local-ahead'
+}
+
+/**
+ * What sync does on its own with one look at the folder (#808):
+ * - \`auto-push\`: this device has edits, and nothing there can be lost.
+ * - \`auto-pull\`: the folder has a newer copy and this device has no edits
+ *   since they last agreed, so taking it loses nothing of this device's. Only
+ *   where \`mayPull\`: what both last held is known (the merge's ancestor), and
+ *   nobody is writing at the moment.
+ * - \`conflict-copy\`: both moved. Never merged on its own — a merge would
+ *   empty this device's Undo — so this device's work goes beside the folder's
+ *   file, and **Load** shows what differs, only the fields both changed asking.
+ * - \`wait\`: a newer copy that may not be taken now; it waits for Load or a
+ *   later look.
+ * - \`none\`: the two agree.
+ */
+export type SyncAction = 'none' | 'auto-push' | 'auto-pull' | 'conflict-copy' | 'wait'
+
+export function planSyncAction(state: FolderSyncState, options: { mayPull: boolean }): SyncAction {
+  switch (state) {
+    case 'in-sync': return 'none'
+    case 'never-synced':
+    case 'local-ahead': return 'auto-push'
+    case 'remote-ahead': return options.mayPull ? 'auto-pull' : 'wait'
+    case 'conflict': return 'conflict-copy'
+  }
 }
 
 /** Whether the user has to make a decision before anything is written. */

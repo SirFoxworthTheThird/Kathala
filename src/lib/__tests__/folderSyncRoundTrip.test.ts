@@ -5,12 +5,15 @@ import { applyWorldImport, serializeWorldForSync } from '@/lib/exportImport'
 import { updateEvent } from '@/db/hooks/useTimeline'
 import { deleteCharacter } from '@/db/hooks/useCharacters'
 import { moveTo, inPositionOrder } from '@/lib/fractionalOrder'
-import { readFolderSyncState, pushWorldToFolder, markPulled, readSyncCopy } from '@/features/worlds/folderSyncRunner'
+import { readFolderSyncState, pushWorldToFolder, markPulled, readSyncCopy, mergeKept, syncBase } from '@/features/worlds/folderSyncRunner'
 import { folderTransport } from '@/lib/transports/folder'
 import type { SyncTransport } from '@/lib/syncTransport'
 import { FakeFolder, setFolderClock } from '@/test/fakeFolder'
 import { MemoryTransport } from '@/test/memoryTransport'
-import type { FolderBinding } from '@/lib/folderSync'
+import { loadAncestor, loadFolderBinding, saveAncestor, saveFolderBinding, type FolderBinding } from '@/lib/folderSync'
+import { autoSaveToFolder } from '@/features/worlds/folderSyncRunner'
+import { previewSyncFile } from '@/features/worlds/cloudSyncHelpers'
+import { updateCharacter } from '@/db/hooks/useCharacters'
 import type { Operation } from '@/types/operation'
 
 /**
@@ -51,7 +54,7 @@ const PLACES: Array<{ name: string; make: () => Place }> = [
     name: 'a place held in memory',
     make: () => {
       const m = new MemoryTransport(() => clock)
-      return { handle: {} as FileSystemDirectoryHandle, transport: m, read: (n) => m.read(n) }
+      return { handle: new FakeFolder().handle, transport: m, read: (n) => m.read(n) }
     },
   },
 ]
@@ -77,6 +80,8 @@ interface Device {
   /** Device-local and deliberately absent from .pwk, so it is carried separately. */
   journal: Operation[]
   binding: FolderBinding
+  /** The last copy it and the folder both held (#808): kept per device, as the folder-sync store is. */
+  ancestor: string | null
 }
 
 function newDevice(name: string): Device {
@@ -84,6 +89,7 @@ function newDevice(name: string): Device {
     name,
     image: null,
     journal: [],
+    ancestor: null,
     binding: {
       worldId: W,
       handle: place.handle,
@@ -111,9 +117,13 @@ async function on<T>(device: Device, fn: () => Promise<T>): Promise<T> {
   await clearAll()
   if (device.image) await applyWorldImport(JSON.parse(device.image), 'replace')
   if (device.journal.length) await db.operations.bulkPut(device.journal)
+  await saveAncestor(W, device.ancestor)
+  // The folder-sync store is one per browser, so each device's binding is put back too.
+  await saveFolderBinding(device.binding)
   const result = await fn()
   device.image = await serializeWorldForSync(W)
   device.journal = await db.operations.where('worldId').equals(W).toArray()
+  device.ancestor = await loadAncestor(W)
   return result
 }
 
@@ -357,6 +367,124 @@ describe.each(PLACES)('a world shared through $name', ({ make }) => {
       await db.characters.put(character({ name: 'Ana the Quick', updatedAt: clock + 10_000 }) as never)
       await pull(c)
       expect((await db.characters.get('c-ana'))?.name).toBe('Ana the Quick')
+    })
+  })
+
+  // ── Automatic sync (#808) ──────────────────────────────────────────────────
+
+  /** One look at the folder as \`useAutoFolderSync\` takes it, as \`device\`; its binding read back after. */
+  async function look(device: Device, mayPull = true) {
+    const did = await autoSaveToFolder(W, { mayPull, load: async () => device.binding, transportFor: () => place.transport })
+    const stored = await loadFolderBinding(W)
+    if (stored) device.binding = { ...stored, handle: place.handle }
+    return did
+  }
+
+  /** A and B both hold the world, saved by A and loaded by B. */
+  async function twoDevices(events = [event({ id: 'ev-1', chapterId: 'ch-1' }), event({ id: 'ev-2', chapterId: 'ch-2', title: 'The Crossing', sortOrder: 2 })]) {
+    const a = newDevice('A'), b = newDevice('B')
+    await on(a, async () => {
+      await seed(events)
+      tick()
+      a.binding = await pushWorldToFolder(W, a.binding, place.transport)
+    })
+    await on(b, async () => {
+      await applyWorldImport(JSON.parse(place.read(FILE)), 'replace')
+      b.binding = await markPulled(W, b.binding, {}, place.transport)
+    })
+    return { a, b }
+  }
+
+  it('a device with no edits of its own takes the newer copy when it looks, and the two agree (#808)', async () => {
+    const { a, b } = await twoDevices()
+    tick()
+    await on(a, async () => {
+      await updateEvent('ev-1', { title: 'The Reckoning' })
+      tick()
+      expect(await look(a)).toBe('saved')
+    })
+    tick()
+    await on(b, async () => {
+      expect(await stateOf(b)).toBe('remote-ahead')
+      expect(await look(b)).toBe('pulled')
+      expect((await db.events.get('ev-1'))!.title).toBe('The Reckoning')
+      expect(await stateOf(b)).toBe('in-sync')
+    })
+    // B holds exactly the folder's copy — in sync, not *Unsaved changes* from a merge that kept
+    // work of its own — and A, whose copy it is, is in sync with it too.
+    await on(a, async () => { expect(await stateOf(a)).toBe('in-sync') })
+  })
+
+  it('takes nothing while someone is writing, and takes it at the next look (#808)', async () => {
+    const { a, b } = await twoDevices()
+    tick()
+    await on(a, async () => { await updateEvent('ev-1', { title: 'The Reckoning' }); tick(); await look(a) })
+    tick()
+    await on(b, async () => {
+      expect(await look(b, false)).toBe('remote-ahead')
+      expect((await db.events.get('ev-1'))!.title).toBe('The Meeting')
+      expect(await look(b, true)).toBe('pulled')
+      expect((await db.events.get('ev-1'))!.title).toBe('The Reckoning')
+    })
+  })
+
+  it('takes nothing on its own where what both last held is not known (#808)', async () => {
+    const { a, b } = await twoDevices()
+    tick()
+    await on(a, async () => { await updateEvent('ev-1', { title: 'The Reckoning' }); tick(); await look(a) })
+    b.ancestor = null
+    tick()
+    await on(b, async () => {
+      expect(await look(b)).toBe('remote-ahead')
+      expect((await db.events.get('ev-1'))!.title).toBe('The Meeting')
+    })
+  })
+
+  it('edits apart on both, offline: a conflict copy, never a silent merge; Load asks nothing, and they converge (#808)', async () => {
+    const { a, b } = await twoDevices()
+    tick()
+    await on(a, async () => { await updateEvent('ev-1', { title: 'Chapter one, from A' }) })
+    tick()
+    await on(b, async () => { await updateEvent('ev-2', { title: 'Chapter two, from B' }) })
+    tick()
+    await on(a, async () => { expect(await look(a)).toBe('saved') })
+    tick()
+    await on(b, async () => {
+      expect(await look(b)).toBe('conflict-copy')
+      // Nothing of A's was taken on its own.
+      expect((await db.events.get('ev-1'))!.title).toBe('The Meeting')
+      // Load: the two changes are apart, so there is nothing to choose.
+      const load = await previewSyncFile(W, (await readSyncCopy(b.binding, place.transport))!, await syncBase(b.binding))
+      expect(load.preview.conflicts).toEqual([])
+      await load.apply('merge')
+      b.binding = await markPulled(W, b.binding, { kept: await mergeKept(W, load.read()), pulled: load.read() }, place.transport)
+      expect(await look(b)).toBe('saved')
+    })
+    tick()
+    await on(a, async () => { expect(await look(a)).toBe('pulled') })
+    const aState = await on(a, storyState)
+    expect(await on(b, storyState)).toEqual(aState)
+    expect(aState.events.map((e) => e.title)).toEqual(['Chapter one, from A', 'Chapter two, from B'])
+  })
+
+  it('the same field edited on both: a conflict copy, and Load asks about that field alone, losing neither (#808)', async () => {
+    const { a, b } = await twoDevices()
+    tick()
+    await on(a, async () => { await updateCharacter('c-ana', { description: 'A: a smuggler', name: 'Ana Ferreira' }) })
+    tick()
+    await on(b, async () => { await updateCharacter('c-ana', { description: 'B: a ferrywoman, still' }) })
+    tick()
+    await on(a, async () => { await look(a) })
+    tick()
+    await on(b, async () => {
+      expect(await look(b)).toBe('conflict-copy')
+      const copy = JSON.parse(place.read(b.binding.conflictFileName!))
+      expect(copy.characters[0].description).toBe('B: a ferrywoman, still')
+      expect(JSON.parse(place.read(FILE)).characters[0].description).toBe('A: a smuggler')
+      const load = await previewSyncFile(W, (await readSyncCopy(b.binding, place.transport))!, await syncBase(b.binding))
+      expect(load.preview.conflicts.map((c) => c.fields.map((f) => [f.field, f.local, f.incoming]))).toEqual([
+        [['description', 'B: a ferrywoman, still', 'A: a smuggler']],
+      ])
     })
   })
 })

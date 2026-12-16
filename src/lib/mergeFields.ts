@@ -206,3 +206,89 @@ export function mergeRecords<T extends { id: string }>(
 
   return { record: merged as unknown as T, conflicts }
 }
+
+/**
+ * What a merge knows of when the two copies last agreed (#808).
+ *
+ * - `ancestor`: the last copy both held, by record id — the folder's file as
+ *   this device last wrote or read it. Each field is compared with it, so who
+ *   changed what is read from the records themselves, with no clock in it.
+ * - `at`: when they last agreed, by this device's clock (`FolderBinding.baseAt`),
+ *   for a record the ancestor does not hold, or where there is no ancestor:
+ *   the older way, which compares two devices' clocks (`changedBy`).
+ */
+export interface MergeBase {
+  at?: number
+  ancestor?: ReadonlyMap<string, object>
+}
+
+/** A merge base for one table, from a time or a whole base. */
+export function asBase(base: number | MergeBase | undefined): MergeBase {
+  return typeof base === 'number' ? { at: base } : base ?? {}
+}
+
+/**
+ * A set field merged against what both copies last held: what either side
+ * added is in, what either side took out is out, in local order with the
+ * incoming side's newcomers after.
+ */
+function mergeSetAgainst(local: unknown[], incoming: unknown[], ancestor: unknown[]): unknown[] {
+  const a = new Set(ancestor), l = new Set(local), i = new Set(incoming)
+  const kept = local.filter((v) => !(a.has(v) && !i.has(v)))
+  const seen = new Set(kept)
+  return [...kept, ...incoming.filter((v) => !seen.has(v) && !(a.has(v) && !l.has(v)))]
+}
+
+/**
+ * Merge `incoming` into `local` field by field, against `ancestor`, the record
+ * as both copies last held it (#808).
+ *
+ * A field only one copy changed is that copy's, whoever's clock says what. A
+ * field both changed to the same is no conflict. Only a field both changed,
+ * differently, is one, and `prefer` settles it as `mergeRecords` does. Set
+ * fields are merged as sets: what either added is in, what either took out is
+ * out.
+ */
+export function mergeAgainst<T extends { id: string }>(
+  local: T,
+  incoming: T,
+  ancestor: object,
+  prefer: ConflictPreference = 'newer',
+): MergeResult<T> {
+  const l = local as unknown as Record<string, unknown>
+  const i = incoming as unknown as Record<string, unknown>
+  const a = ancestor as Record<string, unknown>
+  const localAt = typeof l.updatedAt === 'number' ? l.updatedAt : -Infinity
+  const incomingAt = typeof i.updatedAt === 'number' ? i.updatedAt : -Infinity
+  const incomingWins = prefer === 'newer' ? incomingAt >= localAt : prefer === 'incoming'
+
+  const merged: Record<string, unknown> = { ...l }
+  const conflicts: FieldConflict[] = []
+  for (const field of new Set([...Object.keys(l), ...Object.keys(i)])) {
+    const lv = l[field], iv = i[field], av = a[field]
+    if (BOOKKEEPING.has(field)) {
+      if (typeof lv === 'number' && typeof iv === 'number') merged[field] = Math.max(lv, iv)
+      else if (lv === undefined) merged[field] = iv
+      continue
+    }
+    if (sameValue(lv, iv)) continue
+    // A field this record has never had here — a default an import fills in,
+    // such as a world's \`wordTarget: null\` — is taken as the other copy has
+    // it, as \`mergeRecords\` takes it: its absence here is no change.
+    if (!(field in l)) { take(field, iv); continue }
+    if (isSetField(field, lv) && isSetField(field, iv)) {
+      merged[field] = mergeSetAgainst(lv, iv, Array.isArray(av) ? av : [])
+      continue
+    }
+    if (sameValue(lv, av)) { take(field, iv); continue }
+    if (sameValue(iv, av)) continue
+    take(field, incomingWins ? iv : lv)
+    conflicts.push({ field, local: lv, incoming: iv, kept: incomingWins ? 'incoming' : 'local' })
+  }
+  return { record: merged as unknown as T, conflicts }
+
+  function take(field: string, value: unknown) {
+    if (value === undefined) delete merged[field]
+    else merged[field] = value
+  }
+}

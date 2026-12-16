@@ -7,7 +7,7 @@ import type { Table } from 'dexie'
 import { markJournalDiscontinuity } from '@/db/hooks/useOperations'
 import type { Tombstone } from '@/types/operation'
 import { applyTombstones, mergeTombstoneSets, pruneStaleTombstones } from '@/lib/mergeTombstones'
-import { changedBy, mergeRecords, sameRecord, type ConflictPreference, type FieldConflict } from '@/lib/mergeFields'
+import { asBase, changedBy, mergeAgainst, mergeRecords, sameRecord, type ConflictPreference, type FieldConflict, type MergeBase } from '@/lib/mergeFields'
 import type {
   CharacterGoal,
   World, MapLayer, LocationMarker, Character, Item,
@@ -1617,8 +1617,8 @@ export async function importSeriesData(
   file: SeriesExportFile,
   mode: 'replace' | 'merge' = 'replace',
   prefer: ConflictPreference = 'newer',
-  /** When the copies last agreed, for a merge (`changedBy`). */
-  base?: number,
+  /** When the copies last agreed, and what both held then, for a merge (\`SyncBase\`). */
+  base?: BaseArg,
   /** Replace existing standalone copies of books included in this series (Library upgrade path). */
   replaceStandaloneBooks = false,
 ): Promise<string> {
@@ -1686,6 +1686,67 @@ export interface PreviewConflict extends RecordConflict {
 }
 
 /**
+ * When two copies last agreed, for a merge: a time by this device's clock, and
+ * (#808) the last copy both held — the folder's file as this device last wrote
+ * or read it, read as an import reads a file (\`readAncestor\`). A world's or a
+ * series' file; a series' parts are found by their world's id.
+ */
+export interface SyncBase {
+  at?: number
+  ancestor?: WorldExportFile | SeriesExportFile
+}
+
+type BaseArg = number | SyncBase | undefined
+
+/** The last copy both held, read and checked as an import reads a file; undefined where it cannot be read, which merges as if there were none. */
+export function readAncestor(text: string | null | undefined): WorldExportFile | SeriesExportFile | undefined {
+  if (!text) return undefined
+  try {
+    const raw: unknown = JSON.parse(text)
+    if (isSeriesFile(raw)) return readSeriesFile(raw)
+    validateImport(raw)
+    normalizeImport(raw)
+    return raw as WorldExportFile
+  } catch {
+    return undefined
+  }
+}
+
+/** One world's part of a base: its time, and its part of the ancestor file. */
+interface PartBase { at?: number; file?: WorldExportFile }
+
+function partBase(base: BaseArg, worldId: string): PartBase {
+  if (base === undefined || typeof base === 'number') return { at: base }
+  const a = base.ancestor
+  const file = !a ? undefined
+    : isSeriesFile(a) ? [a.series, ...a.books].find((p) => p.world?.id === worldId)
+    : a.world?.id === worldId ? a : undefined
+  return { at: base.at, file }
+}
+
+const ancestorIndexes = new WeakMap<object, Map<string, Map<string, object>>>()
+
+/** A table's merge base: the time, and the ancestor's records of that table by id. */
+function tableBase(part: PartBase, table: string): MergeBase {
+  if (!part.file) return { at: part.at }
+  let byTable = ancestorIndexes.get(part.file)
+  if (!byTable) ancestorIndexes.set(part.file, byTable = new Map())
+  let index = byTable.get(table)
+  if (!index) {
+    const rows = table === 'world' ? [part.file.world] : (part.file as unknown as Record<string, unknown>)[table]
+    index = new Map((Array.isArray(rows) ? rows : []).filter((r) => r && typeof r.id === 'string').map((r) => [r.id as string, r as object]))
+    byTable.set(table, index)
+  }
+  return { at: part.at, ancestor: index }
+}
+
+/** One record merged: against the ancestor's copy where it has one (#808), else by who wrote it since the time. */
+function mergeOne<T extends { id: string }>(loc: T, inc: T, prefer: ConflictPreference, b: MergeBase) {
+  const anc = b.ancestor?.get(loc.id)
+  return anc ? mergeAgainst(loc, inc, anc, prefer) : mergeRecords(loc, inc, prefer, changedBy(loc, inc, b.at))
+}
+
+/**
  * Merge two arrays by ID.
  *
  * Records only in `incoming` are added. Records in both are merged field by
@@ -1699,9 +1760,10 @@ function mergeTable<T extends { id: string }>(
   local: T[],
   prefer: ConflictPreference = 'newer',
   label: (r: T) => string = () => '',
-  /** When the copies last agreed (`changedBy`); undefined where that is not known. */
-  base?: number,
+  /** When the copies last agreed, and what both held then (\`MergeBase\`); empty where neither is known. */
+  base?: number | MergeBase,
 ): { result: T[]; added: number; updated: number; conflicts: RecordConflict[] } {
+  const b = asBase(base)
   const localById    = new Map(local.map((r) => [r.id, r]))
   const incomingById = new Map(incoming.map((r) => [r.id, r]))
   const result: T[]  = []
@@ -1718,7 +1780,7 @@ function mergeTable<T extends { id: string }>(
       result.push(loc)
       continue
     }
-    const merged = mergeRecords(loc, inc, prefer, changedBy(loc, inc, base))
+    const merged = mergeOne(loc, inc, prefer, b)
     result.push(merged.record)
     if (merged.conflicts.length > 0) {
       updated++
@@ -1743,8 +1805,8 @@ function mergeTable<T extends { id: string }>(
  */
 export async function previewWorldMerge(
   json: string,
-  /** When the copies last agreed (`changedBy`); undefined where that is not known. */
-  base?: number,
+  /** When the copies last agreed, and what both held then (\`SyncBase\`); undefined where neither is known. */
+  base?: BaseArg,
 ): Promise<{ preview: MergePreview; parsed: WorldExportFile }> {
   let raw: unknown
   try { raw = JSON.parse(json) } catch { throw new Error('Invalid file: could not parse JSON') }
@@ -1755,8 +1817,9 @@ export async function previewWorldMerge(
 }
 
 /** What bringing a world's file in would add and change here, read and checked already. */
-async function previewOf(parsed: WorldExportFile, base?: number): Promise<MergePreview> {
+async function previewOf(parsed: WorldExportFile, base?: BaseArg): Promise<MergePreview> {
   const worldId = parsed.world.id
+  const part = partBase(base, worldId)
 
   const [localWorld, localChars, localEvents, localChapters, localLocations, localItems] = await Promise.all([
     db.worlds.get(worldId),
@@ -1768,17 +1831,17 @@ async function previewOf(parsed: WorldExportFile, base?: number): Promise<MergeP
   ])
 
   const named = <T extends { name?: string; title?: string }>(r: T) => r.name ?? r.title ?? ''
-  const chars = mergeTable(parsed.characters, localChars, 'newer', named, base)
-  const evts  = mergeTable(parsed.events, localEvents, 'newer', named, base)
-  const chaps = mergeTable(parsed.chapters, localChapters, 'newer', named, base)
-  const locs  = mergeTable(parsed.locationMarkers, localLocations, 'newer', named, base)
-  const itms  = mergeTable(parsed.items, localItems, 'newer', named, base)
+  const chars = mergeTable(parsed.characters, localChars, 'newer', named, tableBase(part, 'characters'))
+  const evts  = mergeTable(parsed.events, localEvents, 'newer', named, tableBase(part, 'events'))
+  const chaps = mergeTable(parsed.chapters, localChapters, 'newer', named, tableBase(part, 'chapters'))
+  const locs  = mergeTable(parsed.locationMarkers, localLocations, 'newer', named, tableBase(part, 'locationMarkers'))
+  const itms  = mergeTable(parsed.items, localItems, 'newer', named, tableBase(part, 'items'))
   // The world's own record: its name, description, calendar and settings are merged as any record's are.
-  const wrld  = mergeTable([parsed.world], localWorld ? [localWorld] : [], 'newer', named, base)
+  const wrld  = mergeTable([parsed.world], localWorld ? [localWorld] : [], 'newer', named, tableBase(part, 'world'))
 
   return {
     exportedAt: parsed.exportedAt,
-    known: base !== undefined,
+    known: part.at !== undefined || part.file !== undefined,
     characters: { added: chars.added, updated: chars.updated },
     events:     { added: evts.added,  updated: evts.updated  },
     chapters:   { added: chaps.added, updated: chaps.updated },
@@ -1802,8 +1865,8 @@ async function previewOf(parsed: WorldExportFile, base?: number): Promise<MergeP
  */
 export async function previewSeriesMerge(
   json: string,
-  /** When the copies last agreed (`changedBy`); undefined where that is not known. */
-  base?: number,
+  /** When the copies last agreed, and what both held then (\`SyncBase\`); undefined where neither is known. */
+  base?: BaseArg,
 ): Promise<{ preview: MergePreview; parsed: SeriesExportFile }> {
   let raw: unknown
   try { raw = JSON.parse(json) } catch { throw new Error('Invalid file: could not parse JSON') }
@@ -1817,7 +1880,7 @@ export async function previewSeriesMerge(
     parsed,
     preview: {
       exportedAt: parsed.exportedAt,
-      known: base !== undefined,
+      known: base !== undefined && (typeof base === 'number' || base.at !== undefined || base.ancestor !== undefined),
       characters: sum('characters'),
       events: sum('events'),
       chapters: sum('chapters'),
@@ -1841,12 +1904,14 @@ export async function applyWorldImport(
   /** A part of a series' file (\`importSeriesData\`), which may come in over a series or its book. */
   asPart = false,
   /**
-   * When the two copies last agreed, for a merge (\`changedBy\`): a record only
-   * one copy has written since is that copy's, whatever \`prefer\` says.
+   * When the two copies last agreed, for a merge, and what both held then
+   * (\`SyncBase\`): a field only one copy has changed since is that copy's,
+   * whatever \`prefer\` says.
    */
-  base?: number,
+  base?: BaseArg,
 ): Promise<string> {
   if (mode === 'replace') return importWorldData(parsed, true, asPart)
+  const part = partBase(base, parsed.world.id)
   if (!asPart) await refuseOverSeries(parsed.world.id)
 
   ensureCustody(parsed)
@@ -1918,50 +1983,50 @@ export async function applyWorldImport(
   const merged = {
     // The world's own record, merged as any record is: it is on the journal (second plan, Part 1),
     // so a name or a calendar changed here is as much this device's work as a scene.
-    world:                localWorld ? mergeRecords(localWorld, parsed.world, prefer, changedBy(localWorld, parsed.world, base)).record : parsed.world,
-    mapLayers:            mergeTable(parsed.mapLayers, localLayers, prefer, undefined, base).result,
-    locationMarkers:      mergeTable(parsed.locationMarkers, localLocs, prefer, undefined, base).result,
-    characters:           mergeTable(parsed.characters, localChars, prefer, undefined, base).result,
-    items:                mergeTable(parsed.items, localItems, prefer, undefined, base).result,
-    characterSnapshots:   mergeTable(parsed.characterSnapshots, localCharSnaps, prefer, undefined, base).result,
-    characterMovements:   mergeTable(parsed.characterMovements, localMovements, prefer, undefined, base).result,
-    itemPlacements:       mergeTable(parsed.itemPlacements, localItemPlacements, prefer, undefined, base).result,
-    locationSnapshots:    mergeTable(parsed.locationSnapshots, localLocSnaps, prefer, undefined, base).result,
-    itemSnapshots:        mergeTable(parsed.itemSnapshots, localItemSnaps, prefer, undefined, base).result,
-    itemCustody:          mergeTable(parsed.itemCustody ?? [], localItemCustody, prefer, undefined, base).result,
-    relationships:        mergeTable(parsed.relationships, localRels, prefer, undefined, base).result,
-    relationshipSnapshots:mergeTable(parsed.relationshipSnapshots, localRelSnaps, prefer, undefined, base).result,
-    timelines:            mergeTable(parsed.timelines, localTimelines, prefer, undefined, base).result,
-    chapters:             mergeTable(parsed.chapters, localChapters, prefer, undefined, base).result,
-    events:               mergeTable(parsed.events, localEvents, prefer, undefined, base).result,
-    travelModes:          mergeTable(parsed.travelModes, localTravelModes, prefer, undefined, base).result,
-    timelineRelationships:mergeTable(parsed.timelineRelationships, localTlRels, prefer, undefined, base).result,
-    crossTimelineArtifacts:mergeTable(parsed.crossTimelineArtifacts, localCta, prefer, undefined, base).result,
-    mapRoutes:            mergeTable(parsed.mapRoutes, localRoutes, prefer, undefined, base).result,
-    mapRegions:           mergeTable(parsed.mapRegions, localRegions, prefer, undefined, base).result,
-    mapRegionSnapshots:   mergeTable(parsed.mapRegionSnapshots, localRegSnaps, prefer, undefined, base).result,
-    mapAnnotations:       mergeTable(parsed.mapAnnotations, localAnnotations, prefer, undefined, base).result,
-    loreCategories:       mergeTable(parsed.loreCategories, localLoreCats, prefer, undefined, base).result,
-    lorePages:            mergeTable(parsed.lorePages, localLorePages, prefer, undefined, base).result,
-    factions:             mergeTable(parsed.factions, localFactions, prefer, undefined, base).result,
-    factionMemberships:   mergeTable(parsed.factionMemberships, localFactionMemberships, prefer, undefined, base).result,
-    factionRelationships: mergeTable(parsed.factionRelationships, localFactionRelationships, prefer, undefined, base).result,
-    knowledgeFacts:       mergeTable(parsed.knowledgeFacts ?? [], localKnowledgeFacts, 'newer', undefined, base).result,
-    knowledgeReveals:     mergeTable(parsed.knowledgeReveals ?? [], localKnowledgeReveals, 'newer', undefined, base).result,
-    characterGoals:       mergeTable(parsed.characterGoals ?? [], localCharacterGoals, 'newer', undefined, base).result,
-    sceneTexts:           mergeTable(parsed.sceneTexts ?? [], localSceneTexts, 'newer', undefined, base).result,
-    plotThreads:          mergeTable(parsed.plotThreads ?? [], localPlotThreads, 'newer', undefined, base).result,
-    motifs:               mergeTable(parsed.motifs ?? [], localMotifs, 'newer', undefined, base).result,
-    proseNotes:           mergeTable(parsed.proseNotes ?? [], localProseNotes, 'newer', undefined, base).result,
-    revisionTasks:        mergeTable(parsed.revisionTasks ?? [], localRevisionTasks, 'newer', undefined, base).result,
-    customFieldDefs:      mergeTable(parsed.customFieldDefs ?? [], localFieldDefs, prefer, undefined, base).result,
-    fieldValues:          mergeTable(parsed.fieldValues ?? [], localFieldValues, prefer, undefined, base).result,
-    researchItems:        mergeTable(parsed.researchItems ?? [], localResearch, prefer, undefined, base).result,
-    successions:          mergeTable(parsed.successions ?? [], localSuccessions, prefer, undefined, base).result,
+    world:                localWorld ? mergeOne(localWorld, parsed.world, prefer, tableBase(part, 'world')).record : parsed.world,
+    mapLayers:            mergeTable(parsed.mapLayers, localLayers, prefer, undefined, tableBase(part, 'mapLayers')).result,
+    locationMarkers:      mergeTable(parsed.locationMarkers, localLocs, prefer, undefined, tableBase(part, 'locationMarkers')).result,
+    characters:           mergeTable(parsed.characters, localChars, prefer, undefined, tableBase(part, 'characters')).result,
+    items:                mergeTable(parsed.items, localItems, prefer, undefined, tableBase(part, 'items')).result,
+    characterSnapshots:   mergeTable(parsed.characterSnapshots, localCharSnaps, prefer, undefined, tableBase(part, 'characterSnapshots')).result,
+    characterMovements:   mergeTable(parsed.characterMovements, localMovements, prefer, undefined, tableBase(part, 'characterMovements')).result,
+    itemPlacements:       mergeTable(parsed.itemPlacements, localItemPlacements, prefer, undefined, tableBase(part, 'itemPlacements')).result,
+    locationSnapshots:    mergeTable(parsed.locationSnapshots, localLocSnaps, prefer, undefined, tableBase(part, 'locationSnapshots')).result,
+    itemSnapshots:        mergeTable(parsed.itemSnapshots, localItemSnaps, prefer, undefined, tableBase(part, 'itemSnapshots')).result,
+    itemCustody:          mergeTable(parsed.itemCustody ?? [], localItemCustody, prefer, undefined, tableBase(part, 'itemCustody')).result,
+    relationships:        mergeTable(parsed.relationships, localRels, prefer, undefined, tableBase(part, 'relationships')).result,
+    relationshipSnapshots:mergeTable(parsed.relationshipSnapshots, localRelSnaps, prefer, undefined, tableBase(part, 'relationshipSnapshots')).result,
+    timelines:            mergeTable(parsed.timelines, localTimelines, prefer, undefined, tableBase(part, 'timelines')).result,
+    chapters:             mergeTable(parsed.chapters, localChapters, prefer, undefined, tableBase(part, 'chapters')).result,
+    events:               mergeTable(parsed.events, localEvents, prefer, undefined, tableBase(part, 'events')).result,
+    travelModes:          mergeTable(parsed.travelModes, localTravelModes, prefer, undefined, tableBase(part, 'travelModes')).result,
+    timelineRelationships:mergeTable(parsed.timelineRelationships, localTlRels, prefer, undefined, tableBase(part, 'timelineRelationships')).result,
+    crossTimelineArtifacts:mergeTable(parsed.crossTimelineArtifacts, localCta, prefer, undefined, tableBase(part, 'crossTimelineArtifacts')).result,
+    mapRoutes:            mergeTable(parsed.mapRoutes, localRoutes, prefer, undefined, tableBase(part, 'mapRoutes')).result,
+    mapRegions:           mergeTable(parsed.mapRegions, localRegions, prefer, undefined, tableBase(part, 'mapRegions')).result,
+    mapRegionSnapshots:   mergeTable(parsed.mapRegionSnapshots, localRegSnaps, prefer, undefined, tableBase(part, 'mapRegionSnapshots')).result,
+    mapAnnotations:       mergeTable(parsed.mapAnnotations, localAnnotations, prefer, undefined, tableBase(part, 'mapAnnotations')).result,
+    loreCategories:       mergeTable(parsed.loreCategories, localLoreCats, prefer, undefined, tableBase(part, 'loreCategories')).result,
+    lorePages:            mergeTable(parsed.lorePages, localLorePages, prefer, undefined, tableBase(part, 'lorePages')).result,
+    factions:             mergeTable(parsed.factions, localFactions, prefer, undefined, tableBase(part, 'factions')).result,
+    factionMemberships:   mergeTable(parsed.factionMemberships, localFactionMemberships, prefer, undefined, tableBase(part, 'factionMemberships')).result,
+    factionRelationships: mergeTable(parsed.factionRelationships, localFactionRelationships, prefer, undefined, tableBase(part, 'factionRelationships')).result,
+    knowledgeFacts:       mergeTable(parsed.knowledgeFacts ?? [], localKnowledgeFacts, 'newer', undefined, tableBase(part, 'knowledgeFacts')).result,
+    knowledgeReveals:     mergeTable(parsed.knowledgeReveals ?? [], localKnowledgeReveals, 'newer', undefined, tableBase(part, 'knowledgeReveals')).result,
+    characterGoals:       mergeTable(parsed.characterGoals ?? [], localCharacterGoals, 'newer', undefined, tableBase(part, 'characterGoals')).result,
+    sceneTexts:           mergeTable(parsed.sceneTexts ?? [], localSceneTexts, 'newer', undefined, tableBase(part, 'sceneTexts')).result,
+    plotThreads:          mergeTable(parsed.plotThreads ?? [], localPlotThreads, 'newer', undefined, tableBase(part, 'plotThreads')).result,
+    motifs:               mergeTable(parsed.motifs ?? [], localMotifs, 'newer', undefined, tableBase(part, 'motifs')).result,
+    proseNotes:           mergeTable(parsed.proseNotes ?? [], localProseNotes, 'newer', undefined, tableBase(part, 'proseNotes')).result,
+    revisionTasks:        mergeTable(parsed.revisionTasks ?? [], localRevisionTasks, 'newer', undefined, tableBase(part, 'revisionTasks')).result,
+    customFieldDefs:      mergeTable(parsed.customFieldDefs ?? [], localFieldDefs, prefer, undefined, tableBase(part, 'customFieldDefs')).result,
+    fieldValues:          mergeTable(parsed.fieldValues ?? [], localFieldValues, prefer, undefined, tableBase(part, 'fieldValues')).result,
+    researchItems:        mergeTable(parsed.researchItems ?? [], localResearch, prefer, undefined, tableBase(part, 'researchItems')).result,
+    successions:          mergeTable(parsed.successions ?? [], localSuccessions, prefer, undefined, tableBase(part, 'successions')).result,
     bookDrafts:           parsed.bookDrafts, // added to this device's by id, as on import
-    writingLogs:          mergeTable(parsed.writingLogs ?? [], localWritingLogs, 'newer', undefined, base).result,
-    sprints:              mergeTable(parsed.sprints ?? [], localSprints, 'newer', undefined, base).result,
-    sceneRevisions:       mergeTable(parsed.sceneRevisions ?? [], localSceneRevisions, 'newer', undefined, base).result,
+    writingLogs:          mergeTable(parsed.writingLogs ?? [], localWritingLogs, 'newer', undefined, tableBase(part, 'writingLogs')).result,
+    sprints:              mergeTable(parsed.sprints ?? [], localSprints, 'newer', undefined, tableBase(part, 'sprints')).result,
+    sceneRevisions:       mergeTable(parsed.sceneRevisions ?? [], localSceneRevisions, 'newer', undefined, tableBase(part, 'sceneRevisions')).result,
     blobs:                parsed.blobs, // blobs: always use incoming (binary, no updatedAt)
     relationshipPositions: parsed.relationshipPositions,
     suppressedIssueIds:   parsed.suppressedIssueIds,
