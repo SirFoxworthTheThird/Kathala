@@ -52,6 +52,8 @@ export async function previewSyncFile(key: string, json: string, base?: number |
   const lib = await import('@/lib/exportImport')
   if ((await db.worlds.get(key))?.kind !== 'series') {
     const { preview, parsed } = await lib.previewWorldMerge(json, base)
+    // As a series' file is checked below: another world's file is never brought in over this one (#808 review).
+    if (parsed.world.id !== key) throw new Error('The file in the folder is another world.')
     return { preview, apply: (mode, prefer = 'newer') => lib.applyWorldImport(parsed, mode, prefer, false, base), read: () => JSON.stringify(parsed) }
   }
   const { preview, parsed } = await lib.previewSeriesMerge(json, base)

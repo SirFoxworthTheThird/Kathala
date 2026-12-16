@@ -120,9 +120,45 @@ describe('mergeAgainst on its own', () => {
     expect(theirsRemoved).not.toHaveProperty('note')
   })
 
-  it('takes a field this record has never had here as the other side has it, as a default an import fills in', () => {
-    const local: typeof anc = { id: 'r', name: 'A', note: 'n', updatedAt: 1, version: 2 } as typeof anc
-    expect(mergeAgainst(local, { ...anc }, anc).record.wordTarget).toBeNull()
+  it('takes a field neither this record nor the ancestor has had as the other side has it, as a default an import fills in', () => {
+    const { wordTarget: _unused, ...before } = anc
+    void _unused
+    const local = { ...before } as typeof anc
+    expect(mergeAgainst(local, { ...anc }, before).record.wordTarget).toBeNull()
+  })
+
+  describe('a field taken out (#808 review)', () => {
+    // A sparse person record: a facet not said is absent, and saying it again changes the scene.
+    const said = { id: 'p', isAlive: false, status: 'wounded', updatedAt: 1, version: 2 }
+    const unsaid = { id: 'p', status: 'wounded', updatedAt: 3, version: 3 }
+
+    it('here, with the other side changing something else: stays out', () => {
+      const { record, conflicts } = mergeAgainst({ ...unsaid }, { ...said, status: 'recovering', updatedAt: 2 }, said)
+      expect(record).not.toHaveProperty('isAlive')
+      expect(record.status).toBe('recovering')
+      expect(conflicts).toEqual([])
+    })
+
+    it('there, with this side changing nothing of it: goes', () => {
+      const { record, conflicts } = mergeAgainst({ ...said }, { ...unsaid }, said)
+      expect(record).not.toHaveProperty('isAlive')
+      expect(conflicts).toEqual([])
+    })
+
+    it('on one side and changed on the other: a conflict, either way round', () => {
+      const editedThere = mergeAgainst({ ...unsaid } as typeof said, { ...said, isAlive: true, updatedAt: 2 }, said)
+      expect(editedThere.conflicts).toEqual([{ field: 'isAlive', local: undefined, incoming: true, kept: 'local' }])
+      expect(editedThere.record).not.toHaveProperty('isAlive')
+      const editedHere = mergeAgainst({ ...said, isAlive: true, updatedAt: 9 }, { ...unsaid } as typeof said, said)
+      expect(editedHere.conflicts).toEqual([{ field: 'isAlive', local: true, incoming: undefined, kept: 'local' }])
+      expect(editedHere.record.isAlive).toBe(true)
+    })
+
+    it('a field added here that neither the ancestor nor the other side has: kept', () => {
+      const { record, conflicts } = mergeAgainst({ ...unsaid, travel: 'horse' } as unknown as typeof said, { ...unsaid } as typeof said, { ...unsaid })
+      expect(record).toMatchObject({ travel: 'horse' })
+      expect(conflicts).toEqual([])
+    })
   })
 
   it('settles a field both changed by `prefer`, and reports it', () => {

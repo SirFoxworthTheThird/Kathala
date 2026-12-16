@@ -272,16 +272,24 @@ export function mergeAgainst<T extends { id: string }>(
       continue
     }
     if (sameValue(lv, iv)) continue
-    // A field this record has never had here — a default an import fills in,
-    // such as a world's \`wordTarget: null\` — is taken as the other copy has
-    // it, as \`mergeRecords\` takes it: its absence here is no change.
-    if (!(field in l)) { take(field, iv); continue }
+    if (!(field in l)) {
+      // A field neither this record nor the ancestor has had — a default an
+      // import fills in, such as a world's \`wordTarget: null\` — is taken as
+      // the other copy has it: its absence here is no change.
+      if (!(field in a)) { take(field, iv); continue }
+      // Taken out here (#808 review): in a sparse record an absent field says
+      // nothing, so putting the ancestor's value back would say it again. The
+      // removal stands unless the other copy changed that field too.
+      if (sameValue(iv, av)) continue
+    }
+    if (!(field in i) && field in l && !(field in a)) continue
     if (isSetField(field, lv) && isSetField(field, iv)) {
       merged[field] = mergeSetAgainst(lv, iv, Array.isArray(av) ? av : [])
       continue
     }
-    if (sameValue(lv, av)) { take(field, iv); continue }
-    if (sameValue(iv, av)) continue
+    if (field in l && sameValue(lv, av)) { take(field, iv); continue }
+    if (field in i && sameValue(iv, av)) continue
+    // Both changed it: an edit on each, or taken out on one and changed on the other.
     take(field, incomingWins ? iv : lv)
     conflicts.push({ field, local: lv, incoming: iv, kept: incomingWins ? 'incoming' : 'local' })
   }

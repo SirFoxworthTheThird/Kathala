@@ -88,6 +88,25 @@ On the current `development`, with the merge as it was (`changedBy`, comparing a
 
 **Mutants:** see the PR.
 
+## Found in review
+
+The owner's review of #814 found five gaps, each reproduced in a test and fixed:
+
+1. **An automatic pull could overwrite saved prose.** A scene's text is saved outside the journal (`setSceneText`), so the version sync compares never moved on a prose-only edit. Two consequences:
+   - **The edit was never auto-saved:** a prose edit read as *Up to date* — true before #808 too.
+   - **A later pull could replace it.** The preview also left prose out, and the merge took the newer text whatever Load chose.
+
+   **Now:**
+   - the version includes how many scene texts there are and when the latest was written, and auto-save watches them;
+   - the preview lists prose both copies changed, as *Prose · the scene's title*;
+   - Load's choice decides it.
+
+   Writing logs, sprints and scene revisions are still outside the journal and the version: they are a record of the writing, not the book.
+2. **A pull recorded the version it read after, not the one it loaded.** If another device wrote between the read and the record, the newer file looked agreed. The read copy now carries its version through the preview and the apply, for automatic pulls and Load.
+3. **Another world's file could be pulled.** A valid `.pwk` of another world in the bound file's place was imported, creating that world here. The world's id is checked before anything is applied, as a series' already was. The store, the binding and the ancestor stay as they were.
+4. **A field taken out here was put back.** In a sparse person record, a facet removed here (`isAlive`) came back from the ancestor when the other side changed something else. The ancestor is now read as the folder held it, without an import's defaults, so a field it had and this copy lacks is a removal. That removal stands unless the other side changed the field too, which is a conflict.
+5. **An edit made during an upload was counted as written.** The version was read after the file was written. It is now read before the world is collected for the file. This predates #808.
+
 ## Not done, and why
 
 - **No automatic merge where both moved** — the owner's choice, so Undo is never emptied over work this device hasn't synced.

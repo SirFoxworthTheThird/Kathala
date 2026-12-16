@@ -1698,15 +1698,25 @@ export interface SyncBase {
 
 type BaseArg = number | SyncBase | undefined
 
-/** The last copy both held, read and checked as an import reads a file; undefined where it cannot be read, which merges as if there were none. */
+/**
+ * The last copy both held, as the folder held it; undefined where it cannot
+ * be read, which merges as if there were none.
+ *
+ * Not filled in as an import fills a file in (#808 review): a field the
+ * ancestor did not have is then told apart from one taken out since, which a
+ * merge needs in a sparse record, where an absent field says nothing.
+ */
 export function readAncestor(text: string | null | undefined): WorldExportFile | SeriesExportFile | undefined {
   if (!text) return undefined
   try {
-    const raw: unknown = JSON.parse(text)
-    if (isSeriesFile(raw)) return readSeriesFile(raw)
-    validateImport(raw)
-    normalizeImport(raw)
-    return raw as WorldExportFile
+    const raw = JSON.parse(text) as Record<string, unknown> | null
+    if (!raw || typeof raw !== 'object') return undefined
+    if (isSeriesFile(raw)) {
+      const file = raw as unknown as SeriesExportFile
+      return file.series?.world?.id && Array.isArray(file.books) ? file : undefined
+    }
+    const file = raw as unknown as WorldExportFile
+    return typeof file.world?.id === 'string' ? file : undefined
   } catch {
     return undefined
   }
@@ -1821,16 +1831,21 @@ async function previewOf(parsed: WorldExportFile, base?: BaseArg): Promise<Merge
   const worldId = parsed.world.id
   const part = partBase(base, worldId)
 
-  const [localWorld, localChars, localEvents, localChapters, localLocations, localItems] = await Promise.all([
+  const [localWorld, localChars, localEvents, localChapters, localLocations, localItems, localProse] = await Promise.all([
     db.worlds.get(worldId),
     db.characters.where('worldId').equals(bibleOf(worldId)).toArray(),
     db.events.where('worldId').equals(worldId).toArray(),
     db.chapters.where('worldId').equals(worldId).toArray(),
     db.locationMarkers.where('worldId').equals(bibleOf(worldId)).toArray(),
     db.items.where('worldId').equals(bibleOf(worldId)).toArray(),
+    db.sceneTexts.where('worldId').equals(worldId).toArray(),
   ])
 
   const named = <T extends { name?: string; title?: string }>(r: T) => r.name ?? r.title ?? ''
+  // A scene's prose, named by its scene, either copy's title (#808 review): both
+  // copies' texts changed is the conflict most worth showing before a merge.
+  const sceneTitle = new Map([...localEvents, ...parsed.events].map((e) => [e.id, e.title]))
+  const prose = mergeTable(parsed.sceneTexts ?? [], localProse, 'newer', (t) => sceneTitle.get(t.eventId) ?? '', tableBase(part, 'sceneTexts'))
   const chars = mergeTable(parsed.characters, localChars, 'newer', named, tableBase(part, 'characters'))
   const evts  = mergeTable(parsed.events, localEvents, 'newer', named, tableBase(part, 'events'))
   const chaps = mergeTable(parsed.chapters, localChapters, 'newer', named, tableBase(part, 'chapters'))
@@ -1854,6 +1869,8 @@ async function previewOf(parsed: WorldExportFile, base?: BaseArg): Promise<Merge
       ...chaps.conflicts.map((c) => ({ ...c, entity: 'Chapter' })),
       ...locs.conflicts.map((c) => ({ ...c, entity: 'Location' })),
       ...itms.conflicts.map((c) => ({ ...c, entity: 'Item' })),
+      // The word count follows the text; it is the text that is chosen between.
+      ...prose.conflicts.map((c) => ({ ...c, entity: 'Prose', fields: c.fields.filter((f) => f.field === 'text') })).filter((c) => c.fields.length > 0),
     ],
   }
 }
@@ -2014,7 +2031,8 @@ export async function applyWorldImport(
     knowledgeFacts:       mergeTable(parsed.knowledgeFacts ?? [], localKnowledgeFacts, 'newer', undefined, tableBase(part, 'knowledgeFacts')).result,
     knowledgeReveals:     mergeTable(parsed.knowledgeReveals ?? [], localKnowledgeReveals, 'newer', undefined, tableBase(part, 'knowledgeReveals')).result,
     characterGoals:       mergeTable(parsed.characterGoals ?? [], localCharacterGoals, 'newer', undefined, tableBase(part, 'characterGoals')).result,
-    sceneTexts:           mergeTable(parsed.sceneTexts ?? [], localSceneTexts, 'newer', undefined, tableBase(part, 'sceneTexts')).result,
+    // As the reader chose in Load (#808 review): prose both copies changed is listed there, so the choice is theirs.
+    sceneTexts:           mergeTable(parsed.sceneTexts ?? [], localSceneTexts, prefer, undefined, tableBase(part, 'sceneTexts')).result,
     plotThreads:          mergeTable(parsed.plotThreads ?? [], localPlotThreads, 'newer', undefined, tableBase(part, 'plotThreads')).result,
     motifs:               mergeTable(parsed.motifs ?? [], localMotifs, 'newer', undefined, tableBase(part, 'motifs')).result,
     proseNotes:           mergeTable(parsed.proseNotes ?? [], localProseNotes, 'newer', undefined, tableBase(part, 'proseNotes')).result,

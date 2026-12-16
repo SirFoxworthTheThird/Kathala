@@ -65,6 +65,8 @@ export function useAutoFolderSync(worldId: string | undefined) {
       db.fieldValues.where('worldId').equals(worldId).toArray(),
       db.researchItems.where('worldId').equals(bibleOf(worldId)).toArray(),
       db.successions.where('worldId').equals(bibleOf(worldId)).toArray(),
+      // Prose is saved outside the journal, and is the work most worth sending (#808 review).
+      db.sceneTexts.where('worldId').equals(worldId).toArray(),
     ])
     return Date.now()
   }, [worldId])

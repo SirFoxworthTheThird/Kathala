@@ -58,10 +58,26 @@ async function localPicture(id: string): Promise<Blob | null> {
  * (\`hydrateSyncFile\`), or null where there is no file. Throws
  * \`MissingPictures\` where the place does not hold them all yet.
  */
-export async function readSyncCopy(binding: FolderBinding, transport: SyncTransport = transportOf(binding)): Promise<string | null> {
+export async function readSyncCopy(binding: FolderBinding, transport: SyncTransport = transportOf(binding)): Promise<SyncCopy | null> {
   const file = await transport.readText(binding.fileName)
   if (!file) return null
-  return hydrateSyncFile(file.text, { local: localPicture, remote: (sha256) => transport.readBlob(sha256) })
+  return {
+    text: await hydrateSyncFile(file.text, { local: localPicture, remote: (sha256) => transport.readBlob(sha256) }),
+    raw: file.text,
+    meta: file.meta,
+  }
+}
+
+/**
+ * The bound file as a load read it: \`text\` with its pictures put back, for the
+ * import; \`raw\`, as the folder holds it, the ancestor a load leaves; and
+ * \`meta\`, the version it was read at — what a load records as agreed, never
+ * a version read after, which may be another device's newer file (#808 review).
+ */
+export interface SyncCopy {
+  text: string
+  raw: string
+  meta: SyncMeta
 }
 
 /*
@@ -85,11 +101,27 @@ export const seriesFileName = (name: string) => `${name.replace(/[^a-z0-9]/gi, '
  */
 export async function syncVersion(key: string): Promise<number | string> {
   const here = await db.worlds.get(key)
-  if (here?.kind !== 'series') return latestSeq(key)
+  if (here?.kind !== 'series') return `${await latestSeq(key)}${await proseMark(key)}`
   const books = (await db.worlds.where('seriesId').equals(key).primaryKeys()).map(String).sort()
   const parts = [key, ...books]
-  const seqs = await Promise.all(parts.map(latestSeq))
+  const seqs = await Promise.all(parts.map(async (id) => `${await latestSeq(id)}${await proseMark(id)}`))
   return parts.map((id, i) => `${id}:${seqs[i]}`).join('|')
+}
+
+/**
+ * How far a world's prose has moved (#808 review): its scenes' texts are saved
+ * outside the journal (\`setSceneText\`), so the journal's seq never saw a
+ * scene written, and a prose-only edit read as *Up to date* — never saved to the
+ * folder, and open to being written over by a pull. How many texts there are,
+ * and when the latest was written, moves on every save, clear and split.
+ */
+async function proseMark(worldId: string): Promise<string> {
+  let count = 0, latest = 0
+  await db.sceneTexts.where('worldId').equals(worldId).each((t) => {
+    count++
+    if ((t.updatedAt ?? 0) > latest) latest = t.updatedAt ?? 0
+  })
+  return count ? `~p${count}.${latest}` : ''
 }
 
 /**
@@ -181,11 +213,15 @@ export async function pushWorldToFolder(
   // Taken before the world is read: a record written while the file is being
   // made may or may not be in it, so it counts as changed since.
   const baseAt = Date.now()
+  // The version this file holds, taken before the world is read for it: an
+  // edit made while it is written — the pictures and the file take time — is
+  // then still one the folder has not seen, and the next look sends it (#808
+  // review). Taken after, it was counted as written.
+  const seq = await syncVersion(worldId)
   // The place gives back the file's timestamp rather than this device's clock:
   // it is the authority, and it may round or skew. Comparing our own clock
   // against its value is what would produce phantom conflicts.
   const { meta: written, json } = await writeWorld(worldId, binding.fileName, transport, condition)
-  const seq = await syncVersion(worldId)
   const next: FolderBinding = {
     ...binding,
     lastSyncedAt: Date.now(),
@@ -264,20 +300,23 @@ export async function clearConflictCopy(binding: FolderBinding): Promise<FolderB
  * *Unsaved changes* and auto-save writes the merge out, and when the copies
  * last agreed is not known until it has.
  *
- * `pulled`: the folder's file as the load read it. Either way it is the last
- * copy both this device and the folder have held, and so the ancestor of the
- * next merge (#808): what this device kept of its own is a change since it.
- * Without it, the file is read again.
+ * `pulled`: the folder's file as the load read it (\`readSyncCopy\`). Either way
+ * it is the last copy both this device and the folder have held, and so the
+ * ancestor of the next merge (#808): what this device kept of its own is a
+ * change since it. Its version is recorded as the one agreed: a file another
+ * device wrote since the load read it is then still newer. Without it, the
+ * file is read again, as it is now.
  */
 export async function markPulled(
   worldId: string,
   binding: FolderBinding,
-  options: { kept?: boolean; pulled?: string } = {},
+  options: { kept?: boolean; pulled?: SyncCopy } = {},
   transport: SyncTransport = transportOf(binding),
 ): Promise<FolderBinding> {
   const seq = await syncVersion(worldId)
-  const meta = await transport.readMeta(binding.fileName)
-  await saveAncestor(binding.worldId, options.pulled ?? (await transport.readText(binding.fileName))?.text ?? null)
+  const read = options.pulled ?? await transport.readText(binding.fileName)
+  const meta = read?.meta ?? null
+  await saveAncestor(binding.worldId, options.pulled?.raw ?? read?.text ?? null)
   const next: FolderBinding = {
     ...binding,
     lastSyncedAt: Date.now(),
@@ -418,19 +457,25 @@ export interface SyncOptions {
 async function pullFromFolder(binding: FolderBinding, transport: SyncTransport): Promise<boolean> {
   const base = await syncBase(binding)
   if (!base.ancestor) return false
-  let json: string | null
+  let copy: SyncCopy | null
   try {
-    json = await readSyncCopy(binding, transport)
+    copy = await readSyncCopy(binding, transport)
   } catch (e) {
     if (e instanceof MissingPictures) return false
     throw e
   }
-  if (json === null) return false
-  const load = await previewSyncFile(binding.worldId, json, base)
+  if (copy === null) return false
+  let load: Awaited<ReturnType<typeof previewSyncFile>>
+  try {
+    load = await previewSyncFile(binding.worldId, copy.text, base)
+  } catch {
+    // Not this world's file (#808 review), or not one Kathala can read: taken
+    // by nobody, and left for Load to say what it is.
+    return false
+  }
   if (load.preview.conflicts.length > 0) return false
   await load.apply('merge')
-  const pulled = load.read()
-  await markPulled(binding.worldId, binding, { kept: await mergeKept(binding.worldId, pulled), pulled }, transport)
+  await markPulled(binding.worldId, binding, { kept: await mergeKept(binding.worldId, load.read()), pulled: copy }, transport)
   return true
 }
 
