@@ -1,0 +1,56 @@
+# infomaniak  https://connect.drive.infomaniak.com/
+# date: 2026-12-16T15:50:29Z
+
+## a) OPTIONS preflight
+HTTP/1.1 200 Connection Established
+
+HTTP/1.1 200 OK
+Access-Control-Allow-Headers: *
+Access-Control-Allow-Methods: *
+Access-Control-Allow-Origin: *
+Alt-Svc: h3=":443"; ma=2592000
+Content-Type: text/html; charset=UTF-8
+Date: Wed, 16 Dec 2026 15:50:29 GMT
+Server: Apache
+Strict-Transport-Security: max-age=63072000
+Vary: Accept-Encoding
+X-Request-Id: 01a27f8c-4969-7a50-9534-43f6a302366e
+Content-Length: 0
+
+
+## b) PROPFIND Depth:0, Basic auth
+HTTP/1.1 200 Connection Established
+
+HTTP/1.1 401 Unauthorized
+Access-Control-Allow-Headers: *
+Access-Control-Allow-Methods: *
+Access-Control-Allow-Origin: *
+Alt-Svc: h3=":443"; ma=2592000
+Content-Type: application/xml; charset=utf-8
+Date: Wed, 16 Dec 2026 15:50:30 GMT
+Server: Apache
+Strict-Transport-Security: max-age=63072000
+Vary: Accept-Encoding
+Www-Authenticate: Basic realm="kdrive/dav", charset="UTF-8"
+X-Request-Id: 01a27f8c-4c16-7b9f-b853-fccfa4c84a29
+Content-Length: 234
+
+
+## c) GET with Origin only
+HTTP/1.1 200 Connection Established
+
+HTTP/1.1 401 Unauthorized
+Access-Control-Allow-Headers: *
+Access-Control-Allow-Methods: *
+Access-Control-Allow-Origin: *
+Alt-Svc: h3=":443"; ma=2592000
+Content-Length: 12
+Content-Type: application/json; charset=UTF-8
+Date: Wed, 16 Dec 2026 15:50:31 GMT
+Server: Apache
+Strict-Transport-Security: max-age=63072000
+Vary: Accept-Encoding
+Www-Authenticate: Basic realm="kdrive/dav", charset="UTF-8"
+X-Content-Type-Options: nosniff
+X-Request-Id: 01a27f8c-4e6c-7ce8-8513-a8dda211c426
+

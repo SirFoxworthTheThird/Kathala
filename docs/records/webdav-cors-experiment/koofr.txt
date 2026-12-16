@@ -1,0 +1,38 @@
+# koofr  https://app.koofr.net/dav/Koofr/
+# date: 2026-12-16T15:50:29Z
+
+## a) OPTIONS preflight
+HTTP/1.1 200 Connection Established
+
+HTTP/2 401 
+www-authenticate: Basic realm="WebDAV"
+x-request-id: d7809ca1-7feb-4a1a-af48-36a5a7c0ba5a
+date: Wed, 16 Dec 2026 15:50:30 GMT
+content-length: 12
+content-type: text/plain; charset=utf-8
+strict-transport-security: max-age=31536000; includeSubDomains
+
+
+## b) PROPFIND Depth:0, Basic auth
+HTTP/1.1 200 Connection Established
+
+HTTP/2 401 
+www-authenticate: Basic realm="WebDAV"
+x-request-id: e4d79db5-1c42-4ea5-8ae0-c963103a15b3
+date: Wed, 16 Dec 2026 15:50:31 GMT
+content-length: 12
+content-type: text/plain; charset=utf-8
+strict-transport-security: max-age=31536000; includeSubDomains
+
+
+## c) GET with Origin only
+HTTP/1.1 200 Connection Established
+
+HTTP/2 401 
+www-authenticate: Basic realm="WebDAV"
+x-request-id: 5c1f37d8-f5e7-4c88-bf85-6f8d9b9730d8
+date: Wed, 16 Dec 2026 15:50:31 GMT
+content-length: 12
+content-type: text/plain; charset=utf-8
+strict-transport-security: max-age=31536000; includeSubDomains
+

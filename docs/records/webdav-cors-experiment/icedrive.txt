@@ -1,0 +1,17 @@
+# icedrive  https://webdav.icedrive.io/
+# date: 2026-12-16T15:50:29Z
+
+## a) OPTIONS preflight
+HTTP/1.1 200 Connection Established
+
+curl: (35) Recv failure: Connection reset by peer
+
+## b) PROPFIND Depth:0, Basic auth
+HTTP/1.1 200 Connection Established
+
+curl: (35) Recv failure: Connection reset by peer
+
+## c) GET with Origin only
+HTTP/1.1 200 Connection Established
+
+curl: (35) Recv failure: Connection reset by peer

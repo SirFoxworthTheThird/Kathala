@@ -1,0 +1,50 @@
+# fastmail  https://myfiles.fastmail.com/
+# date: 2026-12-16T15:50:29Z
+
+## a) OPTIONS preflight
+HTTP/1.1 200 Connection Established
+
+HTTP/2 401 
+server: nginx
+date: Wed, 16 Dec 2026 15:50:30 GMT
+content-type: text/plain
+www-authenticate: Basic realm="myfiles.fastmail.com", Bearer
+x-frontend: phl-frontend-02
+x-trace-id: ti_e6b87ccddde2883507a45a717f455817
+x-content-type-options: nosniff
+permissions-policy: accelerometer=(), ambient-light-sensor=(), camera=(), document-domain=(), encrypted-media=(), gyroscope=(), magnetometer=(), microphone=(), midi=(), navigation-override=(), sync-xhr=(), usb=(), xr-spatial-tracking=()
+strict-transport-security: max-age=31536000; includeSubDomains; preload
+content-security-policy: default-src 'none';
+
+
+## b) PROPFIND Depth:0, Basic auth
+HTTP/1.1 200 Connection Established
+
+HTTP/2 401 
+server: nginx
+date: Wed, 16 Dec 2026 15:50:33 GMT
+content-type: text/plain
+www-authenticate: Basic realm="myfiles.fastmail.com", Bearer
+x-frontend: phl-frontend-01
+x-trace-id: ti_f41ab0914f3bdb105fabec3609d46e93
+x-content-type-options: nosniff
+permissions-policy: accelerometer=(), ambient-light-sensor=(), camera=(), document-domain=(), encrypted-media=(), gyroscope=(), magnetometer=(), microphone=(), midi=(), navigation-override=(), sync-xhr=(), usb=(), xr-spatial-tracking=()
+strict-transport-security: max-age=31536000; includeSubDomains; preload
+content-security-policy: default-src 'none';
+
+
+## c) GET with Origin only
+HTTP/1.1 200 Connection Established
+
+HTTP/2 401 
+server: nginx
+date: Wed, 16 Dec 2026 15:50:34 GMT
+content-type: text/plain
+www-authenticate: Basic realm="myfiles.fastmail.com", Bearer
+x-frontend: phl-frontend-01
+x-trace-id: ti_a22d216733010c795b74da505fbced34
+x-content-type-options: nosniff
+permissions-policy: accelerometer=(), ambient-light-sensor=(), camera=(), document-domain=(), encrypted-media=(), gyroscope=(), magnetometer=(), microphone=(), midi=(), navigation-override=(), sync-xhr=(), usb=(), xr-spatial-tracking=()
+strict-transport-security: max-age=31536000; includeSubDomains; preload
+content-security-policy: default-src 'none';
+

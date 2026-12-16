@@ -1,0 +1,143 @@
+[
+  {
+    "name": "yandex",
+    "url": "https://webdav.yandex.ru/",
+    "propfind": {
+      "error": "TypeError: Failed to fetch"
+    },
+    "console": [
+      "[error] Access to fetch at 'https://webdav.yandex.ru/' from origin 'http://localhost:4173' has been blocked by CORS policy: Response to preflight request doesn't pass access control check: No 'Access-Control-Allow-Origin' header is present on the requested resource.",
+      "[error] Failed to load resource: net::ERR_FAILED"
+    ]
+  },
+  {
+    "name": "pcloud-us",
+    "url": "https://webdav.pcloud.com/",
+    "propfind": {
+      "error": "TypeError: Failed to fetch"
+    },
+    "console": [
+      "[error] Access to fetch at 'https://webdav.pcloud.com/' from origin 'http://localhost:4173' has been blocked by CORS policy: Response to preflight request doesn't pass access control check: No 'Access-Control-Allow-Origin' header is present on the requested resource.",
+      "[error] Failed to load resource: net::ERR_FAILED"
+    ]
+  },
+  {
+    "name": "pcloud-eu",
+    "url": "https://ewebdav.pcloud.com/",
+    "propfind": {
+      "error": "TypeError: Failed to fetch"
+    },
+    "console": [
+      "[error] Access to fetch at 'https://ewebdav.pcloud.com/' from origin 'http://localhost:4173' has been blocked by CORS policy: Response to preflight request doesn't pass access control check: No 'Access-Control-Allow-Origin' header is present on the requested resource.",
+      "[error] Failed to load resource: net::ERR_FAILED"
+    ]
+  },
+  {
+    "name": "koofr",
+    "url": "https://app.koofr.net/dav/Koofr/",
+    "propfind": {
+      "error": "TypeError: Failed to fetch"
+    },
+    "console": [
+      "[error] Access to fetch at 'https://app.koofr.net/dav/Koofr/' from origin 'http://localhost:4173' has been blocked by CORS policy: Response to preflight request doesn't pass access control check: No 'Access-Control-Allow-Origin' header is present on the requested resource.",
+      "[error] Failed to load resource: net::ERR_FAILED"
+    ]
+  },
+  {
+    "name": "box",
+    "url": "https://dav.box.com/dav/",
+    "propfind": {
+      "error": "TypeError: Failed to fetch"
+    },
+    "console": [
+      "[error] Access to fetch at 'https://dav.box.com/dav/' from origin 'http://localhost:4173' has been blocked by CORS policy: Response to preflight request doesn't pass access control check: No 'Access-Control-Allow-Origin' header is present on the requested resource.",
+      "[error] Failed to load resource: net::ERR_FAILED"
+    ]
+  },
+  {
+    "name": "hidrive",
+    "url": "https://webdav.hidrive.strato.com/",
+    "propfind": {
+      "error": "TypeError: Failed to fetch"
+    },
+    "console": [
+      "[error] Access to fetch at 'https://webdav.hidrive.strato.com/' from origin 'http://localhost:4173' has been blocked by CORS policy: Response to preflight request doesn't pass access control check: No 'Access-Control-Allow-Origin' header is present on the requested resource.",
+      "[error] Failed to load resource: net::ERR_FAILED"
+    ]
+  },
+  {
+    "name": "fastmail",
+    "url": "https://myfiles.fastmail.com/",
+    "propfind": {
+      "error": "TypeError: Failed to fetch"
+    },
+    "console": [
+      "[error] Access to fetch at 'https://myfiles.fastmail.com/' from origin 'http://localhost:4173' has been blocked by CORS policy: Response to preflight request doesn't pass access control check: No 'Access-Control-Allow-Origin' header is present on the requested resource.",
+      "[error] Failed to load resource: net::ERR_FAILED"
+    ]
+  },
+  {
+    "name": "4shared",
+    "url": "https://webdav.4shared.com/",
+    "propfind": {
+      "error": "TypeError: Failed to fetch"
+    },
+    "console": [
+      "[error] Access to fetch at 'https://webdav.4shared.com/' from origin 'http://localhost:4173' has been blocked by CORS policy: Response to preflight request doesn't pass access control check: No 'Access-Control-Allow-Origin' header is present on the requested resource.",
+      "[error] Failed to load resource: net::ERR_FAILED"
+    ]
+  },
+  {
+    "name": "magentacloud",
+    "url": "https://magentacloud.de/remote.php/webdav/",
+    "propfind": {
+      "error": "TypeError: Failed to fetch"
+    },
+    "console": [
+      "[error] Access to fetch at 'https://magentacloud.de/remote.php/webdav/' from origin 'http://localhost:4173' has been blocked by CORS policy: Response to preflight request doesn't pass access control check: No 'Access-Control-Allow-Origin' header is present on the requested resource.",
+      "[error] Failed to load resource: net::ERR_FAILED"
+    ]
+  },
+  {
+    "name": "infomaniak",
+    "url": "https://connect.drive.infomaniak.com/",
+    "propfind": {
+      "status": 401,
+      "headers": [
+        [
+          "content-length",
+          "187"
+        ],
+        [
+          "content-type",
+          "application/xml; charset=utf-8"
+        ]
+      ]
+    },
+    "console": [
+      "[error] Failed to load resource: the server responded with a status of 401 (Unauthorized)"
+    ]
+  },
+  {
+    "name": "mailbox-org",
+    "url": "https://dav.mailbox.org/servlet/webdav.infostore/",
+    "propfind": {
+      "error": "TypeError: Failed to fetch"
+    },
+    "console": [
+      "[error] Access to fetch at 'https://dav.mailbox.org/servlet/webdav.infostore/' from origin 'http://localhost:4173' has been blocked by CORS policy: Response to preflight request doesn't pass access control check: No 'Access-Control-Allow-Origin' header is present on the requested resource.",
+      "[error] Failed to load resource: net::ERR_FAILED"
+    ]
+  },
+  {
+    "name": "icedrive",
+    "url": "https://webdav.icedrive.io/",
+    "propfind": {
+      "error": "TypeError: Failed to fetch"
+    },
+    "console": [
+      "[error] Access to fetch at 'https://webdav.icedrive.io/' from origin 'http://localhost:4173' has been blocked by CORS policy: Response to preflight request doesn't pass access control check: No 'Access-Control-Allow-Origin' header is present on the requested resource.",
+      "[error] Failed to load resource: net::ERR_FAILED"
+    ]
+  }
+]

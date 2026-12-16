@@ -1,0 +1,66 @@
+# nextcloud-real-cred  http://127.0.0.1:8080/remote.php/dav/files/ncadmin/
+# date: 2026-12-16T15:53:56Z
+
+## a) OPTIONS preflight
+HTTP/1.1 401 Unauthorized
+Host: 127.0.0.1:8080
+Date: Wed, 16 Dec 2026 15:53:56 GMT
+Connection: close
+X-Powered-By: PHP/8.3.6
+Set-Cookie: oc60p6hnr1vf=hoflbei8lnrlu4amdnfomauufp; path=/; HttpOnly; SameSite=Lax
+Set-Cookie: oc_sessionPassphrase=7tHTqaJe7wlz%2B9CrLmNTpegwXfIqx220ctXHILRkroXbaNfLdxkT%2FBHKPxsUGRJ2r5xgtiVyQsvlR3QqhnoPBKmiqN5JyAyBN53h1HosExEN%2BBCitmdcFwGJ87C0vlnd; path=/; HttpOnly; SameSite=Lax
+Referrer-Policy: no-referrer
+X-Content-Type-Options: nosniff
+X-Frame-Options: SAMEORIGIN
+X-Permitted-Cross-Domain-Policies: none
+X-Robots-Tag: noindex, nofollow
+Set-Cookie: nc_sameSiteCookielax=true; path=/; httponly;expires=Fri, 31-Dec-2100 23:59:59 GMT; SameSite=lax
+Set-Cookie: nc_sameSiteCookiestrict=true; path=/; httponly;expires=Fri, 31-Dec-2100 23:59:59 GMT; SameSite=strict
+Content-Security-Policy: default-src 'none';
+WWW-Authenticate: Basic realm="Nextcloud", charset="UTF-8"
+Content-Type: application/xml; charset=utf-8
+
+
+## b) PROPFIND Depth:0, Basic auth
+HTTP/1.1 207 Multi-Status
+Host: 127.0.0.1:8080
+Date: Wed, 16 Dec 2026 15:53:57 GMT
+Connection: close
+X-Powered-By: PHP/8.3.6
+Set-Cookie: oc_sessionPassphrase=j2Mwx7xq%2BzXWJuQXtJurKKO8Bmi8FoD7qcCG2cy5CfE3HOBw7%2BUpP7leA1nd9oQJWwWuXz4whEsDdph9wrPMHo3QOA1Tk1iYbC%2B9xGpr0RIIc27JwOjO4aSCkIrCdGcq; path=/; HttpOnly; SameSite=Lax
+Referrer-Policy: no-referrer
+X-Content-Type-Options: nosniff
+X-Frame-Options: SAMEORIGIN
+X-Permitted-Cross-Domain-Policies: none
+X-Robots-Tag: noindex, nofollow
+Set-Cookie: nc_sameSiteCookielax=true; path=/; httponly;expires=Fri, 31-Dec-2100 23:59:59 GMT; SameSite=lax
+Set-Cookie: nc_sameSiteCookiestrict=true; path=/; httponly;expires=Fri, 31-Dec-2100 23:59:59 GMT; SameSite=strict
+Content-Security-Policy: default-src 'none';
+Set-Cookie: oc60p6hnr1vf=kegucbjuk2r64r7f28n547pjne; path=/; HttpOnly; SameSite=Lax
+Set-Cookie: cookie_test=test; expires=Wed, 16 Dec 2026 16:53:57 GMT; Max-Age=3600
+X-User-Id: ncadmin
+Content-Type: application/xml; charset=utf-8
+Vary: Brief,Prefer
+DAV: 1, 3, extended-mkcol, access-control, calendarserver-principal-property-search, nc-paginate, nextcloud-checksum-update, nc-calendar-search, nc-enable-birthday-calendar, 2
+X-Request-Id: SCsgHY7Kjj7B0swwL7by
+
+
+## c) GET with Origin only
+HTTP/1.1 401 Unauthorized
+Host: 127.0.0.1:8080
+Date: Wed, 16 Dec 2026 15:53:57 GMT
+Connection: close
+X-Powered-By: PHP/8.3.6
+Set-Cookie: oc60p6hnr1vf=4nie0l1g2jto1vjjnvbm2cu76q; path=/; HttpOnly; SameSite=Lax
+Set-Cookie: oc_sessionPassphrase=yEP0G0NoJGcxEdomhksdECCJuh7ODzsOixw3YC%2BELyA89p01NgLOESEY3tVlYagIx1EfwWJh14WUjWQrn7vrkxWC9Hnq%2Fl0fXFi3f2t%2BynHmzSAeM%2BHxr1bwrOXChq9i; path=/; HttpOnly; SameSite=Lax
+Referrer-Policy: no-referrer
+X-Content-Type-Options: nosniff
+X-Frame-Options: SAMEORIGIN
+X-Permitted-Cross-Domain-Policies: none
+X-Robots-Tag: noindex, nofollow
+Set-Cookie: nc_sameSiteCookielax=true; path=/; httponly;expires=Fri, 31-Dec-2100 23:59:59 GMT; SameSite=lax
+Set-Cookie: nc_sameSiteCookiestrict=true; path=/; httponly;expires=Fri, 31-Dec-2100 23:59:59 GMT; SameSite=strict
+Content-Security-Policy: default-src 'none';
+WWW-Authenticate: Basic realm="Nextcloud", charset="UTF-8"
+Content-Type: application/xml; charset=utf-8
+

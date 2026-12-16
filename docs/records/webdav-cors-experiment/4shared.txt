@@ -1,0 +1,37 @@
+# 4shared  https://webdav.4shared.com/
+# date: 2026-12-16T15:50:29Z
+
+## a) OPTIONS preflight
+HTTP/1.1 200 Connection Established
+
+HTTP/1.1 200 OK
+Server: 520206
+Set-Cookie: day1host=h; Domain=.4shared.com; Expires=Thu, 17-Dec-2026 15:50:29 GMT; Path=/
+DAV: 1
+MS-Author-Via: DAV
+Allow: OPTIONS,PROPFIND,MKCOL,MOVE,PUT,DELETE,LOCK,UNLOCK
+Content-Length: 0
+Date: Wed, 16 Dec 2026 15:50:29 GMT
+
+
+## b) PROPFIND Depth:0, Basic auth
+HTTP/1.1 200 Connection Established
+
+HTTP/1.1 401 Unauthorized
+Server: 520206
+Set-Cookie: day1host=h; Domain=.4shared.com; Expires=Thu, 17-Dec-2026 15:50:29 GMT; Path=/
+WWW-Authenticate: Basic realm="file storage"
+Content-Length: 0
+Date: Wed, 16 Dec 2026 15:50:29 GMT
+
+
+## c) GET with Origin only
+HTTP/1.1 200 Connection Established
+
+HTTP/1.1 401 Unauthorized
+Server: 520206
+Set-Cookie: day1host=h; Domain=.4shared.com; Expires=Thu, 17-Dec-2026 15:50:30 GMT; Path=/
+WWW-Authenticate: Basic realm="file storage"
+Content-Length: 0
+Date: Wed, 16 Dec 2026 15:50:29 GMT
+

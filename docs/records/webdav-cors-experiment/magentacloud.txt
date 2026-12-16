@@ -1,0 +1,75 @@
+# magentacloud  https://magentacloud.de/remote.php/webdav/
+# date: 2026-12-16T15:50:29Z
+
+## a) OPTIONS preflight
+HTTP/1.1 200 Connection Established
+
+HTTP/1.1 401 Unauthorized
+Date: Wed, 16 Dec 2026 15:50:30 GMT
+Content-Type: application/xml; charset=utf-8
+Transfer-Encoding: chunked
+Connection: keep-alive
+Set-Cookie: oc97a8ddfc96=c607bfb27e7463ca76b1364d0a5d2bdf; path=/; secure; HttpOnly; SameSite=Lax
+Set-Cookie: oc_sessionPassphrase=vvOzOyopfgesqB%2BYGmEA3QLapUUPGOfmqHamuIRcsb9NrTLcpCxby5q3C9PTxtpJ2Ti4s5UoZEFarYLpwsFubKUnhOYjtHM%2Bz95xBUtqK%2BRSMeL%2FQ7Jz4xfPy5K0SFy6; path=/; secure; HttpOnly; SameSite=Lax
+Set-Cookie: __Host-nc_sameSiteCookielax=true; path=/; httponly;secure; expires=Fri, 31-Dec-2100 23:59:59 GMT; SameSite=lax
+Set-Cookie: __Host-nc_sameSiteCookiestrict=true; path=/; httponly;secure; expires=Fri, 31-Dec-2100 23:59:59 GMT; SameSite=strict
+Content-Security-Policy: default-src 'none';
+WWW-Authenticate: Basic realm="MagentaCLOUD", charset="UTF-8"
+Strict-Transport-Security: max-age=63072000; includeSubDomains
+Referrer-Policy: no-referrer
+X-Content-Type-Options: nosniff
+X-Frame-Options: SAMEORIGIN
+X-Permitted-Cross-Domain-Policies: none
+X-Robots-Tag: noindex, nofollow
+X-Upstream: nmcloud-prod1-node-pb8gnvwy
+X-Request-ID: 2f0af5478c0b517f38853ac8b991247b
+Server: elb
+
+
+## b) PROPFIND Depth:0, Basic auth
+HTTP/1.1 200 Connection Established
+
+HTTP/1.1 401 Unauthorized
+Date: Wed, 16 Dec 2026 15:50:31 GMT
+Content-Type: application/xml; charset=utf-8
+Transfer-Encoding: chunked
+Connection: keep-alive
+Set-Cookie: nc_sameSiteCookielax=true; path=/; httponly;expires=Fri, 31-Dec-2100 23:59:59 GMT; SameSite=lax
+Set-Cookie: nc_sameSiteCookiestrict=true; path=/; httponly;expires=Fri, 31-Dec-2100 23:59:59 GMT; SameSite=strict
+Content-Security-Policy: default-src 'none';
+WWW-Authenticate: Basic realm="MagentaCLOUD", charset="UTF-8"
+Strict-Transport-Security: max-age=63072000; includeSubDomains
+Referrer-Policy: no-referrer
+X-Content-Type-Options: nosniff
+X-Frame-Options: SAMEORIGIN
+X-Permitted-Cross-Domain-Policies: none
+X-Robots-Tag: noindex, nofollow
+X-Upstream: nmcloud-prod1-node-pb8gnvwy
+X-Request-ID: d0c4f2a1edc9aa4b222d1379a2eb3b19
+Server: elb
+
+
+## c) GET with Origin only
+HTTP/1.1 200 Connection Established
+
+HTTP/1.1 401 Unauthorized
+Date: Wed, 16 Dec 2026 15:50:32 GMT
+Content-Type: application/xml; charset=utf-8
+Transfer-Encoding: chunked
+Connection: keep-alive
+Set-Cookie: oc97a8ddfc96=6c097fd2770e9695ca902202b172c8f1; path=/; secure; HttpOnly; SameSite=Lax
+Set-Cookie: oc_sessionPassphrase=nVx2%2BZ7XAWoSxW6yRT7L4bSbhSJiHmwvHZBnT0orox97dU9Xx%2F%2BBJTNPhMecgAWsSrjnckBcgJlRK25AiN%2BleueIqhU4brBin%2BxhY8TIn3gwN1kz%2BE%2F42BEStfRaf9x3; path=/; secure; HttpOnly; SameSite=Lax
+Set-Cookie: __Host-nc_sameSiteCookielax=true; path=/; httponly;secure; expires=Fri, 31-Dec-2100 23:59:59 GMT; SameSite=lax
+Set-Cookie: __Host-nc_sameSiteCookiestrict=true; path=/; httponly;secure; expires=Fri, 31-Dec-2100 23:59:59 GMT; SameSite=strict
+Content-Security-Policy: default-src 'none';
+WWW-Authenticate: Basic realm="MagentaCLOUD", charset="UTF-8"
+Strict-Transport-Security: max-age=63072000; includeSubDomains
+Referrer-Policy: no-referrer
+X-Content-Type-Options: nosniff
+X-Frame-Options: SAMEORIGIN
+X-Permitted-Cross-Domain-Policies: none
+X-Robots-Tag: noindex, nofollow
+X-Upstream: nmcloud-prod1-node-htys11nm
+X-Request-ID: 9da997ad8f45871ab1ed09bf9adf6431
+Server: elb
+

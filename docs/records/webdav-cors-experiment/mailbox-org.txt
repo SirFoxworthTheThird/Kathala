@@ -1,0 +1,65 @@
+# mailbox-org  https://dav.mailbox.org/servlet/webdav.infostore/
+# date: 2026-12-16T15:50:29Z
+
+## a) OPTIONS preflight
+HTTP/1.1 200 Connection Established
+
+HTTP/2 401 
+x-powered-by: Open-Xchange
+date: Wed, 16 Dec 2026 15:50:29 GMT
+www-authenticate: Basic realm="OX WebDAV", encoding="UTF-8"
+content-type: text/html;charset=ISO-8859-1
+content-length: 180
+feature-policy: accelerometer 'none'; camera 'none'; gyroscope 'none'; magnetometer 'none'; microphone 'none'; usb 'none';
+referrer-policy: no-referrer
+strict-transport-security: max-age=15552000; includeSubDomains; preload;
+x-content-type-options: nosniff
+x-download-options: noopen
+x-permitted-cross-domain-policies: none
+x-robots-tag: noindex, nofollow
+x-xss-protection: 1; mode=block
+vary: Accept-Encoding
+
+
+## b) PROPFIND Depth:0, Basic auth
+HTTP/1.1 200 Connection Established
+
+HTTP/2 401 
+x-powered-by: Open-Xchange
+date: Wed, 16 Dec 2026 15:50:30 GMT
+www-authenticate: Basic realm="OX WebDAV", encoding="UTF-8"
+content-type: text/html;charset=ISO-8859-1
+content-length: 180
+x-ratelimit-limit: 150, 150;w=1, 3000;w=60, 20000;w=3600
+x-ratelimit-remaining: 149
+x-ratelimit-reset: 1
+feature-policy: accelerometer 'none'; camera 'none'; gyroscope 'none'; magnetometer 'none'; microphone 'none'; usb 'none';
+referrer-policy: no-referrer
+strict-transport-security: max-age=15552000; includeSubDomains; preload;
+x-content-type-options: nosniff
+x-download-options: noopen
+x-permitted-cross-domain-policies: none
+x-robots-tag: noindex, nofollow
+x-xss-protection: 1; mode=block
+vary: Accept-Encoding
+
+
+## c) GET with Origin only
+HTTP/1.1 200 Connection Established
+
+HTTP/2 401 
+x-powered-by: Open-Xchange
+date: Wed, 16 Dec 2026 15:50:31 GMT
+www-authenticate: Basic realm="OX WebDAV", encoding="UTF-8"
+content-type: text/html;charset=ISO-8859-1
+content-length: 180
+feature-policy: accelerometer 'none'; camera 'none'; gyroscope 'none'; magnetometer 'none'; microphone 'none'; usb 'none';
+referrer-policy: no-referrer
+strict-transport-security: max-age=15552000; includeSubDomains; preload;
+x-content-type-options: nosniff
+x-download-options: noopen
+x-permitted-cross-domain-policies: none
+x-robots-tag: noindex, nofollow
+x-xss-protection: 1; mode=block
+vary: Accept-Encoding
+
