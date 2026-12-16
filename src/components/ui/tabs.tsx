@@ -8,10 +8,15 @@ const TabsList = React.forwardRef<
   React.ComponentRef<typeof TabsPrimitive.List>,
   React.ComponentPropsWithoutRef<typeof TabsPrimitive.List>
 >(({ className, ...props }, ref) => (
+  // `justify-start`, never `justify-center`: on an `overflow-x-auto` flex strip
+  // (e.g. CharacterDetailView's nine tabs on a phone), `justify-center` pushes
+  // leading tabs into negative scroll coordinates past the left edge where
+  // scrollLeft = 0 cannot reach them. When all tabs fit, `inline-flex` shrinks
+  // to content so `justify-start` is visually identical.
   <TabsPrimitive.List
     ref={ref}
     className={cn(
-      'inline-flex h-9 max-w-full items-center justify-center overflow-x-auto rounded-lg bg-[hsl(var(--muted))] p-1 text-[hsl(var(--muted-foreground))]',
+      'inline-flex h-9 max-w-full items-center justify-start overflow-x-auto rounded-lg bg-[hsl(var(--muted))] p-1 text-[hsl(var(--muted-foreground))]',
       className
     )}
     {...props}

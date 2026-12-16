@@ -253,6 +253,52 @@ test.describe('On a phone', () => {
     await expect(checker).toBeVisible()
     expect(await tapReaches(checker, 18)).toBe(true)
   })
+
+  test('a character’s first tab (Overview) is unclipped and reachable when the tab bar overflows', async ({ page }) => {
+    const worldId = await book(page, 'Dracula')
+    const charId = await page.evaluate(async (id) => {
+      const db = (window as unknown as { __pwdb: { characters: { where: (k: string) => { equals: (v: string) => { toArray: () => Promise<Array<{ id: string }>> } } } } }).__pwdb
+      return (await db.characters.where('worldId').equals(id).toArray())[0].id
+    }, worldId)
+    await page.goto(`/#/worlds/${worldId}/characters/${charId}`, { waitUntil: 'load' })
+    await settle(page)
+
+    const list = page.getByRole('tablist')
+    await expect(list).toBeVisible({ timeout: 20_000 })
+
+    // Confirm the strip genuinely overflows on a phone so the check cannot pass vacuously.
+    const metrics = await list.evaluate((el) => ({
+      scrollWidth: el.scrollWidth,
+      clientWidth: el.clientWidth,
+      scrollLeft: el.scrollLeft,
+    }))
+    expect(metrics.scrollWidth).toBeGreaterThan(metrics.clientWidth)
+    expect(metrics.scrollLeft).toBe(0)
+
+    const overview = list.getByRole('tab', { name: 'Overview', exact: true })
+    const currentState = list.getByRole('tab', { name: 'Current State', exact: true })
+    const listBox = await boxOf(list)
+    const overviewBox = await boxOf(overview)
+    // With justify-center on an overflow-x-auto flex container, Overview sat at negative x past the left edge.
+    expect(overviewBox.x).toBeGreaterThanOrEqual(listBox.x)
+    expect(overviewBox.x + overviewBox.width).toBeLessThanOrEqual(listBox.x + listBox.width)
+    expect(await tapReaches(overview, 0)).toBe(true)
+
+    await currentState.tap()
+    await expect(currentState).toHaveAttribute('aria-selected', 'true')
+    await overview.tap()
+    await expect(overview).toHaveAttribute('aria-selected', 'true')
+
+    // Scrolling to the right edge reaches the final tab without clipping it.
+    const lastEnd = await list.evaluate((el) => {
+      el.scrollLeft = el.scrollWidth
+      const lr = el.getBoundingClientRect()
+      const tabs = el.querySelectorAll('[role="tab"]')
+      const last = tabs[tabs.length - 1].getBoundingClientRect()
+      return { listRight: lr.right, lastRight: last.right }
+    })
+    expect(lastEnd.lastRight).toBeLessThanOrEqual(lastEnd.listRight + 1)
+  })
 })
 
 test.describe('On a narrow phone', () => {
