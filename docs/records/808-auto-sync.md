@@ -90,7 +90,7 @@ On the current `development`, with the merge as it was (`changedBy`, comparing a
 
 ## Found in review
 
-The owner's review of #814 found five gaps, each reproduced in a test and fixed:
+The owner's review of #814 found five gaps, and the Codex review a sixth; each is reproduced in a test and fixed:
 
 1. **An automatic pull could overwrite saved prose.** A scene's text is saved outside the journal (`setSceneText`), so the version sync compares never moved on a prose-only edit. Two consequences:
    - **The edit was never auto-saved:** a prose edit read as *Up to date* — true before #808 too.
@@ -105,6 +105,7 @@ The owner's review of #814 found five gaps, each reproduced in a test and fixed:
 2. **A pull recorded the version it read after, not the one it loaded.** If another device wrote between the read and the record, the newer file looked agreed. The read copy now carries its version through the preview and the apply, for automatic pulls and Load.
 3. **Another world's file could be pulled.** A valid `.pwk` of another world in the bound file's place was imported, creating that world here. The world's id is checked before anything is applied, as a series' already was. The store, the binding and the ancestor stay as they were.
 4. **A field taken out here was put back.** In a sparse person record, a facet removed here (`isAlive`) came back from the ancestor when the other side changed something else. The ancestor is now read as the folder held it, without an import's defaults, so a field it had and this copy lacks is a removal. That removal stands unless the other side changed the field too, which is a conflict.
+6. **An edit made while a pull read the folder was merged over** (the Codex review). The pull decided at its look, then read the file and its pictures. An edit made meanwhile was merged with the folder's copy, emptying its Undo. The version and the typing guard are now checked again just before the merge. A change in either puts the pull off. The merge reads and writes the store as one import, so what could still land in between is narrowed to that import's own reads.
 5. **An edit made during an upload was counted as written.** The version was read after the file was written. It is now read before the world is collected for the file. This predates #808.
 
 ## Not done, and why

@@ -648,4 +648,33 @@ describe.each(PLACES)('a world shared through $name', ({ make }) => {
       expect(JSON.parse(place.read(FILE)).characters[0].description).toBe('written during the upload')
     })
   })
+
+  it('an edit made here while the pull reads the folder puts the pull off, and keeps the edit and its Undo (#814 review)', async () => {
+    const { a, b } = await twoDevices()
+    tick()
+    await on(a, async () => { await updateEvent('ev-1', { title: 'The Reckoning' }); tick(); await look(a) })
+    tick()
+    await on(b, async () => {
+      const editing = afterRead(place.transport, async () => { await updateCharacter('c-ana', { description: 'typed while it read' }) })
+      expect(await autoSaveToFolder(W, { mayPull: true, load: async () => b.binding, transportFor: () => editing })).toBe('remote-ahead')
+      expect((await db.events.get('ev-1'))!.title).toBe('The Meeting')
+      expect((await db.characters.get('c-ana'))!.description).toBe('typed while it read')
+      expect(await db.operations.where('worldId').equals(W).count()).toBeGreaterThan(0)
+    })
+  })
+
+  it('someone starting to type while the pull reads the folder puts it off too (#814 review)', async () => {
+    const { a, b } = await twoDevices()
+    tick()
+    await on(a, async () => { await updateEvent('ev-1', { title: 'The Reckoning' }); tick(); await look(a) })
+    tick()
+    await on(b, async () => {
+      let typing = false
+      const starting = afterRead(place.transport, async () => { typing = true })
+      expect(await autoSaveToFolder(W, { mayPull: true, stillMayPull: () => !typing, load: async () => b.binding, transportFor: () => starting })).toBe('remote-ahead')
+      expect((await db.events.get('ev-1'))!.title).toBe('The Meeting')
+      // Nobody typing: the same look takes it.
+      expect(await autoSaveToFolder(W, { mayPull: true, stillMayPull: () => true, load: async () => b.binding, transportFor: () => place.transport })).toBe('pulled')
+    })
+  })
 })

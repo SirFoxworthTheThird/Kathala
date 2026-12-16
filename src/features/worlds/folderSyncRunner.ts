@@ -440,6 +440,11 @@ export interface SyncOptions {
    * only ever writes.
    */
   mayPull?: boolean
+  /**
+   * Asked again just before a pull is applied, after the file has been read:
+   * whether it may still be taken (#808 review). Absent, as \`mayPull\` said.
+   */
+  stillMayPull?: () => boolean
   /** The binding, for a test to give. */
   load?: (worldId: string) => Promise<FolderBinding | null>
   /** The place a binding keeps its world in, for a test to give. */
@@ -454,7 +459,13 @@ export interface SyncOptions {
  * ancestor, pictures not yet arrived, or anything the merge would have to ask
  * about.
  */
-async function pullFromFolder(binding: FolderBinding, transport: SyncTransport): Promise<boolean> {
+async function pullFromFolder(
+  binding: FolderBinding,
+  transport: SyncTransport,
+  /** This device's version at the look that decided to pull. */
+  version: number | string,
+  stillMayPull: () => boolean,
+): Promise<boolean> {
   const base = await syncBase(binding)
   if (!base.ancestor) return false
   let copy: SyncCopy | null
@@ -474,6 +485,12 @@ async function pullFromFolder(binding: FolderBinding, transport: SyncTransport):
     return false
   }
   if (load.preview.conflicts.length > 0) return false
+  // Reading the file and its pictures takes time. An edit made here meanwhile,
+  // or someone starting to type, makes this a device with work of its own, and
+  // a merge would empty its Undo: checked again just before, and put off
+  // (#808 review). The merge reads and writes the store as one import, so this
+  // narrows what can land in between to that import's own reads.
+  if ((await syncVersion(binding.worldId)) !== version || !stillMayPull()) return false
   await load.apply('merge')
   await markPulled(binding.worldId, binding, { kept: await mergeKept(binding.worldId, load.read()), pulled: copy }, transport)
   return true
@@ -492,7 +509,7 @@ async function pullFromFolder(binding: FolderBinding, transport: SyncTransport):
  * this device's work goes to a side copy.
  */
 export async function autoSaveToFolder(worldId: string, options: SyncOptions = {}): Promise<AutoSaved> {
-  const { load = loadSyncBinding, transportFor = transportOf, mayPull = false } = options
+  const { load = loadSyncBinding, transportFor = transportOf, mayPull = false, stillMayPull = () => mayPull } = options
   const binding = await load(worldId)
   if (!binding) return 'unbound'
   // Only proceed if the user already granted permission this session.
@@ -501,21 +518,21 @@ export async function autoSaveToFolder(worldId: string, options: SyncOptions = {
   if (inFlight.has(binding.worldId)) return 'busy'
   inFlight.add(binding.worldId)
   try {
-    return await lookOnce(binding, transportFor(binding), mayPull)
+    return await lookOnce(binding, transportFor(binding), mayPull, stillMayPull)
   } finally {
     inFlight.delete(binding.worldId)
   }
 }
 
-async function lookOnce(binding: FolderBinding, transport: SyncTransport, mayPull: boolean): Promise<AutoSaved> {
+async function lookOnce(binding: FolderBinding, transport: SyncTransport, mayPull: boolean, stillMayPull: () => boolean): Promise<AutoSaved> {
   // Twice at most: a write the place refuses, because another device wrote in
   // between, is planned again from a fresh look rather than written over.
   for (let attempt = 0; ; attempt++) {
-    const { state, meta } = await readFolderSyncState(binding.worldId, binding, transport)
+    const { state, meta, localSeq } = await readFolderSyncState(binding.worldId, binding, transport)
     const action = planSyncAction(state, { mayPull })
     if (action === 'none') return 'in-sync'
     if (action === 'wait') return 'remote-ahead'
-    if (action === 'auto-pull') return (await pullFromFolder(binding, transport)) ? 'pulled' : 'remote-ahead'
+    if (action === 'auto-pull') return (await pullFromFolder(binding, transport, localSeq, stillMayPull)) ? 'pulled' : 'remote-ahead'
     if (action === 'conflict-copy' || attempt > 0) {
       // Both sides moved. Writing the bound file would destroy the other
       // device's work; writing nothing would strand this one. A side copy

@@ -85,7 +85,7 @@ export function useAutoFolderSync(worldId: string | undefined) {
       if (gone) return
       const mayPull = mayPullNow(id)
       try {
-        const did = await autoSaveToFolder(id, { mayPull })
+        const did = await autoSaveToFolder(id, { mayPull, stillMayPull: () => mayPullNow(id) })
         if (['saved', 'conflict-copy', 'pulled'].includes(did)) announceFolderSync()
         if (did === 'remote-ahead' && !mayPull && !gone) retry = setTimeout(() => { void look() }, PULL_RETRY_MS)
       } catch {
