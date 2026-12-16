@@ -842,4 +842,15 @@ describe.each(PLACES)('a world shared through $name', ({ make }) => {
     })
     expect(JSON.parse(place.read(FILE)).sceneTexts[0].text).toBe('The ferry left at noon.')
   })
+
+  it('a prose edit that keeps the text’s length, and its time, is still seen (#814 review)', async () => {
+    const { b } = await twoDevicesWithProse({ 'ev-1': 'The ferry left at noon.' })
+    await on(b, async () => {
+      // Written without moving the clock: the same length, the same time — only the words differ.
+      await setSceneText(W, 'ev-1', 'The ferry left at dawn.')
+      expect(await stateOf(b)).toBe('local-ahead')
+      expect(await look(b)).toBe('saved')
+    })
+    expect(JSON.parse(place.read(FILE)).sceneTexts[0].text).toBe('The ferry left at dawn.')
+  })
 })
