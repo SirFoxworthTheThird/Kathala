@@ -10,8 +10,12 @@ import { MemoryTransport } from '@/test/memoryTransport'
 /**
  * Auto-save checks the folder, then makes the world's pictures and file and
  * writes them, which takes time. Another device writing the file in that gap
- * used to be written over. Auto-save now gives the version it checked
- * (`expectedRev`, #807), and a write the place refuses becomes a conflict copy.
+ * used to be written over. Auto-save now gives what it found (#807): the
+ * file's rev as the place gave it (`expectedRev`), or that there was no file
+ * (`expectAbsent`). A write the place refuses becomes a conflict copy.
+ *
+ * `MemoryTransport`'s revs are opaque (`etag-N`), not timestamps, as a server's
+ * are: a timestamp passed where the rev belongs is refused there.
  */
 
 const W = 'w-race'
@@ -65,11 +69,38 @@ describe('auto-save and another device writing at the same moment', () => {
     expect(JSON.parse(place.read(FILE)).characters[0].description).toBe('a ferrywoman, and a smuggler')
   })
 
+  it('saves over its own last copy, the rev an opaque token, and a second edit saves again', async () => {
+    expect(place.files.get(FILE)!.meta.rev).toMatch(/^etag-\d+$/)
+    expect(await autoSaveToFolder(W, stored, () => place)).toBe('saved')
+    tick()
+    await updateCharacter('c-ana', { description: 'a ferrywoman, a smuggler, a liar' })
+    tick()
+    expect(await autoSaveToFolder(W, stored, () => place)).toBe('saved')
+    expect(JSON.parse(place.read(FILE)).characters[0].description).toBe('a ferrywoman, a smuggler, a liar')
+    expect((await loadFolderBinding(W))?.conflictFileName).toBeUndefined()
+  })
+
   it('writes a conflict copy, and leaves the other device’s file, when it wrote in between', async () => {
     expect(await autoSaveToFolder(W, stored, () => anotherDeviceWritesFirst(place))).toBe('conflict-copy')
     expect(place.read(FILE)).toBe('THE OTHER DEVICE’S COPY')
     const binding = await loadFolderBinding(W)
     expect(binding?.conflictFileName).toMatch(/^Race \(conflict copy .*\)\.pwk$/)
+    expect(JSON.parse(place.read(binding!.conflictFileName!)).characters[0].description).toBe('a ferrywoman, and a smuggler')
+  })
+})
+
+describe('auto-save to a file that is not there', () => {
+  it('writes it when nothing arrives meanwhile', async () => {
+    place.files.delete(FILE)
+    expect(await autoSaveToFolder(W, stored, () => place)).toBe('saved')
+    expect(JSON.parse(place.read(FILE)).characters[0].description).toBe('a ferrywoman, and a smuggler')
+  })
+
+  it('keeps another device’s copy that arrives in between, and this device’s work beside it', async () => {
+    place.files.delete(FILE)
+    expect(await autoSaveToFolder(W, stored, () => anotherDeviceWritesFirst(place))).toBe('conflict-copy')
+    expect(place.read(FILE)).toBe('THE OTHER DEVICE’S COPY')
+    const binding = await loadFolderBinding(W)
     expect(JSON.parse(place.read(binding!.conflictFileName!)).characters[0].description).toBe('a ferrywoman, and a smuggler')
   })
 })

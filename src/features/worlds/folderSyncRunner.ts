@@ -3,7 +3,7 @@ import { db, bibleOf } from '@/db/database'
 import { latestSeq } from '@/db/hooks/useOperations'
 import { resolveFolderSyncState, conflictCopyName, numberedName, MERGED_UNSAVED, type FolderSyncState } from '@/lib/folderSyncState'
 import { fileWorld, sameWorldFile } from '@/lib/syncFile'
-import { SyncRevConflict, type SyncMeta, type SyncTransport } from '@/lib/syncTransport'
+import { SyncRevConflict, type SyncMeta, type SyncTransport, type WriteCondition } from '@/lib/syncTransport'
 import { folderTransport } from '@/lib/transports/folder'
 import { diffBlobs, hydrateSyncFile } from '@/lib/blobSync'
 import { exportSyncData, exportSyncFiles } from './cloudSyncHelpers'
@@ -24,19 +24,26 @@ export const transportOf = (binding: FolderBinding): SyncTransport => folderTran
 
 /**
  * Write the world to its bound file: its uploaded pictures first, each only if
- * the place does not have it yet, then the file that lists them, so a reader
- * never finds a file naming a picture this device has not written.
+ * the place does not hold it whole yet, then the file that lists them, so a
+ * reader never finds a file naming a picture this device has not written.
+ *
+ * A picture is held whole when its file is there at its full size. A write
+ * that was cut off (a closed tab, an aborted stream) can leave the name with
+ * fewer bytes or none, and taking the name alone as the picture would publish a
+ * file listing a picture nobody can read. Such a picture is written again.
  */
 async function writeWorld(
   worldId: string,
   name: string,
   transport: SyncTransport,
-  options: { expectedRev?: string } = {},
+  condition: WriteCondition = {},
 ): Promise<SyncMeta> {
   const { json, files } = await exportSyncFiles(worldId)
-  const { toUpload } = diffBlobs(files.keys(), files.size ? await transport.listBlobs() : [])
+  const there = files.size ? await transport.listBlobs() : new Map<string, number>()
+  const whole = [...there].filter(([sha256, size]) => files.get(sha256)?.data.size === size).map(([sha256]) => sha256)
+  const { toUpload } = diffBlobs(files.keys(), whole)
   for (const sha256 of toUpload) await transport.writeBlob(sha256, files.get(sha256)!.data)
-  return transport.writeText(name, json, { expectedRev: options.expectedRev })
+  return transport.writeText(name, json, condition)
 }
 
 /** This device's picture of an id, for a synced copy to take rather than read from the place. */
@@ -122,6 +129,8 @@ export interface FolderSyncStatus {
   state: FolderSyncState
   localSeq: number | string
   fileModified?: number
+  /** The bound file as the place gave it at this look, or null where there was none: its \`rev\` is what a write conditional on this look expects. */
+  meta: SyncMeta | null
 }
 
 export async function readFolderSyncState(
@@ -129,11 +138,13 @@ export async function readFolderSyncState(
   binding: FolderBinding,
   transport: SyncTransport = transportOf(binding),
 ): Promise<FolderSyncStatus> {
-  const [localSeq, fileModified] = await Promise.all([
+  const [localSeq, meta] = await Promise.all([
     syncVersion(worldId),
-    readFileModified(binding, transport),
+    transport.readMeta(binding.fileName),
   ])
+  const fileModified = meta?.modified
   return {
+    meta,
     state: resolveFolderSyncState({
       localSeq,
       lastSyncedSeq: binding.lastSyncedSeq,
@@ -150,16 +161,16 @@ export async function readFolderSyncState(
  * conflict check needs: the journal seq this file represents, and the
  * lastModified the filesystem gave it.
  *
- * Unconditional unless \`expectedRev\` is given — callers decide whether writing
- * is safe. Auto-save checks first, and gives the rev it checked, so a file
- * another device wrote since is not written over (\`SyncRevConflict\`); "save
- * anyway" from the panel is the user overriding on purpose.
+ * Unconditional unless a \`condition\` is given — callers decide whether writing
+ * is safe. Auto-save checks first, and gives what it found, so a file another
+ * device wrote since is not written over (\`SyncRevConflict\`); "save anyway"
+ * from the panel is the user overriding on purpose.
  */
 export async function pushWorldToFolder(
   worldId: string,
   binding: FolderBinding,
   transport: SyncTransport = transportOf(binding),
-  options: { expectedRev?: string } = {},
+  condition: WriteCondition = {},
 ): Promise<FolderBinding> {
   // Taken before the world is read: a record written while the file is being
   // made may or may not be in it, so it counts as changed since.
@@ -167,7 +178,7 @@ export async function pushWorldToFolder(
   // The place gives back the file's timestamp rather than this device's clock:
   // it is the authority, and it may round or skew. Comparing our own clock
   // against its value is what would produce phantom conflicts.
-  const written = await writeWorld(worldId, binding.fileName, transport, { expectedRev: options.expectedRev })
+  const written = await writeWorld(worldId, binding.fileName, transport, condition)
   const seq = await syncVersion(worldId)
   const next: FolderBinding = {
     ...binding,
@@ -372,7 +383,7 @@ export async function autoSaveToFolder(
   // Auto-save cannot show a permission prompt (no user gesture).
   if (!(await checkPermission(binding.handle))) return 'no-permission'
   const transport = transportFor(binding)
-  const { state } = await readFolderSyncState(binding.worldId, binding, transport)
+  const { state, meta } = await readFolderSyncState(binding.worldId, binding, transport)
   if (state === 'in-sync') return 'in-sync'
   if (state === 'conflict') {
     // Both sides moved. Writing the bound file would destroy the other
@@ -384,13 +395,14 @@ export async function autoSaveToFolder(
   // remote-ahead: the folder has work we don't, and we have none of our
   // own to lose. Leave it for the user to load.
   if (state === 'remote-ahead') return 'remote-ahead'
-  // local-ahead: the file is still what this device last wrote. Written only if
-  // it still is when the write comes, since the pictures and the file take
-  // time to make; another device writing it in between makes this a conflict.
-  const expectedRev = state === 'local-ahead' && binding.lastPushedFileModified !== undefined
-    ? String(binding.lastPushedFileModified) : undefined
+  // never-synced or local-ahead: nothing there to lose at this look. Written
+  // only if that is still so when the write comes, since the pictures and the
+  // file take time to make; another device writing in between makes this a
+  // conflict. The rev is the place's own, from this look: a server's ETag is
+  // not a timestamp.
+  const condition: WriteCondition = meta ? { expectedRev: meta.rev } : { expectAbsent: true }
   try {
-    await pushWorldToFolder(binding.worldId, binding, transport, { expectedRev })
+    await pushWorldToFolder(binding.worldId, binding, transport, condition)
   } catch (e) {
     if (!(e instanceof SyncRevConflict)) throw e
     await pushConflictCopy(binding.worldId, binding, transport)

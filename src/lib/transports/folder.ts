@@ -1,16 +1,15 @@
-import { MODIFIED_TOLERANCE_MS } from '@/lib/folderSyncState'
-import { BLOB_DIR, SyncRevConflict, type SyncMeta, type SyncTransport } from '@/lib/syncTransport'
+import { BLOB_DIR, SyncRevConflict, meetsCondition, type SyncMeta, type SyncTransport } from '@/lib/syncTransport'
 
 /**
  * A folder on this machine, chosen with `showDirectoryPicker` and kept as a
  * `FileSystemDirectoryHandle` (`src/lib/folderSync.ts`): the transport desktop
  * folder sync has always used, now behind `SyncTransport` (#807).
  *
- * A file's rev is its `lastModified`. Some filesystems and sync clients round
- * that to the second, so `expectedRev` allows the same tolerance the folder's
- * state does (`MODIFIED_TOLERANCE_MS`). The folder cannot write a file only if
- * it is unchanged in one step: the check is made just before the write, which
- * narrows the race with another device to that gap and does not close it.
+ * A file's rev is its `lastModified`, as read: an unchanged file reads the same
+ * every time, so a condition compares it exactly. The folder cannot write a
+ * file only if it is unchanged in one step: the condition is checked just
+ * before the write, which narrows the race with another device to that gap and
+ * does not close it.
  */
 export function folderTransport(handle: FileSystemDirectoryHandle): SyncTransport {
   async function file(name: string): Promise<File | null> {
@@ -53,10 +52,9 @@ export function folderTransport(handle: FileSystemDirectoryHandle): SyncTranspor
     },
 
     async writeText(name, text, options = {}) {
-      if (options.expectedRev !== undefined) {
+      if (options.expectedRev !== undefined || options.expectAbsent) {
         const now = await file(name)
-        const expected = Number(options.expectedRev)
-        if (!now || Math.abs(now.lastModified - expected) > MODIFIED_TOLERANCE_MS) throw new SyncRevConflict(name)
+        if (!meetsCondition(now ? metaOf(now) : null, options)) throw new SyncRevConflict(name)
       }
       await write(name, text)
       // Read the timestamp back rather than using Date.now(): the filesystem
@@ -72,9 +70,15 @@ export function folderTransport(handle: FileSystemDirectoryHandle): SyncTranspor
 
     async listBlobs() {
       const dir = await blobDir(false)
-      const out = new Set<string>()
+      const out = new Map<string, number>()
       if (!dir) return out
-      for await (const name of (dir as unknown as { keys(): AsyncIterable<string> }).keys()) out.add(name)
+      for await (const name of (dir as unknown as { keys(): AsyncIterable<string> }).keys()) {
+        try {
+          out.set(name, (await (await dir.getFileHandle(name)).getFile()).size)
+        } catch {
+          // Gone between listing and reading, or not a file: not a picture here.
+        }
+      }
       return out
     },
 

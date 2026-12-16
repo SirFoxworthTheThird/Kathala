@@ -58,7 +58,7 @@ const PLACES: Array<{ name: string; make: (folder: FakeFolder) => Place }> = [
       const m = new MemoryTransport(() => clock)
       return {
         transport: m,
-        put: (name, text) => { m.files.set(name, { text, meta: { modified: clock, rev: String(clock) } }) },
+        put: (name, text) => { m.files.set(name, { text, meta: m.stamp() }) },
         read: (name) => m.read(name),
         count: () => m.files.size,
       }

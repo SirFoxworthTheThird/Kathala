@@ -128,6 +128,35 @@ test.describe('Folder sync keeps pictures beside the file', () => {
     await expect.poll(() => pictureHere(page)).toEqual(original)
   })
 
+  test('a picture file a cut-off write left empty is written again before the file lists it, and Load restores it', async ({ page }) => {
+    await worldWithPicture(page)
+    const original = (await pictureHere(page))!
+
+    // A write of this picture that never finished: its name is there, its bytes are not.
+    const leftBehind = await page.evaluate(async (sha256) => {
+      const dir = await (await (await navigator.storage.getDirectory()).getDirectoryHandle('sync', { create: true })).getDirectoryHandle('blobs', { create: true })
+      const w = await (await dir.getFileHandle(sha256, { create: true })).createWritable()
+      await w.write(new Uint8Array(50_000))
+      await w.abort()
+      return (await (await dir.getFileHandle(sha256)).getFile()).size
+    }, original.sha256)
+    expect(leftBehind).toBeLessThan(PICTURE_BYTES)
+
+    const sync = page.locator('#settings-cloud-sync')
+    await sync.getByRole('button', { name: 'Choose sync folder…' }).click()
+    await sync.getByRole('button', { name: 'Save', exact: true }).click()
+    await expect(sync.getByText('Up to date')).toBeVisible()
+    expect(await fileAt(page, ['blobs', original.sha256])).toMatchObject({ size: PICTURE_BYTES, sha256: original.sha256 })
+
+    // This device loses the picture; the folder's copy brings it back whole.
+    await page.evaluate(async () => { await ((window as { __pwdb?: never }).__pwdb as unknown as Db).blobs.delete('the-map') })
+    await sync.getByRole('button', { name: 'Load', exact: true }).click()
+    const dialog = page.getByRole('dialog', { name: 'Load from folder' })
+    await dialog.getByRole('button', { name: 'Smart merge' }).click()
+    await expect(dialog).toHaveCount(0)
+    await expect.poll(() => pictureHere(page)).toEqual(original)
+  })
+
   test('the copy kept before a replace carries its pictures inside it, as a backup does, while the folder’s file lists them', async ({ page }) => {
     await worldWithPicture(page)
     const sync = page.locator('#settings-cloud-sync')

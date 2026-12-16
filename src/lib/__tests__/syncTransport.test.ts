@@ -33,7 +33,7 @@ describe.each(PLACES)('a synced place: $name', ({ make }) => {
   it('has nothing to read before anything is written', async () => {
     expect(await t.readMeta('World.pwk')).toBeNull()
     expect(await t.readText('World.pwk')).toBeNull()
-    expect(await t.listBlobs()).toEqual(new Set())
+    expect(await t.listBlobs()).toEqual(new Map())
     expect(await t.readBlob('abc')).toBeNull()
   })
 
@@ -45,11 +45,26 @@ describe.each(PLACES)('a synced place: $name', ({ make }) => {
     expect(await t.readText('World.pwk')).toEqual({ text: '{"a":1}', meta })
   })
 
-  it('writes when the file is still the version expected, within the rounding a filesystem allows', async () => {
+  it('writes when the file is still the version expected, its rev as read', async () => {
     const first = await t.writeText('World.pwk', 'one')
     tick()
-    await t.writeText('World.pwk', 'two', { expectedRev: String(first.modified + 1_000) })
+    const seen = await t.readMeta('World.pwk')
+    expect(seen!.rev).toBe(first.rev)
+    await t.writeText('World.pwk', 'two', { expectedRev: seen!.rev })
     expect((await t.readText('World.pwk'))!.text).toBe('two')
+  })
+
+  it('refuses a rev that is not the file’s, however near', async () => {
+    const first = await t.writeText('World.pwk', 'one')
+    await expect(t.writeText('World.pwk', 'two', { expectedRev: `${first.rev}0` })).rejects.toBeInstanceOf(SyncRevConflict)
+    expect((await t.readText('World.pwk'))!.text).toBe('one')
+  })
+
+  it('writes a file expected absent only while there is none', async () => {
+    await t.writeText('World.pwk', 'first', { expectAbsent: true })
+    expect((await t.readText('World.pwk'))!.text).toBe('first')
+    await expect(t.writeText('World.pwk', 'second', { expectAbsent: true })).rejects.toBeInstanceOf(SyncRevConflict)
+    expect((await t.readText('World.pwk'))!.text).toBe('first')
   })
 
   it('refuses, writing nothing, when the file moved on since the version expected', async () => {
@@ -72,10 +87,10 @@ describe.each(PLACES)('a synced place: $name', ({ make }) => {
     expect(await t.readText('World.pwk')).toBeNull()
   })
 
-  it('keeps pictures by hash, lists them, and reads back their bytes', async () => {
+  it('keeps pictures by hash, lists them with their sizes, and reads back their bytes', async () => {
     await t.writeBlob('aaa', bytes(1, 2, 3))
     await t.writeBlob('bbb', bytes(4))
-    expect(await t.listBlobs()).toEqual(new Set(['aaa', 'bbb']))
+    expect(await t.listBlobs()).toEqual(new Map([['aaa', 3], ['bbb', 1]]))
     expect(await read(await t.readBlob('aaa'))).toEqual([1, 2, 3])
     expect(await read(await t.readBlob('bbb'))).toEqual([4])
     expect(await t.readBlob('ccc')).toBeNull()
