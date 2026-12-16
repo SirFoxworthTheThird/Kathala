@@ -13,7 +13,7 @@ import { plural } from '@/lib/plural'
 import { previewSyncFile } from './cloudSyncHelpers'
 import {
   pushWorldToFolder, markPulled, mergeKept, seriesFileName, syncBase,
-  bindFolder, bindBeside, writeSideCopy, worldCounts,
+  bindFolder, bindBeside, writeSideCopy, worldCounts, readSyncCopy,
 } from './folderSyncRunner'
 import { FOLDER_SYNC_LABELS, NO_PERMISSION_LABEL, beforeLoadCopyName, needsAttention, type FolderSyncState } from '@/lib/folderSyncState'
 import type { BackupState } from '@/lib/backupStanding'
@@ -176,9 +176,9 @@ export function CloudSyncPanel({ worldId, worldName }: { worldId: string; worldN
     setStatus(null)
     try {
       if (!(await ensurePermission(binding.handle))) { setStatus(refused); return }
-      const fileHandle = await binding.handle.getFileHandle(binding.fileName)
-      const file       = await fileHandle.getFile()
-      const json       = await file.text()
+      // With its pictures put back from the folder's \`blobs/\` (#807).
+      const json = await readSyncCopy(binding)
+      if (json === null) { setStatus({ text: `There is no “${binding.fileName}” in the folder to load.`, error: true }); return }
       // Preview diff before committing — shows LoadPreviewDialog. The base says
       // which of the differences this device made and which the folder's copy did.
       const result = await previewSyncFile(binding.worldId, json, syncBase(binding))

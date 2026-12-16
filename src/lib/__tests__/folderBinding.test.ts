@@ -11,6 +11,10 @@ import {
 import { clearFolderBinding, loadFolderBinding, type FolderBinding } from '@/lib/folderSync'
 import { MERGED_UNSAVED } from '@/lib/folderSyncState'
 import { previewSyncFile } from '@/features/worlds/cloudSyncHelpers'
+import { folderTransport } from '@/lib/transports/folder'
+import type { SyncTransport } from '@/lib/syncTransport'
+import { FakeFolder, setFolderClock } from '@/test/fakeFolder'
+import { MemoryTransport } from '@/test/memoryTransport'
 
 /**
  * Choosing a folder that already holds something (D-1, UX-6-1), and what Load
@@ -21,38 +25,50 @@ import { previewSyncFile } from '@/features/worlds/cloudSyncHelpers'
 const W = 'w-bind'
 const FILE = 'Thaw.pwk'
 
-interface StoredFile { text: string; lastModified: number }
 let clock = 1_000_000
 const tick = (ms = 5_000) => { clock += ms }
 
-// A prototype method and a captured Map, as in folderSyncRoundTrip.test.ts:
-// the binding is stored in IndexedDB, so the handle has to structured-clone.
-class FakeFolder {
-  name = 'Dropbox'
-  files = new Map<string, StoredFile>()
-  async getFileHandle(name: string, opts?: { create?: boolean }) {
-    const files = this.files
-    if (!files.has(name) && !opts?.create) throw new DOMException(`no such file: ${name}`, 'NotFoundError')
-    return {
-      getFile: async () => {
-        const f = files.get(name)
-        if (!f) throw new DOMException('gone', 'NotFoundError')
-        return { lastModified: f.lastModified, text: async () => f.text }
-      },
-      createWritable: async () => {
-        let buffer = ''
-        return {
-          write: async (chunk: string) => { buffer += chunk },
-          close: async () => { files.set(name, { text: buffer, lastModified: clock }) },
-        }
-      },
-    }
-  }
-  async queryPermission() { return 'granted' }
+/**
+ * The place the folder's copy is kept, run over a folder on disk and over a
+ * place held in memory (#807): what choosing a folder finds there must not
+ * depend on which. The handle is a folder either way, since a binding keeps
+ * one and asks it for permission.
+ */
+interface Place {
+  transport: SyncTransport
+  /** Another device's write: \`text\` under \`name\`, stamped now. */
+  put(name: string, text: string): void
+  read(name: string): string
+  count(): number
 }
 
+const PLACES: Array<{ name: string; make: (folder: FakeFolder) => Place }> = [
+  {
+    name: 'a folder on disk',
+    make: (f) => ({
+      transport: folderTransport(f.handle),
+      put: (name, text) => { f.files.set(name, { data: text, lastModified: clock }) },
+      read: (name) => f.read(name),
+      count: () => f.files.size,
+    }),
+  },
+  {
+    name: 'a place held in memory',
+    make: () => {
+      const m = new MemoryTransport(() => clock)
+      return {
+        transport: m,
+        put: (name, text) => { m.files.set(name, { text, meta: m.stamp() }) },
+        read: (name) => m.read(name),
+        count: () => m.files.size,
+      }
+    },
+  },
+]
+
 let folder: FakeFolder
-const handle = () => folder as unknown as FileSystemDirectoryHandle
+let place: Place
+const handle = () => folder.handle
 /**
  * The binding as stored, given the folder back: IndexedDB keeps the handle by
  * structured clone, which a real directory handle survives and this stand-in's
@@ -63,7 +79,7 @@ const stored = async (): Promise<FolderBinding> => {
   if (!b) throw new Error('nothing bound')
   return { ...b, handle: handle() }
 }
-const stateNow = async () => (await readFolderSyncState(W, await stored())).state
+const stateNow = async () => (await readFolderSyncState(W, await stored(), place.transport)).state
 
 async function seed() {
   await db.worlds.put({ id: W, name: 'Thaw', description: 'A river town', coverImageId: null, theme: null, continuityStaleThreshold: 5, createdAt: 1_000, updatedAt: 1_000 } as never)
@@ -86,6 +102,7 @@ const characterIn = (file: Record<string, unknown>, id: string) =>
 beforeEach(async () => {
   clock = 1_000_000
   vi.spyOn(Date, 'now').mockImplementation(() => clock)
+  setFolderClock(() => clock)
   folder = new FakeFolder()
   await Promise.all(db.tables.map((t) => t.clear()))
   // Bindings are kept in a store of their own, which clearing the world's tables leaves.
@@ -95,19 +112,21 @@ beforeEach(async () => {
 
 afterEach(() => { vi.restoreAllMocks() })
 
-describe('choosing a folder reads it first (D-1, UX-6-1)', () => {
+describe.each(PLACES)('choosing a folder reads it first (D-1, UX-6-1), over $name', ({ make }) => {
+  beforeEach(() => { place = make(folder) })
+
   it('an empty folder is bound as new, and the first save writes it', async () => {
-    const found = await bindFolder(W, handle(), FILE)
+    const found = await bindFolder(W, handle(), FILE, place.transport)
     expect(found.found).toBe('empty')
     expect(await stateNow()).toBe('never-synced')
   })
 
   it('a folder holding this world as it is here is up to date, and auto-save writes nothing', async () => {
-    folder.files.set(FILE, { text: await serializeWorldForSync(W), lastModified: clock })
+    place.put(FILE, await serializeWorldForSync(W))
     tick()
-    expect((await bindFolder(W, handle(), FILE)).found).toBe('same')
+    expect((await bindFolder(W, handle(), FILE, place.transport)).found).toBe('same')
     expect(await stateNow()).toBe('in-sync')
-    expect(await autoSaveToFolder(W, stored)).toBe('in-sync')
+    expect(await autoSaveToFolder(W, stored, () => place.transport)).toBe('in-sync')
   })
 
   it('a folder holding another device’s newer copy is never written over by auto-save', async () => {
@@ -115,56 +134,58 @@ describe('choosing a folder reads it first (D-1, UX-6-1)', () => {
       ;(f.world as Record<string, unknown>).description = 'OTHER DEVICE WORK'
       characterIn(f, 'c-ana').description = 'a ferrywoman, and a smuggler'
     })
-    folder.files.set(FILE, { text: theirs, lastModified: clock })
+    place.put(FILE, theirs)
     tick()
 
-    expect((await bindFolder(W, handle(), FILE)).found).toBe('differs')
+    expect((await bindFolder(W, handle(), FILE, place.transport)).found).toBe('differs')
     // It was "Not saved yet", with a plain Save, and auto-save wrote over the file.
     expect(await stateNow()).toBe('remote-ahead')
-    expect(await autoSaveToFolder(W, stored)).toBe('remote-ahead')
+    expect(await autoSaveToFolder(W, stored, () => place.transport)).toBe('remote-ahead')
 
     // An edit here too: this device's work goes beside the file, never over it.
     tick()
     await updateCharacter('c-bo', { description: 'a miller, and a liar' })
     expect(await stateNow()).toBe('conflict')
-    expect(await autoSaveToFolder(W, stored)).toBe('conflict-copy')
-    expect(folder.files.get(FILE)!.text).toBe(theirs)
-    expect(folder.files.size).toBe(2)
+    expect(await autoSaveToFolder(W, stored, () => place.transport)).toBe('conflict-copy')
+    expect(place.read(FILE)).toBe(theirs)
+    expect(place.count()).toBe(2)
   })
 
   it('a folder holding another world’s file of this name binds nothing, and offers a name beside it', async () => {
     const other = JSON.stringify({ type: 'full', world: { id: 'w-other', name: 'Thaw (the other one)' } })
-    folder.files.set(FILE, { text: other, lastModified: clock })
-    folder.files.set('Thaw (2).pwk', { text: other, lastModified: clock })
+    place.put(FILE, other)
+    place.put('Thaw (2).pwk', other)
 
-    const found = await bindFolder(W, handle(), FILE)
+    const found = await bindFolder(W, handle(), FILE, place.transport)
     expect(found).toEqual({ found: 'other', otherName: 'Thaw (the other one)', beside: 'Thaw (3).pwk' })
     expect(await loadFolderBinding(W)).toBeNull()
 
     await bindBeside(W, handle(), 'Thaw (3).pwk')
     expect(await stateNow()).toBe('never-synced')
-    await pushWorldToFolder(W, await stored())
-    expect(folder.files.get(FILE)!.text).toBe(other)
-    expect(JSON.parse(folder.files.get('Thaw (3).pwk')!.text).world.id).toBe(W)
+    await pushWorldToFolder(W, await stored(), place.transport)
+    expect(place.read(FILE)).toBe(other)
+    expect(JSON.parse(place.read('Thaw (3).pwk')).world.id).toBe(W)
   })
 
   it('a file Kathala cannot read is not written over either', async () => {
-    folder.files.set(FILE, { text: 'my shopping list', lastModified: clock })
-    expect(await bindFolder(W, handle(), FILE)).toEqual({ found: 'other', otherName: null, beside: 'Thaw (2).pwk' })
+    place.put(FILE, 'my shopping list')
+    expect(await bindFolder(W, handle(), FILE, place.transport)).toEqual({ found: 'other', otherName: null, beside: 'Thaw (2).pwk' })
   })
 })
 
-describe('Load knows which copy changed what, once the two have agreed (UX-6-8)', () => {
+describe.each(PLACES)('Load knows which copy changed what, once the two have agreed (UX-6-8), over $name', ({ make }) => {
+  beforeEach(() => { place = make(folder) })
+
   async function savedThenChangedThere(change: (file: Record<string, unknown>) => void) {
-    await bindFolder(W, handle(), FILE)
+    await bindFolder(W, handle(), FILE, place.transport)
     tick()
-    await pushWorldToFolder(W, await stored())
+    await pushWorldToFolder(W, await stored(), place.transport)
     tick()
     clock += 1
     const theirs = await otherDevicesCopy((f) => {
       change(f)
     })
-    folder.files.set(FILE, { text: theirs, lastModified: clock })
+    place.put(FILE, theirs)
     tick()
     return theirs
   }
@@ -188,11 +209,11 @@ describe('Load knows which copy changed what, once the two have agreed (UX-6-8)'
   })
 
   it('saved, then nothing changed anywhere: no differences at all, not "changed in both" (Dracula showed six)', async () => {
-    await bindFolder(W, handle(), FILE)
+    await bindFolder(W, handle(), FILE, place.transport)
     tick()
     await db.characters.update('c-ana', { aliases: [], nameChanges: [{ name: 'Annie', fromEventId: 'e-1' }] } as never)
-    await pushWorldToFolder(W, await stored())
-    const { preview } = await previewWorldMerge(folder.files.get(FILE)!.text)
+    await pushWorldToFolder(W, await stored(), place.transport)
+    const { preview } = await previewWorldMerge(place.read(FILE))
     expect(preview.conflicts).toEqual([])
     expect(preview.characters).toEqual({ added: 0, updated: 0 })
   })
@@ -233,11 +254,13 @@ describe('Load knows which copy changed what, once the two have agreed (UX-6-8)'
   })
 })
 
-describe('after a load', () => {
+describe.each(PLACES)('after a load, over $name', ({ make }) => {
+  beforeEach(() => { place = make(folder) })
+
   it('a merge that kept work of this device’s is not "up to date": auto-save writes it to the folder', async () => {
-    await bindFolder(W, handle(), FILE)
+    await bindFolder(W, handle(), FILE, place.transport)
     tick()
-    await pushWorldToFolder(W, await stored())
+    await pushWorldToFolder(W, await stored(), place.transport)
     tick()
     await updateCharacter('c-bo', { description: 'mine, unsaved' })
     // The other device's copy: Bo as both last had him, and Ana changed there.
@@ -245,37 +268,37 @@ describe('after a load', () => {
       Object.assign(characterIn(f, 'c-bo'), { description: 'a miller', updatedAt: 1_000 })
       Object.assign(characterIn(f, 'c-ana'), { description: 'theirs', updatedAt: clock + 1 })
     })
-    folder.files.set(FILE, { text: theirs, lastModified: clock })
+    place.put(FILE, theirs)
     tick()
 
     const base = syncBase(await stored())
     await applyWorldImport(JSON.parse(theirs), 'merge', 'newer', false, base)
     const kept = await mergeKept(W, theirs)
     expect(kept).toBe(true)
-    const pulled = await markPulled(W, await stored(), { kept })
+    const pulled = await markPulled(W, await stored(), { kept }, place.transport)
     expect(pulled.lastSyncedSeq).toBe(MERGED_UNSAVED)
     expect(pulled.baseAt).toBeUndefined()
     expect(await stateNow()).toBe('local-ahead')
 
     tick()
-    expect(await autoSaveToFolder(W, stored)).toBe('saved')
-    const written = JSON.parse(folder.files.get(FILE)!.text)
+    expect(await autoSaveToFolder(W, stored, () => place.transport)).toBe('saved')
+    const written = JSON.parse(place.read(FILE))
     expect(characterIn(written, 'c-bo').description).toBe('mine, unsaved')
     expect(characterIn(written, 'c-ana').description).toBe('theirs')
     expect(await stateNow()).toBe('in-sync')
   })
 
   it('a merge that kept nothing of this device’s is up to date, and knows when the two agreed', async () => {
-    await bindFolder(W, handle(), FILE)
+    await bindFolder(W, handle(), FILE, place.transport)
     tick()
-    await pushWorldToFolder(W, await stored())
+    await pushWorldToFolder(W, await stored(), place.transport)
     tick()
     const theirs = await otherDevicesCopy((f) => { characterIn(f, 'c-ana').description = 'theirs'; characterIn(f, 'c-ana').updatedAt = clock })
-    folder.files.set(FILE, { text: theirs, lastModified: clock })
+    place.put(FILE, theirs)
     tick()
     await applyWorldImport(JSON.parse(theirs), 'merge', 'newer', false, syncBase(await stored()))
     expect(await mergeKept(W, theirs)).toBe(false)
-    const pulled = await markPulled(W, await stored(), { kept: false })
+    const pulled = await markPulled(W, await stored(), { kept: false }, place.transport)
     expect(pulled.baseAt).toBe(clock)
     expect(await stateNow()).toBe('in-sync')
   })
@@ -283,9 +306,9 @@ describe('after a load', () => {
   it('a merge is compared with the file as it read it, defaults filled in, not with the raw text', async () => {
     // A world as the app makes one has no word target; an import fills one in as null.
     await db.worlds.update(W, { wordTarget: undefined, targetDate: undefined } as never)
-    await bindFolder(W, handle(), FILE)
+    await bindFolder(W, handle(), FILE, place.transport)
     tick()
-    await pushWorldToFolder(W, await stored())
+    await pushWorldToFolder(W, await stored(), place.transport)
     tick()
     const theirs = await otherDevicesCopy((f) => { Object.assign(characterIn(f, 'c-ana'), { description: 'theirs', updatedAt: clock }) })
     expect(JSON.parse(theirs).world).not.toHaveProperty('wordTarget')
@@ -299,12 +322,12 @@ describe('after a load', () => {
   })
 
   it('the copy kept before a replace is this device’s world, beside the folder’s file, which it leaves alone', async () => {
-    await bindFolder(W, handle(), FILE)
-    folder.files.set(FILE, { text: 'the folder’s', lastModified: clock })
+    await bindFolder(W, handle(), FILE, place.transport)
+    place.put(FILE, 'the folder’s')
     await updateCharacter('c-bo', { description: 'only here' })
-    await writeSideCopy(W, await stored(), 'Thaw (this device before loading 2026-11-30 1412).pwk')
-    expect(folder.files.get(FILE)!.text).toBe('the folder’s')
-    const copy = JSON.parse(folder.files.get('Thaw (this device before loading 2026-11-30 1412).pwk')!.text)
+    await writeSideCopy(W, await stored(), 'Thaw (this device before loading 2026-11-30 1412).pwk', place.transport)
+    expect(place.read(FILE)).toBe('the folder’s')
+    const copy = JSON.parse(place.read('Thaw (this device before loading 2026-11-30 1412).pwk'))
     expect(characterIn(copy, 'c-bo').description).toBe('only here')
   })
 })

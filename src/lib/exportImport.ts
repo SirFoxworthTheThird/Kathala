@@ -38,14 +38,16 @@ import { sparseWorld, type PersonRecord } from '@/lib/personState'
 import { canAskWhereToSave, downloadBlob } from '@/lib/download'
 import { noteExported } from '@/lib/backupStanding'
 import { storyOf } from '@/lib/stateEngine'
+import { blobToBase64, base64ToBlob, blobManifest, isListed, type BlobFile } from '@/lib/blobSync'
 
 /**
  * 20: notes on the prose (editorial-plan.md, R1). 21: revision tasks (R5). 22:
  * custom fields (issue #699). 23: research (issue #700). 24: successions, and
- * kinship on relationships (issue #702). A reader of an
- * earlier version would drop them, so it refuses the file instead.
+ * kinship on relationships (issue #702). 25: a synced copy lists its uploaded
+ * pictures by hash and keeps them beside it (`sha256`, issue #807). A reader of
+ * an earlier version would drop them, so it refuses the file instead.
  */
-export const EXPORT_VERSION = 24
+export const EXPORT_VERSION = 25
 
 export interface BlobExport {
   id: string
@@ -55,6 +57,13 @@ export interface BlobExport {
   dataBase64?: string
   /** Present for linked (external-URL) images. */
   url?: string
+  /**
+   * A synced copy's uploaded picture, listed rather than carried: the SHA-256
+   * of its bytes, kept under \`blobs/\` beside the file (issue #807,
+   * \`src/lib/blobSync.ts\`). Without \`dataBase64\` the picture is not in this
+   * file, and an import of the file alone keeps whatever this device has.
+   */
+  sha256?: string
   createdAt: number
 }
 
@@ -157,26 +166,6 @@ export interface WorldImagesFile {
   blobs: BlobExport[]
 }
 
-function blobToBase64(blob: Blob): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader()
-    reader.onloadend = () => {
-      const result = reader.result as string
-      resolve(result.split(',')[1])
-    }
-    reader.onerror = reject
-    reader.readAsDataURL(blob)
-  })
-}
-
-function base64ToBlob(base64: string, mimeType: string): Blob {
-  const bytes = atob(base64)
-  const array = new Uint8Array(bytes.length)
-  for (let i = 0; i < bytes.length; i++) {
-    array[i] = bytes.charCodeAt(i)
-  }
-  return new Blob([array], { type: mimeType })
-}
 
 // ── Shared data-gathering ─────────────────────────────────────────────────────
 
@@ -761,6 +750,19 @@ export async function serializeWorldForSync(worldId: string, options: { withoutR
   return JSON.stringify(exportData)
 }
 
+/** A synced copy (issue #807): its text, listing its uploaded pictures, and the pictures to keep beside it by hash. */
+export interface SyncFiles {
+  json: string
+  files: Map<string, BlobFile>
+}
+
+/** The world as a synced place keeps it: \`serializeWorldForSync\`'s file, its uploaded pictures listed by hash. */
+export async function serializeWorldForRemoteSync(worldId: string): Promise<SyncFiles> {
+  const d = await collectWorldData(worldId)
+  const { entries, files } = await blobManifest(d.rawBlobs)
+  return { json: JSON.stringify({ ...fileOf(d), blobs: entries, ...readLocalStorageExtras(worldId) }), files }
+}
+
 /**
  * Import only the images companion file (`.pwb`) for an already-imported world.
  * Safe to run multiple times — uses bulkPut so existing blobs are overwritten.
@@ -1287,8 +1289,13 @@ export async function importWorldData(data: WorldExportFile, replaceExisting = t
     // Merge imports pass replaceExisting=false because their payload has already
     // been combined with the local records above.
     // Research files the backup was made without (D-3): named by its items, and not in it.
-    const inFile = new Set(data.blobs.map((b) => b.id))
-    const leftOut = new Set((data.researchItems ?? []).map((r) => r.blobId).filter((id): id is string => !!id && !inFile.has(id)))
+    const inFile = new Set(data.blobs.filter((b) => !isListed(b)).map((b) => b.id))
+    // A synced copy read without its \`blobs/\` folder (#807) lists pictures it
+    // does not carry: those stay here too, as this device has them.
+    const leftOut = new Set([
+      ...(data.researchItems ?? []).map((r) => r.blobId).filter((id): id is string => !!id && !inFile.has(id)),
+      ...data.blobs.filter(isListed).map((b) => b.id),
+    ])
     if (replaceExisting) {
       await Promise.all([
         db.mapLayers.where('worldId').equals(data.world.id).delete(),
@@ -1394,7 +1401,7 @@ export async function importWorldData(data: WorldExportFile, replaceExisting = t
     }
 
     for (const b of data.blobs) {
-      await db.blobs.put(blobRecordFromExport(b))
+      if (!isListed(b)) await db.blobs.put(blobRecordFromExport(b))
     }
   })
 
@@ -1488,6 +1495,13 @@ export async function serializeSeries(seriesId: string): Promise<string> {
   const { header, rawBlobs } = await collectSeriesData(seriesId)
   const blobs = await Promise.all(rawBlobs.map(blobToExport))
   return JSON.stringify({ ...header, blobs })
+}
+
+/** A series as a synced place keeps it: \`serializeSeries\`'s file, its uploaded pictures listed by hash. */
+export async function serializeSeriesForRemoteSync(seriesId: string): Promise<SyncFiles> {
+  const { header, rawBlobs } = await collectSeriesData(seriesId)
+  const { entries, files } = await blobManifest(rawBlobs)
+  return { json: JSON.stringify({ ...header, blobs: entries }), files }
 }
 
 /** A series' file read and checked, each part as a world's file is, with its images given back to it. */

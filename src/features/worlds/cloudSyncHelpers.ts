@@ -19,6 +19,17 @@ export async function exportSyncData(key: string): Promise<string> {
 }
 
 /**
+ * What a world is written to its synced place as (#807): \`exportSyncData\`'s
+ * file with its uploaded pictures listed by hash, and the pictures to keep
+ * beside it. \`exportSyncData\` stays the inline copy every comparison reads.
+ */
+export async function exportSyncFiles(key: string): Promise<import('@/lib/exportImport').SyncFiles> {
+  const { db } = await import('@/db/database')
+  const lib = await import('@/lib/exportImport')
+  return (await db.worlds.get(key))?.kind === 'series' ? lib.serializeSeriesForRemoteSync(key) : lib.serializeWorldForRemoteSync(key)
+}
+
+/**
  * The folder's file read, and what bringing it in would add and change, with
  * the act that brings it in: a series' file over the series (#698), or a
  * world's over the world.
