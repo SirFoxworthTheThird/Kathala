@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest'
+import { compareByPosition } from '@/lib/fractionalOrder'
 import {
   coerceReferenceByWorld,
   orderReferenceCharacters,
@@ -59,6 +60,26 @@ describe('orderReferenceScenes', () => {
     const ordered = orderReferenceScenes(multiChapters, multiEvents, 'e-b', timelines)
     expect(ordered.map((s) => s.event.id)).toEqual(['e-a', 'e-b'])
     expect(ordered[0].isPrevious).toBe(true)
+  })
+
+  it('uses the Page’s compareByPosition tiebreaker when scenes share a sortOrder', () => {
+    const tiedChapters = [ch('ch-tied', 1)]
+    const tiedEvents = [
+      ev('a', 'ch-tied', 1),
+      ev('next', 'ch-tied', 2),
+      ev('Z', 'ch-tied', 1),
+    ]
+    // The Page (`draftDocument.ts`) sorts via `compareByPosition`: 'Z' < 'a' in codepoint order,
+    // so reading order is Z → a → next, and the scene immediately before `next` is `a`.
+    const pageOrder = [...tiedEvents].sort(compareByPosition).map((e) => e.id)
+    expect(pageOrder).toEqual(['Z', 'a', 'next'])
+
+    const ordered = orderReferenceScenes(tiedChapters, tiedEvents, 'next')
+    expect(ordered.map((s) => s.event.id)).toEqual(['a', 'Z', 'next'])
+    expect(ordered[0]).toMatchObject({ isPrevious: true, isCurrent: false })
+
+    const resolved = resolveReferenceTarget(null, { scenes: ordered, characters: [], lore: [] })
+    expect(resolved).toEqual({ kind: 'scene', id: 'a' })
   })
 
   it('returns an empty list for an empty world', () => {

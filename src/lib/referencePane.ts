@@ -1,3 +1,4 @@
+import { compareByPosition } from './fractionalOrder'
 import { inBookChapterOrder } from './timelineOrder'
 import type { Chapter, Character, LorePage, Timeline, WorldEvent } from '@/types'
 
@@ -71,7 +72,7 @@ export function orderReferenceScenes<E extends RefEvent, C extends RefChapter>(
   for (const ch of orderedChapters) {
     const chEvents = eventsByChapter.get(ch.id)
     if (!chEvents) continue
-    chEvents.sort((a, b) => a.sortOrder - b.sortOrder || a.id.localeCompare(b.id))
+    chEvents.sort(compareByPosition)
     for (const ev of chEvents) readingOrder.push({ event: ev, chapter: ch })
   }
 
