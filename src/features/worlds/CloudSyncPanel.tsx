@@ -1,9 +1,11 @@
 import { clockSaid, momentSaid } from '@/lib/when'
 import { useState, useEffect, useRef } from 'react'
-import { FolderOpen, RefreshCw, Upload, Download, Unlink, KeyRound } from 'lucide-react'
+import { FolderOpen, RefreshCw, Upload, Download, Unlink, KeyRound, Cloud } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { ConfirmDialog } from '@/components/ConfirmDialog'
-import { clearFolderBinding, ensurePermission, isFolderSyncSupported } from '@/lib/folderSync'
+import { clearFolderBinding, isFolderSyncSupported } from '@/lib/folderSync'
+import { askAccess, isDropbox, placeName } from '@/lib/syncPlaces'
+import { DROPBOX_ACCOUNT_EVENT, clearDropboxAccount, dropboxAvailable, loadDropboxAccount, startDropboxSignIn, type DropboxAccount } from '@/lib/dropbox'
 import { exportWorld } from '@/lib/exportImport'
 import { useBookDrafts } from '@/db/hooks/useBookDrafts'
 import { useWorld } from '@/db/hooks/useWorlds'
@@ -13,7 +15,7 @@ import { plural } from '@/lib/plural'
 import { previewSyncFile } from './cloudSyncHelpers'
 import {
   pushWorldToFolder, markPulled, mergeKept, seriesFileName, syncBase,
-  bindFolder, bindBeside, writeSideCopy, worldCounts, readSyncCopy, type SyncCopy,
+  bindFolder, bindBeside, writeSideCopy, worldCounts, readSyncCopy, type SyncCopy, type SyncWhere,
 } from './folderSyncRunner'
 import { FOLDER_SYNC_LABELS, NO_PERMISSION_LABEL, beforeLoadCopyName, needsAttention, type FolderSyncState } from '@/lib/folderSyncState'
 import type { BackupState } from '@/lib/backupStanding'
@@ -32,7 +34,7 @@ interface Status { text: string; error?: boolean }
 
 /** A file of this world's name in the chosen folder that holds another world (D-1): offered, not written over. */
 interface BesideOffer {
-  handle: FileSystemDirectoryHandle
+  where: SyncWhere
   fileName: string
   otherName: string | null
   beside: string
@@ -94,6 +96,17 @@ export function CloudSyncPanel({ worldId, worldName }: { worldId: string; worldN
   }, [focusNext, binding, standing, beside])
 
   const supported = isFolderSyncSupported()
+  // Dropbox (#810), where this copy of Kathala is set up for it: the connected account, told of every change.
+  const dropbox = dropboxAvailable()
+  const [account, setAccount] = useState<DropboxAccount | null>(null)
+  useEffect(() => {
+    if (!dropbox) return
+    let gone = false
+    const read = () => { void loadDropboxAccount().then((a) => { if (!gone) setAccount(a) }, () => {}) }
+    read()
+    window.addEventListener(DROPBOX_ACCOUNT_EVENT, read)
+    return () => { gone = true; window.removeEventListener(DROPBOX_ACCOUNT_EVENT, read) }
+  }, [dropbox])
 
   async function handleChooseFolder() {
     let handle: FileSystemDirectoryHandle
@@ -103,13 +116,22 @@ export function CloudSyncPanel({ worldId, worldName }: { worldId: string; worldN
       if ((e as DOMException).name !== 'AbortError') setStatus({ text: (e as Error).message, error: true })
       return
     }
+    await bindTo(handle)
+  }
+
+  /** Keep the world in the connected Dropbox's Kathala folder, read first as a chosen folder is (#810). */
+  async function handleKeepInDropbox() {
+    await bindTo({ place: 'dropbox' })
+  }
+
+  async function bindTo(where: SyncWhere) {
     const fileName = series ? seriesFileName(series.name) : `${worldName.replace(/[^a-z0-9]/gi, '_')}.pwk`
     setSyncState('loading')
     try {
       // Read first (D-1): a folder that already holds a copy is never written over unasked.
-      const found = await bindFolder(key, handle, fileName)
+      const found = await bindFolder(key, where, fileName)
       if (found.found === 'other') {
-        setBeside({ handle, fileName, otherName: found.otherName, beside: found.beside })
+        setBeside({ where, fileName, otherName: found.otherName, beside: found.beside })
         setStatus(null)
         setFocusNext('beside')
         return
@@ -131,7 +153,7 @@ export function CloudSyncPanel({ worldId, worldName }: { worldId: string; worldN
 
   async function handleBeside() {
     if (!beside) return
-    await bindBeside(key, beside.handle, beside.beside)
+    await bindBeside(key, beside.where, beside.beside)
     setBeside(null)
     setStatus(null)
     announceFolderSync()
@@ -145,10 +167,27 @@ export function CloudSyncPanel({ worldId, worldName }: { worldId: string; worldN
     session.
   */
   const refused: Status = { text: 'Kathala was not given access to the folder, so nothing was done. Try again, and allow it when the browser asks.', error: true }
+  const signedOut: Status = { text: 'Kathala is not connected to Dropbox, so nothing was done. Connect Dropbox again to carry on.', error: true }
+
+  async function handleConnectDropbox() {
+    try {
+      await startDropboxSignIn()
+    } catch (e) {
+      setStatus({ text: (e as Error).message, error: true })
+    }
+  }
+
+  async function handleForgetDropbox() {
+    await clearDropboxAccount()
+    setStatus({ text: 'Dropbox is disconnected on this device. Your files in Dropbox are where they were.' })
+    announceFolderSync()
+  }
 
   async function handleGrant() {
     if (!binding) return
-    if (await ensurePermission(binding.handle).catch(() => false)) {
+    // Dropbox is given back by connecting again, which leaves the page for Dropbox and returns here.
+    if (isDropbox(binding)) { await handleConnectDropbox(); return }
+    if (await askAccess(binding)) {
       setStatus({ text: 'Access granted: Kathala saves to the folder again.' })
     } else {
       setStatus(refused)
@@ -161,7 +200,7 @@ export function CloudSyncPanel({ worldId, worldName }: { worldId: string; worldN
     setSyncState('saving')
     setStatus(null)
     try {
-      if (!(await ensurePermission(binding.handle))) { setStatus(refused); return }
+      if (!(await askAccess(binding))) { setStatus(isDropbox(binding) ? signedOut : refused); return }
       await pushWorldToFolder(binding.worldId, binding)
       setStatus({ text: `Saved — ${clockSaid(Date.now())}` })
     } catch (e) {
@@ -177,7 +216,7 @@ export function CloudSyncPanel({ worldId, worldName }: { worldId: string; worldN
     setSyncState('loading')
     setStatus(null)
     try {
-      if (!(await ensurePermission(binding.handle))) { setStatus(refused); return }
+      if (!(await askAccess(binding))) { setStatus(isDropbox(binding) ? signedOut : refused); return }
       // With its pictures put back from the folder's \`blobs/\` (#807).
       const copy = await readSyncCopy(binding)
       if (copy === null) { setStatus({ text: `There is no “${binding.fileName}” in the folder to load.`, error: true }); return }
@@ -279,10 +318,12 @@ export function CloudSyncPanel({ worldId, worldName }: { worldId: string; worldN
         could not keep.
       */
       blurb={supported
-        ? <>Keep this world in a folder on your computer — your Google Drive, OneDrive, Dropbox, or any synced folder.
+        ? <>Keep this world in a folder on your computer — your Google Drive, OneDrive, Dropbox, or any synced folder{dropbox ? ' — or straight in your Dropbox, from any device' : ''}.
             Once one is chosen, Kathala saves to it on its own half a minute after you stop, and never writes over a copy
             another device left there.</>
-        : <>Keep a copy of this world outside this browser.</>}
+        : dropbox
+          ? <>Keep this world in your Dropbox, up to date on every device you connect, or keep a copy yourself.</>
+          : <>Keep a copy of this world outside this browser.</>}
     >
       {/*
         Not a browser check — `isFolderSyncSupported` asks whether
@@ -302,7 +343,7 @@ export function CloudSyncPanel({ worldId, worldName }: { worldId: string; worldN
           This browser does not offer the folder picker, so Kathala cannot keep a copy
           in a folder for you. Brave blocks it, and no mobile browser has it;
           Chrome, Edge, Opera, Vivaldi and the desktop app all do. You can still keep
-          a copy yourself, below.
+          a copy yourself, below{dropbox ? ', or in Dropbox' : ''}.
         </p>
       )}
 
@@ -320,6 +361,44 @@ export function CloudSyncPanel({ worldId, worldName }: { worldId: string; worldN
       )}
 
       {/*
+        Dropbox (#810): the Kathala folder in the reader's Dropbox, reached from
+        the browser itself — the way to keep a world on a phone, where no
+        browser has the folder picker. Offered only where this copy of Kathala
+        has a Dropbox app key, and not in the desktop app.
+      */}
+      {dropbox && !binding && (
+        <div role="group" aria-label="Dropbox" className="space-y-2 rounded-md border border-[hsl(var(--border))] p-3">
+          <p className="flex items-center gap-2 text-xs font-medium text-[hsl(var(--foreground))]">
+            <Cloud className="h-4 w-4 text-[hsl(var(--muted-foreground))]" />
+            {account ? `Dropbox: connected${account.name ? ` as ${account.name}` : ''}` : 'Dropbox'}
+          </p>
+          <p className="text-xs text-[hsl(var(--muted-foreground))]">
+            {account
+              ? 'Keep this world in your Dropbox, in Apps/Kathala. Any device connected to the same Dropbox keeps it up to date, a phone too.'
+              : 'Connect your Dropbox to keep this world in it, in Apps/Kathala, on any device — a phone too. Kathala can reach only that folder.'}
+          </p>
+          <div className="flex flex-wrap gap-2">
+            {account ? (
+              <>
+                <Button size="sm" variant="outline" className="gap-1.5" onClick={handleKeepInDropbox} disabled={busy}>
+                  <Cloud className="h-3.5 w-3.5" />
+                  Keep in Dropbox
+                </Button>
+                <Button size="sm" variant="ghost" className="gap-1.5 text-[hsl(var(--muted-foreground))]" onClick={handleForgetDropbox} disabled={busy}>
+                  Disconnect Dropbox
+                </Button>
+              </>
+            ) : (
+              <Button size="sm" variant="outline" className="gap-1.5" onClick={handleConnectDropbox} disabled={busy}>
+                <Cloud className="h-3.5 w-3.5" />
+                Connect Dropbox
+              </Button>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/*
         The folder holds a file of this world's name that is another world, or
         one Kathala cannot read (D-1). It is not written over; this world can go
         beside it, under another name.
@@ -333,7 +412,7 @@ export function CloudSyncPanel({ worldId, worldName }: { worldId: string; worldN
           className="space-y-2 rounded-md border border-[hsl(var(--border))] p-3 focus:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--ring))]"
         >
           <p className="text-xs text-[hsl(var(--foreground))]">
-            {`“${beside.handle.name}” already holds “${beside.fileName}”, and it is ${beside.otherName ? `another world, “${beside.otherName}”` : 'not a copy Kathala can read'}. Nothing has been written to it.`}
+            {`“${'place' in beside.where ? 'Dropbox' : beside.where.name}” already holds “${beside.fileName}”, and it is ${beside.otherName ? `another world, “${beside.otherName}”` : 'not a copy Kathala can read'}. Nothing has been written to it.`}
           </p>
           <div className="flex flex-wrap gap-2">
             <Button size="sm" variant="outline" onClick={handleBeside}>
@@ -346,12 +425,14 @@ export function CloudSyncPanel({ worldId, worldName }: { worldId: string; worldN
         </div>
       )}
 
-      {supported && binding && (
+      {binding && (supported || isDropbox(binding)) && (
         <div className="rounded-md border border-[hsl(var(--border))] bg-[hsl(var(--muted)/0.3)] p-3 space-y-3">
           {/* Folder + file name */}
           <div className="flex items-center gap-2 min-w-0">
-            <FolderOpen className="h-4 w-4 shrink-0 text-[hsl(var(--muted-foreground))]" />
-            <span className="text-sm font-medium truncate">{binding.handle.name}</span>
+            {isDropbox(binding)
+              ? <Cloud className="h-4 w-4 shrink-0 text-[hsl(var(--muted-foreground))]" />
+              : <FolderOpen className="h-4 w-4 shrink-0 text-[hsl(var(--muted-foreground))]" />}
+            <span className="text-sm font-medium truncate">{placeName(binding)}</span>
             <span className="text-xs text-[hsl(var(--muted-foreground))] shrink-0">/ {binding.fileName}</span>
           </div>
 
@@ -394,7 +475,7 @@ export function CloudSyncPanel({ worldId, worldName }: { worldId: string; worldN
               {standing === 'no-permission' && (
                 <Button size="sm" variant="outline" className="mt-2 gap-1.5" onClick={handleGrant} disabled={busy}>
                   <KeyRound className="h-3.5 w-3.5" />
-                  Grant access
+                  {isDropbox(binding) ? 'Connect Dropbox' : 'Grant access'}
                 </Button>
               )}
             </div>
@@ -424,15 +505,17 @@ export function CloudSyncPanel({ worldId, worldName }: { worldId: string; worldN
 
           {/* Change folder / Disconnect */}
           <div className="flex gap-2">
-            <Button
-              size="sm" variant="ghost"
-              className="flex-1 gap-1.5 text-[hsl(var(--muted-foreground))]"
-              onClick={handleChooseFolder}
-              disabled={busy}
-            >
-              <FolderOpen className="h-3.5 w-3.5" />
-              Change folder
-            </Button>
+            {supported && !isDropbox(binding) && (
+              <Button
+                size="sm" variant="ghost"
+                className="flex-1 gap-1.5 text-[hsl(var(--muted-foreground))]"
+                onClick={handleChooseFolder}
+                disabled={busy}
+              >
+                <FolderOpen className="h-3.5 w-3.5" />
+                Change folder
+              </Button>
+            )}
             <Button
               size="sm" variant="ghost"
               className="flex-1 gap-1.5 text-[hsl(var(--muted-foreground))] hover:text-[hsl(var(--danger-ink))]"

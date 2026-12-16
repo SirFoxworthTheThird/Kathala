@@ -227,7 +227,9 @@ have:
   World from AI** to build one from a description.
 - **Bring something in** — the **Library** of worlds built from published books,
   **Import World** for an existing `.pwk` file, or **Import Manuscript** to build
-  a world from a draft.
+  a world from a draft. Where Kathala is set up for Dropbox, **Open from Dropbox**
+  brings in a world you keep there — on a phone, say — and keeps it there from
+  then on (see [Cloud Sync](#cloud-sync)).
 
 Most books keep their maps and cover art on the web rather than inside the file,
 so the card says **Pictures load from the web** — the book itself works offline,
@@ -6231,6 +6233,28 @@ on its own. Where it is missing, the panel says so and offers a **.pwk export**
 instead — that works everywhere, and it holds everything the folder would, its
 pictures inside the one file. You just choose where it goes each time rather
 than Kathala keeping it up to date for you.
+
+**Keeping a world in Dropbox.** Where this copy of Kathala is set up for it,
+the panel also offers **Dropbox** — the way to keep a world up to date on a
+phone or tablet, where no browser has the folder picker. **Connect Dropbox**
+takes you to Dropbox to allow it and brings you back to the panel; Kathala can
+reach only its own folder there, `Apps/Kathala`, and stays connected until you
+disconnect it. **Keep in Dropbox** then keeps the world in that folder, read
+first just as a chosen folder is, and from then on everything below works the
+same: saving on its own, taking the newer copy when you come back to the app,
+conflict copies, **Load**. Pictures are kept once in `Apps/Kathala/blobs`.
+
+On another device, connect the same Dropbox and use **Open from Dropbox** on the
+world list to bring the world in, pictures and all; it is kept in Dropbox from
+then on. On a computer, the Dropbox app shows the same files in
+`~/Dropbox/Apps/Kathala`, so choosing that folder as a sync folder keeps a world
+there too, and the phone and the computer share it. **Disconnect** stops keeping
+this world in Dropbox; **Disconnect Dropbox** forgets the account on this
+device. Neither deletes anything in Dropbox. If the connection is lost — revoked
+in Dropbox, say — the panel says **Backup paused** and offers **Connect Dropbox**
+again. Dropbox is not offered in the desktop app, which keeps a folder instead.
+
+![Cloud Sync keeping a world in Dropbox](images/169-sync-dropbox.png)
 
 **Choosing a folder reads it first.** Setting up a second machine usually means
 choosing the folder the first one already saves to, so Kathala looks before it

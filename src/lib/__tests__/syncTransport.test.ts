@@ -3,6 +3,8 @@ import { folderTransport } from '@/lib/transports/folder'
 import { BLOB_DIR, SyncRevConflict, type SyncTransport } from '@/lib/syncTransport'
 import { FakeFolder, setFolderClock } from '@/test/fakeFolder'
 import { MemoryTransport } from '@/test/memoryTransport'
+import { FakeDropbox } from '@/test/fakeDropbox'
+import { dropboxTransport } from '@/lib/transports/dropbox'
 
 /**
  * The contract every synced place meets (#807), held over the folder transport
@@ -16,6 +18,14 @@ const tick = (ms = 5_000) => { clock += ms }
 const PLACES: Array<{ name: string; make: () => { transport: SyncTransport; folder?: FakeFolder } }> = [
   { name: 'a folder', make: () => { const folder = new FakeFolder(); return { transport: folderTransport(folder.handle), folder } } },
   { name: 'a place in memory', make: () => ({ transport: new MemoryTransport(() => clock) }) },
+  {
+    name: 'Dropbox',
+    make: () => {
+      const d = new FakeDropbox()
+      d.now = () => clock
+      return { transport: dropboxTransport(async () => d.accessToken, d.fetch) }
+    },
+  },
 ]
 
 const bytes = (...b: number[]) => new Blob([new Uint8Array(b)], { type: 'image/png' })

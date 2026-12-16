@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react'
-import { checkPermission, isFolderSyncSupported, type FolderBinding } from '@/lib/folderSync'
+import { isFolderSyncSupported, type FolderBinding } from '@/lib/folderSync'
+import { hasAccess } from '@/lib/syncPlaces'
+import { dropboxAvailable } from '@/lib/dropbox'
 import type { BackupState } from '@/lib/backupStanding'
 import { loadSyncBinding, readFolderSyncState } from './folderSyncRunner'
 
@@ -58,9 +60,10 @@ export function useFolderStanding(worldId: string | undefined): FolderStanding {
       if (stale()) return
       setBinding(b)
       setNow(Date.now())
-      if (!b) { setStanding(isFolderSyncSupported() ? 'unbacked' : 'unsupported'); return }
+      // Unbound: a place could be chosen here, a folder or Dropbox (#810), or none can.
+      if (!b) { setStanding(isFolderSyncSupported() || dropboxAvailable() ? 'unbacked' : 'unsupported'); return }
       // Permission can lapse between sessions, and auto-save then writes nothing.
-      if (!(await checkPermission(b.handle).catch(() => false))) {
+      if (!(await hasAccess(b))) {
         if (!stale()) setStanding('no-permission')
         return
       }
