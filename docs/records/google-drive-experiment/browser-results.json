@@ -1,0 +1,229 @@
+{
+  "date": "2026-12-16T16:07:16.961Z",
+  "chromium": "158.0.8127.88",
+  "pageOrigin": "http://localhost:4173",
+  "codeVerifier": "kHBQ4CKB5xIRjlqT3bGkK-yAEO-zqvzrIE_tmnvjwVPrn8d8Jk_BLyvrOu0Hgp2E",
+  "results": [
+    {
+      "name": "token: authorization_code + PKCE, no secret",
+      "url": "https://oauth2.googleapis.com/token",
+      "readable": true,
+      "status": 401,
+      "wwwAuthenticate": null,
+      "body": {
+        "error": "invalid_client",
+        "error_description": "The OAuth client was not found."
+      }
+    },
+    {
+      "name": "token: refresh_token, no secret",
+      "url": "https://oauth2.googleapis.com/token",
+      "readable": true,
+      "status": 401,
+      "wwwAuthenticate": null,
+      "body": {
+        "error": "invalid_client",
+        "error_description": "The OAuth client was not found."
+      }
+    },
+    {
+      "name": "drive: files.list",
+      "url": "https://www.googleapis.com/drive/v3/files?pageSize=1",
+      "readable": true,
+      "status": 401,
+      "wwwAuthenticate": "Bearer realm=\"https://accounts.google.com/\", error=\"invalid_token\"",
+      "body": {
+        "error": {
+          "code": 401,
+          "message": "Request had invalid authentication credentials. Expected OAuth 2 access token, login cookie or other valid authentication credential. See https://developers.google.com/identity/sign-in/web/devconsole-project.",
+          "errors": [
+            {
+              "message": "Invalid Credentials",
+              "domain": "global",
+              "reason": "authError",
+              "location": "Authorization",
+              "locationType": "header"
+            }
+          ],
+          "status": "UNAUTHENTICATED"
+        }
+      }
+    },
+    {
+      "name": "drive: upload multipart",
+      "url": "https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart",
+      "readable": true,
+      "status": 401,
+      "wwwAuthenticate": "Bearer realm=\"https://accounts.google.com/\", error=\"invalid_token\"",
+      "body": {
+        "error": {
+          "code": 401,
+          "message": "Request had invalid authentication credentials. Expected OAuth 2 access token, login cookie or other valid authentication credential. See https://developers.google.com/identity/sign-in/web/devconsole-project.",
+          "errors": [
+            {
+              "message": "Invalid Credentials",
+              "domain": "global",
+              "reason": "authError",
+              "location": "Authorization",
+              "locationType": "header"
+            }
+          ],
+          "status": "UNAUTHENTICATED"
+        }
+      }
+    },
+    {
+      "name": "drive: upload resumable (initiate)",
+      "url": "https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable",
+      "readable": true,
+      "status": 401,
+      "wwwAuthenticate": "Bearer realm=\"https://accounts.google.com/\", error=\"invalid_token\"",
+      "body": {
+        "error": {
+          "code": 401,
+          "message": "Request had invalid authentication credentials. Expected OAuth 2 access token, login cookie or other valid authentication credential. See https://developers.google.com/identity/sign-in/web/devconsole-project.",
+          "errors": [
+            {
+              "message": "Invalid Credentials",
+              "domain": "global",
+              "reason": "authError",
+              "location": "Authorization",
+              "locationType": "header"
+            }
+          ],
+          "status": "UNAUTHENTICATED"
+        }
+      }
+    },
+    {
+      "name": "drive: download alt=media",
+      "url": "https://www.googleapis.com/drive/v3/files/fake-id?alt=media",
+      "readable": true,
+      "status": 401,
+      "wwwAuthenticate": "Bearer realm=\"https://accounts.google.com/\", error=\"invalid_token\"",
+      "body": {
+        "error": {
+          "code": 401,
+          "message": "Request had invalid authentication credentials. Expected OAuth 2 access token, login cookie or other valid authentication credential. See https://developers.google.com/identity/sign-in/web/devconsole-project.",
+          "errors": [
+            {
+              "message": "Invalid Credentials",
+              "domain": "global",
+              "reason": "authError",
+              "location": "Authorization",
+              "locationType": "header"
+            }
+          ],
+          "status": "UNAUTHENTICATED"
+        }
+      }
+    }
+  ],
+  "gsi": {
+    "loaded": true,
+    "hasOauth2": true,
+    "initTokenClient": "function",
+    "initCodeClient": "function"
+  },
+  "consoleMessages": [
+    {
+      "type": "error",
+      "text": "Failed to load resource: the server responded with a status of 401 (Unauthorized)"
+    },
+    {
+      "type": "error",
+      "text": "Failed to load resource: the server responded with a status of 401 (Unauthorized)"
+    },
+    {
+      "type": "error",
+      "text": "Failed to load resource: the server responded with a status of 401 (Unauthorized)"
+    },
+    {
+      "type": "error",
+      "text": "Failed to load resource: the server responded with a status of 401 (Unauthorized)"
+    },
+    {
+      "type": "error",
+      "text": "Failed to load resource: the server responded with a status of 401 (Unauthorized)"
+    },
+    {
+      "type": "error",
+      "text": "Failed to load resource: the server responded with a status of 401 (Unauthorized)"
+    }
+  ],
+  "networkFailures": [],
+  "networkRequests": [
+    {
+      "url": "http://localhost:4173/",
+      "method": "GET",
+      "type": "Document",
+      "status": 200
+    },
+    {
+      "url": "https://oauth2.googleapis.com/token",
+      "method": "POST",
+      "type": "Fetch",
+      "status": 401
+    },
+    {
+      "url": "https://oauth2.googleapis.com/token",
+      "method": "POST",
+      "type": "Fetch",
+      "status": 401
+    },
+    {
+      "url": "https://www.googleapis.com/drive/v3/files?pageSize=1",
+      "method": "GET",
+      "type": "Fetch",
+      "status": 401
+    },
+    {
+      "url": "https://www.googleapis.com/drive/v3/files?pageSize=1",
+      "method": "OPTIONS",
+      "type": "Other",
+      "status": 200
+    },
+    {
+      "url": "https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart",
+      "method": "POST",
+      "type": "Fetch",
+      "status": 401
+    },
+    {
+      "url": "https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart",
+      "method": "OPTIONS",
+      "type": "Other",
+      "status": 200
+    },
+    {
+      "url": "https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable",
+      "method": "POST",
+      "type": "Fetch",
+      "status": 401
+    },
+    {
+      "url": "https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable",
+      "method": "OPTIONS",
+      "type": "Other",
+      "status": 200
+    },
+    {
+      "url": "https://www.googleapis.com/drive/v3/files/fake-id?alt=media",
+      "method": "GET",
+      "type": "Fetch",
+      "status": 401
+    },
+    {
+      "url": "https://www.googleapis.com/drive/v3/files/fake-id?alt=media",
+      "method": "OPTIONS",
+      "type": "Other",
+      "status": 200
+    },
+    {
+      "url": "https://accounts.google.com/gsi/client",
+      "method": "GET",
+      "type": "Script",
+      "status": 200
+    }
+  ]
+}

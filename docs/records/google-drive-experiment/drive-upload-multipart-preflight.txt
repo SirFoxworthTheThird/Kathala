@@ -1,0 +1,19 @@
+HTTP/1.1 200 Connection Established
+
+HTTP/2 200 
+content-type: text/html
+x-guploader-uploadid: AEM5jnH-I7so_nJzK_Nvwovz6GIy4NafzX_iSV0JydYDQYgqLWR8wnj0O7XCmBvhMAu8g3tfeU0E47U
+access-control-allow-headers: authorization,content-type
+access-control-allow-methods: DELETE,GET,HEAD,OPTIONS,PATCH,POST,PUT
+access-control-allow-origin: http://localhost:4173
+access-control-max-age: 3600
+date: Wed, 16 Dec 2026 16:06:47 GMT
+server: ESF
+vary: origin
+x-content-type-options: nosniff
+x-frame-options: SAMEORIGIN
+x-xss-protection: 0
+expires: Wed, 16 Dec 2026 16:06:47 GMT
+cache-control: private, max-age=0
+content-length: 0
+

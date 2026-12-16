@@ -1,0 +1,33 @@
+HTTP/1.1 200 Connection Established
+
+HTTP/2 401 
+www-authenticate: Bearer realm="https://accounts.google.com/", error="invalid_token"
+content-type: application/json; charset=UTF-8
+date: Wed, 16 Dec 2026 16:06:47 GMT
+server: ESF
+x-xss-protection: 0
+x-frame-options: SAMEORIGIN
+x-content-type-options: nosniff
+access-control-allow-origin: http://localhost:4173
+vary: referer
+vary: x-origin
+vary: origin,Accept-Encoding
+access-control-expose-headers: www-authenticate,content-encoding,date,server,content-length,vary,vary,vary
+accept-ranges: none
+
+{
+  "error": {
+    "code": 401,
+    "message": "Request had invalid authentication credentials. Expected OAuth 2 access token, login cookie or other valid authentication credential. See https://developers.google.com/identity/sign-in/web/devconsole-project.",
+    "errors": [
+      {
+        "message": "Invalid Credentials",
+        "domain": "global",
+        "reason": "authError",
+        "location": "Authorization",
+        "locationType": "header"
+      }
+    ],
+    "status": "UNAUTHENTICATED"
+  }
+}

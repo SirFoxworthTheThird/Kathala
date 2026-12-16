@@ -1,0 +1,32 @@
+HTTP/1.1 200 Connection Established
+
+HTTP/2 401 
+content-type: application/json; charset=UTF-8
+x-guploader-uploadid: AEM5jnHmcZ4qHbTKtXBmoUXgrIjX_Xue2LSgQ_HwP8JOx6B-PWEli6mxHoM5LAkFAUY8NuenOPV35lct5iBCyMZlbHJ1JhOMiU-WCrXaIrCCBg
+access-control-allow-origin: http://localhost:4173
+access-control-expose-headers: Content-Length, Date, Server, Transfer-Encoding, X-GUploader-UploadID, X-Google-Trace, date, server, vary, www-authenticate
+date: Wed, 16 Dec 2026 16:06:47 GMT
+server: ESF
+vary: origin
+www-authenticate: Bearer realm="https://accounts.google.com/", error="invalid_token"
+x-content-type-options: nosniff
+x-frame-options: SAMEORIGIN
+x-xss-protection: 0
+content-length: 507
+
+{
+  "error": {
+    "code": 401,
+    "message": "Request had invalid authentication credentials. Expected OAuth 2 access token, login cookie or other valid authentication credential. See https://developers.google.com/identity/sign-in/web/devconsole-project.",
+    "errors": [
+      {
+        "message": "Invalid Credentials",
+        "domain": "global",
+        "reason": "authError",
+        "location": "Authorization",
+        "locationType": "header"
+      }
+    ],
+    "status": "UNAUTHENTICATED"
+  }
+}
