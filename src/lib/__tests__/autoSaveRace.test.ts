@@ -104,3 +104,20 @@ describe('auto-save to a file that is not there', () => {
     expect(JSON.parse(place.read(binding!.conflictFileName!)).characters[0].description).toBe('a ferrywoman, and a smuggler')
   })
 })
+
+describe('one look at the folder per world at a time (#808)', () => {
+  it('a second look while one is running does nothing, and says so', async () => {
+    let release!: () => void
+    const held = new Promise<void>((r) => { release = r })
+    const slow = new MemoryTransport(() => clock)
+    for (const [name, f] of place.files) slow.files.set(name, f)
+    const readMeta = slow.readMeta.bind(slow)
+    slow.readMeta = async (name) => { await held; return readMeta(name) }
+    const first = autoSaveToFolder(W, { load: stored, transportFor: () => slow })
+    expect(await autoSaveToFolder(W, { load: stored, transportFor: () => place })).toBe('busy')
+    release()
+    expect(await first).toBe('saved')
+    // Once it is done, the next look runs.
+    expect(await autoSaveToFolder(W, { load: stored, transportFor: () => slow })).toBe('in-sync')
+  })
+})

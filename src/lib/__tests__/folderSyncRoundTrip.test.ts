@@ -440,6 +440,27 @@ describe.each(PLACES)('a world shared through $name', ({ make }) => {
     })
   })
 
+  it('takes nothing on its own where the merge would have something to ask (#808)', async () => {
+    const { a, b } = await twoDevices()
+    // A record both hold that the ancestor does not, different on each: nobody can call it one-sided.
+    const stray = event({ id: 'ev-stray', chapterId: 'ch-1', sortOrder: 9 })
+    tick()
+    await on(a, async () => {
+      await db.events.put({ ...stray, title: 'A’s', updatedAt: clock } as never)
+      await updateEvent('ev-1', { title: 'The Reckoning' })
+      tick()
+      await look(a)
+    })
+    tick()
+    await on(b, async () => {
+      // Put straight in, not through the journal, so this device still has no edits of its own.
+      await db.events.put({ ...stray, title: 'B’s', updatedAt: clock } as never)
+      expect(await stateOf(b)).toBe('remote-ahead')
+      expect(await look(b)).toBe('remote-ahead')
+      expect((await db.events.get('ev-1'))!.title).toBe('The Meeting')
+    })
+  })
+
   it('edits apart on both, offline: a conflict copy, never a silent merge; Load asks nothing, and they converge (#808)', async () => {
     const { a, b } = await twoDevices()
     tick()
