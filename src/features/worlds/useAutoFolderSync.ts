@@ -1,10 +1,25 @@
 import { useEffect, useRef } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db, bibleOf } from '@/db/database'
+import { readUnsaved } from '@/db/hooks/unsavedRescue'
 import { autoSaveToFolder } from './folderSyncRunner'
 import { announceFolderSync } from './useFolderStanding'
 
 const DEBOUNCE_MS = 30_000 // save 30 s after the last change
+/** How soon a pull put off because someone was writing is tried again. */
+export const PULL_RETRY_MS = 20_000
+
+/**
+ * Whether a newer copy may be taken now (#808): not while anything typed here
+ * is still owed to the store (\`unsavedRescue\`), nor while a field or editor
+ * has focus, since a merge rewrites the store under whatever is open.
+ */
+export function mayPullNow(worldId: string): boolean {
+  if (readUnsaved()?.worldId === worldId) return false
+  const el = typeof document === 'undefined' ? null : document.activeElement
+  if (el instanceof HTMLElement && (el.isContentEditable || el.matches('input, textarea, select'))) return false
+  return true
+}
 
 /**
  * Watches all world data via liveQuery and auto-saves to the bound folder
@@ -50,8 +65,46 @@ export function useAutoFolderSync(worldId: string | undefined) {
       db.fieldValues.where('worldId').equals(worldId).toArray(),
       db.researchItems.where('worldId').equals(bibleOf(worldId)).toArray(),
       db.successions.where('worldId').equals(bibleOf(worldId)).toArray(),
+      // Prose is saved outside the journal, and is the work most worth sending (#808 review).
+      db.sceneTexts.where('worldId').equals(worldId).toArray(),
     ])
     return Date.now()
+  }, [worldId])
+
+  // Look, and take a newer copy where nothing here can be lost, when the world
+  // opens and whenever the app is come back to: shown again, focused, or back
+  // online (#808). A pull put off because someone was writing is tried again
+  // shortly, rather than waiting for the next time the app is left.
+  useEffect(() => {
+    if (!worldId) return
+    const id = worldId
+    let retry: ReturnType<typeof setTimeout> | undefined
+    let gone = false
+    async function look() {
+      clearTimeout(retry)
+      if (gone) return
+      const mayPull = mayPullNow(id)
+      try {
+        const did = await autoSaveToFolder(id, { mayPull, stillMayPull: () => mayPullNow(id) })
+        if (['saved', 'conflict-copy', 'pulled'].includes(did)) announceFolderSync()
+        if (did === 'remote-ahead' && !mayPull && !gone) retry = setTimeout(() => { void look() }, PULL_RETRY_MS)
+      } catch {
+        // As auto-save: the world is committed here, and the panel shows where the folder stands.
+      }
+    }
+    const shown = () => { if (document.visibilityState === 'visible') void look() }
+    const back = () => { void look() }
+    void look()
+    document.addEventListener('visibilitychange', shown)
+    window.addEventListener('focus', back)
+    window.addEventListener('online', back)
+    return () => {
+      gone = true
+      clearTimeout(retry)
+      document.removeEventListener('visibilitychange', shown)
+      window.removeEventListener('focus', back)
+      window.removeEventListener('online', back)
+    }
   }, [worldId])
 
   useEffect(() => {

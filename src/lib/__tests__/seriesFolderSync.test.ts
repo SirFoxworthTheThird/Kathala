@@ -273,17 +273,17 @@ describe('auto-save in a book of a series', () => {
     const name = seriesFileName(series.name)
     // Nothing there yet: book two's look saves the series.
     tick()
-    expect(await autoSaveToFolder(two.id, found)).toBe('saved')
+    expect(await autoSaveToFolder(two.id, { load: found })).toBe('saved')
     const first = folder.files.get(name)!
     expect(JSON.parse(first.text).type).toBe('series')
     // In step, a change the journal does not hold (a cursor moved, a panel opened) writes nothing.
     tick()
-    expect(await autoSaveToFolder(one.id, found)).toBe('in-sync')
+    expect(await autoSaveToFolder(one.id, { load: found })).toBe('in-sync')
     expect(folder.files.get(name)).toBe(first)
     // An edit in book two, looked at from book one: the series is saved again, with it.
     await updateEvent(s2.id, { title: 'The quay' })
     tick()
-    expect(await autoSaveToFolder(one.id, found)).toBe('saved')
+    expect(await autoSaveToFolder(one.id, { load: found })).toBe('saved')
     const titles = JSON.parse(folder.read(name)).books.flatMap((p: { events: Array<{ title: string }> }) => p.events.map((e) => e.title))
     expect(titles).toContain('The quay')
   })
@@ -293,24 +293,24 @@ describe('auto-save in a book of a series', () => {
     const name = seriesFileName(series.name)
     await saveFolderBinding(binding(series.id, name))
     tick()
-    expect(await autoSaveToFolder(one.id, found)).toBe('saved')
+    expect(await autoSaveToFolder(one.id, { load: found })).toBe('saved')
     // Another device saves the series to the folder.
     tick()
     const theirs = { text: folder.read(name).replace('"The gate"', '"The gate, theirs"'), lastModified: clock }
     folder.files.set(name, theirs)
     tick()
-    expect(await autoSaveToFolder(one.id, found)).toBe('remote-ahead')
+    expect(await autoSaveToFolder(one.id, { load: found })).toBe('remote-ahead')
     expect(folder.files.get(name)).toBe(theirs)
     // And with an edit here too, this device's goes to a side copy.
     await updateEvent(s1.id, { title: 'The gate, ours' })
     tick()
-    expect(await autoSaveToFolder(one.id, found)).toBe('conflict-copy')
+    expect(await autoSaveToFolder(one.id, { load: found })).toBe('conflict-copy')
     expect(folder.files.get(name)).toBe(theirs)
     expect([...folder.files.keys()].some((k) => k.includes('conflict copy'))).toBe(true)
   })
 
   it('a book with no folder, nor its series, is not saved', async () => {
     const { two } = await saltBooks()
-    expect(await autoSaveToFolder(two.id, async (id) => loadSyncBinding(id))).toBe('unbound')
+    expect(await autoSaveToFolder(two.id, { load: async (id) => loadSyncBinding(id) })).toBe('unbound')
   })
 })

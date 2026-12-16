@@ -34,7 +34,7 @@ export async function exportSyncFiles(key: string): Promise<import('@/lib/export
  * the act that brings it in: a series' file over the series (#698), or a
  * world's over the world.
  */
-export async function previewSyncFile(key: string, json: string, base?: number): Promise<{
+export async function previewSyncFile(key: string, json: string, base?: number | import('@/lib/exportImport').SyncBase): Promise<{
   preview: import('@/lib/exportImport').MergePreview
   apply: (mode: 'replace' | 'merge', prefer?: import('@/lib/mergeFields').ConflictPreference) => Promise<string>
   /**
@@ -45,12 +45,15 @@ export async function previewSyncFile(key: string, json: string, base?: number):
    */
   read: () => string
 }> {
-  // `base`: when this device and the folder last held the same (`FolderBinding.baseAt`),
-  // so a change only one copy made is called that copy's (UX-6-8).
+  // `base`: when this device and the folder last held the same, and what both
+  // held then (`syncBase`), so a change only one copy made is called that copy's
+  // (UX-6-8), field by field where the ancestor holds the record (#808).
   const { db } = await import('@/db/database')
   const lib = await import('@/lib/exportImport')
   if ((await db.worlds.get(key))?.kind !== 'series') {
     const { preview, parsed } = await lib.previewWorldMerge(json, base)
+    // As a series' file is checked below: another world's file is never brought in over this one (#808 review).
+    if (parsed.world.id !== key) throw new Error('The file in the folder is another world.')
     return { preview, apply: (mode, prefer = 'newer') => lib.applyWorldImport(parsed, mode, prefer, false, base), read: () => JSON.stringify(parsed) }
   }
   const { preview, parsed } = await lib.previewSeriesMerge(json, base)

@@ -126,7 +126,7 @@ describe.each(PLACES)('choosing a folder reads it first (D-1, UX-6-1), over $nam
     tick()
     expect((await bindFolder(W, handle(), FILE, place.transport)).found).toBe('same')
     expect(await stateNow()).toBe('in-sync')
-    expect(await autoSaveToFolder(W, stored, () => place.transport)).toBe('in-sync')
+    expect(await autoSaveToFolder(W, { load: stored, transportFor: () => place.transport })).toBe('in-sync')
   })
 
   it('a folder holding another device’s newer copy is never written over by auto-save', async () => {
@@ -140,13 +140,13 @@ describe.each(PLACES)('choosing a folder reads it first (D-1, UX-6-1), over $nam
     expect((await bindFolder(W, handle(), FILE, place.transport)).found).toBe('differs')
     // It was "Not saved yet", with a plain Save, and auto-save wrote over the file.
     expect(await stateNow()).toBe('remote-ahead')
-    expect(await autoSaveToFolder(W, stored, () => place.transport)).toBe('remote-ahead')
+    expect(await autoSaveToFolder(W, { load: stored, transportFor: () => place.transport })).toBe('remote-ahead')
 
     // An edit here too: this device's work goes beside the file, never over it.
     tick()
     await updateCharacter('c-bo', { description: 'a miller, and a liar' })
     expect(await stateNow()).toBe('conflict')
-    expect(await autoSaveToFolder(W, stored, () => place.transport)).toBe('conflict-copy')
+    expect(await autoSaveToFolder(W, { load: stored, transportFor: () => place.transport })).toBe('conflict-copy')
     expect(place.read(FILE)).toBe(theirs)
     expect(place.count()).toBe(2)
   })
@@ -197,14 +197,14 @@ describe.each(PLACES)('Load knows which copy changed what, once the two have agr
       ana.updatedAt = clock
     })
     const binding = await stored()
-    expect(syncBase(binding)).toBeDefined()
+    expect((await syncBase(binding)).at).toBeDefined()
 
-    const { preview, parsed } = await previewWorldMerge(theirs, syncBase(binding))
+    const { preview, parsed } = await previewWorldMerge(theirs, await syncBase(binding))
     expect(preview.known).toBe(true)
     expect(preview.conflicts).toEqual([])
     expect(preview.characters).toEqual({ added: 0, updated: 1 })
 
-    await applyWorldImport(parsed, 'merge', 'local', false, syncBase(binding))
+    await applyWorldImport(parsed, 'merge', 'local', false, await syncBase(binding))
     expect((await db.characters.get('c-ana'))!.description).toBe('a ferrywoman, and a smuggler')
   })
 
@@ -226,11 +226,11 @@ describe.each(PLACES)('Load knows which copy changed what, once the two have agr
     })
     tick()
     await updateCharacter('c-ana', { description: 'mine' })
-    const { preview } = await previewWorldMerge(theirs, syncBase(await stored()))
+    const { preview } = await previewWorldMerge(theirs, await syncBase(await stored()))
     expect(preview.conflicts.map((c) => [c.entity, c.label, c.fields.map((f) => f.field)])).toEqual([['Character', 'Ana', ['description']]])
   })
 
-  it('the world’s own record is merged as any record is, and shown when both changed it', async () => {
+  it('the world’s own record is merged as any record is: two fields changed apart both kept, one changed on both shown (#808)', async () => {
     const theirs = await savedThenChangedThere((f) => {
       const world = f.world as Record<string, unknown>
       world.description = 'OTHER DEVICE WORK'
@@ -238,12 +238,24 @@ describe.each(PLACES)('Load knows which copy changed what, once the two have agr
     })
     tick()
     await updateWorld(W, { name: 'Thaw, renamed here' })
-    const base = syncBase(await stored())
-    const { preview, parsed } = await previewWorldMerge(theirs, base)
-    expect(preview.conflicts.map((c) => c.entity)).toEqual(['World'])
-    // It took the incoming world whole, so the name given here was lost.
-    await applyWorldImport(parsed, 'merge', 'local', false, base)
-    expect((await db.worlds.get(W))!.name).toBe('Thaw, renamed here')
+    const base = await syncBase(await stored())
+    const apart = await previewWorldMerge(theirs, base)
+    // The name was changed here and the description there: nothing to choose between.
+    expect(apart.preview.conflicts).toEqual([])
+    await applyWorldImport(apart.parsed, 'merge', 'local', false, base)
+    const world = (await db.worlds.get(W))!
+    expect(world.name).toBe('Thaw, renamed here')
+    expect(world.description).toBe('OTHER DEVICE WORK')
+
+    // The same field changed on both is shown, with each side's value.
+    tick()
+    await updateWorld(W, { description: 'MY WORK' })
+    const both = JSON.parse(theirs)
+    both.world.description = 'THEIR NEWER WORK'
+    const { preview } = await previewWorldMerge(JSON.stringify(both), base)
+    expect(preview.conflicts.map((c) => [c.entity, c.fields.map((x) => [x.field, x.local, x.incoming])])).toEqual([
+      ['World', [['description', 'MY WORK', 'THEIR NEWER WORK']]],
+    ])
   })
 
   it('without a time they last agreed, it says it cannot tell', async () => {
@@ -271,7 +283,7 @@ describe.each(PLACES)('after a load, over $name', ({ make }) => {
     place.put(FILE, theirs)
     tick()
 
-    const base = syncBase(await stored())
+    const base = await syncBase(await stored())
     await applyWorldImport(JSON.parse(theirs), 'merge', 'newer', false, base)
     const kept = await mergeKept(W, theirs)
     expect(kept).toBe(true)
@@ -281,7 +293,7 @@ describe.each(PLACES)('after a load, over $name', ({ make }) => {
     expect(await stateNow()).toBe('local-ahead')
 
     tick()
-    expect(await autoSaveToFolder(W, stored, () => place.transport)).toBe('saved')
+    expect(await autoSaveToFolder(W, { load: stored, transportFor: () => place.transport })).toBe('saved')
     const written = JSON.parse(place.read(FILE))
     expect(characterIn(written, 'c-bo').description).toBe('mine, unsaved')
     expect(characterIn(written, 'c-ana').description).toBe('theirs')
@@ -296,7 +308,7 @@ describe.each(PLACES)('after a load, over $name', ({ make }) => {
     const theirs = await otherDevicesCopy((f) => { characterIn(f, 'c-ana').description = 'theirs'; characterIn(f, 'c-ana').updatedAt = clock })
     place.put(FILE, theirs)
     tick()
-    await applyWorldImport(JSON.parse(theirs), 'merge', 'newer', false, syncBase(await stored()))
+    await applyWorldImport(JSON.parse(theirs), 'merge', 'newer', false, await syncBase(await stored()))
     expect(await mergeKept(W, theirs)).toBe(false)
     const pulled = await markPulled(W, await stored(), { kept: false }, place.transport)
     expect(pulled.baseAt).toBe(clock)
@@ -314,7 +326,7 @@ describe.each(PLACES)('after a load, over $name', ({ make }) => {
     expect(JSON.parse(theirs).world).not.toHaveProperty('wordTarget')
     tick()
 
-    const load = await previewSyncFile(W, theirs, syncBase(await stored()))
+    const load = await previewSyncFile(W, theirs, await syncBase(await stored()))
     await load.apply('merge')
     expect(await mergeKept(W, load.read())).toBe(false)
     // Read raw, the same merge looked as if it had kept work of this device's.

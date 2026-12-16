@@ -23,6 +23,8 @@ export interface FolderBinding {
    */
   lastSyncedSeq?: number | string
   lastPushedFileModified?: number
+  /** The place's own version of the file as this device last wrote or read it (\`SyncMeta.rev\`, #808). */
+  lastPushedRev?: string
   /**
    * The side file auto-save is currently writing to because the bound file
    * diverged. Reused for the whole divergence rather than minted per tick, and
@@ -43,11 +45,19 @@ export interface FolderBinding {
 
 const DB_NAME    = 'pw-folder-sync'
 const STORE_NAME = 'bindings'
+/** The last copy this device and the folder both held, per world (#808): a merge's ancestor. */
+const ANCESTORS  = 'ancestors'
 
 function openDb(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
-    const req = indexedDB.open(DB_NAME, 1)
-    req.onupgradeneeded = () => req.result.createObjectStore(STORE_NAME, { keyPath: 'worldId' })
+    // 2 adds the ancestors (#808). Each store is made only where missing, so a
+    // database at 1 keeps its bindings.
+    const req = indexedDB.open(DB_NAME, 2)
+    req.onupgradeneeded = () => {
+      const names = req.result.objectStoreNames
+      if (!names.contains(STORE_NAME)) req.result.createObjectStore(STORE_NAME, { keyPath: 'worldId' })
+      if (!names.contains(ANCESTORS)) req.result.createObjectStore(ANCESTORS, { keyPath: 'worldId' })
+    }
     req.onsuccess = () => resolve(req.result)
     req.onerror   = () => reject(req.error)
   })
@@ -73,13 +83,52 @@ export async function loadFolderBinding(worldId: string): Promise<FolderBinding 
   })
 }
 
+/** Forget a world's folder, and with it what the two last agreed on. */
 export async function clearFolderBinding(worldId: string): Promise<void> {
   const db = await openDb()
   return new Promise((resolve, reject) => {
-    const tx = db.transaction(STORE_NAME, 'readwrite')
+    const tx = db.transaction([STORE_NAME, ANCESTORS], 'readwrite')
     tx.objectStore(STORE_NAME).delete(worldId)
+    tx.objectStore(ANCESTORS).delete(worldId)
     tx.oncomplete = () => { db.close(); resolve() }
     tx.onerror    = () => { db.close(); reject(tx.error) }
+  })
+}
+
+/**
+ * Keep \`text\`, a copy of the world's file, as the last copy this device and
+ * the folder both held (#808): what a merge compares each side with. Its
+ * pictures are left out, since a merge reads only records; \`null\` forgets it,
+ * where what they last agreed on is not known.
+ */
+export async function saveAncestor(worldId: string, text: string | null): Promise<void> {
+  let kept: string | null = null
+  if (text !== null) {
+    try {
+      const file = JSON.parse(text) as Record<string, unknown>
+      kept = JSON.stringify({ ...file, blobs: [] })
+    } catch {
+      kept = null
+    }
+  }
+  const db = await openDb()
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(ANCESTORS, 'readwrite')
+    if (kept === null) tx.objectStore(ANCESTORS).delete(worldId)
+    else tx.objectStore(ANCESTORS).put({ worldId, text: kept })
+    tx.oncomplete = () => { db.close(); resolve() }
+    tx.onerror    = () => { db.close(); reject(tx.error) }
+  })
+}
+
+/** The last copy this device and the folder both held, or null where it is not known. */
+export async function loadAncestor(worldId: string): Promise<string | null> {
+  const db = await openDb()
+  return new Promise((resolve, reject) => {
+    const tx  = db.transaction(ANCESTORS, 'readonly')
+    const req = tx.objectStore(ANCESTORS).get(worldId)
+    req.onsuccess = () => { db.close(); resolve((req.result as { text?: string } | undefined)?.text ?? null) }
+    req.onerror   = () => { db.close(); reject(req.error) }
   })
 }
 

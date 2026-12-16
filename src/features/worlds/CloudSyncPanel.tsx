@@ -13,7 +13,7 @@ import { plural } from '@/lib/plural'
 import { previewSyncFile } from './cloudSyncHelpers'
 import {
   pushWorldToFolder, markPulled, mergeKept, seriesFileName, syncBase,
-  bindFolder, bindBeside, writeSideCopy, worldCounts, readSyncCopy,
+  bindFolder, bindBeside, writeSideCopy, worldCounts, readSyncCopy, type SyncCopy,
 } from './folderSyncRunner'
 import { FOLDER_SYNC_LABELS, NO_PERMISSION_LABEL, beforeLoadCopyName, needsAttention, type FolderSyncState } from '@/lib/folderSyncState'
 import type { BackupState } from '@/lib/backupStanding'
@@ -58,6 +58,8 @@ export function CloudSyncPanel({ worldId, worldName }: { worldId: string; worldN
     apply: (mode: 'replace' | 'merge', prefer?: ConflictPreference) => Promise<string>
     /** The folder's file as the load read it, to tell after a merge whether this device kept work it lacks. */
     read: () => string
+    /** The file as read, with the version it was read at: what the load records as agreed (#808 review). */
+    copy: SyncCopy
   } | null>(null)
   const [confirmReplace, setConfirmReplace] = useState<{ copyName: string; chapters: number; scenes: number } | null>(null)
   const [beside, setBeside] = useState<BesideOffer | null>(null)
@@ -177,12 +179,13 @@ export function CloudSyncPanel({ worldId, worldName }: { worldId: string; worldN
     try {
       if (!(await ensurePermission(binding.handle))) { setStatus(refused); return }
       // With its pictures put back from the folder's \`blobs/\` (#807).
-      const json = await readSyncCopy(binding)
-      if (json === null) { setStatus({ text: `There is no “${binding.fileName}” in the folder to load.`, error: true }); return }
+      const copy = await readSyncCopy(binding)
+      if (copy === null) { setStatus({ text: `There is no “${binding.fileName}” in the folder to load.`, error: true }); return }
       // Preview diff before committing — shows LoadPreviewDialog. The base says
       // which of the differences this device made and which the folder's copy did.
-      const result = await previewSyncFile(binding.worldId, json, syncBase(binding))
-      setLoadPreview(result)
+      const result = await previewSyncFile(binding.worldId, copy.text, await syncBase(binding))
+      // The copy is kept with it, so the load records the version it read (#808 review).
+      setLoadPreview({ ...result, copy })
     } catch (e) {
       setStatus({ text: (e as Error).message, error: true })
     } finally {
@@ -203,7 +206,7 @@ export function CloudSyncPanel({ worldId, worldName }: { worldId: string; worldN
       // read it as the folder being ahead of us — unless a merge kept work of
       // ours the folder lacks, which then has to reach it.
       const kept = mode === 'merge' && await mergeKept(binding.worldId, loadPreview.read())
-      await markPulled(binding.worldId, binding, { kept })
+      await markPulled(binding.worldId, binding, { kept, pulled: loadPreview.copy })
       setStatus({ text: mode === 'merge'
         ? `Loaded and merged — ${clockSaid(Date.now())}.${kept ? ' What this device had that the folder did not is saved to it next.' : ''}`
         : `Loaded, replacing this device’s copy — ${clockSaid(Date.now())}.${keptAs ? ` This device’s copy was kept in the folder as “${keptAs}”.` : ''}` })
