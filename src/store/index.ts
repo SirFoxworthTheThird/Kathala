@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import { DEFAULT_READING_TYPE, coerceReadingType, type ReadingType } from '@/lib/readingType'
+import { coerceReferenceByWorld, type ReferenceTarget } from '@/lib/referencePane'
 import type { HeldPlace } from '@/lib/playbackPlace'
 
 
@@ -165,13 +166,26 @@ interface UISlice {
   setTimelineTab: (worldId: string, tab: string | null) => void
   setBinderOpen: (open: boolean) => void
   /**
-   * Whether the Page has Notes or Research open beside it on a wide screen.
-   * The panel takes the binder's column while it is open, rather than both
-   * standing beside the prose (UX-2-19: at 1280 the page was 364px wide).
+   * Whether the Page has Notes, Research, or Reference open beside it on a wide
+   * screen. The panel takes the binder's column while it is open, rather than
+   * both standing beside the prose (UX-2-19: at 1280 the page was 364px wide).
    * Set by the Page; not remembered.
    */
   pageAside: boolean
   setPageAside: (open: boolean) => void
+  /**
+   * Last pinned target in the Manuscript Page's Reference Pane, per world (#804).
+   * Persisted so reopening a world's Page remembers what was pinned beside it.
+   */
+  referenceByWorld: Record<string, ReferenceTarget>
+  setWorldReference: (worldId: string, target: ReferenceTarget | null) => void
+  /**
+   * Ephemeral cross-component handoff (e.g. Search Ctrl+K "Open beside") telling
+   * the Manuscript Page to open its Reference Pane on a specific target (#804, #806).
+   * Not persisted.
+   */
+  pendingReference: ReferenceTarget | null
+  setPendingReference: (target: ReferenceTarget | null) => void
   selectedLocationMarkerId: string | null
   setSelectedLocationMarkerId: (id: string | null) => void
   selectedCharacterId: string | null
@@ -247,6 +261,7 @@ export const useAppStore = create<AppStore>()(
         pendingFocusRouteId: null,
         pendingFocusRegionId: null,
         pendingFocusMarkerId: null,
+        pendingReference: null,
       })),
 
       // Event (the global time cursor — replaces activeChapterId)
@@ -413,6 +428,15 @@ export const useAppStore = create<AppStore>()(
       setBinderOpen: (open) => set({ binderOpen: open }),
       pageAside: false,
       setPageAside: (open) => set({ pageAside: open }),
+      referenceByWorld: {},
+      setWorldReference: (worldId, target) => set((state) => {
+        const next = { ...state.referenceByWorld }
+        if (target) next[worldId] = target
+        else delete next[worldId]
+        return { referenceByWorld: next }
+      }),
+      pendingReference: null,
+      setPendingReference: (target) => set({ pendingReference: target }),
       layoutByWorld: {},
       setTimelineLayout: (worldId, layout) => set((state) => ({ layoutByWorld: { ...state.layoutByWorld, [worldId]: layout } })),
       tabByWorld: {},
@@ -484,6 +508,7 @@ export const useAppStore = create<AppStore>()(
           activeEventId,
           readingType: coerceReadingType(p.readingType),
           layoutByWorld: coerceLayouts(p.layoutByWorld),
+          referenceByWorld: coerceReferenceByWorld(p.referenceByWorld),
           pinnedNavTools: Array.isArray(p.pinnedNavTools)
             ? [...new Set(
                 p.pinnedNavTools
@@ -509,6 +534,7 @@ export const useAppStore = create<AppStore>()(
         binderOpen: state.binderOpen,
         layoutByWorld: state.layoutByWorld,
         tabByWorld: state.tabByWorld,
+        referenceByWorld: state.referenceByWorld,
         barScope: state.barScope,
         barCollapsed: state.barCollapsed,
         searchWholeWord: state.searchWholeWord,
