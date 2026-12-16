@@ -7,6 +7,9 @@ import {
   type PictureSources, type StoredBlob,
 } from '@/lib/blobSync'
 import { MemoryTransport } from '@/test/memoryTransport'
+import { bindFolder, readFolderSyncState } from '@/features/worlds/folderSyncRunner'
+import { clearFolderBinding, loadFolderBinding } from '@/lib/folderSync'
+import { FakeFolder } from '@/test/fakeFolder'
 
 /**
  * A synced copy's pictures kept apart from its text (#807): listed by hash in
@@ -165,5 +168,30 @@ describe('a synced copy imported without its blobs folder', () => {
     expect(await db.blobs.get('listed-elsewhere')).toBeUndefined()
     // A picture the file does not name is still replaced away, as a backup's import always has.
     expect(await db.blobs.get('not-in-file')).toBeUndefined()
+  })
+})
+
+describe('choosing a folder whose copy names a picture that has not arrived', () => {
+  const W = 'w-arriving'
+
+  beforeEach(async () => {
+    await Promise.all(db.tables.map((t) => t.clear()))
+    await clearFolderBinding(W)
+    await db.worlds.put({ id: W, name: 'Arriving', description: '', coverImageId: null, theme: null, continuityStaleThreshold: 5, createdAt: 1, updatedAt: 1 } as never)
+  })
+
+  it('is a newer copy in the folder, not an error, and not up to date', async () => {
+    const place = new MemoryTransport()
+    const file = JSON.parse(await serializeWorldForSync(W))
+    // The same world as here, and one picture listed whose file is not in the place yet.
+    await place.writeText('Arriving.pwk', JSON.stringify({ ...file, blobs: [{ id: 'p', worldId: W, mimeType: 'image/png', sha256: 'c'.repeat(64), createdAt: 1 }] }))
+    const found = await bindFolder(W, new FakeFolder().handle, 'Arriving.pwk', place)
+    expect(found.found).toBe('differs')
+    expect((await readFolderSyncState(W, (await loadFolderBinding(W))!, place)).state).toBe('remote-ahead')
+
+    // The same file with nothing listed is this device's copy: up to date.
+    await clearFolderBinding(W)
+    await place.writeText('Arriving.pwk', JSON.stringify(file))
+    expect((await bindFolder(W, new FakeFolder().handle, 'Arriving.pwk', place)).found).toBe('same')
   })
 })
