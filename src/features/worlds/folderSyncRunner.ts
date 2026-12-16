@@ -1,5 +1,5 @@
 import { saveFolderBinding, loadFolderBinding, clearFolderBinding, checkPermission, saveAncestor, loadAncestor, type FolderBinding } from '@/lib/folderSync'
-import { db, bibleOf, proseRevision } from '@/db/database'
+import { db, bibleOf } from '@/db/database'
 import { latestSeq } from '@/db/hooks/useOperations'
 import { resolveFolderSyncState, conflictCopyName, numberedName, planSyncAction, MERGED_UNSAVED, type FolderSyncState } from '@/lib/folderSyncState'
 import { fileWorld, sameWorldFile } from '@/lib/syncFile'
@@ -109,13 +109,28 @@ export async function syncVersion(key: string): Promise<number | string> {
 }
 
 /**
- * How far a world's prose has moved here (#808 review): its scenes' texts are
- * saved outside the journal, so its seq never saw one written. The count of
- * every write to them on this device (\`proseRevision\`), which no clock moves.
+ * What a world's prose holds, as a fingerprint (#814 reviews). A scene's text
+ * is saved outside the journal, so the journal's seq never saw one written.
+ * A count of rows and the latest time missed an edit stamped by a clock
+ * running behind; a counter kept beside the prose missed one when the counter
+ * could not be written. The texts themselves cannot miss: each scene's id and
+ * text, in scene order, hashed (FNV-1a, two seeds), so the mark moves exactly
+ * when the prose differs, whatever wrote it.
  */
 async function proseMark(worldId: string): Promise<string> {
-  const revision = proseRevision(worldId)
-  return revision ? `~p${revision}` : ''
+  const rows = await db.sceneTexts.where('worldId').equals(worldId).toArray()
+  if (rows.length === 0) return ''
+  rows.sort((a, b) => (a.eventId < b.eventId ? -1 : a.eventId > b.eventId ? 1 : 0))
+  let h1 = 0x811c9dc5, h2 = 0x01000193 ^ 0x5bd1e995
+  for (const r of rows) {
+    const s = `${r.eventId}\u0000${r.text}\u0001`
+    for (let i = 0; i < s.length; i++) {
+      const c = s.charCodeAt(i)
+      h1 = Math.imul(h1 ^ c, 0x01000193)
+      h2 = Math.imul(h2 ^ c, 0x01000193) ^ (h2 >>> 15)
+    }
+  }
+  return `~p${(h1 >>> 0).toString(36)}.${(h2 >>> 0).toString(36)}`
 }
 
 /**

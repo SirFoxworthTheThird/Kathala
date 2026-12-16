@@ -112,12 +112,18 @@ The owner's review of #814 found five gaps, and the Codex review a sixth; each i
 
 The owner's second review found four more gaps in prose, each reproduced over both places and fixed:
 
-7. **A prose edit stamped by a clock running behind didn't reach the folder.** The prose mark (row count and latest time) didn't move when an edit was stamped before another scene's latest time. Every write to `sceneTexts` now moves a per-world prose revision on this device (`proseRevision`, a Dexie hook that also catches clears, splits and imports). That revision is in the sync version, and no clock moves it.
+7. **A prose edit stamped by a clock running behind didn't reach the folder.** The prose mark (row count and latest time) didn't move when an edit was stamped before another scene's latest time. Every write to `sceneTexts` now moves a per-world prose revision on this device (`proseRevision`, a Dexie hook that also catches clears, splits and imports). That revision went into the sync version, so no clock decided it. The third review replaced it with a fingerprint of the prose (11 below).
 8. **The word count could come from the rejected draft.** It was merged as a field of its own. It's now recomputed from whichever text the merge keeps.
 9. **Two first drafts of one scene were both kept, and never asked about.** Each device's first save mints its own row id. Prose is now matched by scene (`eventId`) in both the preview and the merge, keeping this device's row id, so the two drafts are a conflict and either choice leaves one row.
 10. **A cleared scene came back.** Clearing deletes the row, and prose leaves no tombstone. Against the ancestor, a row the other copy lacks and this copy has unchanged was cleared there, and is now deleted here. One this copy rewrote meanwhile is a conflict, and the choice decides it. The reverse case, cleared here and rewritten there, is a conflict too.
 
-The round-trip harness keeps each device's prose revision with its journal: one browser's `localStorage` is shared by the simulated devices, as the lesson from #808 says.
+### The third review
+
+Three more, each reproduced over both places and fixed:
+
+11. **A failed counter write hid an edit.** If `localStorage` refused the prose revision (`QuotaExceededError`), the prose was saved but sync read *Up to date*. The counter is gone. The sync version now carries a fingerprint of the prose itself: each scene's id and text, in scene order, hashed (FNV-1a, two seeds). It moves exactly when the prose differs, whatever wrote it, and no clock or second store can miss it. Reading every scene's text costs what auto-save's own watch already pays on each change.
+12. **Two first drafts slipped past when one clock ran behind.** Where the last copy both held has no prose for the scene, both copies added theirs. They are now compared as two changes, and drafts that differ are asked about, whatever the clocks say.
+13. **Settled first drafts were sent back and forth.** Each copy kept its own row id for the scene, so the two never compared the same, and each pull wrote the folder again. A prose row matched by scene now takes the other copy's id, deleting the row under the old one. Both copies converge on one id, and the next check reads *in sync*.
 
 ## Not done, and why
 

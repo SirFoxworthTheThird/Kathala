@@ -1815,8 +1815,13 @@ function mergeTable<T extends { id: string }>(
  *
  * - **By scene, not by row.** Each copy's first save of a scene mints its own
  *   row id, so two first drafts of one scene were two rows, both kept, and
- *   never asked about. Rows are matched by \`eventId\`, and this device's id is
- *   kept.
+ *   never asked about. Rows are matched by \`eventId\`, and the row takes the
+ *   other copy's id, so both copies come to hold one id per scene: kept apart,
+ *   each copy's own id made the two differ for ever, and each load wrote the
+ *   folder again (#814 review). The row here under its old id is deleted.
+ * - **Two first drafts are both changes,** whatever the clocks say. Where the
+ *   last copy both held is known and has no prose for the scene, each copy
+ *   added its own, and drafts that differ are asked about (#814 review).
  * - **A missing row is a clear.** Clearing a scene deletes its row, and prose is
  *   outside the journal, so no tombstone says so. Against the ancestor, a row
  *   one copy lacks that the other has unchanged was cleared, and goes; one the
@@ -1856,11 +1861,15 @@ function mergeProse(
       else result.push(loc)
       continue
     }
-    const theirs = { ...inc, id: loc.id }
-    if (sameRecord(loc, theirs)) { result.push(loc); continue }
-    const merged = anc
-      ? mergeAgainst(loc, theirs, { ...anc, id: loc.id }, prefer)
-      : mergeRecords(loc, theirs, prefer, changedBy(loc, theirs, base.at))
+    // One id per scene on both copies: the other copy's.
+    const mine = inc.id === loc.id ? loc : { ...loc, id: inc.id }
+    if (mine !== loc) removed.push(loc.id)
+    if (sameRecord(mine, inc)) { result.push(mine); continue }
+    // No prose for the scene in the copy both last held: both added theirs.
+    const before = anc ? { ...anc, id: inc.id } : base.ancestor ? { id: inc.id, worldId: inc.worldId, eventId: inc.eventId } : undefined
+    const merged = before
+      ? mergeAgainst(mine, inc, before, prefer)
+      : mergeRecords(mine, inc, prefer, changedBy(mine, inc, base.at))
     result.push(counted(merged.record))
     const asked = merged.conflicts.filter((f) => f.field === 'text')
     if (asked.length > 0) conflicts.push({ id: loc.id, label: label(loc), fields: asked })

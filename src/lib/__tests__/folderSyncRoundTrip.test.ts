@@ -1,6 +1,6 @@
 import 'fake-indexeddb/auto'
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
-import { db, proseRevision, setProseRevision } from '@/db/database'
+import { db } from '@/db/database'
 import { applyWorldImport, serializeWorldForSync } from '@/lib/exportImport'
 import { updateEvent } from '@/db/hooks/useTimeline'
 import { deleteCharacter } from '@/db/hooks/useCharacters'
@@ -83,8 +83,6 @@ interface Device {
   binding: FolderBinding
   /** The last copy it and the folder both held (#808): kept per device, as the folder-sync store is. */
   ancestor: string | null
-  /** How often its prose was written (#814 review): per device, as \`localStorage\` is. */
-  proseRevision: number
 }
 
 function newDevice(name: string): Device {
@@ -93,7 +91,6 @@ function newDevice(name: string): Device {
     image: null,
     journal: [],
     ancestor: null,
-    proseRevision: 0,
     binding: {
       worldId: W,
       handle: place.handle,
@@ -121,8 +118,6 @@ async function on<T>(device: Device, fn: () => Promise<T>): Promise<T> {
   await clearAll()
   if (device.image) await applyWorldImport(JSON.parse(device.image), 'replace')
   if (device.journal.length) await db.operations.bulkPut(device.journal)
-  // Restoring the image wrote its prose, which this device did not do now.
-  setProseRevision(W, device.proseRevision)
   await saveAncestor(W, device.ancestor)
   // The folder-sync store is one per browser, so each device's binding is put back too.
   await saveFolderBinding(device.binding)
@@ -130,7 +125,6 @@ async function on<T>(device: Device, fn: () => Promise<T>): Promise<T> {
   device.image = await serializeWorldForSync(W)
   device.journal = await db.operations.where('worldId').equals(W).toArray()
   device.ancestor = await loadAncestor(W)
-  device.proseRevision = proseRevision(W)
   return result
 }
 
@@ -780,5 +774,72 @@ describe.each(PLACES)('a world shared through $name', ({ make }) => {
       await load.apply('merge', 'incoming')
       expect(await proseOf('ev-1')).toEqual([])
     })
+  })
+
+  // ── Found in the third review (#814) ───────────────────────────────────────
+
+  it('two first drafts are asked about even when one device’s clock runs behind, and the choice is honoured (#814 review)', async () => {
+    const { a, b } = await twoDevices()
+    tick()
+    await on(a, async () => {
+      const now = clock
+      clock -= 60_000
+      await setSceneText(W, 'ev-1', 'A’s first draft.')
+      clock = now
+      tick()
+      expect(await look(a)).toBe('saved')
+    })
+    tick()
+    await on(b, async () => {
+      await setSceneText(W, 'ev-1', 'B’s first draft.')
+      const load = await previewSyncFile(W, (await readSyncCopy(b.binding, place.transport))!.text, await syncBase(b.binding))
+      expect(load.preview.conflicts.map((c) => [c.entity, c.fields.map((f) => [f.field, f.local, f.incoming])])).toEqual([
+        ['Prose', [['text', 'B’s first draft.', 'A’s first draft.']]],
+      ])
+      await load.apply('merge', 'incoming')
+      expect((await proseOf('ev-1')).map((t) => t.text)).toEqual(['A’s first draft.'])
+    })
+  })
+
+  it('once two first drafts are settled, the devices agree and stop sending the file back and forth (#814 review)', async () => {
+    const { a, b } = await twoDevices()
+    tick()
+    await on(a, async () => { await setSceneText(W, 'ev-1', 'A’s first draft.'); tick(); expect(await look(a)).toBe('saved') })
+    tick()
+    await on(b, async () => {
+      await setSceneText(W, 'ev-1', 'B’s first draft.')
+      const copy = (await readSyncCopy(b.binding, place.transport))!
+      const load = await previewSyncFile(W, copy.text, await syncBase(b.binding))
+      await load.apply('merge', 'local')
+      b.binding = await markPulled(W, b.binding, { kept: await mergeKept(W, load.read()), pulled: copy }, place.transport)
+      tick()
+      expect(await look(b)).toBe('saved')
+    })
+    tick()
+    await on(a, async () => {
+      expect(await look(a)).toBe('pulled')
+      expect((await proseOf('ev-1')).map((t) => t.text)).toEqual(['B’s first draft.'])
+      tick()
+      expect(await look(a)).toBe('in-sync')
+    })
+    tick()
+    await on(b, async () => { expect(await look(b)).toBe('in-sync') })
+    // One id for the scene's prose, the same on both.
+    const ids = async (d: Device) => on(d, async () => (await proseOf('ev-1')).map((t) => t.id))
+    expect(await ids(a)).toEqual(await ids(b))
+    // Eight device boots over a real folder: longer than the default five seconds when the suite is busy.
+  }, 20_000)
+
+  it('a prose edit is seen whatever else fails to be written beside it (#814 review)', async () => {
+    const { b } = await twoDevicesWithProse({ 'ev-1': 'The ferry left.' })
+    tick()
+    await on(b, async () => {
+      const setItem = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new DOMException('full', 'QuotaExceededError') })
+      await setSceneText(W, 'ev-1', 'The ferry left at noon.')
+      setItem.mockRestore()
+      expect(await stateOf(b)).toBe('local-ahead')
+      expect(await look(b)).toBe('saved')
+    })
+    expect(JSON.parse(place.read(FILE)).sceneTexts[0].text).toBe('The ferry left at noon.')
   })
 })
