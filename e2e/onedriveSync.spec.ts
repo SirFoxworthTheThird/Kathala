@@ -24,7 +24,11 @@ type Db = Record<string, {
 
 const DAY = 24 * 3600_000
 
+/** How long the token endpoint takes to answer a code: a slow one lands after the page's first look. */
+const exchange = { delay: 0 }
+
 async function withOneDrive(page: Page): Promise<FakeOneDrive> {
+  exchange.delay = 0
   const onedrive = new FakeOneDrive()
   let clock = Date.now()
   onedrive.now = () => clock
@@ -38,6 +42,7 @@ async function withOneDrive(page: Page): Promise<FakeOneDrive> {
       const req = route.request()
       const headers = Object.fromEntries(Object.entries(await req.allHeaders()).map(([k, v]) => [k.toLowerCase(), v]))
       const buffer = req.postDataBuffer()
+      if (exchange.delay && buffer?.toString().includes('grant_type=authorization_code')) await new Promise((r) => setTimeout(r, exchange.delay))
       const res = onedrive.handle({ url: req.url(), method: req.method(), headers, body: buffer ? new Uint8Array(buffer) : null })
       await route.fulfill({ status: res.status, headers: { ...res.headers, 'Access-Control-Allow-Origin': '*' }, body: Buffer.from(res.body) })
     })
@@ -123,9 +128,11 @@ test.describe('OneDrive', () => {
     await expect(sync.getByText('Kathala’s connection to OneDrive has ended — Microsoft keeps a browser connected for about a day — so nothing is saved there. Connect OneDrive to carry on.')).toBeVisible()
     expect(onedrive.calls).toContain('token refresh_token')
 
+    // The exchange lands after the page has looked once and found no account: the standing is told, not left for its next look.
+    exchange.delay = 3000
     await sync.getByRole('button', { name: 'Connect OneDrive' }).click()
     await expect(page).toHaveURL(/#\/worlds\/.*\/settings$/)
-    await expect(sync.getByText('Up to date', { exact: true })).toBeVisible()
+    await expect(sync.getByText('Up to date', { exact: true })).toBeVisible({ timeout: 10_000 })
     await expect(chip).toHaveAccessibleName('Backup: Backed up just now')
   })
 
