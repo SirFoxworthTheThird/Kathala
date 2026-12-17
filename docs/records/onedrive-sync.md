@@ -1,0 +1,126 @@
+# OneDrive: keep a world in a personal OneDrive
+
+**Asked for by the owner** after the OneDrive experiment ([onedrive-experiment.md](onedrive-experiment.md)), as a daily-sign-in option for personal Microsoft accounts. It's built on #807 (the transport), #808 (automatic sync, the three-way merge) and #810 (Dropbox, whose sign-in it now shares).
+
+**Code:**
+- `src/lib/oauth.ts`: the shared sign-in, taken out of `dropbox.ts`;
+- `src/lib/onedrive.ts`: sign-in and tokens;
+- `src/lib/transports/onedrive.ts`: the transport, the guard check, and the worlds in the folder;
+- `src/lib/signInReturn.ts`: the return, for either cloud;
+- `src/features/worlds/CloudAccountGroup.tsx`, `CloudSyncPanel.tsx`, `OpenFromOneDriveDialog.tsx`, `OpenFromDropboxDialog.tsx` (now `OpenFromCloudDialog`), `WorldSelectorView.tsx`.
+
+**Status:** built and tested against a OneDrive held in memory, in unit tests and in Chromium. **Not yet run against Microsoft:** that needs an app registration by the owner (below), and the experiment's six checks (its *Conclusion*) are the first things to run with it.
+
+## Before it can be used
+
+Microsoft only lets a registered app connect. The owner registers one in Microsoft Entra (free):
+- **Supported account types:** *Personal Microsoft accounts only*. The app folder exists for personal accounts only, and the sign-in uses the `consumers` authority.
+- **Platform:** *Single-page application*. Only that platform's code may be redeemed from a page. The redirect URIs are the published app's address, with its trailing `/`, and `http://localhost:5173/` for development.
+- **API permissions (delegated):** `Files.ReadWrite.AppFolder`, `offline_access`, `openid` and `profile`.
+- **Name:** *Kathala*, since the app folder is named after the app: `Apps/Kathala`.
+- **Build:** the client id goes into the build as `VITE_ONEDRIVE_CLIENT_ID`. It is public, like Dropbox's key.
+  - **The dev site** takes it from the repository variable `ONEDRIVE_CLIENT_ID` (`deploy-dev.yml`). The shared-origin caution in `docs/records/810-dropbox.md` holds here too.
+  - **The released site** takes it from Netlify's environment.
+
+With no client id, OneDrive isn't shown anywhere. Browser tests set one at run time in an e2e build only (`kathala-e2e-onedrive-client-id`).
+
+## What it is built on
+
+**Measured** by the experiment, in Chromium with fake credentials:
+- Microsoft's token endpoint and Graph's `approot` calls let a page in, with `If-Match` allowed and `ETag` exposed.
+- The token endpoint takes the PKCE grant with no secret, as far as it judged the request at all (it refused the fake code first).
+
+**From Microsoft's documentation, not measured:**
+- **The sign-in lasts a day.** A browser app's refresh token lasts about a day from signing in, and a refresh doesn't extend it. Refresh tokens rotate.
+- **The app folder** is for personal accounts only.
+- **`If-Match` on a simple upload** isn't in the published contract.
+- **Content** is read from `@microsoft.graph.downloadUrl`, on another host.
+
+So the design takes each of those as it stands, and says or checks what it can't change:
+- **The day.** A refused refresh forgets the account, as a revoked Dropbox connection does. Backup then pauses visibly, on the chip and in the panel, with *Connect OneDrive*. The panel, the dialog and the guide say *about a day* before anyone relies on it.
+- **Rotation.** Each refresh's new refresh token is kept: kept old, the next refresh would fail an hour in.
+- **The undocumented guard.** `checkOneDrive` tries it both ways before a world is kept in OneDrive: a stale `If-Match` must be refused, a current one let through, and `conflictBehavior=fail` refused where a file is there. A OneDrive that writes over a newer copy is not kept in, and the panel says why.
+- **The download host.** It gets no token, as Microsoft asks. Its CORS is the one thing the experiment could not reach, so a failure there says so plainly.
+
+## What changed
+
+**Sign-in, shared** (`src/lib/oauth.ts`), all taken out of `dropbox.ts`:
+- the PKCE redirect and what the return needs;
+- the return, routed to the cloud whose sign-in left its state;
+- the notices;
+- the account store;
+- the single shared refresh, written only over the account it was made for, which now keeps a rotated refresh token.
+
+Dropbox keeps every export it had. Its tests pass unchanged; one browser spec changed (below).
+
+**OneDrive's sign-in** (`src/lib/onedrive.ts`):
+- the `consumers` authority, with scopes `openid profile offline_access Files.ReadWrite.AppFolder`;
+- the account's name read from the ID token, so there is no Graph `User.Read` scope;
+- `signedInAt` kept;
+- *Sign out* forgets the tokens here. A browser app has no endpoint to revoke them, and the refresh token ends within a day in any case.
+
+**The transport** (`src/lib/transports/onedrive.ts`):
+- **Addressing:** items by path under `/me/drive/special/approot`, and a rev is the item's `eTag`.
+- **Writes:** a write at a rev is `PUT …/content` with `If-Match`, refused with 412. A write only where there is no file adds `conflictBehavior=fail`, refused with 409.
+- **Reads:** content comes from the download URL with no token. The item is then looked at again, and a file changed meanwhile is read again, so the text and its rev agree.
+- **Pictures:** `blobs/` is made once. Listings page through `@odata.nextLink`.
+
+**Screens:**
+- **Cloud Sync:** a shared `CloudAccountGroup` for Dropbox and OneDrive (Connect, Keep in, Sign out of). OneDrive's says the connection lasts about a day. *Backup paused* and the chip name the ended connection and *Connect OneDrive*. The blurb names every place offered.
+- **The world list:** *Open from OneDrive*, sharing Open from Dropbox's dialog (`OpenFromCloudDialog`).
+- **Help** and the guide, with a screenshot, `docs/images/171-sync-onedrive.png`.
+
+**Found on the way:** two cloud specs, Dropbox's and WebDAV's, checked the conflict copy as soon as *Saved to a conflict copy* showed. The label can show before the copy's upload lands. Dropbox's failed once that way under the load of three specs at a time, and passed alone. Both now wait for the copy.
+
+## Tests
+
+**Unit**
+- **`syncTransport.test.ts`:** the shared contract now runs over OneDrive too, against `src/test/fakeOneDrive.ts`.
+  - **The fake is strict on sign-in:** it checks the PKCE verifier and redirect, gives a refresh token only for `offline_access`, rotates refresh tokens, and ends them a day after signing in (AADSTS700084).
+  - **And on files:** it refuses a stale `If-Match` (412), refuses `conflictBehavior=fail` where a file is there (409), and refuses an upload into a missing folder. Content comes from a separate download host.
+- **`onedriveAuth.test.ts`:**
+  - offered only with a key, and never in the desktop app;
+  - the scopes;
+  - a return routed by its state, between the two clouds;
+  - a declined return said;
+  - a return no sign-in here started, dropped;
+  - the exchange with its verifier, a wrong verifier refused with Microsoft's reason, and the name read;
+  - rotation kept;
+  - a day on: the account forgotten, and `hasAccess` false;
+  - renewals not announced;
+  - the ID token read;
+  - sign-out.
+- **`onedriveTransport.test.ts`:**
+  - a refused token refreshed once, then signed out;
+  - the conditional writes;
+  - `blobs/` made once;
+  - names that aren't ASCII;
+  - no token sent to the download host;
+  - a file changed while read, read again;
+  - a download host that refuses the page, said;
+  - picture paging;
+  - the guard check both ways;
+  - the worlds listed, with the 401 retry.
+- **`syncPlaces.test.ts`, `backupStanding.test.ts`:** the place, and the chip's words.
+
+**Browser** — `e2e/onedriveSync.spec.ts`:
+- **Connect and keep:**
+  - the redirect there and back;
+  - the *about a day* note shown before connecting;
+  - Keep in OneDrive after the guard check;
+  - Save, with the picture under `blobs/`.
+- **A day on:**
+  - the next look is refused;
+  - *Backup paused* on the chip and in the panel, with OneDrive's words;
+  - *Connect OneDrive*, then *Up to date* again.
+- **A OneDrive that writes over a newer copy:** not kept in, and said; with one that doesn't, the same press keeps it.
+- **Open from OneDrive:** on a device that has lost the world, it comes back with its picture, kept there, *Up to date*, with nothing sent back.
+
+**Mutants:** see the PR.
+
+## Not done, and why
+
+- **A run against Microsoft:** it needs the owner's registration, and the experiment's six checks come first with it.
+- **Silent renewal** in a hidden frame (MSAL's way): it needs third-party cookies, which Safari and phones block. The connection is renewed by signing in again, which every browser can do.
+- **Work and school accounts:** the app folder is for personal accounts only, and the whole-drive scope would reach every file a person has.
+- **Uploads over 250 MB:** Graph wants an upload session for those, on another host. A `.pwk` with its pictures kept apart is far smaller.

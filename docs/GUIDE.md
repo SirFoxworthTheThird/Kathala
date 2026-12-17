@@ -232,7 +232,8 @@ have:
   then on (see [Cloud Sync](#cloud-sync)). A series comes in whole, every book
   in it, and you stay on the world list, where its books now are. **Open from a
   WebDAV server** does the same for a server of your own, and sets the server up
-  first on a device that has none.
+  first on a device that has none; **Open from OneDrive**, where Kathala is set
+  up for it, for a personal OneDrive.
 
 Most books keep their maps and cover art on the web rather than inside the file,
 so the card says **Pictures load from the web** — the book itself works offline,
@@ -6264,6 +6265,32 @@ top bar's backup chip and the panel say **Backup paused**, and the panel offers
 stopped. Dropbox is not offered in the desktop app, which keeps a folder instead.
 
 ![Cloud Sync keeping a world in Dropbox](images/169-sync-dropbox.png)
+
+**Keeping a world in OneDrive.** Where this copy of Kathala is set up for it,
+the panel also offers **OneDrive**, for a **personal Microsoft account**, the
+same way: **Connect OneDrive** takes you to Microsoft to allow it and brings you
+back; Kathala can reach only its own folder there, `Apps/Kathala`; **Keep in
+OneDrive** keeps the world in it; **Sign out of OneDrive** forgets the account on
+this device; and **Open from OneDrive** on the world list brings a world kept
+there onto another device. On a computer, the OneDrive app shows the same files
+in `OneDrive/Apps/Kathala`.
+
+The difference is how long it stays connected. Microsoft keeps an app that runs
+in a browser connected for **about a day** after you sign in, and no longer —
+it says so beside **Connect OneDrive**. After that, the backup chip and the panel
+say **Backup paused**, and **Connect OneDrive** signs you in again; nothing you
+wrote meanwhile is lost, and saving carries on where it stopped. So OneDrive
+suits writing you keep up to date while you work; for a world that backs itself
+up for weeks without you, Dropbox or a folder is better.
+
+Before keeping a world there, Kathala checks that OneDrive refuses to write over
+a newer copy of a file — the guard that keeps one device from writing over
+another's work, which Microsoft does not promise for every kind of upload — and
+says so, and keeps nothing there, if it does not. It leaves a small file,
+`.kathala-check`, in the folder. Work and school accounts are not offered: the
+folder Kathala keeps to is for personal accounts only.
+
+![Cloud Sync keeping a world in OneDrive](images/171-sync-onedrive.png)
 
 **Keeping a world on a server of your own (WebDAV).** In a browser — not the
 desktop app, which keeps a folder, a mounted server among them — the panel also
