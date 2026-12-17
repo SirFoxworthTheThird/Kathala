@@ -68,7 +68,7 @@ Not measured yet (Part 1):
 
 ## Decisions
 
-D-1 and D-7 are settled by the owner. The rest are proposed, for the owner to settle.
+D-1, D-7 and the place of **Look** are settled by the owner. The rest are proposed, for the owner to settle.
 
 - **D-1: groups, each its own page** (settled: the owner chose separate pages over one page with group headings). Settings becomes five short pages, with a list of them beside the page on a
   laptop. On a phone the list is a screen of its own, and choosing a group opens it, as a phone's own settings do.
@@ -217,9 +217,8 @@ Done after Part 3, which makes App settings, and before Part 5's renames, becaus
 
 ## Open questions for the owner
 
-Settled:
+None left. Settled:
 - separate pages, not one grouped page (D-1);
-- the cloud accounts move to App settings (D-7).
-
-1. **Should Look stay its own group** for a single setting, or join **This book**? It is its own group above because
-   in reading mode it is one of the two things a reader may change, and a group of its own keeps it findable there.
+- the cloud accounts move to App settings (D-7);
+- **Look** stays its own group, for the book's theme alone. In reading mode it is one of the two things a reader may
+  change, and a group of its own keeps it findable there.
