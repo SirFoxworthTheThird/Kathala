@@ -93,6 +93,15 @@ describe('backupSummary', () => {
     expect(backupSummary({ state: 'no-permission', lastSyncedAt: AT, now: AT }).detail).toContain('folder')
   })
 
+  it('says a world kept on a WebDAV server cannot sign in, and to enter the password again (#809)', () => {
+    const s = backupSummary({ state: 'no-permission', lastSyncedAt: AT - 2 * 86_400_000, now: AT, webdav: true })
+    expect(s.tone).toBe('warn')
+    expect(s.detail).toContain('cannot sign in to this world’s server')
+    expect(s.detail).toContain('since 2d ago')
+    expect(s.detail).toContain('Enter the password again')
+    expect(s.detail).not.toContain('Dropbox')
+  })
+
   it('warns about the three states a writer has to resolve, and about nothing else', () => {
     const warns = (['unbacked', 'unsupported', 'in-sync', 'local-ahead', 'never-synced', 'remote-ahead', 'conflict', 'no-permission'] as const)
       .filter((state) => backupSummary({ state, lastSyncedAt: AT, now: AT }).tone === 'warn')

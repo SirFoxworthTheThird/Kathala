@@ -190,6 +190,12 @@ export const NO_PERMISSION_LABEL = {
   detail: 'Kathala has lost access to the folder, so nothing is saved there. Grant access to carry on.',
 }
 
+/** The same, for a world kept on a WebDAV server that refuses the password kept here, or whose server is not the one set up here (#809). */
+export const NO_WEBDAV_LABEL = {
+  label: 'Backup paused',
+  detail: 'Kathala cannot sign in to this world’s server, so nothing is saved there. Enter the password again to carry on.',
+}
+
 /** The same, for a world kept in Dropbox whose connection is gone: signed out of, or revoked in Dropbox (#815 review). */
 export const NO_DROPBOX_LABEL = {
   label: 'Backup paused',

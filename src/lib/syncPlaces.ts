@@ -2,6 +2,8 @@ import { checkPermission, ensurePermission, type FolderBinding } from '@/lib/fol
 import { folderTransport } from '@/lib/transports/folder'
 import { dropboxTransport } from '@/lib/transports/dropbox'
 import { loadDropboxAccount } from '@/lib/dropbox'
+import { webdavTransport } from '@/lib/transports/webdav'
+import { loadWebdavAccount, type WebdavAccount } from '@/lib/webdav'
 import type { SyncTransport } from '@/lib/syncTransport'
 
 /**
@@ -12,10 +14,22 @@ import type { SyncTransport } from '@/lib/syncTransport'
  */
 
 export const isDropbox = (binding: Pick<FolderBinding, 'place'>): boolean => binding.place === 'dropbox'
+export const isWebdav = (binding: Pick<FolderBinding, 'place'>): boolean => binding.place === 'webdav'
+
+/**
+ * The WebDAV server kept here, where it is the binding's (#809). A world kept
+ * on one server reads as not reachable once another is set up here, rather
+ * than being written to a server it was never kept on.
+ */
+async function webdavFor(binding: FolderBinding): Promise<WebdavAccount | null> {
+  const account = await loadWebdavAccount()
+  return account && account.url === binding.url ? account : null
+}
 
 /** How the binding's world is reached. */
 export function transportOf(binding: FolderBinding): SyncTransport {
   if (isDropbox(binding)) return dropboxTransport()
+  if (isWebdav(binding)) return webdavTransport(() => webdavFor(binding))
   if (!binding.handle) throw new Error('This world’s folder is not known here any more. Choose it again.')
   return folderTransport(binding.handle)
 }
@@ -27,6 +41,7 @@ export function transportOf(binding: FolderBinding): SyncTransport {
  */
 export async function hasAccess(binding: FolderBinding): Promise<boolean> {
   if (isDropbox(binding)) return !!(await loadDropboxAccount())
+  if (isWebdav(binding)) return !!(await webdavFor(binding))
   return !!binding.handle && checkPermission(binding.handle).catch(() => false)
 }
 
@@ -36,11 +51,19 @@ export async function hasAccess(binding: FolderBinding): Promise<boolean> {
  * lost connection is made again from the panel's *Connect Dropbox*.
  */
 export async function askAccess(binding: FolderBinding): Promise<boolean> {
-  if (isDropbox(binding)) return hasAccess(binding)
+  if (isDropbox(binding) || isWebdav(binding)) return hasAccess(binding)
   return !!binding.handle && ensurePermission(binding.handle).catch(() => false)
 }
 
 /** What to call the place on screen. */
 export function placeName(binding: FolderBinding): string {
-  return isDropbox(binding) ? 'Dropbox · Apps/Kathala' : binding.handle?.name ?? 'Folder'
+  if (isDropbox(binding)) return 'Dropbox · Apps/Kathala'
+  if (isWebdav(binding)) return `WebDAV · ${binding.url ? webdavPlace(binding.url) : 'server'}`
+  return binding.handle?.name ?? 'Folder'
+}
+
+/** A WebDAV folder's address as a reader knows it: the server, and the folder's path, without the scheme. */
+export function webdavPlace(url: string): string {
+  const u = new URL(url)
+  return decodeURIComponent(`${u.host}${u.pathname}`).replace(/\/$/, '')
 }

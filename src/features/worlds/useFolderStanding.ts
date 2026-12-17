@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react'
 import { isFolderSyncSupported, type FolderBinding } from '@/lib/folderSync'
 import { hasAccess } from '@/lib/syncPlaces'
-import { DROPBOX_ACCOUNT_EVENT, DropboxSignedOut, dropboxAvailable } from '@/lib/dropbox'
+import { DROPBOX_ACCOUNT_EVENT, dropboxAvailable } from '@/lib/dropbox'
+import { PlaceRefused } from '@/lib/syncTransport'
+import { WEBDAV_ACCOUNT_EVENT } from '@/lib/webdav'
 import type { BackupState } from '@/lib/backupStanding'
 import { loadSyncBinding, readFolderSyncState } from './folderSyncRunner'
 
@@ -71,8 +73,8 @@ export function useFolderStanding(worldId: string | undefined): FolderStanding {
         const { state } = await readFolderSyncState(b.worldId, b)
         if (!stale()) setStanding(state)
       } catch (e) {
-        // Dropbox refused the connection: paused, as a folder whose access lapsed is, and said so (#815 review).
-        if (!stale()) setStanding(e instanceof DropboxSignedOut ? 'no-permission' : null)
+        // The place refused this device — Dropbox's connection gone, a WebDAV password changed: paused, as a folder whose access lapsed is, and said so (#815 review, #809).
+        if (!stale()) setStanding(e instanceof PlaceRefused ? 'no-permission' : null)
       }
     }
 
@@ -82,11 +84,14 @@ export function useFolderStanding(worldId: string | undefined): FolderStanding {
     window.addEventListener(FOLDER_SYNC_EVENT, told)
     // Dropbox connected or signed out of: a world kept there stands otherwise now, not in twenty seconds.
     window.addEventListener(DROPBOX_ACCOUNT_EVENT, told)
+    // A WebDAV server set up, forgotten, or its password given again (#809): the same.
+    window.addEventListener(WEBDAV_ACCOUNT_EVENT, told)
     return () => {
       cancelled = true
       clearInterval(timer)
       window.removeEventListener(FOLDER_SYNC_EVENT, told)
       window.removeEventListener(DROPBOX_ACCOUNT_EVENT, told)
+      window.removeEventListener(WEBDAV_ACCOUNT_EVENT, told)
     }
   }, [worldId])
 

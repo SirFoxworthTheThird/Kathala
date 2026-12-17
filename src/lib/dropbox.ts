@@ -1,4 +1,5 @@
 import { ACCOUNTS, openDb } from '@/lib/folderSync'
+import { PlaceRefused } from '@/lib/syncTransport'
 
 /**
  * Signing in to Dropbox from a browser with no server of Kathala's own (#810).
@@ -259,7 +260,7 @@ function announceDropbox() {
 }
 
 /** Dropbox refused the connection: the account is to be connected again. */
-export class DropboxSignedOut extends Error {
+export class DropboxSignedOut extends PlaceRefused {
   constructor() {
     super('Kathala is no longer connected to Dropbox. Connect it again to carry on.')
     this.name = 'DropboxSignedOut'

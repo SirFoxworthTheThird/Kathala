@@ -1,10 +1,12 @@
 import { clockSaid, momentSaid } from '@/lib/when'
 import { useState, useEffect, useRef } from 'react'
-import { FolderOpen, RefreshCw, Upload, Download, Unlink, KeyRound, Cloud } from 'lucide-react'
+import { FolderOpen, RefreshCw, Upload, Download, Unlink, KeyRound, Cloud, Server } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { ConfirmDialog } from '@/components/ConfirmDialog'
 import { clearFolderBinding, isFolderSyncSupported } from '@/lib/folderSync'
-import { askAccess, isDropbox, placeName } from '@/lib/syncPlaces'
+import { askAccess, isDropbox, isWebdav, placeName, webdavPlace } from '@/lib/syncPlaces'
+import { webdavAvailable } from '@/lib/webdav'
+import { WebdavServer } from './WebdavServer'
 import { DROPBOX_ACCOUNT_EVENT, clearDropboxAccount, dropboxAvailable, loadDropboxAccount, startDropboxSignIn, takeDropboxNotice, type DropboxAccount } from '@/lib/dropbox'
 import { exportWorld } from '@/lib/exportImport'
 import { useBookDrafts } from '@/db/hooks/useBookDrafts'
@@ -17,7 +19,7 @@ import {
   pushWorldToFolder, markPulled, mergeKept, seriesFileName, syncBase,
   bindFolder, bindBeside, writeSideCopy, worldCounts, readSyncCopy, type SyncCopy, type SyncWhere,
 } from './folderSyncRunner'
-import { FOLDER_SYNC_LABELS, NO_DROPBOX_LABEL, NO_PERMISSION_LABEL, beforeLoadCopyName, needsAttention, type FolderSyncState } from '@/lib/folderSyncState'
+import { FOLDER_SYNC_LABELS, NO_DROPBOX_LABEL, NO_PERMISSION_LABEL, NO_WEBDAV_LABEL, beforeLoadCopyName, needsAttention, type FolderSyncState } from '@/lib/folderSyncState'
 import type { BackupState } from '@/lib/backupStanding'
 import type { ConflictPreference, MergePreview } from './cloudSyncHelpers'
 import { LoadPreviewDialog } from './LoadPreviewDialog'
@@ -99,6 +101,10 @@ export function CloudSyncPanel({ worldId, worldName }: { worldId: string; worldN
   // Dropbox (#810), where this copy of Kathala is set up for it: the connected account, told of every change.
   const dropbox = dropboxAvailable()
   const [account, setAccount] = useState<DropboxAccount | null>(null)
+  // A WebDAV server of the reader's own (#809): offered in every browser, as an opt-in.
+  const webdav = webdavAvailable()
+  /** Bumped to open the server's form, from Backup paused's button. */
+  const [askWebdav, setAskWebdav] = useState(0)
   useEffect(() => {
     if (!dropbox) return
     let gone = false
@@ -127,6 +133,11 @@ export function CloudSyncPanel({ worldId, worldName }: { worldId: string; worldN
   /** Keep the world in the connected Dropbox's Kathala folder, read first as a chosen folder is (#810). */
   async function handleKeepInDropbox() {
     await bindTo({ place: 'dropbox' })
+  }
+
+  /** Keep the world in the WebDAV server's folder, read first as a chosen folder is (#809). */
+  async function handleKeepOnWebdav(url: string) {
+    await bindTo({ place: 'webdav', url })
   }
 
   async function bindTo(where: SyncWhere) {
@@ -173,6 +184,8 @@ export function CloudSyncPanel({ worldId, worldName }: { worldId: string; worldN
   */
   const refused: Status = { text: 'Kathala was not given access to the folder, so nothing was done. Try again, and allow it when the browser asks.', error: true }
   const signedOut: Status = { text: 'Kathala is not connected to Dropbox, so nothing was done. Connect Dropbox again to carry on.', error: true }
+  const noServer: Status = { text: 'Kathala cannot sign in to this world’s server, so nothing was done. Enter the password again to carry on.', error: true }
+  const notAllowed = (b: NonNullable<typeof binding>) => isDropbox(b) ? signedOut : isWebdav(b) ? noServer : refused
 
   async function handleConnectDropbox() {
     try {
@@ -192,6 +205,8 @@ export function CloudSyncPanel({ worldId, worldName }: { worldId: string; worldN
     if (!binding) return
     // Dropbox is given back by connecting again, which leaves the page for Dropbox and returns here.
     if (isDropbox(binding)) { await handleConnectDropbox(); return }
+    // A server is given back by its password, in the server's own form.
+    if (isWebdav(binding)) { setAskWebdav((n) => n + 1); return }
     if (await askAccess(binding)) {
       setStatus({ text: 'Access granted: Kathala saves to the folder again.' })
     } else {
@@ -205,7 +220,7 @@ export function CloudSyncPanel({ worldId, worldName }: { worldId: string; worldN
     setSyncState('saving')
     setStatus(null)
     try {
-      if (!(await askAccess(binding))) { setStatus(isDropbox(binding) ? signedOut : refused); return }
+      if (!(await askAccess(binding))) { setStatus(notAllowed(binding)); return }
       await pushWorldToFolder(binding.worldId, binding)
       setStatus({ text: `Saved — ${clockSaid(Date.now())}` })
     } catch (e) {
@@ -221,7 +236,7 @@ export function CloudSyncPanel({ worldId, worldName }: { worldId: string; worldN
     setSyncState('loading')
     setStatus(null)
     try {
-      if (!(await askAccess(binding))) { setStatus(isDropbox(binding) ? signedOut : refused); return }
+      if (!(await askAccess(binding))) { setStatus(notAllowed(binding)); return }
       // With its pictures put back from the folder's \`blobs/\` (#807).
       const copy = await readSyncCopy(binding)
       if (copy === null) { setStatus({ text: `There is no “${binding.fileName}” in the folder to load.`, error: true }); return }
@@ -305,7 +320,7 @@ export function CloudSyncPanel({ worldId, worldName }: { worldId: string; worldN
     words for no folder, where this panel shows the chooser instead.
   */
   const shown = !binding || !standing ? null
-    : standing === 'no-permission' ? (isDropbox(binding) ? NO_DROPBOX_LABEL : NO_PERMISSION_LABEL)
+    : standing === 'no-permission' ? (isDropbox(binding) ? NO_DROPBOX_LABEL : isWebdav(binding) ? NO_WEBDAV_LABEL : NO_PERMISSION_LABEL)
     : bound(standing) ? FOLDER_SYNC_LABELS[standing]
     : null
   const warn = !!standing && (standing === 'no-permission' || (bound(standing) && needsAttention(standing)))
@@ -323,11 +338,11 @@ export function CloudSyncPanel({ worldId, worldName }: { worldId: string; worldN
         could not keep.
       */
       blurb={supported
-        ? <>Keep this world in a folder on your computer — your Google Drive, OneDrive, Dropbox, or any synced folder{dropbox ? ' — or straight in your Dropbox, from any device' : ''}.
+        ? <>Keep this world in a folder on your computer — your Google Drive, OneDrive, Dropbox, or any synced folder{dropbox ? ' — or straight in your Dropbox, from any device' : ''}{webdav ? ', or on a WebDAV server of your own' : ''}.
             Once one is chosen, Kathala saves to it on its own half a minute after you stop, and never writes over a copy
             another device left there.</>
-        : dropbox
-          ? <>Keep this world in your Dropbox, up to date on every device you connect, or keep a copy yourself.</>
+        : dropbox || webdav
+          ? <>Keep this world {dropbox ? 'in your Dropbox' : ''}{dropbox && webdav ? ' or ' : ''}{webdav ? 'on a WebDAV server of your own' : ''}, up to date on every device you connect, or keep a copy yourself.</>
           : <>Keep a copy of this world outside this browser.</>}
     >
       {/*
@@ -348,7 +363,7 @@ export function CloudSyncPanel({ worldId, worldName }: { worldId: string; worldN
           This browser does not offer the folder picker, so Kathala cannot keep a copy
           in a folder for you. Brave blocks it, and no mobile browser has it;
           Chrome, Edge, Opera, Vivaldi and the desktop app all do. You can still keep
-          a copy yourself, below{dropbox ? ', or in Dropbox' : ''}.
+          a copy yourself, below{dropbox ? ', or in Dropbox' : ''}{webdav ? `${dropbox ? ',' : ', or'} on a WebDAV server of your own` : ''}.
         </p>
       )}
 
@@ -424,6 +439,24 @@ export function CloudSyncPanel({ worldId, worldName }: { worldId: string; worldN
       )}
 
       {/*
+        A WebDAV server of the reader's own (#809), an opt-in in every browser.
+        Shown for a world kept nowhere yet or kept on a server; for a world kept
+        elsewhere, only where a server is set up, so its password can be
+        forgotten from here.
+      */}
+      {webdav && (
+        <WebdavServer
+          bound={!!binding}
+          boundUrl={binding && isWebdav(binding) ? binding.url : undefined}
+          boundElsewhere={!!binding && !isWebdav(binding)}
+          busy={busy}
+          onKeep={(url) => { void handleKeepOnWebdav(url) }}
+          onStatus={setStatus}
+          openSignal={askWebdav}
+        />
+      )}
+
+      {/*
         The folder holds a file of this world's name that is another world, or
         one Kathala cannot read (D-1). It is not written over; this world can go
         beside it, under another name.
@@ -438,7 +471,7 @@ export function CloudSyncPanel({ worldId, worldName }: { worldId: string; worldN
           className="space-y-2 rounded-md border border-[hsl(var(--border))] p-3 focus:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--ring))]"
         >
           <p className="text-xs text-[hsl(var(--foreground))]">
-            {`“${'place' in beside.where ? 'Dropbox' : beside.where.name}” already holds “${beside.fileName}”, and it is ${beside.otherName ? `another world, “${beside.otherName}”` : 'not a copy Kathala can read'}. Nothing has been written to it.`}
+            {`“${!('place' in beside.where) ? beside.where.name : beside.where.place === 'dropbox' ? 'Dropbox' : webdavPlace(beside.where.url)}” already holds “${beside.fileName}”, and it is ${beside.otherName ? `another world, “${beside.otherName}”` : 'not a copy Kathala can read'}. Nothing has been written to it.`}
           </p>
           <div className="flex flex-wrap gap-2">
             <Button size="sm" variant="outline" onClick={handleBeside}>
@@ -451,12 +484,14 @@ export function CloudSyncPanel({ worldId, worldName }: { worldId: string; worldN
         </div>
       )}
 
-      {binding && (supported || isDropbox(binding)) && (
+      {binding && (supported || isDropbox(binding) || isWebdav(binding)) && (
         <div className="rounded-md border border-[hsl(var(--border))] bg-[hsl(var(--muted)/0.3)] p-3 space-y-3">
           {/* Folder + file name */}
           <div className="flex items-center gap-2 min-w-0">
             {isDropbox(binding)
               ? <Cloud className="h-4 w-4 shrink-0 text-[hsl(var(--muted-foreground))]" />
+              : isWebdav(binding)
+              ? <Server className="h-4 w-4 shrink-0 text-[hsl(var(--muted-foreground))]" />
               : <FolderOpen className="h-4 w-4 shrink-0 text-[hsl(var(--muted-foreground))]" />}
             <span className="text-sm font-medium truncate">{placeName(binding)}</span>
             <span className="text-xs text-[hsl(var(--muted-foreground))] shrink-0">/ {binding.fileName}</span>
@@ -501,7 +536,7 @@ export function CloudSyncPanel({ worldId, worldName }: { worldId: string; worldN
               {standing === 'no-permission' && (
                 <Button size="sm" variant="outline" className="mt-2 gap-1.5" onClick={handleGrant} disabled={busy}>
                   <KeyRound className="h-3.5 w-3.5" />
-                  {isDropbox(binding) ? 'Connect Dropbox' : 'Grant access'}
+                  {isDropbox(binding) ? 'Connect Dropbox' : isWebdav(binding) ? 'Enter the password again' : 'Grant access'}
                 </Button>
               )}
             </div>
@@ -531,7 +566,7 @@ export function CloudSyncPanel({ worldId, worldName }: { worldId: string; worldN
 
           {/* Change folder / Disconnect */}
           <div className="flex gap-2">
-            {supported && !isDropbox(binding) && (
+            {supported && !isDropbox(binding) && !isWebdav(binding) && (
               <Button
                 size="sm" variant="ghost"
                 className="flex-1 gap-1.5 text-[hsl(var(--muted-foreground))]"
@@ -634,8 +669,10 @@ export function CloudSyncPanel({ worldId, worldName }: { worldId: string; worldN
       <ConfirmDialog
         open={confirmDisconnect}
         onOpenChange={(v) => { if (!v) setConfirmDisconnect(false) }}
-        title={binding && isDropbox(binding) ? 'Stop keeping this in Dropbox?' : 'Disconnect folder sync?'}
-        description={binding && isDropbox(binding)
+        title={binding && isDropbox(binding) ? 'Stop keeping this in Dropbox?' : binding && isWebdav(binding) ? 'Stop keeping this on the server?' : 'Disconnect folder sync?'}
+        description={binding && isWebdav(binding)
+          ? `${series ? `The series “${series.name}”, and every book in it, is` : 'This world is'} no longer kept on ${binding.url ? webdavPlace(binding.url) : 'the server'} from this device. The file on the server is not deleted, and the server stays set up here. You can keep it there again at any time with Keep on this server.`
+          : binding && isDropbox(binding)
           ? `${series ? `The series “${series.name}”, and every book in it, is` : 'This world is'} no longer kept in Dropbox from this device. The file in Dropbox is not deleted, and Dropbox stays connected. You can keep it there again at any time with Keep in Dropbox.`
           : series
           ? `This removes the link between the series “${series.name}” and the folder, for every book in it. The file in the folder is not deleted. You can reconnect at any time by choosing the folder again.`
