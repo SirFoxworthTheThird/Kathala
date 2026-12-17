@@ -21,6 +21,8 @@ async function openSettings(page: Page) {
   await page.getByRole('button', { name: 'Create World' }).last().click()
   await expect(page).toHaveURL(/#\/worlds\//)
   await page.getByRole('link', { name: /settings/i }).first().click()
+  // Settings opens on This book; the theme is on Look.
+  await page.getByRole('navigation', { name: 'Settings pages' }).getByRole('link', { name: 'Look' }).click()
   await expect(page.getByLabel('App theme')).toBeVisible({ timeout: 30_000 })
 }
 

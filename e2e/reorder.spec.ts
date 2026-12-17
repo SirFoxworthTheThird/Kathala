@@ -139,7 +139,7 @@ test.describe('moving while reading', () => {
     await expect(tree.getByRole('treeitem', { name: /^Ch\. 1/ })).toHaveAttribute('draggable', 'true')
     const before = await stored(page)
 
-    await page.goto(`/#/worlds/${worldId}/settings`, { waitUntil: 'load' })
+    await page.goto(`/#/worlds/${worldId}/settings/book`, { waitUntil: 'load' })
     await page.getByRole('button', { name: 'Use reading mode', exact: true, pressed: false }).click()
     await expect(page.getByRole('button', { name: 'Use reading mode', exact: true, pressed: true })).toBeVisible()
 

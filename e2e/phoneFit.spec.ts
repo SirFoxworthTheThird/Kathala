@@ -110,7 +110,7 @@ test.describe('On a phone', () => {
 
   test('a month’s name has room to be read and renamed, its buttons a finger’s size (UX-4-4)', async ({ page }) => {
     const worldId = await blank(page, 'Calendar')
-    await page.goto(`/#/worlds/${worldId}/settings`, { waitUntil: 'load' })
+    await page.goto(`/#/worlds/${worldId}/settings/book`, { waitUntil: 'load' })
     await page.getByRole('button', { name: 'Enable calendar' }).click()
     await page.getByRole('button', { name: /^Months/ }).click()
     // It was 26px wide, at every phone width.
@@ -225,7 +225,7 @@ test.describe('On a phone', () => {
     await expect(chip).toBeVisible({ timeout: 20_000 })
     expect((await boxOf(chip)).height).toBeGreaterThanOrEqual(32)
 
-    await page.goto(`/#/worlds/${worldId}/settings`, { waitUntil: 'load' })
+    await page.goto(`/#/worlds/${worldId}/settings/story`, { waitUntil: 'load' })
     await settle(page)
     const prose = page.locator('#settings-prose-checks')
     const head = prose.getByRole('button', { name: 'Prose checks' }).first()
@@ -412,7 +412,7 @@ test.describe('On a laptop, the same screens as they were', () => {
     expect(a.x).toBeGreaterThanOrEqual(t.x + t.width - 1)
 
     const worldId = await blank(page, 'Calendar')
-    await page.goto(`/#/worlds/${worldId}/settings`, { waitUntil: 'load' })
+    await page.goto(`/#/worlds/${worldId}/settings/book`, { waitUntil: 'load' })
     await page.getByRole('button', { name: 'Enable calendar' }).click()
     await page.getByRole('button', { name: /^Months/ }).click()
     const name = await boxOf(page.getByLabel('Month 1 name'))

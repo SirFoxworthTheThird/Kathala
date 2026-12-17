@@ -123,7 +123,7 @@ test.describe('eras', () => {
     await page.getByRole('button', { name: 'Create World' }).last().click()
     await expect(page).toHaveURL(/#\/worlds\//)
     const worldId = page.url().split('/worlds/')[1].split('/')[0]
-    await page.goto(`/#/worlds/${worldId}/settings`, { waitUntil: 'load' })
+    await page.goto(`/#/worlds/${worldId}/settings/book`, { waitUntil: 'load' })
     await page.getByRole('button', { name: 'Enable calendar' }).click()
     await page.getByLabel('Start year', { exact: true }).fill('14')
     await page.getByLabel('Start year', { exact: true }).press('Enter')  // a date field writes when left (UX-4-7)

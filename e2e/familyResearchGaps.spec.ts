@@ -286,7 +286,7 @@ test('a clipping’s search result says its first line once (UX-4-19)', async ({
 
 test('a 0 typed into an entry outside the months is kept, and becomes the leap entry’s; Earth is not offered twice (UX-4-19)', async ({ page }) => {
   const worldId = await blank(page, 'The Shire')
-  await page.goto(`/#/worlds/${worldId}/settings`, { waitUntil: 'load' })
+  await page.goto(`/#/worlds/${worldId}/settings/book`, { waitUntil: 'load' })
   const section = page.locator('#settings-calendar')
   await expect(section.getByRole('button', { name: 'Enable calendar' })).toBeVisible({ timeout: 30_000 })
   // The shapes are offered, and Earth's is Enable calendar's alone.

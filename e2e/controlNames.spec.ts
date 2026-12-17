@@ -125,7 +125,7 @@ test.describe('Every visible control has an accessible name', () => {
       { path: `/#/worlds/${worldId}/manuscript/ch1?view=cards`, floor: 8 },
       { path: `/#/worlds/${worldId}/characters`, floor: 5 },
       { path: `/#/worlds/${worldId}/lore`, floor: 5 },
-      { path: `/#/worlds/${worldId}/settings`, floor: 10 },
+      { path: `/#/worlds/${worldId}/settings/book`, floor: 10 },
       { path: `/#/worlds/${worldId}/calendar`, floor: 5 },
       { path: '/', floor: 3 },
     ]

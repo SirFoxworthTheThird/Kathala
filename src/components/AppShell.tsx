@@ -62,7 +62,7 @@ export function AppShell() {
     read the cursor and was not filed, and expanding past both would be guessing.
   */
   const isDashboard = !!useMatch('/worlds/:worldId')
-  const isSettings = !!useMatch('/worlds/:worldId/settings')
+  const isSettings = !!useMatch('/worlds/:worldId/settings/*')
   const isLorePage = !!useMatch('/worlds/:worldId/lore/:pageId')
   const isFactions = !!useMatch('/worlds/:worldId/factions')
   const showBar = !isDashboard && !isSettings && !isLorePage && !isFactions

@@ -63,7 +63,7 @@ test.describe('An empty section offers the act, routes to it, or says nothing', 
     await expect(toSettings).toBeVisible()
     await expect(page.getByText(/needs an in-world calendar/i)).toBeVisible()
     await toSettings.click()
-    await expect(page).toHaveURL(/\/settings$/)
+    await expect(page).toHaveURL(/\/settings\/book$/)
   })
 
   test('rule 3: the cast section stays quiet beside its picker, and speaks when there is none', async ({ page }) => {

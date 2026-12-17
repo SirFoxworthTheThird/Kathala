@@ -23,7 +23,7 @@ test.describe('Reading mode toggle', () => {
     await page.getByRole('button', { name: 'Create World' }).last().click()
     await expect(page).toHaveURL(/#\/worlds\//)
     const id = page.url().match(/#\/worlds\/([^/]+)/)![1]
-    await page.goto(`/#/worlds/${id}/settings`)
+    await page.goto(`/#/worlds/${id}/settings/book`)
     return id
   }
 

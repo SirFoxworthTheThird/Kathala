@@ -112,7 +112,7 @@ async function world(page: Page): Promise<string> {
     await db.characters.put({ id: 'ana', worldId: w, name: 'Ana', description: 'a ferrywoman', aliases: [], color: null, birthDate: null, portraitImageId: null, tags: [], isAlive: true, createdAt: now, updatedAt: now })
     await db.blobs.put({ id: 'the-map', worldId: w, mimeType: 'image/png', data: new Blob([new Uint8Array([1, 2, 3, 4, 5])], { type: 'image/png' }), createdAt: now })
   }, worldId)
-  await page.goto(`/#/worlds/${worldId}/settings`, { waitUntil: 'load' })
+  await page.goto(`/#/worlds/${worldId}/settings/backup`, { waitUntil: 'load' })
   return worldId
 }
 
@@ -177,7 +177,7 @@ test.describe('A WebDAV server of your own (#809)', () => {
       return b?.data ? [...new Uint8Array(await (b.data as Blob).arrayBuffer())] : null
     })
     expect(phonePicture).toEqual([1, 2, 3, 4, 5])
-    await phone.goto(`/#/worlds/${worldId}/settings`, { waitUntil: 'load' })
+    await phone.goto(`/#/worlds/${worldId}/settings/backup`, { waitUntil: 'load' })
     const phoneSync = phone.locator('#settings-cloud-sync')
     await expect(phoneSync.getByText('Up to date', { exact: true })).toBeVisible()
 

@@ -72,7 +72,7 @@ test.describe('The writing screens', () => {
     // offered Read when there is prose, so asking for it outright still gives
     // them the chapters and scenes. This is the evidence for withdrawing the
     // finding, and it fails the moment that stops holding.
-    await page.goto(`/#/worlds/${worldId}/settings`, { waitUntil: 'load' })
+    await page.goto(`/#/worlds/${worldId}/settings/book`, { waitUntil: 'load' })
     await page.getByRole('button', { name: 'Use reading mode', exact: true, pressed: false }).click()
     await settle(page)
     await page.goto(`/#/worlds/${worldId}/manuscript?view=read`, { waitUntil: 'load' })

@@ -4,6 +4,7 @@ import {
   SETTINGS_COLLAPSED_KEY, parseCollapsed, serialiseCollapsed,
   isSectionOpen, toggleSection, revealSection,
 } from '@/lib/settingsSections'
+import { sectionFolds } from '@/lib/settingsGroups'
 
 interface SettingsFoldState {
   collapsed: string[]
@@ -16,9 +17,8 @@ interface SettingsFoldState {
 const FoldContext = createContext<SettingsFoldState | null>(null)
 
 /**
- * The open/closed state of every World settings section, shared so that the
- * index across the top can open a section it is scrolling to and offer
- * *Collapse all*.
+ * The open/closed state of the World settings sections that fold, shared so
+ * that a jump to a section can open it before scrolling there.
  *
  * Kept in `localStorage` rather than in the Zustand store: it is a per-device
  * view preference with no bearing on the world, and the store's persisted slice
@@ -55,16 +55,20 @@ export function useSettingsFold(): SettingsFoldState {
 }
 
 /**
- * One section of World settings, with its heading as the control that folds it.
+ * One section of World settings.
  *
- * The `<section>` itself always renders, carrying `id` and
- * `data-settings-section` whether it is open or shut — the index reads those
- * from the DOM, so folding a section away by removing it would take its chip
- * with it and leave the page with a shorter index the more you tidied.
+ * In the groups that run past two screens on a phone (This book, Story tools:
+ * `SettingsGroup.folds`), its heading is the control that folds it; elsewhere
+ * the heading is only a heading, and the section is always open. A fold
+ * remembered for a section of another group is ignored rather than obeyed,
+ * since there is no control there to open it again.
+ *
+ * The `<section>` always renders, carrying `id` and `data-settings-section`
+ * whether it is open or shut, so a jump to it has somewhere to land.
  *
  * The blurb folds with the body. It is the section's explanation of itself
- * (**X-5**), which is exactly the prose someone collapsing the page is trying
- * to get out of the way.
+ * (**X-5**), which is exactly the prose someone folding a section is trying to
+ * get out of the way.
  */
 export function SettingsSection({
   id, label, blurb, children,
@@ -75,25 +79,31 @@ export function SettingsSection({
   children: ReactNode
 }) {
   const { collapsed, toggle } = useSettingsFold()
-  const open = isSectionOpen(collapsed, id)
+  const folds = sectionFolds(id)
+  const open = !folds || isSectionOpen(collapsed, id)
+  const heading = (
+    <h2 className="text-sm font-semibold uppercase tracking-wider text-[hsl(var(--muted-foreground))] transition-colors group-hover:text-[hsl(var(--foreground))]">
+      {label}
+    </h2>
+  )
 
   return (
-    <section id={id} data-settings-section={label} className="scroll-mt-16 space-y-4">
+    <section id={id} data-settings-section={label} className="scroll-mt-4 space-y-4">
       <div>
-        <button
-          type="button"
-          onClick={() => toggle(id)}
-          aria-expanded={open}
-          className="group flex w-full items-center gap-1.5 text-left"
-        >
-          <ChevronRight
-            className={`h-3.5 w-3.5 shrink-0 text-[hsl(var(--muted-foreground))] transition-transform ${open ? 'rotate-90' : ''}`}
-            aria-hidden="true"
-          />
-          <h2 className="text-sm font-semibold uppercase tracking-wider text-[hsl(var(--muted-foreground))] transition-colors group-hover:text-[hsl(var(--foreground))]">
-            {label}
-          </h2>
-        </button>
+        {folds ? (
+          <button
+            type="button"
+            onClick={() => toggle(id)}
+            aria-expanded={open}
+            className="group flex w-full items-center gap-1.5 text-left"
+          >
+            <ChevronRight
+              className={`h-3.5 w-3.5 shrink-0 text-[hsl(var(--muted-foreground))] transition-transform ${open ? 'rotate-90' : ''}`}
+              aria-hidden="true"
+            />
+            {heading}
+          </button>
+        ) : heading}
         {open && blurb && (
           <p className="mt-1 text-xs text-[hsl(var(--muted-foreground))]">{blurb}</p>
         )}

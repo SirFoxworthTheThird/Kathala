@@ -1,4 +1,5 @@
 import { useMemo, useState, useEffect } from 'react'
+import { settingsPath } from '@/lib/settingsGroups'
 import { Link } from 'react-router-dom'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
@@ -270,7 +271,7 @@ export function CustomFieldsPanel({ kind, entity, bookId }: {
         </div>
       )}
       {!reading && (
-        <Link to={`/worlds/${bookId}/settings#settings-custom-fields`} className="self-start text-xs text-[hsl(var(--muted-foreground))] underline-offset-2 hover:underline">
+        <Link to={settingsPath(bookId, 'settings-custom-fields')} state={{ section: 'settings-custom-fields' }} className="self-start text-xs text-[hsl(var(--muted-foreground))] underline-offset-2 hover:underline">
           Edit the fields in World settings
         </Link>
       )}

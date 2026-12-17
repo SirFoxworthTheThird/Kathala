@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import {
   parseCollapsed, serialiseCollapsed, isSectionOpen, toggleSection,
-  collapseAll, expandAll, allCollapsed, revealSection,
+  revealSection,
 } from '@/lib/settingsSections'
 
 /**
@@ -65,46 +65,6 @@ describe('toggleSection', () => {
     const before = ['settings-world']
     toggleSection(before, 'settings-theme')
     expect(before).toEqual(['settings-world'])
-  })
-})
-
-describe('collapseAll / expandAll', () => {
-  it('folds every section on the page', () => {
-    expect(collapseAll([], PAGE).sort()).toEqual([...PAGE].sort())
-  })
-
-  it('without duplicating ones already folded', () => {
-    expect(collapseAll(['settings-theme'], PAGE).sort()).toEqual([...PAGE].sort())
-  })
-
-  it('opens every section on the page and leaves others as they were', () => {
-    // A section that is not currently rendered — reading mode hides several —
-    // keeps its state rather than being silently reopened.
-    const collapsed = [...PAGE, 'settings-not-on-this-page']
-    expect(expandAll(collapsed, PAGE)).toEqual(['settings-not-on-this-page'])
-  })
-
-  it('and collapseAll likewise leaves absent sections untouched', () => {
-    expect(collapseAll(['settings-not-on-this-page'], PAGE))
-      .toContain('settings-not-on-this-page')
-  })
-})
-
-describe('allCollapsed', () => {
-  it('is true only when every section on the page is folded', () => {
-    expect(allCollapsed(PAGE, PAGE)).toBe(true)
-    expect(allCollapsed(['settings-theme'], PAGE)).toBe(false)
-  })
-
-  it('is false when there are no sections, so the button is never offered on an empty page', () => {
-    expect(allCollapsed([], [])).toBe(false)
-  })
-
-  it('ignores collapsed ids that are not on the page', () => {
-    // Otherwise the button would read "Expand all" because of a section that
-    // reading mode is not even rendering.
-    expect(allCollapsed(['settings-elsewhere'], PAGE)).toBe(false)
-    expect(allCollapsed([...PAGE, 'settings-elsewhere'], PAGE)).toBe(true)
   })
 })
 

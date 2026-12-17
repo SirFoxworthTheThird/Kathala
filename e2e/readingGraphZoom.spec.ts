@@ -54,7 +54,7 @@ test.describe('The relationship graph a reader opens', () => {
       whole cast fitted, small — so this cannot be passing because the graph
       happens to fit at any zoom on any world.
     */
-    await page.goto(`/#/worlds/${worldId}/settings`, { waitUntil: 'load' })
+    await page.goto(`/#/worlds/${worldId}/settings/book`, { waitUntil: 'load' })
     await page.getByRole('button', { name: 'Use reading mode', exact: true, pressed: true }).click()
     await settle(page)
 

@@ -147,7 +147,7 @@ test.describe('leap years', () => {
       const db = (window as { __pwdb?: never }).__pwdb as unknown as { worlds: { get: (i: string) => Promise<{ calendar?: { leap?: unknown } | null }> } }
       return (await db.worlds.get(id)).calendar?.leap ?? null
     }, worldId)
-    await page.goto(`/#/worlds/${worldId}/settings`, { waitUntil: 'load' })
+    await page.goto(`/#/worlds/${worldId}/settings/book`, { waitUntil: 'load' })
     const leap = page.getByRole('group', { name: 'Leap years' })
 
     // Earth: the Gregorian rule.

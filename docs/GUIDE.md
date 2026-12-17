@@ -6060,37 +6060,45 @@ part of it.
 
 ## World settings & export
 
-Per-world settings let you rename the world, set a **cover image**, pick a
-**theme**, define **travel modes** with speeds for map distance calculations, set
-the **continuity stale-snapshot threshold**, set a book-level **word target** and
-**deadline** (for the dashboard's [Writing Progress](#the-world-dashboard)
-burndown and finish projection), configure an in-world
-**[calendar](#calendar--character-ages)** for story dates and character ages, and
-make your own **[custom fields](#custom-fields)** for characters, places and items.
+A book's settings are five pages, each one group of settings, opened from
+**Settings** (the gear at the foot of the sidebar):
 
-The world's **name** and **description** are edited by clicking what they say:
+| Page | What is on it |
+|---|---|
+| **This book** | The book's **name**, **description** and **cover image**; its **word target** and **deadline** (for the dashboard's [Writing Progress](#the-world-dashboard) burndown and finish projection); **When the story begins**; its in-world **[calendar](#calendar--character-ages)**; and **Reading mode**. |
+| **Story tools** | Your own **[custom fields](#custom-fields)** for characters, places and items; **travel modes** with speeds for map distances; **Continuity**, the stale-snapshot threshold; and **Prose checks**. |
+| **Backup & sharing** | **[Cloud Sync](#cloud-sync)** first, then **Share** (Export as HTML), then **Pictures**. |
+| **Look** | The book's **theme**, and the **app theme**; in the desktop app, its spell checker's languages too. |
+| **Repair** | **[DB Health](#db-health)**. |
+
+On a laptop the pages are listed down the left of Settings, the one you are on
+highlighted, and Settings opens on **This book**. On a phone Settings opens on
+the list, each page with a line saying what it holds; pick one to open it, and
+**All settings** takes you back.
+
+![World settings on a laptop: the list of pages, and This book open](images/60-settings-pages.png)
+
+A link elsewhere in the app that is about one setting opens its page: the
+**Backup** status in the top bar and the dashboard's backup suggestions open
+**Backup & sharing**, with Cloud Sync at the top; the Prose pass's settings link
+opens **Story tools** at **Prose checks**.
+
+In reading mode Settings has three pages: **This book**, holding only **Reading
+mode** (and, in a later book of a series, whether the earlier books count as
+read); **Backup & sharing**, holding only **Pictures**; and **Look**. The rest
+describe a draft, and are a writer's.
+
+![World settings on a phone: the list of pages](images/64-settings-phone-list.png)
+
+The book's **name** and **description** are edited by clicking what they say:
 the row is the control, and an empty description reads *Describe your world…*
 rather than announcing that there isn't one.
 
-The sections are **World**, **Reading mode**, **Pictures**, **Theme**, **Travel
-Modes**, **Custom fields**, **Continuity**, **Manuscript**, **Prose checks**,
-**When the story begins**, **Calendar**, **Share**, **DB Health** and **Cloud
-Sync**, so the screen opens with a row of chips — one per section, under the
-same names — that stays put as you scroll and jumps you straight to the
-one you came for, its heading landing just below the row. It lists only the
-sections actually on screen: reading mode puts most of them away, and the chips
-go with them. On a phone the chips are one line that you swipe sideways, rather
-than a block a quarter of the screen tall.
-
-**Every section folds.** Click its heading to close it and click again to open
-it; **Collapse all**, at the end of the chip row, turns the whole screen into a
-list of headings you can pick from, and becomes **Expand all** once it has.
-Sections start open, and what you fold away is remembered on this device — a
-chip still jumps to a section you've closed, opening it on the way.
-
-![World settings with every section folded](images/64-settings-collapsed.png)
-
-![World settings, with its section index](images/60-settings-index.png)
+**The sections of This book and Story tools fold**, since on a phone those two
+pages are the longest. Click a section's heading to close it and click again to
+open it. Sections start open, and what you fold away is remembered on this
+device; a link to a section you've closed opens it on the way. The other pages
+are short, and their sections don't fold.
 
 **When the story begins** says the day the story's clock starts. With a
 [calendar](#calendar--character-ages) it is a date on it — day, month and year — and without

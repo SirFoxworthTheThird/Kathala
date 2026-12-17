@@ -58,7 +58,7 @@ test.describe('a populated world does not shout at the console', () => {
 
     // Writing mode: reading mode puts half these screens away, and the two
     // faults this exists for were both found on the writer's UI.
-    await page.goto(`/#/worlds/${id}/settings`)
+    await page.goto(`/#/worlds/${id}/settings/book`)
     await page.getByRole('button', { name: 'Use reading mode', exact: true, pressed: true }).click().catch(() => {})
     await page.waitForTimeout(1500)
 

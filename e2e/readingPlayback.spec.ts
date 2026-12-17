@@ -100,7 +100,7 @@ async function twoTimelineWorld(page: Page) {
 }
 
 async function startReading(page: Page, worldId: string) {
-  await page.goto(`/#/worlds/${worldId}/settings`, { waitUntil: 'load' })
+  await page.goto(`/#/worlds/${worldId}/settings/book`, { waitUntil: 'load' })
   await page.getByRole('button', { name: 'Use reading mode', exact: true, pressed: false }).click()
   await expect(page.getByRole('button', { name: 'Use reading mode', exact: true, pressed: true })).toBeVisible()
   await goToMap(page, worldId)

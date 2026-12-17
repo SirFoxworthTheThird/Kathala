@@ -93,7 +93,7 @@ async function blankWorld(page: Page, name: string): Promise<string> {
     const now = Date.now()
     await db.characters.put({ id: 'ana', worldId: w, name: 'Ana', description: 'a ferrywoman', aliases: [], color: null, birthDate: null, portraitImageId: null, tags: [], isAlive: true, createdAt: now, updatedAt: now })
   }, worldId)
-  await page.goto(`/#/worlds/${worldId}/settings`, { waitUntil: 'load' })
+  await page.goto(`/#/worlds/${worldId}/settings/backup`, { waitUntil: 'load' })
   return worldId
 }
 
@@ -184,7 +184,7 @@ test.describe('Folder sync', () => {
       const db = (window as { __pwdb?: never }).__pwdb as unknown as Db
       await db.worlds.update(id, { readingMode: false })
     }, worldId)
-    await page.goto(`/#/worlds/${worldId}/settings`, { waitUntil: 'load' })
+    await page.goto(`/#/worlds/${worldId}/settings/backup`, { waitUntil: 'load' })
     const sync = page.locator('#settings-cloud-sync')
     await sync.getByRole('button', { name: 'Choose sync folder…' }).click()
     await sync.getByRole('button', { name: 'Save', exact: true }).click()

@@ -68,7 +68,7 @@ test.describe('A series in a folder', () => {
     const two = worldOf(page)
 
     // Book two's Cloud Sync says whose folder it is, and the folder chosen there is the series'.
-    await page.goto(`/#/worlds/${two}/settings`, { waitUntil: 'load' })
+    await page.goto(`/#/worlds/${two}/settings/backup`, { waitUntil: 'load' })
     const sync = page.locator('#settings-cloud-sync')
     await expect(sync.getByText('This book is kept with its series. The folder holds “The Salt Books” as one file: the shared cast and world, and every book in it.')).toBeVisible({ timeout: 20_000 })
     await sync.getByRole('button', { name: 'Choose sync folder…' }).click()
@@ -85,7 +85,7 @@ test.describe('A series in a folder', () => {
 
     // Book one stands as the series does: the same folder, up to date.
     // Reloaded, so the panel is book one's own, read afresh, not book two's left on screen.
-    await page.goto(`/#/worlds/${one}/settings`, { waitUntil: 'load' })
+    await page.goto(`/#/worlds/${one}/settings/backup`, { waitUntil: 'load' })
     await page.reload({ waitUntil: 'load' })
     await expect(sync.getByText(`/ ${FILE}`)).toBeVisible({ timeout: 20_000 })
     await expect(sync.getByText('Up to date')).toBeVisible()

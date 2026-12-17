@@ -118,7 +118,7 @@ test.describe('A faction cover', () => {
     await page.getByRole('button', { name: 'Create', exact: true }).click()
     await expect(page.getByText('No cover image for this faction yet')).toBeVisible()
 
-    await page.goto(`/#/worlds/${worldId}/settings`, { waitUntil: 'load' })
+    await page.goto(`/#/worlds/${worldId}/settings/book`, { waitUntil: 'load' })
     await page.getByRole('button', { name: 'Use reading mode', exact: true, pressed: false }).click()
     await expect(page.getByRole('button', { name: 'Use reading mode', exact: true, pressed: true })).toBeVisible()
 

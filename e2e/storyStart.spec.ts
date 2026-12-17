@@ -57,7 +57,7 @@ test.describe('when the story begins', () => {
     let main = await cards(page, worldId)
     await expect(main.getByText('3 January, 2011', { exact: true })).toBeVisible({ timeout: 20_000 })
 
-    await page.goto(`/#/worlds/${worldId}/settings`, { waitUntil: 'load' })
+    await page.goto(`/#/worlds/${worldId}/settings/book`, { waitUntil: 'load' })
     await settle(page)
     await expect(page.getByRole('heading', { name: 'When the story begins' })).toBeVisible({ timeout: 20_000 })
     const main1 = page.getByRole('group', { name: 'Main', exact: true })
@@ -106,7 +106,7 @@ test.describe('when the story begins', () => {
     await expect(main.getByText('3 November, 2011', { exact: true })).toHaveCount(0)
 
     // The writer says a pin sets the clock.
-    await page.goto(`/#/worlds/${worldId}/settings`, { waitUntil: 'load' })
+    await page.goto(`/#/worlds/${worldId}/settings/book`, { waitUntil: 'load' })
     await settle(page)
     const keeps = page.getByRole('radio', { name: /Keeps its own date/ })
     await expect(keeps).toBeChecked({ timeout: 20_000 })
@@ -118,7 +118,7 @@ test.describe('when the story begins', () => {
     await expect(main.getByText('3 January, 2011', { exact: true })).toHaveCount(0)
 
     // And back.
-    await page.goto(`/#/worlds/${worldId}/settings`, { waitUntil: 'load' })
+    await page.goto(`/#/worlds/${worldId}/settings/book`, { waitUntil: 'load' })
     await settle(page)
     await page.getByRole('radio', { name: /Keeps its own date/ }).click()
     await expect(page.getByRole('radio', { name: /Keeps its own date/ })).toBeChecked()

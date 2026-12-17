@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { settingsPath } from '@/lib/settingsGroups'
 import { useNavigate } from 'react-router-dom'
 import { Check, CloudOff, RefreshCw, AlertTriangle, FolderSync } from 'lucide-react'
 import { useFolderStanding } from '@/features/worlds/useFolderStanding'
@@ -78,7 +79,7 @@ export function FolderSyncIndicator({ worldId }: { worldId: string }) {
       // Pointed at Cloud Sync, not at the top of Settings: it is the eleventh
       // of eleven sections, and landing on the world's name and cover image is
       // not an answer to "your only copy is in this browser".
-      onClick={() => navigate(`/worlds/${worldId}/settings`, { state: { section: 'settings-cloud-sync' } })}
+      onClick={() => navigate(settingsPath(worldId, 'settings-cloud-sync'), { state: { section: 'settings-cloud-sync' } })}
       aria-label={`Backup: ${short}`}
       title={detail}
       className={cn(

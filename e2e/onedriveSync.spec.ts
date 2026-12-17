@@ -68,7 +68,7 @@ async function world(page: Page): Promise<string> {
     await db.characters.put({ id: 'ana', worldId: w, name: 'Ana', description: 'a ferrywoman', aliases: [], color: null, birthDate: null, portraitImageId: null, tags: [], isAlive: true, createdAt: now, updatedAt: now })
     await db.blobs.put({ id: 'the-map', worldId: w, mimeType: 'image/png', data: new Blob([new Uint8Array([1, 2, 3, 4, 5])], { type: 'image/png' }), createdAt: now })
   }, worldId)
-  await page.goto(`/#/worlds/${worldId}/settings`, { waitUntil: 'load' })
+  await page.goto(`/#/worlds/${worldId}/settings/backup`, { waitUntil: 'load' })
   return worldId
 }
 
@@ -77,7 +77,7 @@ async function keptInOneDrive(page: Page) {
   const sync = page.locator('#settings-cloud-sync')
   const group = sync.getByRole('group', { name: 'OneDrive' })
   await group.getByRole('button', { name: 'Connect OneDrive' }).click()
-  await expect(page).toHaveURL(/#\/worlds\/.*\/settings$/)
+  await expect(page).toHaveURL(/#\/worlds\/.*\/settings\/backup$/)
   await expect(group).toContainText('OneDrive: connected as Ana Ferreira')
   await group.getByRole('button', { name: 'Keep in OneDrive' }).click()
   await expect(sync.getByText('OneDrive · Apps/Kathala')).toBeVisible()
@@ -131,7 +131,7 @@ test.describe('OneDrive', () => {
     // The exchange lands after the page has looked once and found no account: the standing is told, not left for its next look.
     exchange.delay = 3000
     await sync.getByRole('button', { name: 'Connect OneDrive' }).click()
-    await expect(page).toHaveURL(/#\/worlds\/.*\/settings$/)
+    await expect(page).toHaveURL(/#\/worlds\/.*\/settings\/backup$/)
     await expect(sync.getByText('Up to date', { exact: true })).toBeVisible({ timeout: 10_000 })
     await expect(chip).toHaveAccessibleName('Backup: Backed up just now')
   })
@@ -176,7 +176,7 @@ test.describe('OneDrive', () => {
     expect(picture).toEqual([1, 2, 3, 4, 5])
 
     const worldId = page.url().split('/worlds/')[1].split('/')[0]
-    await page.goto(`/#/worlds/${worldId}/settings`, { waitUntil: 'load' })
+    await page.goto(`/#/worlds/${worldId}/settings/backup`, { waitUntil: 'load' })
     const sync = page.locator('#settings-cloud-sync')
     await expect(sync.getByText('OneDrive · Apps/Kathala')).toBeVisible()
     await expect(sync.getByText('Up to date', { exact: true })).toBeVisible()

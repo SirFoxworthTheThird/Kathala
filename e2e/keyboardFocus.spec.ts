@@ -286,7 +286,7 @@ test.describe('Family, succession and the calendar keep focus (UX-4-11, UX-4-16)
     await page.keyboard.press('Enter')
     await expect(page.getByRole('button', { name: 'Add a succession' })).toBeFocused()
 
-    await page.goto(`/#/worlds/${worldId}/settings`, { waitUntil: 'load' })
+    await page.goto(`/#/worlds/${worldId}/settings/book`, { waitUntil: 'load' })
     const enable = page.getByRole('button', { name: 'Enable calendar' })
     await expect(enable).toBeVisible({ timeout: 30_000 })
     await enable.focus()
