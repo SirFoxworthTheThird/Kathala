@@ -1,0 +1,79 @@
+# DevTools Network.* events, 2026-12-17T14:41:26.582Z, Chromium 158.0.8127.88, page http://localhost:4173
+
+## POST https://login.microsoftonline.com/consumers/oauth2/v2.0/token
+  request headers on the wire: Content-Type: application/x-www-form-urlencoded;charset=UTF-8 | Origin: http://localhost:4173
+  response 400: Access-Control-Allow-Methods: POST, OPTIONS | Access-Control-Allow-Origin: * | Access-Control-Expose-Headers: Content-Length,Content-Encoding,x-ms-request-id,x-ms-httpver,x-ms-srs
+  responseReceived: status 400, type Fetch
+
+## POST https://login.microsoftonline.com/consumers/oauth2/v2.0/token
+  request headers on the wire: Content-Type: application/x-www-form-urlencoded;charset=UTF-8 | Origin: http://localhost:4173
+  response 400: Access-Control-Allow-Methods: POST, OPTIONS | Access-Control-Allow-Origin: * | Access-Control-Expose-Headers: Content-Length,Content-Encoding,x-ms-request-id,x-ms-httpver,x-ms-srs
+  responseReceived: status 400, type Fetch
+
+## POST https://login.microsoftonline.com/common/oauth2/v2.0/token
+  request headers on the wire: Content-Type: application/x-www-form-urlencoded;charset=UTF-8 | Origin: http://localhost:4173
+  response 400: Access-Control-Allow-Methods: POST, OPTIONS | Access-Control-Allow-Origin: * | Access-Control-Expose-Headers: Content-Length,Content-Encoding,x-ms-request-id,x-ms-httpver,x-ms-srs
+  responseReceived: status 400, type Fetch
+
+## POST https://login.microsoftonline.com/common/oauth2/v2.0/token
+  request headers on the wire: Content-Type: application/x-www-form-urlencoded;charset=UTF-8 | Origin: http://localhost:4173
+  response 400: Access-Control-Allow-Methods: POST, OPTIONS | Access-Control-Allow-Origin: * | Access-Control-Expose-Headers: Content-Length,Content-Encoding,x-ms-request-id,x-ms-httpver,x-ms-srs
+  responseReceived: status 400, type Fetch
+
+## GET https://graph.microsoft.com/v1.0/me/drive/special/approot
+  request headers on the wire: Authorization: Bearer not-a-token | Origin: http://localhost:4173
+  response 401: Access-Control-Allow-Origin: * | Access-Control-Expose-Headers: ETag, Location, Preference-Applied, Content-Range, request-id, client-request-id, ReadWriteConsistencyToken, Retry-After, SdkVersion, WWW-Authenticate, DPoP-Nonce, x-ms-client-gcc-tenant, X-Planner-Operationid, x-ms-permissions-recommendations, Rate-Limit-Reason | Vary: Accept-Encoding | Www-Authenticate: Bearer realm="", authorization_uri="https://login.microsoftonline.com/common/oauth2/authorize", client_id="00000003-0000-0000-c000-000000000000"
+  responseReceived: status 401, type Fetch
+
+## OPTIONS https://graph.microsoft.com/v1.0/me/drive/special/approot
+  request headers on the wire: Origin: http://localhost:4173
+  response 200: Access-Control-Allow-Headers: authorization | Access-Control-Allow-Methods: DELETE, GET, OPTIONS, POST, PUT, PATCH | Access-Control-Allow-Origin: * | Access-Control-Expose-Headers: ETag, Location, Preference-Applied, Content-Range, request-id, client-request-id, ReadWriteConsistencyToken, Retry-After, SdkVersion, WWW-Authenticate, DPoP-Nonce, x-ms-client-gcc-tenant, X-Planner-Operationid, x-ms-permissions-recommendations, Rate-Limit-Reason | Access-Control-Max-Age: 86400
+  responseReceived: status 200, type Preflight
+
+## GET https://graph.microsoft.com/v1.0/me/drive/special/approot/children
+  request headers on the wire: Authorization: Bearer not-a-token | Origin: http://localhost:4173
+  response 401: Access-Control-Allow-Origin: * | Access-Control-Expose-Headers: ETag, Location, Preference-Applied, Content-Range, request-id, client-request-id, ReadWriteConsistencyToken, Retry-After, SdkVersion, WWW-Authenticate, DPoP-Nonce, x-ms-client-gcc-tenant, X-Planner-Operationid, x-ms-permissions-recommendations, Rate-Limit-Reason | Vary: Accept-Encoding | Www-Authenticate: Bearer realm="", authorization_uri="https://login.microsoftonline.com/common/oauth2/authorize", client_id="00000003-0000-0000-c000-000000000000"
+  responseReceived: status 401, type Fetch
+
+## OPTIONS https://graph.microsoft.com/v1.0/me/drive/special/approot/children
+  request headers on the wire: Origin: http://localhost:4173
+  response 200: Access-Control-Allow-Headers: authorization | Access-Control-Allow-Methods: DELETE, GET, OPTIONS, POST, PUT, PATCH | Access-Control-Allow-Origin: * | Access-Control-Expose-Headers: ETag, Location, Preference-Applied, Content-Range, request-id, client-request-id, ReadWriteConsistencyToken, Retry-After, SdkVersion, WWW-Authenticate, DPoP-Nonce, x-ms-client-gcc-tenant, X-Planner-Operationid, x-ms-permissions-recommendations, Rate-Limit-Reason | Access-Control-Max-Age: 86400
+  responseReceived: status 200, type Preflight
+
+## PUT https://graph.microsoft.com/v1.0/me/drive/special/approot:/Thaw.pwk:/content
+  request headers on the wire: Authorization: Bearer not-a-token | Content-Type: application/octet-stream | If-Match: "{00000000-0000-0000-0000-000000000000},1" | Origin: http://localhost:4173
+  response 401: Access-Control-Allow-Origin: * | Access-Control-Expose-Headers: ETag, Location, Preference-Applied, Content-Range, request-id, client-request-id, ReadWriteConsistencyToken, Retry-After, SdkVersion, WWW-Authenticate, DPoP-Nonce, x-ms-client-gcc-tenant, X-Planner-Operationid, x-ms-permissions-recommendations, Rate-Limit-Reason | Vary: Accept-Encoding | Www-Authenticate: Bearer realm="", authorization_uri="https://login.microsoftonline.com/common/oauth2/authorize", client_id="00000003-0000-0000-c000-000000000000"
+  responseReceived: status 401, type Fetch
+
+## OPTIONS https://graph.microsoft.com/v1.0/me/drive/special/approot:/Thaw.pwk:/content
+  request headers on the wire: Origin: http://localhost:4173
+  response 200: Access-Control-Allow-Headers: authorization,content-type,if-match | Access-Control-Allow-Methods: DELETE, GET, OPTIONS, POST, PUT, PATCH | Access-Control-Allow-Origin: * | Access-Control-Expose-Headers: ETag, Location, Preference-Applied, Content-Range, request-id, client-request-id, ReadWriteConsistencyToken, Retry-After, SdkVersion, WWW-Authenticate, DPoP-Nonce, x-ms-client-gcc-tenant, X-Planner-Operationid, x-ms-permissions-recommendations, Rate-Limit-Reason | Access-Control-Max-Age: 86400
+  responseReceived: status 200, type Preflight
+
+## GET https://graph.microsoft.com/v1.0/me/drive/special/approot:/Thaw.pwk:/content
+  request headers on the wire: Authorization: Bearer not-a-token | Origin: http://localhost:4173
+  response 401: Access-Control-Allow-Origin: * | Access-Control-Expose-Headers: ETag, Location, Preference-Applied, Content-Range, request-id, client-request-id, ReadWriteConsistencyToken, Retry-After, SdkVersion, WWW-Authenticate, DPoP-Nonce, x-ms-client-gcc-tenant, X-Planner-Operationid, x-ms-permissions-recommendations, Rate-Limit-Reason | Vary: Accept-Encoding | Www-Authenticate: Bearer realm="", authorization_uri="https://login.microsoftonline.com/common/oauth2/authorize", client_id="00000003-0000-0000-c000-000000000000"
+  responseReceived: status 401, type Fetch
+
+## POST https://graph.microsoft.com/v1.0/me/drive/special/approot:/big.pwk:/createUploadSession
+  request headers on the wire: Authorization: Bearer not-a-token | Content-Type: application/json | Origin: http://localhost:4173
+  response 401: Access-Control-Allow-Origin: * | Access-Control-Expose-Headers: ETag, Location, Preference-Applied, Content-Range, request-id, client-request-id, ReadWriteConsistencyToken, Retry-After, SdkVersion, WWW-Authenticate, DPoP-Nonce, x-ms-client-gcc-tenant, X-Planner-Operationid, x-ms-permissions-recommendations, Rate-Limit-Reason | Vary: Accept-Encoding | Www-Authenticate: Bearer realm="", authorization_uri="https://login.microsoftonline.com/common/oauth2/authorize", client_id="00000003-0000-0000-c000-000000000000"
+  responseReceived: status 401, type Fetch
+
+## OPTIONS https://graph.microsoft.com/v1.0/me/drive/special/approot:/big.pwk:/createUploadSession
+  request headers on the wire: Origin: http://localhost:4173
+  response 200: Access-Control-Allow-Headers: authorization,content-type | Access-Control-Allow-Methods: DELETE, GET, OPTIONS, POST, PUT, PATCH | Access-Control-Allow-Origin: * | Access-Control-Expose-Headers: ETag, Location, Preference-Applied, Content-Range, request-id, client-request-id, ReadWriteConsistencyToken, Retry-After, SdkVersion, WWW-Authenticate, DPoP-Nonce, x-ms-client-gcc-tenant, X-Planner-Operationid, x-ms-permissions-recommendations, Rate-Limit-Reason | Access-Control-Max-Age: 86400
+  responseReceived: status 200, type Preflight
+
+Preflight responses (Network.responseReceived, type Preflight): 4 — 200 https://graph.microsoft.com/v1.0/me/drive/special/approot; 200 https://graph.microsoft.com/v1.0/me/drive/special/approot/children; 200 https://graph.microsoft.com/v1.0/me/drive/special/approot:/Thaw.pwk:/content; 200 https://graph.microsoft.com/v1.0/me/drive/special/approot:/big.pwk:/createUploadSession
+Network.loadingFailed events: 0
+Console messages: 9
+  [error] Failed to load resource: the server responded with a status of 400 (Bad Request)  (https://login.microsoftonline.com/consumers/oauth2/v2.0/token)
+  [error] Failed to load resource: the server responded with a status of 400 (Bad Request)  (https://login.microsoftonline.com/consumers/oauth2/v2.0/token)
+  [error] Failed to load resource: the server responded with a status of 400 (Bad Request)  (https://login.microsoftonline.com/common/oauth2/v2.0/token)
+  [error] Failed to load resource: the server responded with a status of 400 (Bad Request)  (https://login.microsoftonline.com/common/oauth2/v2.0/token)
+  [error] Failed to load resource: the server responded with a status of 401 (Unauthorized)  (https://graph.microsoft.com/v1.0/me/drive/special/approot)
+  [error] Failed to load resource: the server responded with a status of 401 (Unauthorized)  (https://graph.microsoft.com/v1.0/me/drive/special/approot/children)
+  [error] Failed to load resource: the server responded with a status of 401 (Unauthorized)  (https://graph.microsoft.com/v1.0/me/drive/special/approot:/Thaw.pwk:/content)
+  [error] Failed to load resource: the server responded with a status of 401 (Unauthorized)  (https://graph.microsoft.com/v1.0/me/drive/special/approot:/Thaw.pwk:/content)
+  [error] Failed to load resource: the server responded with a status of 401 (Unauthorized)  (https://graph.microsoft.com/v1.0/me/drive/special/approot:/big.pwk:/createUploadSession)

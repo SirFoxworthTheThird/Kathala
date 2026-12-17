@@ -1,0 +1,13 @@
+GET https://login.microsoftonline.com/consumers/oauth2/v2.0/authorize?client_id=00000000-0000-0000-0000-000000000000&response_type=code&redirect_uri=http://localhost:4173/&scope=Files.ReadWrite.AppFolder offline_access&code_challenge=<S256>&code_challenge_method=S256&state=fake-state
+  -> 302 to https://login.live.com/oauth20_authorize.srf?... (client_id, scope, redirect_uri, code_challenge, S256 passed through; tenant=consumers)
+  -> login.live.com: 200 text/html, page title "Microsoft account":
+     "We're unable to complete your request"
+     "unauthorized_client: The client does not exist or is not enabled for consumers. If you are the application developer, configure a new application through the App Registrations in the Azure Portal at https://go.microsoft.com/fwlink/?linkid=2083908."
+
+GET https://login.microsoftonline.com/common/oauth2/v2.0/authorize?(same parameters)
+  -> 200 text/html (error page, no redirect), x-ms-clientdata: e|700038|...
+     "AADSTS700038: 00000000-0000-0000-0000-000000000000 is not a valid application identifier."
+     strMainMessage: "We received a bad request."
+
+The HTML bodies were not kept (they carry Microsoft's sign-in page scripts and per-request state); the messages above are extracted from them verbatim.
+Set-Cookie values in the header dumps are redacted.

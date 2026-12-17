@@ -1,0 +1,30 @@
+HTTP/1.1 200 Connection Established
+
+HTTP/1.1 200 OK
+Cache-Control: no-store, no-cache
+Pragma: no-cache
+Content-Type: text/html; charset=utf-8
+Expires: -1
+Strict-Transport-Security: max-age=31536000; includeSubDomains
+X-Content-Type-Options: nosniff
+x-ms-clientdata: e|700038||microsoftonline.com|none
+Link: <https://aadcdn.msftauth.net>; rel=preconnect; crossorigin
+Link: <https://aadcdn.msftauth.net>; rel=preconnect; crossorigin,<https://aadcdn.msftauth.net>; rel=dns-prefetch
+Link: <https://aadcdn.msftauth.net>; rel=preconnect; crossorigin,<https://aadcdn.msftauth.net>; rel=dns-prefetch,<https://aadcdn.msauth.net>; rel=dns-prefetch
+X-DNS-Prefetch-Control: on
+P3P: CP="DSP CUR OTPi IND OTRi ONL FIN"
+x-ms-request-id: ab2d5919-7754-43ee-a8f9-a99ecbc5b600
+x-ms-ests-server: 2.1.25687.13 - EUS ProdSlices
+x-ms-httpver: 1.1
+x-ms-srs: 1.P
+Content-Security-Policy: object-src 'none'; base-uri 'self'; script-src 'self' 'nonce-Jxlf8_6TyKgq5uuYtdJfJA' 'unsafe-inline' 'unsafe-eval' https://*.msauth.net https://*.msftauth.net https://*.msftauthimages.net https://*.msauthimages.net https://*.msidentity.com https://*.microsoftonline-p.com https://*.microsoftazuread-sso.com https://*.azureedge.net https://*.outlook.com https://*.office.com https://*.office365.com https://*.microsoft.com https://*.bing.com 'report-sample'; report-uri https://cspv2.core.microsoft/report/7290fd99-e070-4ee6-abdf-b2158190ceff/ESTS-UX-All
+X-XSS-Protection: 0
+Set-Cookie: buid=<redacted>; expires=Sat, 16-Jan-2027 14:40:00 GMT; path=/; secure; HttpOnly; SameSite=None
+Set-Cookie: esctx-SBxkBT1ixx8=<redacted>; domain=.login.microsoftonline.com; expires=Thu, 17-Dec-2026 15:05:00 GMT; path=/; secure; HttpOnly; SameSite=None
+Set-Cookie: fpc=<redacted>; expires=Sat, 16-Jan-2027 14:40:00 GMT; path=/; secure; HttpOnly; SameSite=None
+Set-Cookie: esctx=<redacted>; domain=.login.microsoftonline.com; path=/; secure; HttpOnly; SameSite=None
+Set-Cookie: x-ms-gateway-slice=<redacted>; path=/; secure; samesite=none; httponly
+Set-Cookie: stsservicecookie=<redacted>; path=/; secure; samesite=none; httponly
+Date: Thu, 17 Dec 2026 14:39:59 GMT
+Content-Length: 24637
+

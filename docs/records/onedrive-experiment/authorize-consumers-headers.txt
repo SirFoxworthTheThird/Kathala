@@ -1,0 +1,25 @@
+HTTP/1.1 200 Connection Established
+
+HTTP/1.1 302 Found
+Cache-Control: no-store, no-cache
+Pragma: no-cache
+Content-Type: text/html; charset=utf-8
+Expires: -1
+Location: https://login.live.com/oauth20_authorize.srf?client_id=00000000-0000-0000-0000-000000000000&scope=Files.ReadWrite.AppFolder+offline_access&redirect_uri=http%3a%2f%2flocalhost%3a4173%2f&response_type=code&state=fake-state&code_challenge=HTekXuCvhGFY7jVcpaO2YRIwDk84A1t2M1OinJDqAI8&code_challenge_method=S256&uaid=fb56999663064bc786c0f6c0a0292c62&msproxy=1&issuer=mso&tenant=consumers&ui_locales=en-US&epctrc=3ZTjAQgRJfAstYCIwtgiszA2eIqC%2b%2fj3HTIfqczT6ac%3d4%3a1%3aCANARY%3a5vn5zzOqrzDvzEk3hfomsfA8sdkjNQJxgtpF%2fyK5KHQ%3d&epct=PBgABDgEAAAA9VeaV3ywaSLp1O3c4_Et5RXZvU3RzQXJ0aWZhY3RzCAAAAAAA5AFHDSK7HzoipvBSVl_ZzvElV-yRVH06sOag9xv6Wl2f9y9CVG7K21ybzFIEl0o1p-T0QFE51MIj3hxexAjiHe_gdIIWIelXkRIE0JT3GOHT3Y6bpF_A_Kv0GPHYxXP5Pcusj6ZuN3b0rnQF5_aolQiNSIwj3P5ejqIBulupS5Et5bpSWY1KPX4qid-B46xRsVghfeImTCAW_x5fUfrDcIKRvNsuhwokK_P4KmeymyQIJM03IDKxWzlN2-q7pRjUU9JgGqWxjrrAtT3XEf06n-LZOWhIwCgJbNSBrHRzpsl3SXh39KberZEi5RcHsJZZHeC4wMq_ItypvuyQZNhmJYViHQWj16rM3Pm3diTJjDlGyKOIaQrTKj5Ve-h60Gb5aE27UH0Dr6jDeCTrSGnS5JnFY-9b8Q8Ynss38xLt5dkSGUqIPdVKbb9FbiN_zq658oraLz2_p7NtktMOJ6KSg8ZkY1Jv_Xh-NJRY8iMkjor3tK-rYAwCJiNlP_6GMpwRxO2klVywueSyeZrGs3ZmcjrysPHuLkIHq8qcOXgYNDPyPagsxbXpZpF_GdLCKTEo1PisFFmmXNvpAqP4r2TsOdOUzTVtcbn7RdMB91HjGyPetHO2E3WsEEzGTDZDctYNXZWkKhFbEPI2Tn7TbKOA3w_nZnzSo-oU2eIW9T1W5QDaMsPA-WOqNgGvO1yEegi4BMga785kZR_zonmf3pUnY9P73BZllfb62M3r6Xw-9505GJyq6HY-Dyzb0IMw_0oTIAA&jshs=0#
+Strict-Transport-Security: max-age=31536000; includeSubDomains
+X-Content-Type-Options: nosniff
+P3P: CP="DSP CUR OTPi IND OTRi ONL FIN"
+x-ms-request-id: 167e65e9-45a8-430e-9bc0-b12028294f01
+x-ms-ests-server: 2.1.25687.13 - SCUS ProdSlices
+x-ms-httpver: 1.1
+x-ms-srs: 1.P
+Content-Security-Policy-Report-Only: object-src 'none'; base-uri 'self'; script-src 'self' 'nonce-BaFn8FaqYu0Ekv2JF_FNRQ' 'unsafe-inline' 'unsafe-eval' https://*.msauth.net https://*.msftauth.net https://*.msftauthimages.net https://*.msauthimages.net https://*.msidentity.com https://*.microsoftonline-p.com https://*.microsoftazuread-sso.com https://*.azureedge.net https://*.outlook.com https://*.office.com https://*.office365.com https://*.microsoft.com https://*.bing.com 'report-sample'; report-uri https://cspv2.core.microsoft/report/7290fd99-e070-4ee6-abdf-b2158190ceff/ESTS-UX-All
+X-XSS-Protection: 0
+Set-Cookie: esctx-JtTh3J8SPA=<redacted>; domain=.login.microsoftonline.com; expires=Thu, 17-Dec-2026 15:04:58 GMT; path=/; secure; HttpOnly; SameSite=None
+Set-Cookie: fpc=<redacted>; expires=Sat, 16-Jan-2027 14:39:58 GMT; path=/; secure; HttpOnly; SameSite=None
+Set-Cookie: esctx=<redacted>; domain=.login.microsoftonline.com; path=/; secure; HttpOnly; SameSite=None
+Set-Cookie: x-ms-gateway-slice=<redacted>; path=/; secure; samesite=none; httponly
+Set-Cookie: stsservicecookie=<redacted>; path=/; secure; samesite=none; httponly
+Date: Thu, 17 Dec 2026 14:39:57 GMT
+Content-Length: 1541
+
