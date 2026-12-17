@@ -38,7 +38,7 @@ With no client id, OneDrive isn't shown anywhere. Browser tests set one at run t
 
 So the design takes each of those as it stands, and says or checks what it can't change:
 - **The day.** A refused refresh forgets the account, as a revoked Dropbox connection does. Backup then pauses visibly, on the chip and in the panel, with *Connect OneDrive*. The panel, the dialog and the guide say *about a day* before anyone relies on it.
-- **Rotation.** Each refresh's new refresh token is kept: kept old, the next refresh would fail an hour in.
+- **Rotation.** Each refresh's new refresh token is kept, as Microsoft asks (it asks that the old one be discarded; whether it also stops honouring it is not promised). The fake spends the old one, so a client that kept it is caught.
 - **The undocumented guard.** `checkOneDrive` tries it both ways before a world is kept in OneDrive: a stale `If-Match` must be refused, a current one let through, and `conflictBehavior=fail` refused where a file is there. A OneDrive that writes over a newer copy is not kept in, and the panel says why.
 - **The download host.** It gets no token, as Microsoft asks. Its CORS is the one thing the experiment could not reach, so a failure there says so plainly.
 
@@ -146,3 +146,49 @@ Dropbox keeps every export it had. Its tests pass unchanged; one browser spec ch
 - **Silent renewal** in a hidden frame (MSAL's way): it needs third-party cookies, which Safari and phones block. The connection is renewed by signing in again, which every browser can do.
 - **Work and school accounts:** the app folder is for personal accounts only, and the whole-drive scope would reach every file a person has.
 - **Uploads over 250 MB:** Graph wants an upload session for those, on another host. A `.pwk` with its pictures kept apart is far smaller.
+
+## Review (#817)
+
+A second agent reviewed the PR at `768e095` and found no data loss against the fake. It asked for two fixes and listed the rest. Each was done, with a test that fails without it.
+
+1. **Open from OneDrive kept a world there without the guard check** (medium). Only *Keep in OneDrive* ran `checkOneDrive`. A world can reach `Apps/Kathala` without Keep, through the OneDrive desktop app or a folder pointed there, and a phone that opened it saved behind a guard nobody had tried. Open runs the check too now.
+2. **A stale Dropbox sign-in was reported as "OneDrive did not connect"** (low-medium). A sign-in left more than 15 minutes matched no cloud, so both were told, and OneDrive's notice showed last. Now:
+   - the state is matched against stale sign-ins too, and the cloud that started it is told it *took too long*;
+   - a return that no cloud's sign-in started is told only to the clouds this copy of Kathala offers.
+3. **Two of the guard check's three steps were untested.** The fake can now refuse every `If-Match`, or ignore `conflictBehavior=fail`, and each step has its own message. The current-version step used to say "did not refuse a write over a newer copy", which was wrong for its case.
+4. **Small paths without a test.** These now have tests:
+   - a real base64url ID token;
+   - the empty-rev fallback;
+   - a download address that has nothing (read again);
+   - an app folder not there yet;
+   - `blobs/` made again after a failed first attempt.
+5. **The record overstated rotation.** Microsoft asks that the old refresh token be discarded; whether it stops honouring it is not promised. The fake spending it is stricter than Microsoft, on purpose, and the record, the test and the fake now say so.
+6. ***Backup paused* always blamed Microsoft's day**, even after the reader signed out. A sign-out here is now remembered until the next sign-in, and is said as such.
+7. **`takeDropboxReturn` took OneDrive's returns too.** It is gone; the Dropbox tests use the shared return.
+
+**Suspected, and done.** Signing in as another Microsoft account used to point every OneDrive world at that account's folder, where an older copy could be pulled in. Now:
+- the account's `sub`, from the ID token, is kept on the account and on each binding (and carried to a series);
+- a world is reached only through its own account, and another account connected here reads as *Backup paused*, kept in the first account's OneDrive;
+- nothing is read from or written to the other account's.
+
+**Suspected, and done in part.** Graph asking to slow down (429, 503) is waited for once, for its `Retry-After`, up to ten seconds.
+
+**Suspected, for the real checks** with the owner's registration, added to the experiment's six:
+- whether an item's `eTag` changes after an upload, or with a metadata change (compare at 0 s, 30 s and 2 min after a PUT). If it does, saves after it read as conflicts.
+- what `If-Match` on a missing file does on Graph: 412, 404, or a create.
+
+**Tests added:**
+- **Unit:**
+  - the stale return said to its own cloud;
+  - the account's `sub` kept, and the sign-out remembered;
+  - a world reached only through its own account, with nothing sent to another's;
+  - a series carrying the account;
+  - each guard step;
+  - the throttling wait;
+  - the small paths above;
+  - the chip's three reasons.
+- **Browser:**
+  - another account connected: paused, said by name, nothing sent, and carried on with its own;
+  - a sign-out said as one;
+  - Open from OneDrive refusing a OneDrive that would write over a newer copy, then opening once it would not.
+

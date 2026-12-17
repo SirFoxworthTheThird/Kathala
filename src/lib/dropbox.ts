@@ -1,7 +1,7 @@
 import { PlaceRefused } from '@/lib/syncTransport'
 import {
   cloudAvailable, configuredClientId, loadAccount, noteSignIn, redirectUri, startSignIn, swapAccount, takeSignInNotice,
-  takeSignInReturn, tokenSource,
+  tokenSource,
 } from '@/lib/oauth'
 
 export { codeChallenge, redirectUri } from '@/lib/oauth'
@@ -62,16 +62,6 @@ export function noteDropbox(text: string) {
 /** What the last sign-in said went wrong, once: null where nothing did. */
 export function takeDropboxNotice(): string | null {
   return takeSignInNotice('dropbox')
-}
-
-/**
- * A return from signing in, taken off the address (`takeSignInReturn`), as
- * Dropbox's: the code and verifier to exchange, or an error to say.
- */
-export function takeDropboxReturn(): { code: string; verifier: string } | { error: string } | null {
-  const r = takeSignInReturn()
-  if (!r) return null
-  return 'code' in r ? { code: r.code, verifier: r.verifier } : { error: r.error }
 }
 
 /** Exchange a code from Dropbox for tokens, and keep the account. */

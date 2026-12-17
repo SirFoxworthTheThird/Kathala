@@ -50,6 +50,30 @@ describe('a OneDrive place', () => {
     expect(await hasAccess(onedrive)).toBe(false)
   })
 
+  /*
+    Signing in as another Microsoft account pointed every OneDrive world at
+    that account's folder, where an older copy could be pulled in (#817
+    review). A world is reached only through the account it was kept in.
+  */
+  it('is reached only through the account it is kept in, and nothing is sent to another’s', async () => {
+    const ana = { ...onedrive, account: 'user-ana', accountName: 'Ana Ferreira' }
+    await saveOneDriveAccount({ id: 'onedrive', refreshToken: 'r', accessToken: 'a', expiresAt: Date.now() + 60_000, signedInAt: Date.now(), user: 'user-bo' })
+    expect(await hasAccess(ana)).toBe(false)
+    const sent: string[] = []
+    const realFetch = globalThis.fetch
+    globalThis.fetch = (async (input: RequestInfo | URL) => { sent.push(String(input)); return new Response('{}') }) as typeof fetch
+    try {
+      await expect(transportOf(ana).readMeta('Thaw.pwk')).rejects.toThrow(/kept in Ana Ferreira’s OneDrive/)
+      expect(sent).toEqual([])
+    } finally {
+      globalThis.fetch = realFetch
+    }
+    await saveOneDriveAccount({ id: 'onedrive', refreshToken: 'r', accessToken: 'a', expiresAt: Date.now() + 60_000, signedInAt: Date.now(), user: 'user-ana' })
+    expect(await hasAccess(ana)).toBe(true)
+    // A binding from before accounts were told apart takes the one connected.
+    expect(await hasAccess(onedrive)).toBe(true)
+  })
+
   it('is reached through Graph, and named as the app folder', () => {
     expect(isOneDrive(onedrive)).toBe(true)
     expect(isDropbox(onedrive)).toBe(false)

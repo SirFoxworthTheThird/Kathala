@@ -1,5 +1,5 @@
-import { finishDropboxSignIn, noteDropbox } from './dropbox'
-import { finishOneDriveSignIn, noteOneDrive } from './onedrive'
+import { dropboxAvailable, finishDropboxSignIn, noteDropbox } from './dropbox'
+import { finishOneDriveSignIn, noteOneDrive, onedriveAvailable } from './onedrive'
 import { takeSignInReturn } from './oauth'
 
 /*
@@ -14,13 +14,15 @@ import { takeSignInReturn } from './oauth'
   this device started — is said where the reader looks next, the Cloud Sync
   panel or Open from Dropbox / OneDrive (`takeSignInNotice`). It used to go only
   to the console, so a declined sign-in came back to a page that looked as
-  though nothing had happened (#815 review). One this device did not start
-  belongs to no cloud, and is said by both.
+  though nothing had happened (#815 review). One left too long is still the
+  cloud's that started it (#817 review); one this device did not start belongs
+  to no cloud, and is said by each cloud offered here.
 */
 const returned = takeSignInReturn()
+/** Said to the cloud it was from; one from no cloud's sign-in, to each cloud this copy of Kathala offers. */
 const note = (provider: 'dropbox' | 'onedrive' | undefined, text: string) => {
-  if (provider !== 'onedrive') noteDropbox(text)
-  if (provider !== 'dropbox') noteOneDrive(text)
+  if (provider === 'dropbox' || (!provider && dropboxAvailable())) noteDropbox(text)
+  if (provider === 'onedrive' || (!provider && onedriveAvailable())) noteOneDrive(text)
 }
 if (returned && 'code' in returned) {
   const finish = returned.provider === 'onedrive' ? finishOneDriveSignIn : finishDropboxSignIn

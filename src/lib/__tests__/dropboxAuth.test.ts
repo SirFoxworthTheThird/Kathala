@@ -2,9 +2,18 @@ import 'fake-indexeddb/auto'
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import {
   codeChallenge, dropboxAvailable, dropboxToken, finishDropboxSignIn, loadDropboxAccount, saveDropboxAccount,
-  clearDropboxAccount, takeDropboxReturn, DropboxSignedOut, redirectUri, noteDropbox, takeDropboxNotice, DROPBOX_ACCOUNT_EVENT,
+  clearDropboxAccount, DropboxSignedOut, redirectUri, noteDropbox, takeDropboxNotice, DROPBOX_ACCOUNT_EVENT,
 } from '@/lib/dropbox'
 import { hasAccess } from '@/lib/syncPlaces'
+import { takeSignInReturn } from '@/lib/oauth'
+
+/** A return taken off the address, as Dropbox's: the shared return, without naming the cloud. */
+const takeDropboxReturn = () => {
+  const r = takeSignInReturn()
+  if (!r) return null
+  if ('code' in r) { expect(r.provider).toBe('dropbox'); return { code: r.code, verifier: r.verifier } }
+  return { error: r.error }
+}
 import { FakeDropbox } from '@/test/fakeDropbox'
 
 /**

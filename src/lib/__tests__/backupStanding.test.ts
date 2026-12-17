@@ -116,6 +116,16 @@ describe('backupSummary', () => {
     expect(backupSummary({ state: 'no-permission', lastSyncedAt: AT, now: AT, dropbox: true }).detail).not.toContain('OneDrive')
   })
 
+  it('says a OneDrive world was signed out of here, or is another account’s, rather than blaming Microsoft’s day (#817 review)', () => {
+    const out = backupSummary({ state: 'no-permission', lastSyncedAt: AT, now: AT, onedrive: 'signed-out' }).detail
+    expect(out).toContain('signed out of on this device')
+    expect(out).not.toContain('about a day')
+    const other = backupSummary({ state: 'no-permission', lastSyncedAt: AT, now: AT, onedrive: 'other-account' }).detail
+    expect(other).toContain('another account’s OneDrive')
+    expect(other).not.toContain('about a day')
+    expect(backupSummary({ state: 'no-permission', lastSyncedAt: AT, now: AT, onedrive: 'ended' }).detail).toContain('about a day')
+  })
+
   it('says what brings a WebDAV world back: its own server, or the server’s sharing, not the password (#816 review)', () => {
     const other = backupSummary({ state: 'no-permission', lastSyncedAt: AT, now: AT, webdav: 'other-server' }).detail
     expect(other).toContain('kept on another server')

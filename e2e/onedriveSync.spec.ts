@@ -180,7 +180,66 @@ test.describe('OneDrive', () => {
     const sync = page.locator('#settings-cloud-sync')
     await expect(sync.getByText('OneDrive · Apps/Kathala')).toBeVisible()
     await expect(sync.getByText('Up to date', { exact: true })).toBeVisible()
-    // Up to date because it holds what it read, not because it sent the world back.
-    expect(onedrive.calls.slice(before).filter((c) => c.startsWith('PUT'))).toEqual([])
+    // Up to date because it holds what it read, not because it sent the world back. The guard check's own file aside.
+    expect(onedrive.calls.slice(before).filter((c) => c.startsWith('PUT') && !c.includes('.kathala-check'))).toEqual([])
+    expect(onedrive.calls.slice(before).some((c) => c.startsWith('PUT .kathala-check'))).toBe(true)
+  })
+
+  /*
+    Another Microsoft account signed in on this device used to point every
+    OneDrive world at that account's folder (#817 review). A world kept in
+    Ana's OneDrive reads as kept there, paused, while Bo's is connected, and
+    nothing is read from or written to Bo's.
+  */
+  test('a world kept in one account’s OneDrive pauses while another account is connected, and carries on with its own', async ({ page }) => {
+    const onedrive = await withOneDrive(page)
+    await world(page)
+    await keptInOneDrive(page)
+    const sync = page.locator('#settings-cloud-sync')
+    const group = sync.getByRole('group', { name: 'OneDrive' })
+
+    await group.getByRole('button', { name: 'Sign out of OneDrive' }).click()
+    // Signed out here: said as that, not as Microsoft's day.
+    await expect(sync.getByText('OneDrive was signed out of on this device, so nothing is saved there. Connect OneDrive to carry on.')).toBeVisible()
+
+    onedrive.displayName = 'Bo Lindqvist'
+    onedrive.userId = 'user-bo'
+    await sync.getByRole('button', { name: 'Connect OneDrive' }).click()
+    await expect(group).toContainText('OneDrive: connected as Bo Lindqvist')
+    await expect(sync.getByText('This world is kept in Ana Ferreira’s OneDrive, not the one connected here, so nothing is saved there. Sign out and connect that account to carry on.')).toBeVisible()
+    await expect(page.getByRole('button', { name: /^Backup: / })).toHaveAccessibleName('Backup: Backup paused')
+    const before = onedrive.calls.length
+    await comeBack(page)
+    await page.waitForTimeout(1500)
+    expect(onedrive.calls.slice(before).filter((c) => /^(GET|PUT|POST) /.test(c))).toEqual([])
+
+    await group.getByRole('button', { name: 'Sign out of OneDrive' }).click()
+    onedrive.displayName = 'Ana Ferreira'
+    onedrive.userId = 'user-ana'
+    await sync.getByRole('button', { name: 'Connect OneDrive' }).click()
+    await expect(sync.getByText('Up to date', { exact: true })).toBeVisible()
+  })
+
+  /*
+    Open from OneDrive keeps a world there too, so it runs the same guard check
+    as Keep in OneDrive (#817 review): a world that reached Apps/Kathala some
+    other way is not opened into a OneDrive that would write over a newer copy.
+  */
+  test('Open from OneDrive tries the guard first, and opens nothing where OneDrive would write over a newer copy', async ({ page }) => {
+    const onedrive = await withOneDrive(page)
+    await world(page)
+    await keptInOneDrive(page)
+    await resetDB(page)
+    await page.goto('/', { waitUntil: 'load' })
+    onedrive.honoursIfMatch = false
+    await page.getByRole('button', { name: 'Open from OneDrive' }).click()
+    const dialog = page.getByRole('dialog', { name: 'Open from OneDrive' })
+    await dialog.getByRole('list', { name: 'Worlds in OneDrive' }).getByRole('button', { name: /Thaw/ }).click()
+    await expect(dialog.getByRole('alert')).toContainText('did not refuse a write over a newer copy')
+    expect(await ana(page)).toBeUndefined()
+    onedrive.honoursIfMatch = true
+    await dialog.getByRole('list', { name: 'Worlds in OneDrive' }).getByRole('button', { name: /Thaw/ }).click()
+    await expect(dialog).toHaveCount(0)
+    expect((await ana(page))?.description).toBe('a ferrywoman')
   })
 })

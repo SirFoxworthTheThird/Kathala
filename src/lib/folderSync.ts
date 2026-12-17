@@ -15,6 +15,9 @@ export interface FolderBinding {
   place?: 'folder' | 'dropbox' | 'webdav' | 'onedrive'
   /** The WebDAV folder's address, for a binding to one (#809): the server kept here must be this one. */
   url?: string
+  /** For a binding to OneDrive: the account it is kept in (its `sub`), and that account's name to say which (#817 review). */
+  account?: string
+  accountName?: string
   /** The folder, for a binding to one; absent for Dropbox. */
   handle?: FileSystemDirectoryHandle
   fileName: string   // e.g. "My_World.pwk"

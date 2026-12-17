@@ -13,7 +13,9 @@ import { createHash } from 'node:crypto'
  * - a code is redeemed only with the verifier its challenge was made from,
  *   the same redirect address and client, and gives a refresh token only for
  *   `offline_access`;
- * - refresh tokens rotate — each refresh gives a new one and spends the old —
+ * - refresh tokens rotate — each refresh gives a new one, and this fake spends
+ *   the old, stricter than Microsoft promises (it asks only that the old one
+ *   be discarded), so a client that keeps the old one is caught —
  *   and a browser app's last a fixed day from signing in (AADSTS700084);
  * - an upload is refused at a stale `If-Match` (412) and, with
  *   `@microsoft.graph.conflictBehavior=fail`, where the file is there (409);
@@ -53,14 +55,22 @@ export class FakeOneDrive {
   /** Codes exchanged, and the verifier each was exchanged with. */
   readonly codes = new Map<string, string>()
   accessToken = 'access-1'
-  /** The refresh token that works now; each refresh spends it. */
+  /** The refresh token that works now; each refresh spends it (stricter than Microsoft, on purpose). */
   refreshToken = 'refresh-1'
   /** When the sign-in the refresh tokens descend from was made: they all end a day after it. */
   signedInAt = 0
   pageSize = 200
   /** Whether a simple upload honours `If-Match`: undocumented on Microsoft's side, so a test can take it away. */
   honoursIfMatch = true
+  /** Whether `If-Match` refuses every write, even at the file's own version. */
+  refusesEveryIfMatch = false
+  /** Whether `@microsoft.graph.conflictBehavior=fail` is honoured. */
+  honoursConflictFail = true
+  /** How many of the next Graph requests are answered 429, asking the client to wait. */
+  throttleNext = 0
   displayName = 'Ana Ferreira'
+  /** The account's `sub`: another person signing in is another. */
+  userId = 'user-ana'
   now: () => number = () => Date.now()
   private issued = new Map<string, { challenge: string; method: string; redirectUri: string; clientId: string; scope: string }>()
   private tags = 0
@@ -96,7 +106,7 @@ export class FakeOneDrive {
 
   private idToken(): string {
     const part = (o: unknown) => Buffer.from(JSON.stringify(o)).toString('base64url')
-    return `${part({ alg: 'none' })}.${part({ name: this.displayName, preferred_username: 'ana@example.com' })}.`
+    return `${part({ alg: 'none' })}.${part({ name: this.displayName, preferred_username: 'ana@example.com', sub: this.userId })}.`
   }
 
   handle(req: FakeRequest): FakeResponse {
@@ -157,6 +167,7 @@ export class FakeOneDrive {
       tail = rest.slice(end + 1)
     }
     this.calls.push(`${req.method} ${path || '/'}${tail}`)
+    if (this.throttleNext > 0) { this.throttleNext--; return json(429, { error: { code: 'activityLimitReached' } }, { 'Retry-After': '2' }) }
     const itemOf = (p: string, f: Stored) => {
       const key = `d${++this.tokens}`
       this.downloads.set(key, p)
@@ -203,8 +214,9 @@ export class FakeOneDrive {
       if (!isFolder(parent)) return graphError(404, 'itemNotFound')
       const now = this.files.get(path)
       const ifMatch = req.headers['if-match']
+      if (this.refusesEveryIfMatch && ifMatch !== undefined) return graphError(412, 'resourceModified')
       if (this.honoursIfMatch && ifMatch !== undefined && (!now || (ifMatch !== '*' && ifMatch !== now.eTag && ifMatch !== now.eTag.replace('{', 'c{')))) return graphError(412, 'resourceModified')
-      if (url.searchParams.get('@microsoft.graph.conflictBehavior') === 'fail' && now) return graphError(409, 'nameAlreadyExists')
+      if (this.honoursConflictFail && url.searchParams.get('@microsoft.graph.conflictBehavior') === 'fail' && now) return graphError(409, 'nameAlreadyExists')
       const stored = this.put(path, req.body ?? new Uint8Array())
       return json(now ? 200 : 201, itemOf(path, stored))
     }

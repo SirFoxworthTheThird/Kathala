@@ -2,10 +2,10 @@ import { useEffect, useState } from 'react'
 import { isFolderSyncSupported, type FolderBinding } from '@/lib/folderSync'
 import { hasAccess } from '@/lib/syncPlaces'
 import { DROPBOX_ACCOUNT_EVENT, dropboxAvailable } from '@/lib/dropbox'
-import { ONEDRIVE_ACCOUNT_EVENT, onedriveAvailable } from '@/lib/onedrive'
+import { ONEDRIVE_ACCOUNT_EVENT, OneDriveOtherAccount, loadOneDriveAccount, onedriveAvailable, signedOutOfOneDriveHere } from '@/lib/onedrive'
 import { PlaceRefused } from '@/lib/syncTransport'
 import { WEBDAV_ACCOUNT_EVENT, WebdavForbidden, loadWebdavAccount } from '@/lib/webdav'
-import { isWebdav } from '@/lib/syncPlaces'
+import { isOneDrive, isWebdav } from '@/lib/syncPlaces'
 import type { BackupState } from '@/lib/backupStanding'
 import { loadSyncBinding, readFolderSyncState } from './folderSyncRunner'
 
@@ -63,16 +63,18 @@ export interface FolderStanding {
    * world's own server, where another is set up here (`other-server`), or the
    * server's sharing, where it does not let this user write (`forbidden`).
    */
-  paused?: WebdavPause
+  paused?: WebdavPause | OneDrivePause
 }
 
 export type WebdavPause = 'refused' | 'other-server' | 'forbidden'
+/** Why a world kept in OneDrive is paused: Microsoft ended the connection, the reader signed out, or another account is connected (#817 review). */
+export type OneDrivePause = 'ended' | 'signed-out' | 'other-account'
 
 export function useFolderStanding(worldId: string | undefined): FolderStanding {
   const [binding, setBinding] = useState<FolderBinding | null>(null)
   const [standing, setStanding] = useState<BackupState | null>(null)
   const [now, setNow] = useState(() => Date.now())
-  const [paused, setPaused] = useState<WebdavPause | undefined>(undefined)
+  const [paused, setPaused] = useState<WebdavPause | OneDrivePause | undefined>(undefined)
 
   useEffect(() => {
     if (!worldId) return
@@ -94,7 +96,9 @@ export function useFolderStanding(worldId: string | undefined): FolderStanding {
       if (!b) { setStanding(isFolderSyncSupported() || dropboxAvailable() || onedriveAvailable() ? 'unbacked' : 'unsupported'); return }
       // Permission can lapse between sessions, and auto-save then writes nothing.
       if (!(await hasAccess(b))) {
-        const why = isWebdav(b) ? ((await loadWebdavAccount()) ? 'other-server' : 'refused') : undefined
+        const why = isWebdav(b) ? ((await loadWebdavAccount()) ? 'other-server' : 'refused')
+          : isOneDrive(b) ? ((await loadOneDriveAccount()) ? 'other-account' : signedOutOfOneDriveHere() ? 'signed-out' : 'ended')
+          : undefined
         if (!stale()) { setPaused(why); setStanding('no-permission') }
         return
       }
@@ -107,6 +111,7 @@ export function useFolderStanding(worldId: string | undefined): FolderStanding {
         // The place refused this device — Dropbox's connection gone, a WebDAV password changed: paused, as a folder whose access lapsed is, and said so (#815 review, #809).
         if (stale()) return
         if (isWebdav(b) && e instanceof PlaceRefused) setPaused(e instanceof WebdavForbidden ? 'forbidden' : 'refused')
+        if (isOneDrive(b) && e instanceof PlaceRefused) setPaused(e instanceof OneDriveOtherAccount ? 'other-account' : signedOutOfOneDriveHere() ? 'signed-out' : 'ended')
         setStanding(e instanceof PlaceRefused ? 'no-permission' : null)
       }
     }

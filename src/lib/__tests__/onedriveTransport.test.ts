@@ -67,6 +67,34 @@ describe('writing', () => {
     expect(o.text('blobs/cc')).not.toBeNull()
   })
 
+  it('refuses a write at an empty rev, which can name no version', async () => {
+    const t = onedriveTransport(token, o.fetch, noWait)
+    await t.writeText('Thaw.pwk', 'mine')
+    await expect(t.writeText('Thaw.pwk', 'again', { expectedRev: '' })).rejects.toBeInstanceOf(SyncRevConflict)
+    expect(o.text('Thaw.pwk')).toBe('mine')
+  })
+
+  it('makes blobs/ again after a first attempt that failed', async () => {
+    let failed = false
+    const once: typeof fetch = async (input, init = {}) => {
+      if (!failed && init.method === 'POST') { failed = true; return new Response('{}', { status: 500 }) }
+      return o.fetch(input, init)
+    }
+    const t = onedriveTransport(token, once, noWait)
+    await expect(t.writeBlob('aa', new Blob([new Uint8Array([1])]))).rejects.toThrow(/pictures folder/)
+    await t.writeBlob('aa', new Blob([new Uint8Array([1])]))
+    expect(o.text('blobs/aa')).not.toBeNull()
+  })
+
+  it('waits once where Graph asks it to slow down, for as long as it says', async () => {
+    o.throttleNext = 1
+    const waits: number[] = []
+    const t = onedriveTransport(token, o.fetch, async (ms) => { waits.push(ms) })
+    await t.writeText('Thaw.pwk', 'mine')
+    expect(waits).toEqual([2000])
+    expect(o.text('Thaw.pwk')).toBe('mine')
+  })
+
   it('reads and writes a name that is not ASCII', async () => {
     const t = onedriveTransport(token, o.fetch, noWait)
     await t.writeText('Château d’If.pwk', 'text')
@@ -102,6 +130,16 @@ describe('reading', () => {
     expect(got!.text).toBe('second')
     expect(got!.meta.rev).toBe(o.files.get('Thaw.pwk')!.eTag)
     expect(waits).toEqual([400])
+  })
+
+  it('reads again where the download address had nothing, as one that expired', async () => {
+    o.put('Thaw.pwk', 'text')
+    let gone = false
+    const expired: typeof fetch = async (input, init) => {
+      if (!gone && String(input).startsWith(DOWNLOAD_HOST)) { gone = true; return new Response(null, { status: 404 }) }
+      return o.fetch(input, init)
+    }
+    expect((await onedriveTransport(token, expired, noWait).readText('Thaw.pwk'))!.text).toBe('text')
   })
 
   it('says so where the download address does not let the page read the file', async () => {
@@ -143,6 +181,17 @@ describe('the guard check', () => {
     o.honoursIfMatch = false
     await expect(checkOneDrive(token, o.fetch)).rejects.toThrow(/did not refuse a write over a newer copy/)
   })
+
+  // Each of the three guards on its own, each said for what it failed to do (#817 review).
+  it('refuses a OneDrive that refuses a write even at the file’s own version, as every save would conflict', async () => {
+    o.refusesEveryIfMatch = true
+    await expect(checkOneDrive(token, o.fetch)).rejects.toThrow(/refused a write at the file’s own version/)
+  })
+
+  it('refuses a OneDrive that makes a new file over one already there', async () => {
+    o.honoursConflictFail = false
+    await expect(checkOneDrive(token, o.fetch)).rejects.toThrow(/did not refuse a new file where one was already there/)
+  })
 })
 
 describe('the worlds in the app folder', () => {
@@ -158,6 +207,11 @@ describe('the worlds in the app folder', () => {
     o.put('.kathala-check', 'x')
     o.put('blobs/abc', 'x')
     expect((await listOneDriveWorlds(token, o.fetch)).map((w) => w.name)).toEqual(['The_Salt_Books_series.pwk', 'Thaw.pwk'])
+  })
+
+  it('has no worlds where the app folder is not there yet', async () => {
+    const none: typeof fetch = async (input, init) => (String(input).includes('/children') ? new Response('{}', { status: 404 }) : o.fetch(input, init))
+    expect(await listOneDriveWorlds(token, none)).toEqual([])
   })
 
   it('refreshes a token refused once, and is signed out where refused again', async () => {

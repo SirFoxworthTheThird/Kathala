@@ -82,14 +82,18 @@ function keepPending(provider: Provider, p: Pending) {
   try { localStorage.setItem(pendingKey(provider), text) } catch { /* sessionStorage holds it */ }
 }
 
-function readPending(provider: Provider): Pending | null {
+/** What a sign-in to `provider` left here, stale or not. */
+function readPending(provider: Provider): (Pending & { stale: boolean }) | null {
+  let stale: Pending | null = null
   for (const store of [sessionStorage, localStorage]) {
     try {
       const p = JSON.parse(store.getItem(pendingKey(provider)) ?? 'null') as Pending | null
-      if (p && typeof p.state === 'string' && Date.now() - (p.at ?? 0) < PENDING_MS) return p
+      if (!p || typeof p.state !== 'string') continue
+      if (Date.now() - (p.at ?? 0) < PENDING_MS) return { ...p, stale: false }
+      stale ??= p
     } catch { /* unreadable: look in the other */ }
   }
-  return null
+  return stale ? { ...stale, stale: true } : null
 }
 
 function dropPending(provider: Provider) {
@@ -154,12 +158,15 @@ export function takeSignInReturn(): SignInReturn | null {
   const params = new URLSearchParams(location.search)
   const code = params.get('code'), state = params.get('state'), error = params.get('error')
   if (!state || (!code && !error)) return null
+  // The cloud is the one whose sign-in left this state, stale or not: one left too long is still that cloud's to say
+  // so, where it used to match neither and be said by both (#817 review).
   const provider = PROVIDERS.find((p) => readPending(p)?.state === state)
   const pending = provider ? readPending(provider) : null
   if (provider) dropPending(provider)
   else PROVIDERS.forEach(dropPending)
   history.replaceState(null, '', `${location.pathname}${pending ? pending.back || '' : location.hash}`)
-  if (!provider || !pending) return { error: 'This sign-in was not started here, or took too long. Connect again.' }
+  if (!provider || !pending) return { error: 'This sign-in was not started here. Connect again.' }
+  if (pending.stale) return { provider, error: `This ${LABEL[provider]} sign-in took too long. Connect ${LABEL[provider]} again.` }
   if (error || !code) return { provider, error: params.get('error_description') ?? error ?? `${LABEL[provider]} did not connect.` }
   return { provider, code, verifier: pending.verifier }
 }

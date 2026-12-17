@@ -22,7 +22,7 @@ import {
   pushWorldToFolder, markPulled, mergeKept, seriesFileName, syncBase,
   bindFolder, bindBeside, writeSideCopy, worldCounts, readSyncCopy, type SyncCopy, type SyncWhere,
 } from './folderSyncRunner'
-import { FOLDER_SYNC_LABELS, NO_DROPBOX_LABEL, NO_ONEDRIVE_LABEL, NO_PERMISSION_LABEL, NO_WEBDAV_LABEL, NO_WEBDAV_OTHER_LABEL, NO_WEBDAV_WRITE_LABEL, beforeLoadCopyName, needsAttention, type FolderSyncState } from '@/lib/folderSyncState'
+import { FOLDER_SYNC_LABELS, NO_DROPBOX_LABEL, NO_ONEDRIVE_LABEL, NO_ONEDRIVE_SIGNED_OUT_LABEL, oneDriveOtherLabel, NO_PERMISSION_LABEL, NO_WEBDAV_LABEL, NO_WEBDAV_OTHER_LABEL, NO_WEBDAV_WRITE_LABEL, beforeLoadCopyName, needsAttention, type FolderSyncState } from '@/lib/folderSyncState'
 import type { BackupState } from '@/lib/backupStanding'
 import type { ConflictPreference, MergePreview } from './cloudSyncHelpers'
 import { LoadPreviewDialog } from './LoadPreviewDialog'
@@ -168,7 +168,8 @@ export function CloudSyncPanel({ worldId, worldName }: { worldId: string; worldN
       setSyncState('idle')
       return
     }
-    await bindTo({ place: 'onedrive' })
+    // Kept in this account's OneDrive: another signed in here later reads as paused, not as this world's (#817 review).
+    await bindTo({ place: 'onedrive', account: oneDriveAccount?.user, accountName: oneDriveAccount?.name })
   }
 
   /** Keep the world in the WebDAV server's folder, read first as a chosen folder is (#809). */
@@ -223,7 +224,9 @@ export function CloudSyncPanel({ worldId, worldName }: { worldId: string; worldN
   const noServer: Status = paused === 'other-server'
     ? { text: 'This world is kept on another server than the one set up here, so nothing was done. Connect to its server to carry on.', error: true }
     : { text: 'Kathala cannot sign in to this world’s server, so nothing was done. Enter the password again to carry on.', error: true }
-  const oneDriveEnded: Status = { text: 'Kathala’s connection to OneDrive has ended, so nothing was done. Connect OneDrive again to carry on.', error: true }
+  const oneDriveEnded: Status = paused === 'other-account'
+    ? { text: `This world is kept in ${binding?.accountName ? `${binding.accountName}’s` : 'another account’s'} OneDrive, not the one connected here, so nothing was done. Connect that account to carry on.`, error: true }
+    : { text: 'Kathala is not connected to OneDrive, so nothing was done. Connect OneDrive again to carry on.', error: true }
   const notAllowed = (b: NonNullable<typeof binding>) => isDropbox(b) ? signedOut : isOneDrive(b) ? oneDriveEnded : isWebdav(b) ? noServer : refused
 
   async function handleConnectDropbox() {
@@ -378,7 +381,7 @@ export function CloudSyncPanel({ worldId, worldName }: { worldId: string; worldN
   const shown = !binding || !standing ? null
     : standing === 'no-permission'
       ? (isDropbox(binding) ? NO_DROPBOX_LABEL
-        : isOneDrive(binding) ? NO_ONEDRIVE_LABEL
+        : isOneDrive(binding) ? (paused === 'other-account' ? oneDriveOtherLabel(binding.accountName) : paused === 'signed-out' ? NO_ONEDRIVE_SIGNED_OUT_LABEL : NO_ONEDRIVE_LABEL)
         : isWebdav(binding) ? (paused === 'other-server' ? NO_WEBDAV_OTHER_LABEL : paused === 'forbidden' ? NO_WEBDAV_WRITE_LABEL : NO_WEBDAV_LABEL)
         : NO_PERMISSION_LABEL)
     : bound(standing) ? FOLDER_SYNC_LABELS[standing]

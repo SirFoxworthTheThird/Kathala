@@ -72,8 +72,8 @@ export function backupSummary(input: {
    * sharing (#816 review). `true` is the password.
    */
   webdav?: boolean | 'refused' | 'other-server' | 'forbidden'
-  /** Kept in OneDrive, whose connection ends about a day after it is made, given back by connecting again. */
-  onedrive?: boolean
+  /** Kept in OneDrive: why it is paused — Microsoft's day (`true`, `ended`), signed out of here, or another account connected (#817 review). */
+  onedrive?: boolean | 'ended' | 'signed-out' | 'other-account'
 }): BackupSummary {
   const { state, lastSyncedAt = 0, exportedAt = 0, now = Date.now(), dropbox = false, webdav = false, onedrive = false } = input
   const when = lastSyncedAt > 0 ? relativeTime(lastSyncedAt, now) : null
@@ -124,6 +124,12 @@ export function backupSummary(input: {
         tone: 'muted',
       }
     case 'no-permission':
+      if (onedrive === 'signed-out' || onedrive === 'other-account') {
+        const why = onedrive === 'signed-out'
+          ? ['OneDrive was signed out of on this device', 'Connect OneDrive again in Cloud Sync.']
+          : ['This world is kept in another account’s OneDrive than the one connected here', 'Connect that account in Cloud Sync.']
+        return { short: 'Backup paused', detail: when ? `${why[0]} — nothing has been saved there since ${when}. ${why[1]}` : `${why[0]}. ${why[1]}`, tone: 'warn' }
+      }
       if (onedrive) {
         return {
           short: 'Backup paused',

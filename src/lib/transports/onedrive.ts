@@ -14,8 +14,8 @@ import { OneDriveSignedOut, onedriveToken } from '@/lib/onedrive'
  *   `@microsoft.graph.conflictBehavior=fail`, refused 409. `If-Match` on this
  *   simple upload is allowed by Graph's CORS (measured) but not in Microsoft's
  *   published contract, so `checkOneDrive` tries it before a world is kept
- *   here, and Kathala keeps nothing in a OneDrive that would write over a
- *   newer copy.
+ *   here or opened from here, and Kathala keeps nothing in a OneDrive that
+ *   would write over a newer copy.
  * - Content is read from the item's `@microsoft.graph.downloadUrl`, another
  *   host, with no `Authorization`, as Microsoft asks of a browser app; then the
  *   item is looked at again, and a file written meanwhile is read again, so
@@ -23,6 +23,9 @@ import { OneDriveSignedOut, onedriveToken } from '@/lib/onedrive'
  * - An access token refused (401) is refreshed once and the request made
  *   again; a refresh refused means the connection has ended
  *   (`OneDriveSignedOut`), which a day after signing in it does.
+ * - Graph asking to slow down (429, 503) is waited for once, for as long as
+ *   its `Retry-After` says, up to ten seconds; a first save with many
+ *   pictures used to stop part-way on it (#817 review).
  *
  * `token`, `fetchFn` and `wait` are the tests' to give.
  */
@@ -51,10 +54,17 @@ export function onedriveTransport(
 ): SyncTransport {
   /** A request with the account's token, made again once with a new one if Graph refuses it. */
   async function call(url: string, init: RequestInit = {}): Promise<Response> {
-    for (let attempt = 0; ; attempt++) {
+    let waited = false
+    for (let attempt = 0; ; ) {
       const res = await fetchFn(url, { ...init, headers: { ...init.headers, Authorization: `Bearer ${await token(attempt > 0)}` } })
+      if ((res.status === 429 || res.status === 503) && !waited) {
+        waited = true
+        await wait(Math.min(10, Math.max(1, Number(res.headers.get('Retry-After')) || 1)) * 1000)
+        continue
+      }
       if (res.status !== 401) return res
       if (attempt > 0) throw new OneDriveSignedOut()
+      attempt++
     }
   }
 
@@ -185,11 +195,17 @@ export async function checkOneDrive(
   const t = onedriveTransport(token, fetchFn)
   const body = 'Kathala checks here that OneDrive keeps to a file’s version.\n'
   const first = await t.writeText(CHECK_FILE, body)
-  const unguarded = new Error('OneDrive did not refuse a write over a newer copy, so Kathala will not keep a world there: it could write over another device’s work.')
   const refused = async (write: Promise<unknown>) => write.then(() => false, (e: unknown) => { if (e instanceof SyncRevConflict) return true; throw e })
-  if (!(await refused(t.writeText(CHECK_FILE, body, { expectedRev: '"kathala-stale"' })))) throw unguarded
-  if (await refused(t.writeText(CHECK_FILE, body, { expectedRev: first.rev }))) throw unguarded
-  if (!(await refused(t.writeText(CHECK_FILE, body, { expectAbsent: true })))) throw unguarded
+  // Each guard, said by what it failed to do (#817 review).
+  if (!(await refused(t.writeText(CHECK_FILE, body, { expectedRev: '"kathala-stale"' })))) {
+    throw new Error('OneDrive did not refuse a write over a newer copy, so Kathala will not keep a world there: it could write over another device’s work.')
+  }
+  if (await refused(t.writeText(CHECK_FILE, body, { expectedRev: first.rev }))) {
+    throw new Error('OneDrive refused a write at the file’s own version, so every save would read as a conflict. Kathala will not keep a world there.')
+  }
+  if (!(await refused(t.writeText(CHECK_FILE, body, { expectAbsent: true })))) {
+    throw new Error('OneDrive did not refuse a new file where one was already there, so Kathala will not keep a world there: it could write over another device’s work.')
+  }
 }
 
 /** The `.pwk` files kept in the app folder, newest first: a world to open on a device that has none. */

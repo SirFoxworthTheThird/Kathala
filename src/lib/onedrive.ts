@@ -47,6 +47,12 @@ export interface OneDriveAccount {
   signedInAt: number
   /** The account's name, from the sign-in's ID token, to show which account is connected. */
   name?: string
+  /**
+   * Who the account is (the ID token's `sub`), so a world kept in one
+   * person's OneDrive is not read from or written to another's, when someone
+   * else signs in on this device (#817 review).
+   */
+  user?: string
 }
 
 /** The app key (the application's client id), or null where none is configured. */
@@ -74,17 +80,39 @@ export function takeOneDriveNotice(): string | null {
   return takeSignInNotice('onedrive')
 }
 
-/** The reader's name in an ID token's claims, read without checking it: it only says which account this is. */
-export function nameInIdToken(idToken: string | undefined): string | undefined {
+/**
+ * An ID token's claims, read without checking its signature. They only say
+ * which account this is — its name to show, and its `sub` to tell one account
+ * from another on this device — and the token came straight from Microsoft's
+ * token endpoint over TLS, in answer to this page's own code.
+ */
+export function idTokenClaims(idToken: string | undefined): { name?: string; preferred_username?: string; sub?: string } {
   try {
     const part = idToken?.split('.')[1]
-    if (!part) return undefined
+    if (!part) return {}
     const json = decodeURIComponent(Array.from(atob(part.replace(/-/g, '+').replace(/_/g, '/')), (c) => `%${c.charCodeAt(0).toString(16).padStart(2, '0')}`).join(''))
-    const claims = JSON.parse(json) as { name?: string; preferred_username?: string }
-    return claims.name || claims.preferred_username || undefined
+    return JSON.parse(json) as { name?: string; preferred_username?: string; sub?: string }
   } catch {
-    return undefined
+    return {}
   }
+}
+
+/** The reader's name in an ID token. */
+export function nameInIdToken(idToken: string | undefined): string | undefined {
+  const claims = idTokenClaims(idToken)
+  return claims.name || claims.preferred_username || undefined
+}
+
+/** Kept where the reader signed out here, so a paused world says that rather than blaming Microsoft's day. */
+const SIGNED_OUT = 'kathala-onedrive-signed-out'
+
+/** Whether the connection here was ended by the reader signing out, rather than by Microsoft's day or a revocation. */
+export function signedOutOfOneDriveHere(): boolean {
+  try { return localStorage.getItem(SIGNED_OUT) === '1' } catch { return false }
+}
+
+function noteSignedOut(out: boolean) {
+  try { if (out) localStorage.setItem(SIGNED_OUT, '1'); else localStorage.removeItem(SIGNED_OUT) } catch { /* the words are then Microsoft's day */ }
 }
 
 /** Exchange a code from Microsoft for tokens, and keep the account. */
@@ -105,8 +133,9 @@ export async function finishOneDriveSignIn(code: string, verifier: string, fetch
   const now = Date.now()
   const account: OneDriveAccount = {
     id: 'onedrive', accessToken: t.access_token, refreshToken: t.refresh_token, expiresAt: now + (t.expires_in - 60) * 1000,
-    signedInAt: now, name: nameInIdToken(t.id_token),
+    signedInAt: now, name: nameInIdToken(t.id_token), user: idTokenClaims(t.id_token).sub,
   }
+  noteSignedOut(false)
   await saveOneDriveAccount(account)
   return account
 }
@@ -125,6 +154,7 @@ export async function saveOneDriveAccount(account: OneDriveAccount): Promise<voi
  * ends within a day in any case. OneDrive keeps the files.
  */
 export async function clearOneDriveAccount(): Promise<void> {
+  noteSignedOut(true)
   await swapAccount<OneDriveAccount>('onedrive', () => true, null, ONEDRIVE_ACCOUNT_EVENT)
 }
 
@@ -133,6 +163,18 @@ export class OneDriveSignedOut extends PlaceRefused {
   constructor() {
     super('Kathala’s connection to OneDrive has ended — Microsoft keeps a browser connected for about a day. Connect OneDrive again to carry on.')
     this.name = 'OneDriveSignedOut'
+  }
+}
+
+/**
+ * The OneDrive connected here is not the one a world is kept in: someone
+ * else signed in on this device. The world is neither read nor written until
+ * its own account is connected again (#817 review).
+ */
+export class OneDriveOtherAccount extends PlaceRefused {
+  constructor(name?: string) {
+    super(`This world is kept in ${name ? `${name}’s` : 'another account’s'} OneDrive, not the one connected here. Connect that account to carry on.`)
+    this.name = 'OneDriveOtherAccount'
   }
 }
 

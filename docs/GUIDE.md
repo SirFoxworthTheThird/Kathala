@@ -6283,12 +6283,20 @@ wrote meanwhile is lost, and saving carries on where it stopped. So OneDrive
 suits writing you keep up to date while you work; for a world that backs itself
 up for weeks without you, Dropbox or a folder is better.
 
-Before keeping a world there, Kathala checks that OneDrive refuses to write over
-a newer copy of a file — the guard that keeps one device from writing over
-another's work, which Microsoft does not promise for every kind of upload — and
-says so, and keeps nothing there, if it does not. It leaves a small file,
-`.kathala-check`, in the folder. Work and school accounts are not offered: the
-folder Kathala keeps to is for personal accounts only.
+Before keeping a world there — with **Keep in OneDrive** or **Open from
+OneDrive** — Kathala checks that OneDrive refuses to write over a newer copy of a
+file, the guard that keeps one device from writing over another's work, which
+Microsoft does not promise for every kind of upload; it says so, and keeps
+nothing there, if it does not. It leaves a small file, `.kathala-check`, in the
+folder. Work and school accounts are not offered: the folder Kathala keeps to is
+for personal accounts only.
+
+A world is kept in the OneDrive of the account that kept it. If someone else
+signs in to OneDrive on the same device, that world says **Backup paused** — kept
+in the first account's OneDrive, not the one connected — and nothing is read
+from or written to the other account's; sign out and connect the first account
+to carry on. A pause after you signed out yourself says that, rather than
+Microsoft's day.
 
 ![Cloud Sync keeping a world in OneDrive](images/171-sync-onedrive.png)
 

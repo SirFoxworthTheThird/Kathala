@@ -2,7 +2,7 @@ import 'fake-indexeddb/auto'
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import {
   ONEDRIVE_ACCOUNT_EVENT, ONEDRIVE_SCOPE, OneDriveSignedOut, clearOneDriveAccount, finishOneDriveSignIn, loadOneDriveAccount,
-  nameInIdToken, onedriveAvailable, onedriveToken, saveOneDriveAccount,
+  nameInIdToken, onedriveAvailable, onedriveToken, saveOneDriveAccount, signedOutOfOneDriveHere,
 } from '@/lib/onedrive'
 import { codeChallenge, redirectUri, takeSignInReturn } from '@/lib/oauth'
 import { hasAccess } from '@/lib/syncPlaces'
@@ -82,6 +82,19 @@ describe('the return', () => {
     expect(takeSignInReturn()).toEqual({ provider: 'onedrive', error: 'The user has denied access' })
   })
 
+  /*
+    A sign-in left too long used to match no cloud, and be said by both — so a
+    stale Dropbox sign-in came back as "OneDrive did not connect" (#817 review).
+  */
+  it('is said to its own cloud where it was left too long', () => {
+    sessionStorage.setItem('kathala-dropbox-pending', JSON.stringify({ verifier: 'v', state: 'old', back: '', at: Date.now() - 20 * 60_000 }))
+    pending('onedrive', 'fresh')
+    history.replaceState(null, '', '/?code=c&state=old')
+    expect(takeSignInReturn()).toEqual({ provider: 'dropbox', error: 'This Dropbox sign-in took too long. Connect Dropbox again.' })
+    // OneDrive's own sign-in, still waiting, is left for its return.
+    expect(sessionStorage.getItem('kathala-onedrive-pending')).not.toBeNull()
+  })
+
   it('belongs to no cloud where no sign-in here left its state, and drops what each left', () => {
     pending('onedrive', 's1')
     history.replaceState(null, '', '/?code=c&state=someone-else')
@@ -95,7 +108,7 @@ describe('the tokens', () => {
     await issued('the-verifier')
     const account = await finishOneDriveSignIn('the-code', 'the-verifier', o.fetch)
     expect(o.codes.get('the-code')).toBe('the-verifier')
-    expect(account).toMatchObject({ refreshToken: o.refreshToken, accessToken: o.accessToken, name: 'Ana Ferreira', signedInAt: clock })
+    expect(account).toMatchObject({ refreshToken: o.refreshToken, accessToken: o.accessToken, name: 'Ana Ferreira', signedInAt: clock, user: 'user-ana' })
     expect(await loadOneDriveAccount()).toMatchObject({ name: 'Ana Ferreira' })
   })
 
@@ -106,9 +119,9 @@ describe('the tokens', () => {
   })
 
   /*
-    Microsoft rotates refresh tokens: each refresh gives a new one and spends
-    the old. Kept, the old one would refuse the next refresh, and the
-    connection would end an hour in rather than a day.
+    Microsoft rotates refresh tokens: each refresh gives a new one, and asks
+    that the old one be discarded. The fake spends the old one, stricter than
+    Microsoft promises, so a client that kept it would be caught here.
   */
   it('keeps the new refresh token each refresh gives, so the next refresh works', async () => {
     await issued('v')
@@ -165,6 +178,10 @@ describe('the tokens', () => {
     expect(nameInIdToken(`${part({})}.${part({ name: 'Zoë Ålund' })}.`)).toBe('Zoë Ålund')
     expect(nameInIdToken(`${part({})}.${part({ preferred_username: 'ana@example.com' })}.`)).toBe('ana@example.com')
     expect(nameInIdToken('not-a-token')).toBeUndefined()
+    // A real token is base64url: '-' and '_' where base64 has '+' and '/' (#817 review).
+    const real = Buffer.from(JSON.stringify({ name: 'Ana ~~~ Ferreira ÿÿÿ >>> ???' })).toString('base64url')
+    expect(real).toMatch(/[-_]/)
+    expect(nameInIdToken(`x.${real}.`)).toBe('Ana ~~~ Ferreira ÿÿÿ >>> ???')
     expect(nameInIdToken(undefined)).toBeUndefined()
   })
 
@@ -174,5 +191,20 @@ describe('the tokens', () => {
     await clearOneDriveAccount()
     expect(await loadOneDriveAccount()).toBeNull()
     expect(o.text('Thaw.pwk')).toBe('text')
+  })
+
+  /*
+    A pause after Sign out was blamed on Microsoft's day (#817 review): the
+    sign-out is remembered, so the words say it, until the next sign-in.
+  */
+  it('remembers a sign-out here, and a refused refresh is not one, until the next sign-in', async () => {
+    await clearOneDriveAccount()
+    expect(signedOutOfOneDriveHere()).toBe(true)
+    await issued('v')
+    await finishOneDriveSignIn('the-code', 'v', o.fetch)
+    expect(signedOutOfOneDriveHere()).toBe(false)
+    clock += 25 * 3600_000
+    await expect(onedriveToken(true, o.fetch)).rejects.toBeInstanceOf(OneDriveSignedOut)
+    expect(signedOutOfOneDriveHere()).toBe(false)
   })
 })
