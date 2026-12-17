@@ -45,6 +45,21 @@ async function otherDeviceWrites(page: Page, fields: Record<string, unknown>) {
   }, fields)
 }
 
+/**
+ * A field someone could be typing in. The Backup & sharing page has none, so
+ * Story tools is opened from the list of settings pages, which keeps the page
+ * (and its sync) as it is rather than loading it again.
+ */
+async function aField(page: Page) {
+  await page.getByRole('navigation', { name: 'Settings pages' }).getByRole('link', { name: 'Story tools' }).click()
+  const field = page.getByRole('textbox', { name: 'New travel mode name' })
+  await expect(field).toBeVisible()
+  return field
+}
+
+/** Back to Cloud Sync, the same way. */
+const backToSync = (page: Page) => page.getByRole('navigation', { name: 'Settings pages' }).getByRole('link', { name: 'Backup & sharing' }).click()
+
 const ana = (page: Page) => page.evaluate(async () => ((window as { __pwdb?: never }).__pwdb as unknown as Db).characters.get('ana'))
 
 /** The app come back to: shown again, as switching back to it on a phone does. */
@@ -64,7 +79,7 @@ async function savedWorld(page: Page): Promise<string> {
     const now = Date.now()
     await db.characters.put({ id: 'ana', worldId: w, name: 'Ana', description: 'a ferrywoman', aliases: [], color: null, birthDate: null, portraitImageId: null, tags: [], isAlive: true, createdAt: now, updatedAt: now })
   }, worldId)
-  await page.goto(`/#/worlds/${worldId}/settings`, { waitUntil: 'load' })
+  await page.goto(`/#/worlds/${worldId}/settings/backup`, { waitUntil: 'load' })
   const sync = page.locator('#settings-cloud-sync')
   await sync.getByRole('button', { name: 'Choose sync folder…' }).click()
   await sync.getByRole('button', { name: 'Save', exact: true }).click()
@@ -105,7 +120,7 @@ test.describe('Automatic sync with the folder (#808)', () => {
     expect((await ana(page))?.description).toBe('a ferrywoman')
 
     // Shown again, with nothing said to the page, and someone typing in a field: nothing taken.
-    const field = page.getByRole('main').getByRole('textbox').first()
+    const field = await aField(page)
     await field.focus()
     await seen('visible')
     await page.waitForTimeout(4_000)
@@ -114,6 +129,7 @@ test.describe('Automatic sync with the folder (#808)', () => {
     // Nobody writing: the idle look takes it, with no event to wake it.
     await field.blur()
     await expect.poll(async () => (await ana(page))?.description, { timeout: 10_000 }).toBe('a smuggler')
+    await backToSync(page)
     await expect(sync.getByText('Up to date')).toBeVisible()
   })
 
@@ -144,7 +160,7 @@ test.describe('Automatic sync with the folder (#808)', () => {
     await expect(sync.getByText('Newer copy in folder')).toBeVisible({ timeout: 30_000 })
 
     // Someone is typing in a field.
-    const field = page.getByRole('main').getByRole('textbox').first()
+    const field = await aField(page)
     await field.focus()
     await comeBack(page)
     await page.waitForTimeout(3_000)

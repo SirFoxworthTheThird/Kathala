@@ -96,7 +96,7 @@ test.describe('Faction reveal', () => {
 
     // The other half: with reading mode off the gate is inactive and nothing is
     // withheld, so this cannot pass because the territory simply failed to save.
-    await page.goto(`/#/worlds/${worldId}/settings`)
+    await page.goto(`/#/worlds/${worldId}/settings/book`)
     await page.getByRole('button', { name: 'Use reading mode', exact: true, pressed: true }).click()
     await settle(page)
     await page.goto(`/#/worlds/${worldId}/factions`)

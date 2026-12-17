@@ -1,4 +1,5 @@
 import { useFieldId } from '@/components/ui/field'
+import { settingsPath } from '@/lib/settingsGroups'
 import { useMemo, useState } from 'react'
 import { useBookOf } from '@/db/hooks/useSeries'
 import { Link } from 'react-router-dom'
@@ -248,7 +249,8 @@ export function OverviewTab({ character }: OverviewTabProps) {
               date means and can work out an age.
             </p>
             <Link
-              to={`/worlds/${bookId}/settings`}
+              to={settingsPath(bookId, 'settings-calendar')}
+              state={{ section: 'settings-calendar' }}
               className="pw-tap inline-flex items-center gap-1.5 rounded-md border border-[hsl(var(--border))] bg-[hsl(var(--background))] px-2.5 py-1 text-xs font-medium text-[hsl(var(--foreground))] hover:border-[hsl(var(--ring))]"
             >
               Open World settings

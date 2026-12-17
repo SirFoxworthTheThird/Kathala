@@ -151,7 +151,7 @@ test.describe('research', () => {
     await page.keyboard.press('Escape')
 
     // A backup with the file: its bytes are in it.
-    await page.goto(`/#/worlds/${worldId}/settings`)
+    await page.goto(`/#/worlds/${worldId}/settings/backup`)
     await settle(page)
     const include = main.getByLabel(/^Include research files \(/)
     await expect(include).toBeChecked({ timeout: 20_000 })

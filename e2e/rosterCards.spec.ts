@@ -22,7 +22,7 @@ test.describe('Roster cards', () => {
     await expect(page).toHaveURL(/#\/worlds\//, { timeout: 60_000 })
     await page.waitForTimeout(2000)
     const id = new URL(page.url()).hash.split('/')[2]
-    await page.goto(`/#/worlds/${id}/settings`)
+    await page.goto(`/#/worlds/${id}/settings/book`)
     await page.getByRole('button', { name: 'Use reading mode', exact: true, pressed: true }).click().catch(() => {})
     await page.waitForTimeout(1200)
     return id

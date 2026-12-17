@@ -1,4 +1,5 @@
 import { Fragment, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { settingsPath } from '@/lib/settingsGroups'
 import { Link } from 'react-router-dom'
 import { ArrowRight, SpellCheck, StickyNote, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -180,7 +181,7 @@ function ProsePassList({ worldId, report, eventId, findings, rollup, chapterNote
           </Button>
         </div>
       )}
-      <Link to={`/worlds/${worldId}/settings`} state={{ section: 'settings-prose-checks' }} className="px-1.5 text-[11px] text-[hsl(var(--muted-foreground))] underline underline-offset-2">
+      <Link to={settingsPath(worldId, 'settings-prose-checks')} state={{ section: 'settings-prose-checks' }} className="px-1.5 text-[11px] text-[hsl(var(--muted-foreground))] underline underline-offset-2">
         Change what is checked
       </Link>
     </div>

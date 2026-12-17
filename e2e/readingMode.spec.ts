@@ -108,7 +108,7 @@ test('reading mode offers no way to add to the cast, and can be turned off', asy
   // Turning it off is the escape hatch for anyone who wants to edit. Settings
   // lives in the collapsed half of the nav rail, so go there directly — the
   // rail's own behaviour is not what this test is about.
-  await page.goto(`/#${await worldPath(page)}/settings`)
+  await page.goto(`/#${await worldPath(page)}/settings/book`)
   await settleNav(page)
   await page.getByRole('button', { name: 'Use reading mode', exact: true, pressed: true }).click()
   await expect(page.getByRole('button', { name: 'Use reading mode', exact: true, pressed: false })).toBeVisible()
@@ -156,23 +156,31 @@ test('the Book tile counts the chapters reached, as its scenes do (UX-1-15)', as
 
 test('settings keeps only what a reader can decide', async ({ page }) => {
   await downloadFirstLibraryWorld(page)
-  await page.goto(`/#${await worldPath(page)}/settings`)
-  await settleNav(page)
-
-  const sections = async () =>
-    (await page.evaluate(`(() => [...document.querySelectorAll('main h2')].map((h) => h.textContent?.trim()))()`)) as string[]
+  const world = await worldPath(page)
+  const pages = page.getByRole('navigation', { name: 'Settings pages' })
+  const sectionsOn = async (group: string) => {
+    await page.goto(`/#${world}/settings/${group}`)
+    await settleNav(page)
+    return page.locator('[data-settings-section]').evaluateAll((els) => els.map((e) => (e as HTMLElement).dataset.settingsSection))
+  }
 
   // How it looks, whether to keep reading this way, and whether the pictures
   // come with the book — a downloaded world whose art is still links draws
   // nothing on a train, so saving them is the reader's decision about their own
   // device rather than an authoring act. Nothing else here is the reader's to
   // decide, and Export as HTML would write out the whole book.
-  await expect.poll(sections, { timeout: 15_000 }).toEqual(['Reading mode', 'Pictures', 'Theme'])
+  await expect.poll(() => sectionsOn('book'), { timeout: 15_000 }).toEqual(['Reading mode'])
+  await expect(pages.getByRole('link')).toHaveText(['This book', 'Backup & sharing', 'Look'])
+  expect(await sectionsOn('backup')).toEqual(['Pictures'])
   await expect(page.getByRole('button', { name: 'Export as HTML' })).toHaveCount(0)
+  expect(await sectionsOn('look')).toEqual(['Theme'])
 
   // Turning reading mode off is the escape hatch, and it brings the rest back.
+  await sectionsOn('book')
   await page.getByRole('button', { name: 'Use reading mode', exact: true, pressed: true }).click()
-  await expect.poll(async () => (await sections()).length, { timeout: 15_000 }).toBeGreaterThan(3)
+  await expect(pages.getByRole('link')).toHaveCount(5, { timeout: 15_000 })
+  await expect.poll(() => sectionsOn('book'), { timeout: 15_000 }).toContain('World')
+  await sectionsOn('backup')
   await expect(page.getByRole('button', { name: 'Export as HTML' })).toBeVisible()
 })
 
@@ -199,7 +207,7 @@ test('showing the whole book asks first, but only while reading', async ({ page 
   await expect.poll(() => shownCount(page), { timeout: 15_000 }).toBeGreaterThan(met)
 
   // A writer reaches for this constantly; it must stay a single click for them.
-  await page.goto(`/#${await worldPath(page)}/settings`)
+  await page.goto(`/#${await worldPath(page)}/settings/book`)
   await settleNav(page)
   await page.getByRole('button', { name: 'Use reading mode', exact: true, pressed: true }).click()
   await settle(page)
@@ -257,7 +265,7 @@ test('the bottom bar\'s clear asks first too, and is reachable on a phone', asyn
 */
 test('the bottom bar\'s clear stays one click while writing', async ({ page }) => {
   await downloadFirstLibraryWorld(page)
-  await page.goto(`/#${await worldPath(page)}/settings`)
+  await page.goto(`/#${await worldPath(page)}/settings/book`)
   await settleNav(page)
   await page.getByRole('button', { name: 'Use reading mode', exact: true, pressed: true }).click()
   await settle(page)
@@ -295,7 +303,7 @@ test('a reader cannot add a scene to the book they are reading', async ({ page }
 
   // The presence half, on the same expanded row: a writer still has it, so the
   // absence above is about the gate and not about the row being collapsed.
-  await page.goto(`/#${await worldPath(page)}/settings`)
+  await page.goto(`/#${await worldPath(page)}/settings/book`)
   await settleNav(page)
   await page.getByRole('button', { name: 'Use reading mode', exact: true, pressed: true }).click()
   await settle(page)
@@ -325,7 +333,7 @@ test('the lore screen does not offer a filter that cannot do anything', async ({
   await expect(page.getByRole('button', { name: 'Revealed' })).toHaveCount(0)
 
   // …and the writer, who can act on it, still has it.
-  await page.goto(`/#${await worldPath(page)}/settings`)
+  await page.goto(`/#${await worldPath(page)}/settings/book`)
   await settleNav(page)
   await page.getByRole('button', { name: 'Use reading mode', exact: true, pressed: true }).click()
   await settle(page)
@@ -363,7 +371,7 @@ test('a character page does not offer tabs with nothing behind them', async ({ p
     The presence half. A writer sees the zeros, which is the point of CH-3 — so
     the absence above is the gate and not the tabs having been deleted.
   */
-  await page.goto(`/#${await worldPath(page)}/settings`)
+  await page.goto(`/#${await worldPath(page)}/settings/book`)
   await settleNav(page)
   await page.getByRole('button', { name: 'Use reading mode', exact: true, pressed: true }).click()
   await settle(page)
@@ -419,7 +427,7 @@ test('the timeline leads with chapters, not with the author\'s instruments', asy
 
   // The presence half: both are a writer's, and a writer still has them — on a
   // phone folded under one button, so the chapters come first there too.
-  await page.goto(`/#${await worldPath(page)}/settings`)
+  await page.goto(`/#${await worldPath(page)}/settings/book`)
   await settleNav(page)
   await page.getByRole('button', { name: 'Use reading mode', exact: true, pressed: true }).click()
   await settle(page)
@@ -449,7 +457,7 @@ test('help answers the question a reader actually has', async ({ page }) => {
 
   // The mirror: a writer gets those and not the reading section.
   await page.keyboard.press('Escape')
-  await page.goto(`/#${await worldPath(page)}/settings`)
+  await page.goto(`/#${await worldPath(page)}/settings/book`)
   await settleNav(page)
   await page.getByRole('button', { name: 'Use reading mode', exact: true, pressed: true }).click()
   await settle(page)
@@ -485,7 +493,7 @@ test('the app does not address a reader as the author', async ({ page }) => {
   await page.keyboard.press('Escape')
 
   // The writer's half: the same two say the author's version.
-  await page.goto(`/#${await worldPath(page)}/settings`)
+  await page.goto(`/#${await worldPath(page)}/settings/book`)
   await settleNav(page)
   await page.getByRole('button', { name: 'Use reading mode', exact: true, pressed: true }).click()
   await settle(page)
@@ -936,7 +944,7 @@ test('the map cannot be redrawn by dragging what is on it', async ({ page }) => 
 
   // Paired with the writing case, so this cannot pass because the map simply
   // failed to load: turn reading mode off and the same marker becomes draggable.
-  await page.goto(`/#${world}/settings`)
+  await page.goto(`/#${world}/settings/book`)
   await settleNav(page)
   await page.getByRole('button', { name: 'Use reading mode', exact: true, pressed: true }).click()
   await settle(page)
@@ -969,7 +977,7 @@ test('the writing screens are closed by URL, not just hidden from the nav', asyn
 
   // Paired with the writing case, so this cannot pass because the routes are
   // broken for everyone: turn reading mode off and all three open.
-  await page.goto(`/#${world}/settings`)
+  await page.goto(`/#${world}/settings/book`)
   await settleNav(page)
   await page.getByRole('button', { name: 'Use reading mode', exact: true, pressed: true }).click()
   await settle(page)
@@ -999,7 +1007,7 @@ test('the chapter roll-up gives a reader the size but not the state', async ({ p
 
   // The presence half, on the same locator: turn reading mode off and the
   // status appears, so the absence above cannot be passing vacuously.
-  await page.goto(`/#${world}/settings`)
+  await page.goto(`/#${world}/settings/book`)
   await settleNav(page)
   await page.getByRole('button', { name: 'Use reading mode', exact: true, pressed: true }).click()
   await settle(page)

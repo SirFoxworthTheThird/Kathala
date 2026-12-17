@@ -70,7 +70,7 @@ test('a reader reacts as they read and sends their notes; the writer finds them 
   await resetDB(reader)
   await reader.locator('input[type="file"][accept=".pwk,.pwb,application/json"]').setInputFiles(copy)
   await expect(reader).toHaveURL(/#\/worlds\//, { timeout: 30_000 })
-  await reader.goto(`/#/worlds/${worldId}/settings`, { waitUntil: 'load' })
+  await reader.goto(`/#/worlds/${worldId}/settings/book`, { waitUntil: 'load' })
   await reader.getByRole('button', { name: 'Use reading mode', exact: true, pressed: false }).click()
   await reader.goto(`/#/worlds/${worldId}/manuscript?view=read`, { waitUntil: 'load' })
   const reacting = reader.getByRole('button', { name: 'Notes for the author' })

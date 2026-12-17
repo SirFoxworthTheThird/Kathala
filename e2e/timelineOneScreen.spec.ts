@@ -188,7 +188,7 @@ test.describe('the one page while reading', () => {
     await expect.poll(() => page.evaluate(() =>
       JSON.parse(localStorage.getItem('kathala-ui') ?? '{}').state?.activeEventId ?? null,
     ), { timeout: 15_000 }).toBe('e1')
-    await page.goto(`/#/worlds/${worldId}/settings`, { waitUntil: 'load' })
+    await page.goto(`/#/worlds/${worldId}/settings/book`, { waitUntil: 'load' })
     await page.getByRole('button', { name: 'Use reading mode', exact: true, pressed: false }).click()
     await expect(page.getByRole('button', { name: 'Use reading mode', exact: true, pressed: true })).toBeVisible()
 

@@ -100,7 +100,7 @@ test.describe('Reading a later book of a series', () => {
     await expect(cast.getByRole('link', { name: /^Anna/ })).toHaveCount(0)
 
     // Said otherwise in Settings, Anna is known from the first page.
-    await page.goto(`/#/worlds/${two}/settings`, { waitUntil: 'load' })
+    await page.goto(`/#/worlds/${two}/settings/book`, { waitUntil: 'load' })
     const setting = page.getByRole('checkbox', { name: 'I have read the earlier books' })
     await expect(setting).not.toBeChecked({ timeout: 30_000 })
     await setting.check()

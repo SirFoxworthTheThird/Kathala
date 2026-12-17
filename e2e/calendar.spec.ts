@@ -69,7 +69,7 @@ test.describe('Calendar view', () => {
     await expect(page).toHaveURL(/#\/worlds\//)
     const worldId = page.url().split('/worlds/')[1].split('/')[0]
 
-    await page.goto(`/#/worlds/${worldId}/settings`, { waitUntil: 'load' })
+    await page.goto(`/#/worlds/${worldId}/settings/book`, { waitUntil: 'load' })
     await page.getByRole('button', { name: 'Enable calendar' }).click()
     await expect(page.getByText('365 days/year')).toBeVisible()
 
@@ -84,7 +84,7 @@ test.describe('Calendar view', () => {
 
     // Read from the store, and after a reload, because the field showing what
     // you typed is not evidence that it was kept.
-    await page.goto(`/#/worlds/${worldId}/settings`, { waitUntil: 'load' })
+    await page.goto(`/#/worlds/${worldId}/settings/book`, { waitUntil: 'load' })
     await expect(page.getByLabel('Start year')).toHaveValue('742')
     await expect(page.getByLabel('Year suffix')).toHaveValue('HB')
     await openMonths(page)
@@ -110,7 +110,7 @@ test.describe('Calendar view', () => {
     await expect(page).toHaveURL(/#\/worlds\//)
     const worldId = page.url().split('/worlds/')[1].split('/')[0]
 
-    await page.goto(`/#/worlds/${worldId}/settings`, { waitUntil: 'load' })
+    await page.goto(`/#/worlds/${worldId}/settings/book`, { waitUntil: 'load' })
     await page.getByRole('button', { name: 'Enable calendar' }).click()
     await expect(page.getByText('365 days/year')).toBeVisible()
     await expect(page.getByText('12 months', { exact: true })).toBeVisible()
@@ -204,7 +204,7 @@ test.describe('Calendar view', () => {
     const worldId = page.url().split('/worlds/')[1].split('/')[0]
 
     // Enable the (default) calendar in world settings.
-    await page.goto(`/#/worlds/${worldId}/settings`, { waitUntil: 'load' })
+    await page.goto(`/#/worlds/${worldId}/settings/book`, { waitUntil: 'load' })
     await page.getByRole('button', { name: 'Enable calendar' }).click()
     await expect(page.getByRole('heading', { name: 'Calendar' })).toBeVisible()
 

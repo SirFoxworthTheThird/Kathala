@@ -90,7 +90,7 @@ test('turning reading mode off moves the book to your own shelf', async ({ page 
   // an editable world filed under Reading.
   await page.getByText('Dracula').first().click()
   await expect(page).toHaveURL(/#\/worlds\//)
-  await page.goto(`/#${new URL(page.url()).hash.replace('#', '').split('/').slice(0, 3).join('/')}/settings`)
+  await page.goto(`/#${new URL(page.url()).hash.replace('#', '').split('/').slice(0, 3).join('/')}/settings/book`)
   await page.getByRole('button', { name: 'Use reading mode', exact: true, pressed: true }).click()
   await settle(page)
 

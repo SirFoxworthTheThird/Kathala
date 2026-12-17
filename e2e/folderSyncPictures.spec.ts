@@ -75,7 +75,7 @@ async function worldWithPicture(page: Page): Promise<string> {
     for (let i = 0; i < n; i += 65_536) crypto.getRandomValues(bytes.subarray(i, Math.min(n, i + 65_536)))
     await db.blobs.put({ id: 'the-map', worldId: w, mimeType: 'image/png', data: new Blob([bytes], { type: 'image/png' }), createdAt: now })
   }, [worldId, PICTURE_BYTES] as const)
-  await page.goto(`/#/worlds/${worldId}/settings`, { waitUntil: 'load' })
+  await page.goto(`/#/worlds/${worldId}/settings/backup`, { waitUntil: 'load' })
   return worldId
 }
 

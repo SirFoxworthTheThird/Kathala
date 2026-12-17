@@ -46,7 +46,7 @@ async function book(page: Page): Promise<string> {
 }
 
 async function openSettings(page: Page, worldId: string) {
-  await page.goto(`/#/worlds/${worldId}/settings`)
+  await page.goto(`/#/worlds/${worldId}/settings/story`)
   await settle(page)
   const section = page.locator('#settings-custom-fields')
   await expect(section.getByRole('heading', { name: 'Custom fields' })).toBeVisible({ timeout: 20_000 })

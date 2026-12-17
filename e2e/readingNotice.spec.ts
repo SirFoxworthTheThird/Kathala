@@ -31,7 +31,7 @@ test('the landing screen says it is in reading mode, and how to leave', async ({
 
   // The link goes where it says.
   await notice.getByRole('link', { name: 'Turn it off in settings' }).click()
-  await expect(page).toHaveURL(new RegExp(`${world}/settings$`.replace(/\//g, '\\/')))
+  await expect(page).toHaveURL(new RegExp(`${world}/settings/book$`.replace(/\//g, '\\/')))
 
   // Turning the mode off takes the notice away — the presence half above cannot
   // be passing on a banner that is simply always there.

@@ -136,7 +136,7 @@ export const router = createHashRouter([
       { path: 'calendar', element: <Wrap path="calendar"><CalendarView /></Wrap> },
       { path: 'structure', element: <Wrap path="structure"><StructureView /></Wrap> },
       { path: 'arc', element: <Wrap path="arc"><CharacterArcView /></Wrap> },
-      { path: 'settings', element: <Wrap path="settings"><WorldSettingsView /></Wrap> },
+      { path: 'settings/:group?', element: <Wrap path="settings"><WorldSettingsView /></Wrap> },
       { path: 'lore', element: <Wrap path="lore"><LoreView /></Wrap> },
       { path: 'lore/:pageId', element: <Wrap><LorePageEditor /></Wrap> },
       { path: 'factions', element: <Wrap path="factions"><FactionsView /></Wrap> },

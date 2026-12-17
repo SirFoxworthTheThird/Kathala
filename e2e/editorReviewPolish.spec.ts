@@ -97,8 +97,8 @@ test('Export dialog renders all six format labels unclipped and keeps Download .
 })
 
 test('Prose pass reports findings in other scenes, jumps to them, and Change what is checked lands below the sticky Settings index', async ({ page }) => {
-  // 1440x560 keeps SceneXRay mounted (xl >= 1280) while giving Settings enough
-  // scroll slack below Prose checks so a fixed 64px scroll-mt-16 would land under the wrapped index bar.
+  // 1440x560 keeps SceneXRay mounted (xl >= 1280), and makes Story tools taller
+  // than the window, so landing on Prose checks takes a scroll.
   await page.setViewportSize({ width: 1440, height: 560 })
   const worldId = await importManuscript(page)
   await page.goto(`/#/worlds/${worldId}/manuscript?view=read`, { waitUntil: 'load' })
@@ -112,25 +112,19 @@ test('Prose pass reports findings in other scenes, jumps to them, and Change wha
   await card.getByRole('button', { name: 'Next scene with findings' }).click()
   await expect(card.getByRole('listitem', { name: /Dialogue tag:.*said softly/ })).toBeVisible({ timeout: 10_000 })
 
-  // Following "Change what is checked" opens Prose checks cleanly below the wrapped sticky Settings index bar.
+  // Following "Change what is checked" opens Story tools at Prose checks: the
+  // last section of a page taller than this window, so it is scrolled to, open.
   await card.getByRole('link', { name: 'Change what is checked' }).click()
-  const nav = page.getByRole('navigation', { name: 'Settings sections' })
+  await expect(page).toHaveURL(/\/settings\/story$/)
   const section = page.locator('#settings-prose-checks')
-  await expect(nav).toBeVisible()
-  await expect(section).toBeVisible()
   await expect(section.getByRole('button', { name: 'Prose checks' })).toHaveAttribute('aria-expanded', 'true')
-
-  const navBoxNow = await nav.boundingBox()
-  expect(navBoxNow).not.toBeNull()
-  expect(navBoxNow!.height, 'Settings index must wrap taller than scroll-mt-16 (64px) to exercise dynamic scrollMarginTop').toBeGreaterThan(64)
-
   await expect.poll(async () => {
-    const [navBox, secBox] = await Promise.all([nav.boundingBox(), section.boundingBox()])
-    if (!navBox || !secBox) return -1
-    // Ignore the initial pre-scroll frame where Prose checks is still far below the viewport.
-    if (secBox.y >= 560) return -1
-    return secBox.y - (navBox.y + navBox.height)
-  }, { timeout: 5_000 }).toBeGreaterThanOrEqual(0)
+    const box = await section.boundingBox()
+    return !!box && box.y >= 0 && box.y < 560
+  }, { timeout: 5_000 }).toBe(true)
+  // It was scrolled to: the page's first section is above the window.
+  const first = await page.locator('#settings-custom-fields').boundingBox()
+  expect(first!.y).toBeLessThan(0)
 })
 
 test('Notes panel filters fit Show, "Every chapter", and "Anyone" without ellipsis truncation', async ({ page }) => {

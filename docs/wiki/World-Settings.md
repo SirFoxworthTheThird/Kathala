@@ -1,6 +1,16 @@
 # World Settings
 
-Per-world settings live under **Settings** in the navigation rail.
+Per-world settings live under **Settings** in the navigation rail, as five pages:
+
+| Page | What is on it |
+|---|---|
+| **This book** | Name, description, cover image; word target and deadline; when the story begins; calendar; reading mode |
+| **Story tools** | Custom fields; travel modes; continuity; prose checks |
+| **Backup & sharing** | Cloud Sync, first; Export as HTML; pictures |
+| **Look** | The book's theme and the app theme; the desktop app's spelling languages |
+| **Repair** | DB Health |
+
+On a laptop the pages are listed down the left of Settings, which opens on **This book**. On a phone Settings opens on the list of pages, and **All settings** goes back to it. The sections of **This book** and **Story tools** fold: click a heading to close or open it, and the choice is remembered on this device.
 
 ---
 
@@ -99,7 +109,7 @@ Choose a **sync folder** to bind the world to a `.pwk` file in any local folder 
 
 **Replace all** overwrites the local world with the selected file instead.
 
-**Export a .pwk copy…** takes a copy by hand, on any browser and whether or not a folder is bound — the whole world in one file, pictures included, and unlike *Export as HTML* it can be imported again. A bound folder is still the better answer because it keeps itself current; this is the one that always works. The backup chip and the dashboard's backup nudge both land on this panel.
+**Export a .pwk copy…** takes a copy by hand, on any browser and whether or not a folder is bound — the whole world in one file, pictures included, and unlike *Export as HTML* it can be imported again. A bound folder is still the better answer because it keeps itself current; this is the one that always works. The backup chip and the dashboard's backup nudge both open **Backup & sharing**, with this panel at the top.
 
 ### Sync status
 
@@ -127,7 +137,7 @@ Both versions survive. Sort it out whenever you like: **Load** compares the fold
 
 ## While reading
 
-[Reading mode](Reading-Mode) keeps only what a reader can decide — the theme, and whether to carry on reading this way. Travel speeds, the continuity threshold, word target and deadline, the calendar definition, folder sync, and the HTML export all wait until reading mode is off.
+[Reading mode](Reading-Mode) keeps only what a reader can decide: three pages, **This book** holding only reading mode itself, **Backup & sharing** holding only pictures, and **Look**. Travel speeds, the continuity threshold, word target and deadline, the calendar definition, folder sync, and the HTML export all wait until reading mode is off.
 
 ---
 

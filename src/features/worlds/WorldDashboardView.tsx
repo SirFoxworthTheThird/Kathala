@@ -1,4 +1,5 @@
 import { useState, useMemo, useEffect, type ElementType, type ReactNode } from 'react'
+import { settingsPath } from '@/lib/settingsGroups'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import {
   Map as MapIcon, Users, Network, BookOpen, Globe,
@@ -614,7 +615,8 @@ export default function WorldDashboardView() {
                 Set where you have read to
               </Link>
               <Link
-                to={`/worlds/${worldId}/settings`}
+                to={settingsPath(worldId, 'settings-reading-mode')}
+                state={{ section: 'settings-reading-mode' }}
                 className="rounded-md border border-[hsl(var(--border))] px-2.5 py-1 text-xs text-[hsl(var(--muted-foreground))] transition-colors hover:bg-[hsl(var(--accent)/0.4)] hover:text-[hsl(var(--foreground))]"
               >
                 Turn it off in settings

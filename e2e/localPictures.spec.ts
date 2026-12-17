@@ -70,7 +70,7 @@ test.describe('saving linked pictures to this device', () => {
       await db.blobs.add({ id: 'no', worldId: id, mimeType: 'image/png', url: 'https://refused.test/refused.png', createdAt: 0 })
     }, worldId)
 
-    await page.goto(`/#/worlds/${worldId}/settings`, { waitUntil: 'load' })
+    await page.goto(`/#/worlds/${worldId}/settings/backup`, { waitUntil: 'load' })
     await settle(page)
 
     // It says what is linked before doing anything, which is what a writer
@@ -120,7 +120,7 @@ test.describe('saving linked pictures to this device', () => {
     const worldId = page.url().split('/worlds/')[1].split('/')[0]
     await dismissFirstRunGuide(page)
 
-    await page.goto(`/#/worlds/${worldId}/settings`, { waitUntil: 'load' })
+    await page.goto(`/#/worlds/${worldId}/settings/backup`, { waitUntil: 'load' })
     await settle(page)
     const section = page.locator('#settings-pictures')
     await expect(section.getByText('Every picture in this world is already saved on this device.'))

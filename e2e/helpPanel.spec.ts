@@ -118,7 +118,7 @@ test.describe('Help panel', () => {
     await page.keyboard.press('Escape')
 
     // Turn reading mode off on Settings; writer-only topics, groups, context, and search return.
-    await page.goto(`/#/worlds/${id}/settings`)
+    await page.goto(`/#/worlds/${id}/settings/book`)
     await page.getByRole('button', { name: 'Use reading mode', exact: true, pressed: true }).click()
     await settle(page)
 

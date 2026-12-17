@@ -142,7 +142,7 @@ test('a chapter offers a reader no empty section addressed to somebody else', as
 
   // The presence half, on the same chapter of the same book: both come back for
   // the person they are addressed to.
-  await page.goto(`/#/worlds/${worldId}/settings`, { waitUntil: 'load' })
+  await page.goto(`/#/worlds/${worldId}/settings/book`, { waitUntil: 'load' })
   await page.getByRole('button', { name: 'Use reading mode', exact: true, pressed: true }).click()
   await expect(page.getByRole('button', { name: 'Use reading mode', exact: true, pressed: false })).toBeVisible()
   await settle(page)
@@ -164,7 +164,7 @@ test('settings says what turning reading mode off will show', async ({ page }) =
   */
   const worldId = await downloadLibraryBook(page, 'Alice’s Adventures in Wonderland')
   await settle(page)
-  await page.goto(`/#/worlds/${worldId}/settings`, { waitUntil: 'load' })
+  await page.goto(`/#/worlds/${worldId}/settings/book`, { waitUntil: 'load' })
   await settle(page)
 
   await expect(page.getByText(/shows the whole world at once/),

@@ -1,10 +1,10 @@
 /**
  * Which World settings sections are folded away.
  *
- * HB-9's last standing part: eleven sections in one scroll, none of them
- * collapsible. The jump index (**SET-2**) helps you *reach* one; it does
- * nothing once you are there, and the page is still every section's explanatory
- * paragraph at once.
+ * HB-9 asked for this when settings were eleven sections in one scroll. They
+ * are pages of a group each now (`settingsGroups.ts`), and only the sections of
+ * the two groups that still run past two screens on a phone fold
+ * (`sectionFolds`).
  *
  * **The set stored is the collapsed one, not the open one.** A section this
  * store has never heard of is therefore open, which is the behaviour that
@@ -15,8 +15,7 @@
  * Sections stay **expanded by default**. Folding everything on arrival would
  * make the page a menu, which is tempting — but it also hides controls whose
  * absence several reading-mode tests check for, so an assertion that a section
- * is gone would start passing because it was merely shut. *Collapse all* is one
- * press away for anyone who wants the menu.
+ * is gone would start passing because it was merely shut.
  */
 export const SETTINGS_COLLAPSED_KEY = 'kathala-settings-collapsed'
 
@@ -59,19 +58,4 @@ export function toggleSection(collapsed: readonly string[], id: string): string[
  */
 export function revealSection(collapsed: readonly string[], id: string): readonly string[] {
   return collapsed.includes(id) ? collapsed.filter((c) => c !== id) : collapsed
-}
-
-/** Fold every section currently on the page, keeping any others already shut. */
-export function collapseAll(collapsed: readonly string[], ids: readonly string[]): string[] {
-  return [...new Set([...collapsed, ...ids])]
-}
-
-/** Open every section on the page, leaving ones not on it alone. */
-export function expandAll(collapsed: readonly string[], ids: readonly string[]): string[] {
-  return collapsed.filter((c) => !ids.includes(c))
-}
-
-/** Whether *every* section on the page is folded — what the button should offer. */
-export function allCollapsed(collapsed: readonly string[], ids: readonly string[]): boolean {
-  return ids.length > 0 && ids.every((id) => collapsed.includes(id))
 }

@@ -250,7 +250,7 @@ Electron itself:
   - *Accounts on this device* is not shown where no cloud can be offered;
   - a book's Cloud Sync there points nowhere new: it offers the folder, as now;
   - Part 4's tests cover the absence and pair it with the browser's presence.
-- **The specs:**
+- **The specs** (Part 2 chose explicit addresses instead; see *Part 2, as built*):
   - one helper, `openSettings(page, worldId, sectionId)`, carries all of them. It goes to the group a section id belongs
     to (`/settings/<group>`), and returns the section's locator.
   - The 43 that look things up by name need only the section id added, most of them `settings-reading-mode`.
@@ -272,6 +272,34 @@ Electron itself:
     same groups are listed once reading mode is off.
 - **Guide:** *World settings & export* is rewritten as a group-by-group tour, with a screenshot of the list and of
   one page on a laptop and a phone.
+
+#### Part 2, as built
+
+- **The table:** `src/lib/settingsGroups.ts`.
+  - `SECTION_GROUP` puts each section on its page, in the order the page shows them.
+  - `SETTINGS_GROUPS` gives each page's name, what it holds (said under its name on a phone), whether its sections
+    fold, and whether a reader is offered it.
+  - A unit test scans the settings screen's files for every `<SettingsSection id=…>` and holds the table to exactly
+    those, so a new section cannot be on no page.
+- **The pages:** `/worlds/:id/settings/:group`.
+  - On a laptop `/settings` goes to This book.
+  - On a phone `/settings` is the list (`SettingsPages.tsx`).
+  - A group not offered here (a writer's page in reading mode, a name that is not a page) goes to This book.
+- **Links that name a section** (`state.section`) go to its page.
+  - The app's own links now point at the page directly: the backup chip, the Prose and Speech passes, the custom fields
+    link, the calendar's two links, the dashboard's *Turn it off in settings*.
+  - The dashboard suggestions still go to `settings` with the section, which the redirect carries.
+  - The re-scroll stays, without the index bar's margin, for a section further down a long page (Prose checks).
+- **Spelling and the app theme** are on **Look** until Part 3 makes App settings.
+- **Removed:**
+  - the section index;
+  - *Collapse all* / *Expand all*, and their helpers and tests;
+  - `settingsIndex.spec.ts`;
+  - the phone index test in `phoneLayouts.spec.ts`, replaced by a test that the phone list fits.
+- **The specs:**
+  - every one now goes to its page's address (`/settings/backup`, `/settings/story`, …) rather than through a helper;
+  - the address says which page a spec is about, and none depends on where a bare `/settings` lands;
+  - four were rewritten because their point was the one long page.
 
 ### Part 3: App settings
 

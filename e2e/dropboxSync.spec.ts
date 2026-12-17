@@ -73,7 +73,7 @@ async function world(page: Page): Promise<string> {
     await db.characters.put({ id: 'ana', worldId: w, name: 'Ana', description: 'a ferrywoman', aliases: [], color: null, birthDate: null, portraitImageId: null, tags: [], isAlive: true, createdAt: now, updatedAt: now })
     await db.blobs.put({ id: 'the-map', worldId: w, mimeType: 'image/png', data: new Blob([new Uint8Array([1, 2, 3, 4, 5])], { type: 'image/png' }), createdAt: now })
   }, worldId)
-  await page.goto(`/#/worlds/${worldId}/settings`, { waitUntil: 'load' })
+  await page.goto(`/#/worlds/${worldId}/settings/backup`, { waitUntil: 'load' })
   return worldId
 }
 
@@ -83,7 +83,7 @@ async function keptInDropbox(page: Page) {
   const group = sync.getByRole('group', { name: 'Dropbox' })
   await group.getByRole('button', { name: 'Connect Dropbox' }).click()
   // Away to Dropbox, and back where the reader was.
-  await expect(page).toHaveURL(/#\/worlds\/.*\/settings$/)
+  await expect(page).toHaveURL(/#\/worlds\/.*\/settings\/backup$/)
   await expect(group).toContainText('Dropbox: connected as Test Writer')
   await group.getByRole('button', { name: 'Keep in Dropbox' }).click()
   await expect(sync.getByText('Dropbox · Apps/Kathala')).toBeVisible()
@@ -168,7 +168,7 @@ test.describe('Dropbox (#810)', () => {
     await expect(sync.getByText('Kathala is no longer connected to Dropbox, so nothing is saved there. Connect Dropbox to carry on.')).toBeVisible()
 
     await sync.getByRole('button', { name: 'Connect Dropbox' }).click()
-    await expect(page).toHaveURL(/#\/worlds\/.*\/settings$/)
+    await expect(page).toHaveURL(/#\/worlds\/.*\/settings\/backup$/)
     await expect(sync.getByText('Up to date', { exact: true })).toBeVisible()
     await expect(chip).toHaveAccessibleName('Backup: Backed up just now')
   })
@@ -229,7 +229,7 @@ test.describe('Dropbox (#810)', () => {
     const group = sync.getByRole('group', { name: 'Dropbox' })
     dropbox.allows = false
     await group.getByRole('button', { name: 'Connect Dropbox' }).click()
-    await expect(page).toHaveURL(/#\/worlds\/.*\/settings$/)
+    await expect(page).toHaveURL(/#\/worlds\/.*\/settings\/backup$/)
     await expect(sync.getByRole('status')).toHaveText('Dropbox did not connect: The user chose not to give your app access to their Dropbox account.')
     await expect(group.getByRole('button', { name: 'Connect Dropbox' })).toBeVisible()
     // Nothing was kept, and the address carries no code.
@@ -284,7 +284,7 @@ test.describe('Dropbox (#810)', () => {
     expect(picture).toEqual([1, 2, 3, 4, 5])
 
     const worldId = page.url().split('/worlds/')[1].split('/')[0]
-    await page.goto(`/#/worlds/${worldId}/settings`, { waitUntil: 'load' })
+    await page.goto(`/#/worlds/${worldId}/settings/backup`, { waitUntil: 'load' })
     const sync = page.locator('#settings-cloud-sync')
     await expect(sync.getByText('Dropbox · Apps/Kathala')).toBeVisible()
     await expect(sync.getByText('Up to date', { exact: true })).toBeVisible()
@@ -316,7 +316,7 @@ test.describe('Dropbox (#810)', () => {
     await page.getByRole('button', { name: 'Add the book' }).click()
     await expect(page).toHaveURL(/#\/worlds\//)
     const two = page.url().split('/worlds/')[1].split('/')[0]
-    await page.goto(`/#/worlds/${two}/settings`, { waitUntil: 'load' })
+    await page.goto(`/#/worlds/${two}/settings/backup`, { waitUntil: 'load' })
     await expect(page.locator('#settings-cloud-sync').getByText('This book is kept with its series. The folder holds “The Salt Books” as one file: the shared cast and world, and every book in it.')).toBeVisible()
     await keptInDropbox(page)
 

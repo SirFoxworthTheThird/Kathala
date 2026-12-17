@@ -202,7 +202,7 @@ test.describe('scene keys while reading', () => {
     await writeIn(page, worldId, 'c1', 'The assize rises')
     await page.keyboard.press('Control+Alt+ArrowDown')
     await expect.poll(() => cursor(page)).toBe('e2')
-    await page.goto(`/#/worlds/${worldId}/settings`, { waitUntil: 'load' })
+    await page.goto(`/#/worlds/${worldId}/settings/book`, { waitUntil: 'load' })
     await page.getByRole('button', { name: 'Use reading mode', exact: true, pressed: false }).click()
     await expect(page.getByRole('button', { name: 'Use reading mode', exact: true, pressed: true })).toBeVisible()
 
