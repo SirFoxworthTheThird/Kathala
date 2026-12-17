@@ -193,6 +193,25 @@ describe('a OneDrive whose app folder is not there yet', () => {
     expect(o.calls.filter((c) => c === 'GET /')).toHaveLength(1)
   })
 
+  // Measured on a real OneDrive: the first picture of a Keep failed with
+  // "could not make the pictures folder (400: invalidRequest)".
+  it('makes the pictures folder through the app folder’s id, where a real OneDrive refuses it through special/approot', async () => {
+    const t = onedriveTransport(token, o.fetch, noWait)
+    await t.writeBlob('aa', new Blob([new Uint8Array([1])]))
+    expect(o.folders.has('blobs')).toBe(true)
+    expect(o.files.get('blobs/aa')?.data).toEqual(new Uint8Array([1]))
+    expect([...(await t.listBlobs())]).toEqual([['aa', 1]])
+  })
+
+  it('takes a pictures folder already there, and reports any other refusal', async () => {
+    o.folders.add('blobs')
+    o.appFolderMade = true
+    await onedriveTransport(token, o.fetch, noWait).writeBlob('bb', new Blob([new Uint8Array([2])]))
+    expect(o.files.has('blobs/bb')).toBe(true)
+    const refuses: typeof fetch = async (input, init) => (init?.method === 'POST' ? new Response('{"error":{"code":"accessDenied"}}', { status: 403 }) : o.fetch(input, init))
+    await expect(onedriveTransport(token, refuses, noWait).writeBlob('cc', new Blob([new Uint8Array([3])]))).rejects.toThrow(/could not make the pictures folder \(403/)
+  })
+
   it('says so where the account will not have one', async () => {
     const none: typeof fetch = async (input, init) => (String(input) === GRAPH ? new Response('{"error":{"code":"itemNotFound"}}', { status: 404 }) : o.fetch(input, init))
     await expect(onedriveTransport(token, none, noWait).writeText('Thaw.pwk', 'x')).rejects.toThrow(/would not make Kathala’s folder in this account/)

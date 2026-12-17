@@ -31,8 +31,11 @@ import { OneDriveSignedOut, onedriveToken } from '@/lib/onedrive'
  */
 
 export const GRAPH = 'https://graph.microsoft.com/v1.0/me/drive/special/approot'
+/** Items by id. A folder is made in the app folder through its id, not `special/approot` (below). */
+export const GRAPH_ITEMS = 'https://graph.microsoft.com/v1.0/me/drive/items'
 
 interface DriveItem {
+  id?: string
   name: string
   eTag?: string
   size?: number
@@ -105,19 +108,22 @@ export function onedriveTransport(
     throw new Error(`“${path}” kept changing while it was read. Try again.`)
   }
 
-  let appFolder: Promise<void> | null = null
+  let appFolder: Promise<string> | null = null
   /**
-   * The app folder, asked for once before the first write: Microsoft makes
+   * The app folder's id, asked for once before the first write: Microsoft makes
    * `Apps/<app>` when it is first looked at, and refuses (404) a write into it
    * before then. Measured on a real OneDrive: Keep in OneDrive, as a new
    * account's first act, failed with "404: itemNotFound", where a phone that
    * had looked into the folder first could write.
    */
-  function ensureAppFolder(): Promise<void> {
+  function ensureAppFolder(): Promise<string> {
     appFolder ??= (async () => {
       const res = await call(GRAPH)
       if (res.status === 404) throw new Error('OneDrive would not make Kathala’s folder in this account (404). If the account has never used OneDrive, open onedrive.live.com with it once, then try again.')
       if (!res.ok) await failed(res, 'reach Kathala’s folder')
+      const { id } = (await res.json()) as DriveItem
+      if (!id) throw new Error('OneDrive did not say which folder is Kathala’s. Try again.')
+      return id
     })().catch((e: unknown) => { appFolder = null; throw e })
     return appFolder
   }
@@ -132,11 +138,16 @@ export function onedriveTransport(
   }
 
   let blobDir: Promise<void> | null = null
-  /** `blobs/`, made once where it is not there yet. */
+  /**
+   * `blobs/`, made once where it is not there yet. Made through the app
+   * folder's id: a real OneDrive refused the same request made to
+   * `special/approot/children` with "400: invalidRequest", while it reads,
+   * lists and writes files through that address.
+   */
   function ensureBlobDir(): Promise<void> {
     blobDir ??= (async () => {
-      await ensureAppFolder()
-      const res = await call(`${GRAPH}/children`, {
+      const id = await ensureAppFolder()
+      const res = await call(`${GRAPH_ITEMS}/${encodeURIComponent(id)}/children`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ name: BLOB_DIR, folder: {}, '@microsoft.graph.conflictBehavior': 'fail' }),
