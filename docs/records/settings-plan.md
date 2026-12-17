@@ -313,6 +313,34 @@ Electron itself:
   - the book's Look page links to App settings.
 - **Guide:** the theme section and the desktop app's spelling section say where the settings are now.
 
+#### Part 3, as built
+
+- **App settings is a page**, set apart from the book's five:
+  - in a book's settings, it is the last entry, in a list of its own, described *For every book on this device*
+    (`/worlds/:id/settings/app`);
+  - from the world list, it is a link beside the title (`/settings`), with *All worlds* to go back.
+- **What it holds:** the app theme (section `settings-app-theme`) and the desktop app's spelling languages, both from
+  `AppSettings.tsx`, shared by the two routes. App settings is a reader's page too.
+- **The book's theme** stays on **Look**. Its line links to App settings for the app theme.
+- **Each page's scope line** comes from `scopeOf(group, inSeries)`:
+  - *Applies to this book only*, or *Applies to every book on this device*;
+  - in a series, Story tools says custom fields are the series', and Backup & sharing that Cloud Sync keeps the whole
+    series.
+- **Tests:**
+  - unit: the table, the scope lines with and without a series, and that only App settings is set apart;
+  - e2e:
+    - the world list's link, and the app theme set there reaching the list;
+    - the app theme and a book's own theme, across their two pages;
+    - the Look page's link to App settings;
+    - the lists, with App settings in a list of its own;
+    - the series scope lines;
+    - spelling languages on App settings.
+- **Mutants:** four, all killed:
+  - the series scope ignored;
+  - App settings not listed apart;
+  - the world list's link pointing elsewhere;
+  - Look's link pointing elsewhere.
+
 ### Part 4: the cloud accounts in App settings
 
 Done after Part 3, which makes App settings, and before Part 5's renames, because those touch the same specs.

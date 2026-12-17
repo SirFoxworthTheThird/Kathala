@@ -1767,7 +1767,7 @@ browser's red.
   is added at once.
   - The dictionary is your computer's, so names you have added stay known in
     every world.
-- **Choose the languages** to check in World settings, under **Spelling on this
+- **Choose the languages** to check in **App settings**, under **Spelling on this
   device**. They are kept on this computer, and start as the system's language.
   On a Mac, the system's own settings choose them.
 
@@ -6060,16 +6060,25 @@ part of it.
 
 ## World settings & export
 
-A book's settings are five pages, each one group of settings, opened from
-**Settings** (the gear at the foot of the sidebar):
+A book's settings are five pages, each one group of settings, and a sixth for
+the app, opened from **Settings** (the gear at the foot of the sidebar):
 
 | Page | What is on it |
 |---|---|
 | **This book** | The book's **name**, **description** and **cover image**; its **word target** and **deadline** (for the dashboard's [Writing Progress](#the-world-dashboard) burndown and finish projection); **When the story begins**; its in-world **[calendar](#calendar--character-ages)**; and **Reading mode**. |
 | **Story tools** | Your own **[custom fields](#custom-fields)** for characters, places and items; **travel modes** with speeds for map distances; **Continuity**, the stale-snapshot threshold; and **Prose checks**. |
 | **Backup & sharing** | **[Cloud Sync](#cloud-sync)** first, then **Share** (Export as HTML), then **Pictures**. |
-| **Look** | The book's **theme**, and the **app theme**; in the desktop app, its spell checker's languages too. |
+| **Look** | The book's **theme**. |
 | **Repair** | **[DB Health](#db-health)**. |
+| **App settings** | Not this book's but every book's on this device: the **app theme**, and in the desktop app the spell checker's **languages**. Listed apart, below the book's five, and also reached from **App settings** at the top of the world list. |
+
+Each page says, under its name, what its settings apply to: *Applies to this
+book only*, or for App settings *Applies to every book on this device*. In a
+book of a series, **Story tools** says its custom fields are the series', shared
+by every book in it, and **Backup & sharing** that Cloud Sync keeps the whole
+series as one file.
+
+![App settings, opened from the world list](images/172-app-settings.png)
 
 On a laptop the pages are listed down the left of Settings, the one you are on
 highlighted, and Settings opens on **This book**. On a phone Settings opens on
@@ -6083,10 +6092,11 @@ A link elsewhere in the app that is about one setting opens its page: the
 **Backup & sharing**, with Cloud Sync at the top; the Prose pass's settings link
 opens **Story tools** at **Prose checks**.
 
-In reading mode Settings has three pages: **This book**, holding only **Reading
-mode** (and, in a later book of a series, whether the earlier books count as
-read); **Backup & sharing**, holding only **Pictures**; and **Look**. The rest
-describe a draft, and are a writer's.
+In reading mode Settings has three of the book's pages: **This book**, holding
+only **Reading mode** (and, in a later book of a series, whether the earlier
+books count as read); **Backup & sharing**, holding only **Pictures**; and
+**Look** — and **App settings**. The rest describe a draft, and are a
+writer's.
 
 ![World settings on a phone: the list of pages](images/64-settings-phone-list.png)
 
@@ -6125,11 +6135,12 @@ All-timelines view and the bottom bar) and the calendar place both eras where
 they actually fall. A scene's pinned in-world day stays relative to its own
 timeline's clock.
 
-**Theme** is two settings in one section, because there are two things to
-decide. **App theme** is the one Kathala itself wears — on the world list, and
-in every world that has not asked for something else. Below it, the seventeen cards
-set *this* world's theme, and the first of them, **Inherit app theme**, hands the
-decision back to the setting above. So a Gothic novel can be Horror and a space
+**Theme** is two settings on two pages, because there are two things to
+decide. The **app theme**, in **App settings**, is the one Kathala itself wears
+— on the world list, and in every book that has not asked for something else.
+On a book's **Look** page, the seventeen cards set *this* book's theme, and the
+first of them, **Inherit app theme**, hands the decision back to the app theme;
+the line above them links to App settings. So a Gothic novel can be Horror and a space
 opera Sci-Fi while everything else stays with whatever you chose for the app.
 The seventeen are Dark Slate, Fantasy, Sci-Fi, Cyberpunk, Dystopian, Horror,
 Gothic, Mystery, Mythic, Adventure, Historical, Western, Action, Noir, Romance,

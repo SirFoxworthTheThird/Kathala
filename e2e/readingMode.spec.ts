@@ -170,7 +170,7 @@ test('settings keeps only what a reader can decide', async ({ page }) => {
   // device rather than an authoring act. Nothing else here is the reader's to
   // decide, and Export as HTML would write out the whole book.
   await expect.poll(() => sectionsOn('book'), { timeout: 15_000 }).toEqual(['Reading mode'])
-  await expect(pages.getByRole('link')).toHaveText(['This book', 'Backup & sharing', 'Look'])
+  await expect(pages.getByRole('link')).toHaveText(['This book', 'Backup & sharing', 'Look', /^App settings/])
   expect(await sectionsOn('backup')).toEqual(['Pictures'])
   await expect(page.getByRole('button', { name: 'Export as HTML' })).toHaveCount(0)
   expect(await sectionsOn('look')).toEqual(['Theme'])
@@ -178,7 +178,7 @@ test('settings keeps only what a reader can decide', async ({ page }) => {
   // Turning reading mode off is the escape hatch, and it brings the rest back.
   await sectionsOn('book')
   await page.getByRole('button', { name: 'Use reading mode', exact: true, pressed: true }).click()
-  await expect(pages.getByRole('link')).toHaveCount(5, { timeout: 15_000 })
+  await expect(pages.getByRole('link')).toHaveCount(6, { timeout: 15_000 })
   await expect.poll(() => sectionsOn('book'), { timeout: 15_000 }).toContain('World')
   await sectionsOn('backup')
   await expect(page.getByRole('button', { name: 'Export as HTML' })).toBeVisible()

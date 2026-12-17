@@ -1,7 +1,7 @@
 import { EarlierBooksSetting } from './EarlierBooks'
 import { useState, useMemo, useRef, useEffect, Fragment, type ReactNode } from 'react'
 import { BlockingReason } from '@/components/BlockingReason'
-import { useParams, useLocation, Navigate } from 'react-router-dom'
+import { useParams, useLocation, Navigate, Link } from 'react-router-dom'
 import { Footprints, Plus, Pencil, Check, X, Trash2, FileCode2, Upload, Image as ImageIcon, BookOpen } from 'lucide-react'
 import { useWorld, updateWorld } from '@/db/hooks/useWorlds'
 import { useTimelines, updateTimeline } from '@/db/hooks/useTimeline'
@@ -22,12 +22,10 @@ import { InWorldDatePicker } from '@/components/InWorldDatePicker'
 import { dateToDayNumber, dayNumberToDate } from '@/lib/calendar'
 import { ProseCheckSettingsForm } from './ProseCheckSettings'
 import { SettingsPage, SettingsList } from './SettingsPages'
-import { settingsGroups, groupNamed, groupOfSection, settingsPath, sectionsOf } from '@/lib/settingsGroups'
+import { settingsGroups, groupNamed, groupOfSection, settingsPath, sectionsOf, scopeOf } from '@/lib/settingsGroups'
+import { AppThemeSection, SpellingSection } from './AppSettings'
 import { useMediaQuery, TABLET } from '@/lib/useMediaQuery'
 import { APP_THEMES, themeClass } from '@/lib/themes'
-import { useAppStore, type AppTheme } from '@/store'
-import { SpellingLanguagesChooser } from './SpellingLanguages'
-import { spellingBridge } from '@/lib/desktopSpelling'
 import { SettingsSection, SettingsFoldProvider, useSettingsFold } from './SettingsSection'
 import { LocalPicturesSection } from './LocalPicturesSection'
 import { CustomFieldsSettings } from './CustomFieldsSettings'
@@ -106,8 +104,6 @@ function WorldSettingsBody() {
   const timelines = useTimelines(worldId ?? null)
   const maps = useRootMapLayers(worldId ?? null)
   const travelModes = useTravelModes(worldId ?? null)
-  const appTheme = useAppStore((s) => s.theme)
-  const setAppTheme = useAppStore((s) => s.setTheme)
   // Which group's page this is (docs/records/settings-plan.md, D-1).
   const { group: groupName } = useParams<{ group?: string }>()
   const wide = useMediaQuery(TABLET)
@@ -431,35 +427,9 @@ function WorldSettingsBody() {
     /* World theme */
     'settings-theme': (
       <SettingsSection id="settings-theme" label="Theme"
-      blurb={<>Override the app theme for this world. <em>Inherit app theme</em> uses the setting below.</>}
+      blurb={<>This book’s theme. <em>Inherit app theme</em> uses the theme set in{' '}
+        <Link to={settingsPath(worldId ?? '', 'settings-app-theme')} className="underline underline-offset-2 hover:text-[hsl(var(--foreground))]">App settings</Link>, for every book on this device.</>}
     >
-        {/*
-          SET-1: this section offered to override a setting the app gave no way
-          to set. The app theme is real and load-bearing — it is what the world
-          list uses, and what every world set to inherit resolves to — but its
-          only control, `ThemePicker`, was exported and never rendered. So the
-          default option inherited from a value nobody could change, and the
-          sentence above described a screen that did not exist. It exists here
-          now, beside the sentence that describes it.
-        */}
-        <div className="flex flex-wrap items-center gap-3 rounded-lg border border-[hsl(var(--border))] bg-[hsl(var(--card)/0.55)] p-3">
-          <div className="min-w-0 flex-1">
-            <Label htmlFor="app-theme" className="text-xs font-semibold">App theme</Label>
-            <p className="mt-0.5 text-[10px] leading-snug text-[hsl(var(--muted-foreground))]">
-              Used on the world list, and by every world set to inherit.
-            </p>
-          </div>
-          <select
-            id="app-theme"
-            value={appTheme}
-            onChange={(e) => setAppTheme(e.target.value as AppTheme)}
-            className="h-8 rounded-md border border-[hsl(var(--input))] bg-[hsl(var(--background))] px-2 text-xs text-[hsl(var(--foreground))] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--ring))]"
-          >
-            {APP_THEMES.map((t) => (
-              <option key={t.id} value={t.id}>{t.icon} {t.label}</option>
-            ))}
-          </select>
-        </div>
         <div className="grid gap-2 sm:grid-cols-2">
           {APP_THEMES.map((t) => {
             const worldThemeClass = themeClass(t.id)
@@ -710,13 +680,8 @@ function WorldSettingsBody() {
     /* Calendar */
     'settings-calendar': !readingMode && world && <CalendarEditor world={world} />,
     /* Spelling on this device: the desktop app's languages (issue #705). */
-    'settings-spelling': !readingMode && spellingBridge() && (
-            <SettingsSection id="settings-spelling" label="Spelling on this device"
-              blurb={<>The desktop app’s spell checker: which languages it checks. Kept on this computer, for every world. The world’s own names are known to it while the world is open.</>}
-            >
-              <SpellingLanguagesChooser />
-            </SettingsSection>
-          ),
+    'settings-app-theme': <AppThemeSection />,
+    'settings-spelling': <SpellingSection />,
     /* Share */
     'settings-share': !readingMode && (
           <SettingsSection id="settings-share" label="Share"
@@ -746,7 +711,7 @@ function WorldSettingsBody() {
   if (redirectTo) return <Navigate to={redirectTo} state={jumpTo ? { section: jumpTo } : undefined} replace />
   if (!group || !worldId) return <SettingsList worldId={worldId ?? ''} groups={groups} readingMode={readingMode} />
   return (
-    <SettingsPage worldId={worldId} group={group} groups={groups} wide={wide}>
+    <SettingsPage worldId={worldId} group={group} groups={groups} wide={wide} scope={scopeOf(group.id, !!world?.seriesId)}>
       {sectionsOf(group.id).map((id) => <Fragment key={id}>{blocks[id]}</Fragment>)}
     </SettingsPage>
   )
