@@ -46,6 +46,16 @@ export class FakeWebdav {
   etagOnPut = true
   /** Whether `If-Match` is honoured on a PUT; a server that ignores it writes over anything. */
   honoursIfMatch = true
+  /** Whether `If-None-Match` is honoured on a PUT; a server that ignores it writes over a file just made elsewhere. */
+  honoursIfNoneMatch = true
+  /** Whether `If-Match` is honoured on a GET. */
+  honoursIfMatchOnGet = true
+  /** The ETag as a PUT's response writes it, where it differs from the listing's (`W/` and the like). */
+  putEtagForm: (etag: string) => string = (etag) => etag
+  /** The ETag as a listing writes it. */
+  listedEtagForm: (etag: string) => string = (etag) => etag
+  /** Refuse this user writes (403), as a read-only share does; or reads too. */
+  forbids: 'nothing' | 'writes' | 'everything' = 'nothing'
   private etags = 0
   now: () => number = () => Date.now()
 
@@ -77,6 +87,8 @@ export class FakeWebdav {
     const expected = `Basic ${btoa(String.fromCharCode(...enc.encode(`${this.username}:${this.password}`)))}`
     if (req.headers.authorization !== expected) return reply(401, '', { 'WWW-Authenticate': 'Basic realm="fake"' })
 
+    if (this.forbids === 'everything' || (this.forbids === 'writes' && (req.method === 'PUT' || req.method === 'MKCOL'))) return reply(403)
+
     const isFolder = path === '' || this.folders.has(path)
     const parent = path.includes('/') ? path.slice(0, path.lastIndexOf('/')) : ''
     const parentThere = parent === '' || this.folders.has(parent)
@@ -90,7 +102,7 @@ export class FakeWebdav {
       if (depth !== '0' && depth !== '1') return reply(403, 'Depth infinity is not allowed here.')
       const entries: string[] = []
       const href = (p: string, folder: boolean) => new URL(this.root).pathname + p.split('/').map(encodeURIComponent).join('/') + (folder && p ? '/' : '')
-      const fileEntry = (p: string, f: Stored) => `<d:response><d:href>${href(p, false)}</d:href><d:propstat><d:prop><d:getetag>${f.etag}</d:getetag><d:getlastmodified>${new Date(f.modified).toUTCString()}</d:getlastmodified><d:getcontentlength>${f.data.length}</d:getcontentlength><d:resourcetype/></d:prop><d:status>HTTP/1.1 200 OK</d:status></d:propstat></d:response>`
+      const fileEntry = (p: string, f: Stored) => `<d:response><d:href>${href(p, false)}</d:href><d:propstat><d:prop><d:getetag>${this.listedEtagForm(f.etag)}</d:getetag><d:getlastmodified>${new Date(f.modified).toUTCString()}</d:getlastmodified><d:getcontentlength>${f.data.length}</d:getcontentlength><d:resourcetype/></d:prop><d:status>HTTP/1.1 200 OK</d:status></d:propstat></d:response>`
       const folderEntry = (p: string) => `<d:response><d:href>${href(p, true)}</d:href><d:propstat><d:prop><d:resourcetype><d:collection/></d:resourcetype></d:prop><d:status>HTTP/1.1 200 OK</d:status></d:propstat></d:response>`
       if (file) entries.push(fileEntry(path, file))
       else {
@@ -106,7 +118,7 @@ export class FakeWebdav {
 
     if (req.method === 'GET') {
       if (!file) return reply(isFolder ? 405 : 404)
-      if (ifMatch !== undefined && ifMatch !== '*' && ifMatch !== file.etag) return reply(412)
+      if (this.honoursIfMatchOnGet && ifMatch !== undefined && ifMatch !== '*' && ifMatch !== file.etag) return reply(412)
       return { status: 200, headers: { 'Content-Type': 'application/octet-stream', ETag: file.etag, 'Last-Modified': new Date(file.modified).toUTCString() }, body: file.data }
     }
 
@@ -114,9 +126,9 @@ export class FakeWebdav {
       if (isFolder) return reply(405)
       if (!parentThere) return reply(409, 'The folder above does not exist.')
       if (this.honoursIfMatch && ifMatch !== undefined && (!file || (ifMatch !== '*' && ifMatch !== file.etag))) return reply(412)
-      if (ifNoneMatch !== undefined && file && (ifNoneMatch === '*' || ifNoneMatch === file.etag)) return reply(412)
+      if (this.honoursIfNoneMatch && ifNoneMatch !== undefined && file && (ifNoneMatch === '*' || ifNoneMatch === file.etag)) return reply(412)
       const stored = this.put(path, req.body ?? new Uint8Array())
-      return reply(file ? 204 : 201, '', this.etagOnPut ? { ETag: stored.etag } : {})
+      return reply(file ? 204 : 201, '', this.etagOnPut ? { ETag: this.putEtagForm(stored.etag) } : {})
     }
 
     if (req.method === 'MKCOL') {

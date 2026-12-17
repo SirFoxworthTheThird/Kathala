@@ -3,7 +3,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { db, bibleOf } from '@/db/database'
 import { readUnsaved } from '@/db/hooks/unsavedRescue'
 import { autoSaveToFolder } from './folderSyncRunner'
-import { announceFolderSync } from './useFolderStanding'
+import { announceFolderSync, noteSaveOutcome } from './useFolderStanding'
 
 const DEBOUNCE_MS = 30_000 // save 30 s after the last change
 /** How soon a pull put off because someone was writing is tried again. */
@@ -86,10 +86,11 @@ export function useAutoFolderSync(worldId: string | undefined) {
       const mayPull = mayPullNow(id)
       try {
         const did = await autoSaveToFolder(id, { mayPull, stillMayPull: () => mayPullNow(id) })
-        if (['saved', 'conflict-copy', 'pulled'].includes(did)) announceFolderSync()
+        if (['saved', 'conflict-copy', 'pulled'].includes(did)) { noteSaveOutcome(id); announceFolderSync() }
         if (did === 'remote-ahead' && !mayPull && !gone) retry = setTimeout(() => { void look() }, PULL_RETRY_MS)
-      } catch {
+      } catch (e) {
         // As auto-save: the world is committed here, and the panel shows where the folder stands — told now.
+        noteSaveOutcome(id, e)
         announceFolderSync()
       }
     }
@@ -120,8 +121,9 @@ export function useAutoFolderSync(worldId: string | undefined) {
       if (!worldId) return
       try {
         // Said at once to the chip and the panel, rather than at their next look (UX-6-7).
-        if (['saved', 'conflict-copy'].includes(await autoSaveToFolder(worldId))) announceFolderSync()
-      } catch {
+        if (['saved', 'conflict-copy'].includes(await autoSaveToFolder(worldId))) { noteSaveOutcome(worldId); announceFolderSync() }
+      } catch (e) {
+        noteSaveOutcome(worldId, e)
         // A failed auto-save is not silent data loss: the world is already
         // committed locally, and the panel shows the folder is behind. Told
         // now, not at the standing's next look twenty seconds on: a refusal

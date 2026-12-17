@@ -4,7 +4,7 @@ import { Button } from '@/components/ui/button'
 import { Field } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import {
-  WEBDAV_ACCOUNT_EVENT, clearWebdavAccount, folderUrl, loadWebdavAccount, saveWebdavAccount, testWebdav,
+  WEBDAV_ACCOUNT_EVENT, clearWebdavAccount, folderUrl, loadWebdavAccount, sameFolder, saveWebdavAccount, testWebdav,
   type WebdavAccount,
 } from '@/lib/webdav'
 import { webdavPlace } from '@/lib/syncPlaces'
@@ -33,9 +33,11 @@ export function useWebdavAccount(): WebdavAccount | null | undefined {
 }
 
 /** The server's details, tested, and kept on Connect. Used in the Cloud Sync panel and in Open from a server. */
-export function WebdavForm({ initialUrl = '', initialUsername = '', onConnected, onCancel }: {
+export function WebdavForm({ initialUrl = '', initialUsername = '', currentUrl, onConnected, onCancel }: {
   initialUrl?: string
   initialUsername?: string
+  /** The server set up here now, if any: connecting to another one pauses the worlds kept on it. */
+  currentUrl?: string
   onConnected: (account: WebdavAccount) => void
   onCancel: () => void
 }) {
@@ -45,7 +47,12 @@ export function WebdavForm({ initialUrl = '', initialUsername = '', onConnected,
   const [working, setWorking] = useState<'test' | 'connect' | null>(null)
   const [result, setResult] = useState<{ text: string; ok: boolean } | null>(null)
   const firstField = useRef<HTMLInputElement>(null)
-  useEffect(() => { firstField.current?.focus() }, [])
+  const passwordField = useRef<HTMLInputElement>(null)
+  // Asked for the password again, the rest filled in: the cursor goes where the typing is (#816 review).
+  useEffect(() => { (initialUrl && initialUsername ? passwordField : firstField).current?.focus() }, []) // eslint-disable-line react-hooks/exhaustive-deps -- once, as the form opens
+  /** The address typed is another server than the one set up here. */
+  let switching = false
+  try { switching = !!currentUrl && !!url.trim() && !sameFolder(folderUrl(url), currentUrl) } catch { switching = false }
 
   /** What was typed, checked, as an account; or null, with the reason shown. */
   function asked(): WebdavAccount | null {
@@ -89,15 +96,19 @@ export function WebdavForm({ initialUrl = '', initialUsername = '', onConnected,
         <Input autoComplete="username" spellCheck={false} autoCapitalize="none" className="h-8 text-xs" value={username} onChange={(e) => setUsername(e.target.value)} />
       </Field>
       <Field label="App password" labelClassName="text-xs">
-        <Input type="password" autoComplete="current-password" className="h-8 text-xs" value={password} onChange={(e) => setPassword(e.target.value)} />
+        <Input ref={passwordField} type="password" autoComplete="current-password" className="h-8 text-xs" value={password} onChange={(e) => setPassword(e.target.value)} />
       </Field>
       <p className="text-[11px] leading-snug text-[hsl(var(--muted-foreground))]">
         Kathala keeps this password on this device, so it can save on its own. Use an app password made for Kathala on your server,
         one you can revoke there without changing your own.
       </p>
-      {result && (
-        <p role="status" className={`text-xs ${result.ok ? 'text-[hsl(var(--muted-foreground))]' : 'text-[hsl(var(--error-ink))]'}`}>{result.text}</p>
+      {switching && (
+        <p className="text-[11px] leading-snug text-[hsl(var(--muted-foreground))]">
+          {`Kathala keeps one server set up at a time. Worlds kept on ${webdavPlace(currentUrl!)} pause until you connect to it again.`}
+        </p>
       )}
+      {/* Mounted before it has anything to say, so a screen reader hears what it says when it says it (#816 review). */}
+      <p role="status" className={`text-xs empty:hidden ${result?.ok === false ? 'text-[hsl(var(--error-ink))]' : 'text-[hsl(var(--muted-foreground))]'}`}>{result?.text ?? ''}</p>
       <div className="flex flex-wrap gap-2">
         <Button type="button" size="sm" variant="outline" disabled={working !== null} onClick={() => { void check('test') }}>
           {working === 'test' ? 'Testing…' : 'Test connection'}
@@ -142,7 +153,7 @@ export function WebdavServer({ bound, boundUrl, boundElsewhere = false, busy, on
 
   if (account === undefined || (boundElsewhere && !account)) return null
   // This world's server is not the one set up here: the world reads as paused until it is.
-  const otherServer = !!account && !!boundUrl && account.url !== boundUrl
+  const otherServer = !!account && !!boundUrl && !sameFolder(account.url, boundUrl)
 
   return (
     <div role="group" aria-label="WebDAV server" className="space-y-2 rounded-md border border-[hsl(var(--border))] p-3">
@@ -159,6 +170,7 @@ export function WebdavServer({ bound, boundUrl, boundElsewhere = false, busy, on
       {!open && account && !bound && (
         <p className="text-xs text-[hsl(var(--muted-foreground))]">Keep this world in that folder. Any device connected to the same server keeps it up to date.</p>
       )}
+      {/* Connected to from Backup paused's button, which says the same. */}
       {!open && otherServer && (
         <p className="text-xs text-[hsl(var(--muted-foreground))]">{`This world is kept on another server, ${webdavPlace(boundUrl!)}.`}</p>
       )}
@@ -166,16 +178,17 @@ export function WebdavServer({ bound, boundUrl, boundElsewhere = false, busy, on
       {open ? (
         <WebdavForm
           initialUrl={boundUrl ?? account?.url ?? ''}
-          initialUsername={boundUrl && account?.url !== boundUrl ? '' : account?.username ?? ''}
+          initialUsername={boundUrl && !sameFolder(account?.url, boundUrl) ? '' : account?.username ?? ''}
+          currentUrl={account?.url}
           onConnected={(a) => { setOpen(false); onStatus({ text: `Connected to ${webdavPlace(a.url)}.` }) }}
           onCancel={() => setOpen(false)}
         />
       ) : (
         <div className="flex flex-wrap gap-2">
-          {(!account || otherServer) && (
+          {!account && (
             <Button size="sm" variant="outline" className="gap-1.5" disabled={busy} onClick={() => setOpen(true)}>
               <Server className="h-3.5 w-3.5" />
-              {otherServer ? 'Connect to this world’s server…' : 'Set up a server…'}
+              Set up a server…
             </Button>
           )}
           {account && !bound && (

@@ -151,8 +151,10 @@ export async function loadSyncBinding(worldId: string): Promise<FolderBinding | 
   if (!own || !series) return null
   const adopted: FolderBinding = {
     worldId: key,
+    // The whole place, as the book had it: a WebDAV server's address too, or the series could reach nothing (#816 review).
     place: own.place,
     handle: own.handle,
+    url: own.url,
     fileName: seriesFileName(series.name),
     lastSyncedAt: 0,
     lastSyncedSeq: await syncVersion(key),

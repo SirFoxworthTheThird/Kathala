@@ -196,6 +196,18 @@ export const NO_WEBDAV_LABEL = {
   detail: 'Kathala cannot sign in to this world’s server, so nothing is saved there. Enter the password again to carry on.',
 }
 
+/** The same, for a world kept on a WebDAV server other than the one set up here (#816 review). */
+export const NO_WEBDAV_OTHER_LABEL = {
+  label: 'Backup paused',
+  detail: 'This world is kept on another server than the one set up here, so nothing is saved there. Connect to its server to carry on.',
+}
+
+/** The same, for a world kept on a WebDAV server that does not let this user write to its folder (403, #816 review). */
+export const NO_WEBDAV_WRITE_LABEL = {
+  label: 'Backup paused',
+  detail: 'The server takes the password but does not let this user write to this world’s folder, so nothing is saved there. Check the folder’s sharing on the server.',
+}
+
 /** The same, for a world kept in Dropbox whose connection is gone: signed out of, or revoked in Dropbox (#815 review). */
 export const NO_DROPBOX_LABEL = {
   label: 'Backup paused',

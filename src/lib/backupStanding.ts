@@ -66,8 +66,12 @@ export function backupSummary(input: {
   now?: number
   /** Kept in Dropbox (#810), whose lost access is a lost connection, given back by connecting again. */
   dropbox?: boolean
-  /** Kept on a WebDAV server (#809), whose lost access is a password refused, given back by entering it again. */
-  webdav?: boolean
+  /**
+   * Kept on a WebDAV server (#809): why it is paused, so the words name what
+   * brings it back — the password, the world's own server, or the server's
+   * sharing (#816 review). `true` is the password.
+   */
+  webdav?: boolean | 'refused' | 'other-server' | 'forbidden'
 }): BackupSummary {
   const { state, lastSyncedAt = 0, exportedAt = 0, now = Date.now(), dropbox = false, webdav = false } = input
   const when = lastSyncedAt > 0 ? relativeTime(lastSyncedAt, now) : null
@@ -113,16 +117,20 @@ export function backupSummary(input: {
       */
       return {
         short: 'Not backed up',
-        detail: 'This world exists only in this browser, and this browser cannot keep a folder copy — Brave blocks it, and no mobile browser offers it. Export a .pwk file from World Settings to keep one yourself.',
+        // Every such browser can keep a world on a WebDAV server of the reader's own (#809), so it is named, after the copy anyone can make (#816 review).
+        detail: 'This world exists only in this browser, and this browser cannot keep a folder copy — Brave blocks it, and no mobile browser offers it. Export a .pwk file from World Settings to keep one yourself, or keep it on a WebDAV server of your own in Cloud Sync.',
         tone: 'muted',
       }
     case 'no-permission':
       if (webdav) {
+        const why = webdav === 'other-server'
+          ? ['This world is kept on another server than the one set up here', 'Connect to its server in Cloud Sync.']
+          : webdav === 'forbidden'
+          ? ['The server does not let this user write to this world’s folder', 'Check the folder’s sharing on the server.']
+          : ['Kathala cannot sign in to this world’s server', 'Enter the password again in Cloud Sync.']
         return {
           short: 'Backup paused',
-          detail: when
-            ? `Kathala cannot sign in to this world’s server — nothing has been saved there since ${when}. Enter the password again in Cloud Sync.`
-            : 'Kathala cannot sign in to this world’s server. Enter the password again in Cloud Sync.',
+          detail: when ? `${why[0]} — nothing has been saved there since ${when}. ${why[1]}` : `${why[0]}. ${why[1]}`,
           tone: 'warn',
         }
       }

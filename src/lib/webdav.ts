@@ -39,7 +39,7 @@ export function webdavAvailable(): boolean {
 }
 
 /** What went wrong reaching the server, by what the reader can do about it. */
-export type WebdavProblem = 'auth-failed' | 'cors-blocked' | 'offline' | 'not-found' | 'not-a-folder' | 'conflict' | 'no-if-match' | 'bad-address' | 'server'
+export type WebdavProblem = 'auth-failed' | 'forbidden' | 'cors-blocked' | 'offline' | 'not-found' | 'not-a-folder' | 'conflict' | 'no-if-match' | 'bad-address' | 'server'
 
 export class WebdavError extends Error {
   readonly problem: WebdavProblem
@@ -50,12 +50,67 @@ export class WebdavError extends Error {
   }
 }
 
-/** The server refused the username and password: they are to be given again. */
+/** The server refused the username and password (401): they are to be given again. */
 export class WebdavRefused extends PlaceRefused {
   readonly problem = 'auth-failed'
   constructor() {
     super('The server refused the username and password. Enter them again, or make a new app password on the server.')
     this.name = 'WebdavRefused'
+  }
+}
+
+/**
+ * The server took the password but does not let this user do that here (403):
+ * a read-only share, a folder this user may not write to. Paused, as a refusal
+ * is, but no password brings it back — it was read as one, and entering the
+ * password again passed Test connection and paused again (#816 review).
+ */
+export class WebdavForbidden extends PlaceRefused {
+  readonly problem = 'forbidden'
+  constructor(what: 'read' | 'write' = 'write') {
+    super(what === 'read'
+      ? 'The server took the password but does not let this user into that folder (403). Check the address, or the folder’s sharing on the server.'
+      : 'The server took the password but does not let this user write to that folder (403). The folder may be read-only to this user, or shared without write access.')
+    this.name = 'WebdavForbidden'
+  }
+}
+
+/** What a refusal is, by its status: 401 the password, 403 this user not being allowed here. */
+export function refusalOf(res: Response, what: 'read' | 'write'): PlaceRefused | null {
+  if (res.status === 401) return new WebdavRefused()
+  if (res.status === 403) return new WebdavForbidden(what)
+  return null
+}
+
+/**
+ * An ETag as Kathala records and sends it: strong, quoted. A server marks a tag
+ * weak (`W/"…"`) for a while — Apache within a second of a write — and may
+ * write the same tag differently in a header and in a listing. Recorded as
+ * given, the two forms of one version compared as two versions, and every edit
+ * after went to a conflict copy (#816 review).
+ */
+export function strongTag(etag: string): string {
+  const bare = etag.trim().replace(/^W\//, '').replace(/^"|"$/g, '')
+  return `"${bare}"`
+}
+
+/** A path segment or address decoded, or as it is where it is not valid percent-encoding (a raw `%`). */
+export function safeDecode(s: string): string {
+  try { return decodeURIComponent(s) } catch { return s }
+}
+
+/**
+ * Whether two folder addresses are the same folder: the host's case and the
+ * path's escapes do not make another server (#816 review).
+ */
+export function sameFolder(a: string | undefined, b: string | undefined): boolean {
+  if (!a || !b) return false
+  try {
+    const x = new URL(a), y = new URL(b)
+    const path = (u: URL) => safeDecode(u.pathname).replace(/\/$/, '')
+    return x.protocol === y.protocol && x.host === y.host && path(x) === path(y)
+  } catch {
+    return a === b
   }
 }
 
@@ -137,7 +192,11 @@ export const CHECK_FILE = '.kathala-check'
  *
  * Leaves the small file `.kathala-check` in the folder.
  */
-export async function testWebdav(account: Omit<WebdavAccount, 'id'>, fetchFn: typeof fetch = (...args) => fetch(...args)): Promise<void> {
+export async function testWebdav(
+  account: Omit<WebdavAccount, 'id'>,
+  fetchFn: typeof fetch = (...args) => fetch(...args),
+  wait: (ms: number) => Promise<void> = (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+): Promise<void> {
   const auth = basicAuth(account.username, account.password)
   const send = async (url: string, init: RequestInit) => {
     try {
@@ -146,26 +205,45 @@ export async function testWebdav(account: Omit<WebdavAccount, 'id'>, fetchFn: ty
       throw unreachable()
     }
   }
-  const refused = (res: Response) => res.status === 401 || res.status === 403
   const folder = await send(account.url, { method: 'PROPFIND', headers: { Depth: '0', 'Content-Type': 'application/xml; charset=utf-8' }, body: PROPFIND_BODY })
-  if (refused(folder)) throw new WebdavRefused()
+  const notIn = refusalOf(folder, 'read')
+  if (notIn) throw notIn
   if (folder.status === 404) throw new WebdavError('not-found', 'There is no folder at that address. Make it on the server first, or check the address.')
   if (folder.status !== 207) throw new WebdavError('server', `The server did not answer as a WebDAV server does (${folder.status}). Check the address is the folder’s WebDAV address.`)
   const self = entryAt(parseMultistatus(await folder.text(), account.url), account.url)
   if (self && !self.folder) throw new WebdavError('not-a-folder', 'That address is a file. Give the address of the folder to keep worlds in.')
 
   const check = `${account.url}${CHECK_FILE}`
-  const put = await send(check, { method: 'PUT', headers: { 'Content-Type': 'application/octet-stream', 'If-None-Match': '"kathala-never"' }, body: 'Kathala checks here that it can write to this folder.\n' })
-  if (refused(put)) throw new WebdavRefused()
-  if (!put.ok) throw new WebdavError('server', `The server would not take a file from this page (${put.status}). The folder may be read-only to this user.`)
-  const meta = await send(check, { method: 'PROPFIND', headers: { Depth: '0', 'Content-Type': 'application/xml; charset=utf-8' }, body: PROPFIND_BODY })
-  const etag = meta.status === 207 ? entryAt(parseMultistatus(await meta.text(), check), check)?.etag : undefined
-  if (!etag) throw new WebdavError('no-if-match', 'The server does not give a file’s version (its ETag), which Kathala needs to never write over another device’s copy.')
-  // Stale on purpose first: a server that writes anyway would write over another device's copy.
-  const stale = await send(check, { method: 'PUT', headers: { 'Content-Type': 'application/octet-stream', 'If-Match': '"kathala-stale"' }, body: 'Kathala checks here that it can write to this folder.\n' })
-  const current = await send(check, { method: 'PUT', headers: { 'Content-Type': 'application/octet-stream', 'If-Match': etag }, body: 'Kathala checks here that it can write to this folder.\n' })
-  if (stale.status !== 412 || !current.ok) {
-    throw new WebdavError('no-if-match', 'The server does not keep to a file’s version when writing (If-Match), which Kathala needs to never write over another device’s copy.')
+  const body = 'Kathala checks here that it can write to this folder.\n'
+  const put = (headers: Record<string, string> = {}) => send(check, { method: 'PUT', headers: { 'Content-Type': 'application/octet-stream', ...headers }, body })
+  const get = (ifMatch: string) => send(check, { method: 'GET', headers: { 'If-Match': ifMatch } })
+  const wrote = await put()
+  const notWritten = refusalOf(wrote, 'write')
+  if (notWritten) throw notWritten
+  if (!wrote.ok) throw new WebdavError('server', `The server would not take a file from this page (${wrote.status}). The folder may be read-only to this user.`)
+  const versionless = 'The server does not give a file’s version (its ETag), which Kathala needs to never write over another device’s copy.'
+  /** The check file's tag, once the server says it strongly: Apache marks a file's tag weak within a second of a write. */
+  async function tag(): Promise<string> {
+    for (let tries = 0; ; tries++) {
+      const meta = await send(check, { method: 'PROPFIND', headers: { Depth: '0', 'Content-Type': 'application/xml; charset=utf-8' }, body: PROPFIND_BODY })
+      const etag = meta.status === 207 ? entryAt(parseMultistatus(await meta.text(), check), check)?.etag : undefined
+      if (!etag) throw new WebdavError('no-if-match', versionless)
+      if (!/^W\//.test(etag.trim()) || tries >= 2) return strongTag(etag)
+      await wait(1100)
+    }
+  }
+  /*
+    Each guard Kathala writes and reads behind, tried both ways: refused where
+    it should be, let through where it should be. A server that ignores one
+    writes over, or reads past, another device's copy.
+  */
+  const unguarded = (how: string) => new WebdavError('no-if-match', `The server does not ${how}, which Kathala needs to never write over another device’s copy.`)
+  if ((await put({ 'If-None-Match': '*' })).status !== 412) throw unguarded('refuse a new file where one is already there (If-None-Match)')
+  if ((await put({ 'If-Match': '"kathala-stale"' })).status !== 412 || !(await put({ 'If-Match': await tag() })).ok) {
+    throw unguarded('keep to a file’s version when writing (If-Match)')
+  }
+  if ((await get('"kathala-stale"')).status !== 412 || !(await get(await tag())).ok) {
+    throw unguarded('keep to a file’s version when reading (If-Match)')
   }
 }
 
@@ -195,8 +273,10 @@ export function parseMultistatus(xml: string, base: string): DavEntry[] {
   for (const response of Array.from(doc.getElementsByTagNameNS(DAV, 'response'))) {
     const href = response.getElementsByTagNameNS(DAV, 'href')[0]?.textContent?.trim()
     if (!href) continue
-    const url = new URL(href, base).toString()
-    const entry: DavEntry = { url, name: decodeURIComponent(url.replace(/\/$/, '').split('/').pop() ?? ''), folder: false }
+    let url: string
+    try { url = new URL(href, base).toString() } catch { continue }
+    // Decoded where it can be: one name with a raw % used to throw, and lose the whole listing (#816 review).
+    const entry: DavEntry = { url, name: safeDecode(url.replace(/\/$/, '').split('/').pop() ?? ''), folder: false }
     for (const propstat of Array.from(response.getElementsByTagNameNS(DAV, 'propstat'))) {
       const status = propstat.getElementsByTagNameNS(DAV, 'status')[0]?.textContent ?? ''
       if (!/\s2\d\d\s/.test(` ${status} `)) continue
@@ -216,6 +296,5 @@ export function parseMultistatus(xml: string, base: string): DavEntry[] {
 
 /** The entry for `url` itself among a listing's, whichever way the server wrote its address. */
 export function entryAt(entries: DavEntry[], url: string): DavEntry | undefined {
-  const bare = (u: string) => decodeURIComponent(new URL(u).pathname).replace(/\/$/, '')
-  return entries.find((e) => bare(e.url) === bare(url))
+  return entries.find((e) => sameFolder(e.url, url))
 }

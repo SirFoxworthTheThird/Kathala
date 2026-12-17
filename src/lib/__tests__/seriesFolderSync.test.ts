@@ -7,6 +7,8 @@ import { createTimeline, createChapter, createEvent, updateEvent } from '@/db/ho
 import { makeSeries, addBook, leaveSeries } from '@/db/hooks/useSeries'
 import { serializeSeries, readSeriesFile, importSeriesData } from '@/lib/exportImport'
 import { saveFolderBinding, loadFolderBinding, type FolderBinding } from '@/lib/folderSync'
+import { hasAccess } from '@/lib/syncPlaces'
+import { saveWebdavAccount } from '@/lib/webdav'
 import {
   readFolderSyncState, pushWorldToFolder, pushConflictCopy, markPulled,
   loadSyncBinding, syncVersion, seriesFileName, autoSaveToFolder,
@@ -251,6 +253,22 @@ describe('a book bound to a folder before it was in a series', () => {
     expect(await loadFolderBinding(series.id)).toMatchObject({ fileName: 'The_Salt_Books_series.pwk', handle: expect.anything() })
     // No series file there yet: the next save writes it.
     expect(await stateOf(b)).toBe('never-synced')
+  })
+
+  /*
+    The series took the book's place but not a server's address: a series kept
+    on WebDAV could reach nothing, and read as paused for good, with no
+    password that could bring it back (#816 review).
+  */
+  it('gives a WebDAV server to its series, address and all', async () => {
+    const url = 'https://cloud.example.org/remote.php/dav/files/ana/Kathala/'
+    await saveWebdavAccount({ id: 'webdav', url, username: 'ana', password: 'p' })
+    const one = await createWorld({ name: 'The Salt Road', description: '' })
+    await saveFolderBinding({ worldId: one.id, place: 'webdav', url, fileName: 'The_Salt_Road.pwk', lastSyncedAt: 0 })
+    const series = await makeSeries(one.id, 'The Salt Books')
+    const b = await loadSyncBinding(one.id)
+    expect(b).toMatchObject({ worldId: series.id, place: 'webdav', url, fileName: 'The_Salt_Books_series.pwk' })
+    expect(await hasAccess(b!)).toBe(true)
   })
 
   it('a series’ file another device put there is loaded or kept apart, never written over', async () => {

@@ -53,6 +53,9 @@ describe('backupSummary', () => {
     const noFolder = backupSummary({ state: 'unsupported', now: AT }).detail
     expect(noFolder).not.toContain('Choose a folder')
     expect(noFolder).toContain('Export a .pwk')
+    // And the place every such browser can still keep it: a WebDAV server of the reader's own (#816 review).
+    expect(noFolder).toContain('WebDAV server of your own')
+    expect(backupSummary({ state: 'unbacked', now: AT }).detail).not.toContain('WebDAV')
   })
 
   it('says when the last copy was written', () => {
@@ -100,6 +103,16 @@ describe('backupSummary', () => {
     expect(s.detail).toContain('since 2d ago')
     expect(s.detail).toContain('Enter the password again')
     expect(s.detail).not.toContain('Dropbox')
+  })
+
+  it('says what brings a WebDAV world back: its own server, or the server’s sharing, not the password (#816 review)', () => {
+    const other = backupSummary({ state: 'no-permission', lastSyncedAt: AT, now: AT, webdav: 'other-server' }).detail
+    expect(other).toContain('kept on another server')
+    expect(other).not.toContain('password')
+    const forbidden = backupSummary({ state: 'no-permission', lastSyncedAt: AT, now: AT, webdav: 'forbidden' }).detail
+    expect(forbidden).toContain('does not let this user write')
+    expect(forbidden).not.toContain('password')
+    expect(backupSummary({ state: 'no-permission', lastSyncedAt: AT, now: AT, webdav: 'refused' }).detail).toContain('Enter the password again')
   })
 
   it('warns about the three states a writer has to resolve, and about nothing else', () => {

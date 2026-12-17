@@ -3,7 +3,7 @@ import { folderTransport } from '@/lib/transports/folder'
 import { dropboxTransport } from '@/lib/transports/dropbox'
 import { loadDropboxAccount } from '@/lib/dropbox'
 import { webdavTransport } from '@/lib/transports/webdav'
-import { loadWebdavAccount, type WebdavAccount } from '@/lib/webdav'
+import { loadWebdavAccount, sameFolder, type WebdavAccount } from '@/lib/webdav'
 import type { SyncTransport } from '@/lib/syncTransport'
 
 /**
@@ -23,7 +23,7 @@ export const isWebdav = (binding: Pick<FolderBinding, 'place'>): boolean => bind
  */
 async function webdavFor(binding: FolderBinding): Promise<WebdavAccount | null> {
   const account = await loadWebdavAccount()
-  return account && account.url === binding.url ? account : null
+  return account && sameFolder(account.url, binding.url) ? account : null
 }
 
 /** How the binding's world is reached. */

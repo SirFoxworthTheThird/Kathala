@@ -19,12 +19,12 @@ import {
   pushWorldToFolder, markPulled, mergeKept, seriesFileName, syncBase,
   bindFolder, bindBeside, writeSideCopy, worldCounts, readSyncCopy, type SyncCopy, type SyncWhere,
 } from './folderSyncRunner'
-import { FOLDER_SYNC_LABELS, NO_DROPBOX_LABEL, NO_PERMISSION_LABEL, NO_WEBDAV_LABEL, beforeLoadCopyName, needsAttention, type FolderSyncState } from '@/lib/folderSyncState'
+import { FOLDER_SYNC_LABELS, NO_DROPBOX_LABEL, NO_PERMISSION_LABEL, NO_WEBDAV_LABEL, NO_WEBDAV_OTHER_LABEL, NO_WEBDAV_WRITE_LABEL, beforeLoadCopyName, needsAttention, type FolderSyncState } from '@/lib/folderSyncState'
 import type { BackupState } from '@/lib/backupStanding'
 import type { ConflictPreference, MergePreview } from './cloudSyncHelpers'
 import { LoadPreviewDialog } from './LoadPreviewDialog'
 import { SettingsSection } from './SettingsSection'
-import { announceFolderSync, useFolderStanding } from './useFolderStanding'
+import { announceFolderSync, noteSaveOutcome, useFolderStanding } from './useFolderStanding'
 
 type SyncState = 'idle' | 'saving' | 'loading'
 
@@ -77,7 +77,7 @@ export function CloudSyncPanel({ worldId, worldName }: { worldId: string; worldN
   const known = world !== undefined
   // Read once the book is known, so a book of a series reads its series' folder;
   // and read as the chip reads it, on the same poll and told of every act (UX-6-7).
-  const { binding, standing } = useFolderStanding(known ? worldId : undefined)
+  const { binding, standing, paused } = useFolderStanding(known ? worldId : undefined)
   const busy = syncState !== 'idle'
 
   /*
@@ -184,7 +184,9 @@ export function CloudSyncPanel({ worldId, worldName }: { worldId: string; worldN
   */
   const refused: Status = { text: 'Kathala was not given access to the folder, so nothing was done. Try again, and allow it when the browser asks.', error: true }
   const signedOut: Status = { text: 'Kathala is not connected to Dropbox, so nothing was done. Connect Dropbox again to carry on.', error: true }
-  const noServer: Status = { text: 'Kathala cannot sign in to this world’s server, so nothing was done. Enter the password again to carry on.', error: true }
+  const noServer: Status = paused === 'other-server'
+    ? { text: 'This world is kept on another server than the one set up here, so nothing was done. Connect to its server to carry on.', error: true }
+    : { text: 'Kathala cannot sign in to this world’s server, so nothing was done. Enter the password again to carry on.', error: true }
   const notAllowed = (b: NonNullable<typeof binding>) => isDropbox(b) ? signedOut : isWebdav(b) ? noServer : refused
 
   async function handleConnectDropbox() {
@@ -222,8 +224,10 @@ export function CloudSyncPanel({ worldId, worldName }: { worldId: string; worldN
     try {
       if (!(await askAccess(binding))) { setStatus(notAllowed(binding)); return }
       await pushWorldToFolder(binding.worldId, binding)
+      noteSaveOutcome(worldId)
       setStatus({ text: `Saved — ${clockSaid(Date.now())}` })
     } catch (e) {
+      noteSaveOutcome(worldId, e)
       setStatus({ text: (e as Error).message, error: true })
     } finally {
       setSyncState('idle')
@@ -320,7 +324,10 @@ export function CloudSyncPanel({ worldId, worldName }: { worldId: string; worldN
     words for no folder, where this panel shows the chooser instead.
   */
   const shown = !binding || !standing ? null
-    : standing === 'no-permission' ? (isDropbox(binding) ? NO_DROPBOX_LABEL : isWebdav(binding) ? NO_WEBDAV_LABEL : NO_PERMISSION_LABEL)
+    : standing === 'no-permission'
+      ? (isDropbox(binding) ? NO_DROPBOX_LABEL
+        : isWebdav(binding) ? (paused === 'other-server' ? NO_WEBDAV_OTHER_LABEL : paused === 'forbidden' ? NO_WEBDAV_WRITE_LABEL : NO_WEBDAV_LABEL)
+        : NO_PERMISSION_LABEL)
     : bound(standing) ? FOLDER_SYNC_LABELS[standing]
     : null
   const warn = !!standing && (standing === 'no-permission' || (bound(standing) && needsAttention(standing)))
@@ -533,10 +540,11 @@ export function CloudSyncPanel({ worldId, worldName }: { worldId: string; worldN
                 </p>
               )}
               {/* Lost access (UX-6-7): the chip sends you here, so here is where it is given back. */}
-              {standing === 'no-permission' && (
+              {/* No button where the server forbids this user: no password brings that back, only the server's sharing (#816 review). */}
+              {standing === 'no-permission' && !(isWebdav(binding) && paused === 'forbidden') && (
                 <Button size="sm" variant="outline" className="mt-2 gap-1.5" onClick={handleGrant} disabled={busy}>
                   <KeyRound className="h-3.5 w-3.5" />
-                  {isDropbox(binding) ? 'Connect Dropbox' : isWebdav(binding) ? 'Enter the password again' : 'Grant access'}
+                  {isDropbox(binding) ? 'Connect Dropbox' : isWebdav(binding) ? (paused === 'other-server' ? 'Connect to this world’s server' : 'Enter the password again') : 'Grant access'}
                 </Button>
               )}
             </div>

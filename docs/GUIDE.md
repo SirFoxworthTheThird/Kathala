@@ -6277,15 +6277,25 @@ Kathala reaches a server over nothing else), a username and an **app password**.
 Kathala keeps the password on this device so it can save on its own, so make an
 app password for it on your server, one you can revoke there without changing
 your own. **Test connection** checks what Kathala needs, and says which it does
-not get: that the server lets this page in, takes the password, takes a write,
-and keeps to a file's version when writing — the guard that stops one device
-writing over another's copy. It leaves a small file, `.kathala-check`, in the
-folder. **Connect** tests and then keeps the server; **Keep on this server** keeps
-the world there, read first as a chosen folder is, and from then on everything
-below works the same. **Forget server** forgets the address and password on this
-device; nothing on the server is deleted. If the server stops taking the
-password — changed, or revoked — the chip and the panel say **Backup paused**,
-and **Enter the password again** opens the form with the rest filled in.
+not get: that the server lets this page in, takes the password, lets this user
+write to the folder, and keeps to a file's version when writing and reading —
+the guards that stop one device writing over, or reading past, another's copy.
+It leaves a small file, `.kathala-check`, in the folder. **Connect** tests and
+then keeps the server; **Keep on this server** keeps the world there, read first
+as a chosen folder is, and from then on everything below works the same.
+**Forget server** forgets the address and password on this device; nothing on
+the server is deleted.
+
+Kathala keeps one server set up at a time; connecting to another pauses the
+worlds kept on the first, and the form says so. When a world is paused, the
+chip and the panel say **Backup paused** and why: the server stopped taking the
+password — changed, or revoked — and **Enter the password again** opens the form
+with the rest filled in; the world is kept on another server than the one set up
+here, and **Connect to this world's server** opens it for that one; or the
+server takes the password but does not let this user write to the folder, which
+is put right in the folder's sharing on the server, not here. On a device with
+no world, **Open from a WebDAV server** does the same: it asks for a refused
+password again, and offers **Change server…** and **Forget server**.
 
 For the server's owner, the browser needs these on the folder's address,
 answered to an `OPTIONS` request without asking for a password:
@@ -6295,7 +6305,6 @@ answered to an `OPTIONS` request without asking for a password:
 | `Access-Control-Allow-Origin` | Kathala's address, e.g. `https://kathala.netlify.app` (or `*`) |
 | `Access-Control-Allow-Methods` | `GET, PUT, PROPFIND, MKCOL, OPTIONS` |
 | `Access-Control-Allow-Headers` | `Authorization, Depth, Content-Type, If-Match, If-None-Match` |
-| `Access-Control-Expose-Headers` | `ETag` (optional; it saves a request after each save) |
 
 List `Authorization` by name: the standard does not let
 `Access-Control-Allow-Headers: *` cover it, and a browser that keeps to the

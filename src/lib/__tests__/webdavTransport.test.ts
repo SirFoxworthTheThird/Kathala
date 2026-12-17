@@ -2,8 +2,8 @@ import 'fake-indexeddb/auto'
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { webdavTransport, listWebdavWorlds } from '@/lib/transports/webdav'
 import {
-  WebdavError, WebdavRefused, WEBDAV_ACCOUNT_EVENT, clearWebdavAccount, folderUrl, loadWebdavAccount, parseMultistatus,
-  saveWebdavAccount, testWebdav, webdavAvailable, type WebdavAccount,
+  WebdavError, WebdavForbidden, WebdavRefused, WEBDAV_ACCOUNT_EVENT, clearWebdavAccount, folderUrl, loadWebdavAccount, parseMultistatus,
+  sameFolder, saveWebdavAccount, strongTag, testWebdav, webdavAvailable, type WebdavAccount,
 } from '@/lib/webdav'
 import { PlaceRefused, SyncRevConflict } from '@/lib/syncTransport'
 import { FakeWebdav } from '@/test/fakeWebdav'
@@ -83,6 +83,45 @@ describe('writing', () => {
   })
 })
 
+/*
+  A server may write one version's ETag in two forms: weak in a header
+  (`W/"x"`) and strong in a listing, or weak in the listing for a second
+  after a write (Apache). Recorded from the header, the two forms compared as
+  two versions, and every edit after went to a conflict copy (#816 review).
+*/
+describe('one version, written two ways', () => {
+  it('records a write’s rev in the form every later look reads, where the response writes it weak', async () => {
+    w.putEtagForm = (e) => `W/${e}`
+    const t = webdavTransport(held, w.fetch, async () => {})
+    const wrote = await t.writeText('Thaw.pwk', 'mine')
+    expect(wrote.rev).toBe((await t.readMeta('Thaw.pwk'))!.rev)
+    // And a write at it goes ahead: it is the file's version.
+    await expect(t.writeText('Thaw.pwk', 'mine again', { expectedRev: wrote.rev })).resolves.toBeTruthy()
+  })
+
+  it('reads a listing’s weak tag as the strong one it was written as', async () => {
+    const t = webdavTransport(held, w.fetch, async () => {})
+    const wrote = await t.writeText('Thaw.pwk', 'mine')
+    w.listedEtagForm = (e) => `W/${e}`
+    expect((await t.readMeta('Thaw.pwk'))!.rev).toBe(wrote.rev)
+    expect(strongTag('W/"e1"')).toBe('"e1"')
+    expect(strongTag('e1')).toBe('"e1"')
+  })
+
+  it('waits a little more each time a read is refused at the tag it was listed at', async () => {
+    w.put('Thaw.pwk', 'x')
+    w.honoursIfMatchOnGet = true
+    const waits: number[] = []
+    let refusals = 2
+    const flaky: typeof fetch = async (input, init = {}) => {
+      if (init.method === 'GET' && refusals > 0) { refusals--; return new Response(null, { status: 412 }) }
+      return w.fetch(input, init)
+    }
+    expect((await webdavTransport(held, flaky, async (ms) => { waits.push(ms) }).readText('Thaw.pwk'))!.text).toBe('x')
+    expect(waits).toEqual([400, 800])
+  })
+})
+
 describe('reading', () => {
   it('reads the text at the ETag its listing gave, and reads again where the file changed in between', async () => {
     w.put('Thaw.pwk', 'first')
@@ -111,6 +150,22 @@ describe('what goes wrong', () => {
     await expect(webdavTransport(async () => null, w.fetch).readMeta('Thaw.pwk')).rejects.toBeInstanceOf(WebdavRefused)
   })
 
+  /*
+    A 403 is this user not being allowed here — a read-only share — not a wrong
+    password. Read as one, entering the password again passed Test connection
+    and the world paused again (#816 review).
+  */
+  it('a write the server forbids (403) is WebdavForbidden, paused but not a password', async () => {
+    w.forbids = 'writes'
+    const e = await webdavTransport(held, w.fetch).writeText('Thaw.pwk', 'x').catch((x: unknown) => x)
+    expect(e).toBeInstanceOf(WebdavForbidden)
+    expect(e).not.toBeInstanceOf(WebdavRefused)
+    expect(e).toBeInstanceOf(PlaceRefused)
+    expect((e as Error).message).toMatch(/read-only/)
+    // And reading still works where only writes are forbidden.
+    expect(await webdavTransport(held, w.fetch).readMeta('Thaw.pwk')).toBeNull()
+  })
+
   it('a server that does not let the page in says so, and an offline device says that instead', async () => {
     const blocked: typeof fetch = async () => { throw new TypeError('Failed to fetch') }
     const e = await webdavTransport(held, blocked).readMeta('Thaw.pwk').catch((x: unknown) => x) as WebdavError
@@ -135,6 +190,13 @@ describe('the worlds in the folder', () => {
     w.folders.add('blobs')
     w.put('blobs/abc', 'x')
     expect((await listWebdavWorlds(held, w.fetch)).map((x) => x.name)).toEqual(['The_Salt_Books_series.pwk', 'Thaw.pwk'])
+    // One name that is not valid percent-encoding loses only itself, not the listing (#816 review).
+    const odd: typeof fetch = async (input, init) => {
+      const res = await w.fetch(input, init)
+      const xml = (await res.text()).replace('</d:multistatus>', '<d:response><d:href>/remote.php/dav/files/ana/Kathala/100%.pwk</d:href><d:propstat><d:prop><d:resourcetype/></d:prop><d:status>HTTP/1.1 200 OK</d:status></d:propstat></d:response></d:multistatus>')
+      return new Response(xml, { status: res.status, headers: res.headers })
+    }
+    expect((await listWebdavWorlds(held, odd)).map((x) => x.name)).toEqual(['The_Salt_Books_series.pwk', 'Thaw.pwk', '100%.pwk'])
     await expect(listWebdavWorlds(async () => ({ ...account, password: 'old' }), w.fetch)).rejects.toBeInstanceOf(WebdavRefused)
   })
 })
@@ -158,6 +220,17 @@ describe('a multistatus', () => {
     expect(file).toMatchObject({ name: 'Château.pwk', etag: '"x1"', size: 12, folder: false, url: 'https://dav.example.test/dav/Kathala/Ch%C3%A2teau.pwk' })
     expect(file.modified).toBeUndefined()
     expect(folder).toMatchObject({ name: 'blobs', folder: true })
+  })
+})
+
+describe('the same folder', () => {
+  it('whatever the host’s case, the path’s escapes or a trailing slash, and not another path', () => {
+    const url = 'https://cloud.example.org/remote.php/dav/files/ana/Kath%C3%A1la/'
+    expect(sameFolder(url, 'https://Cloud.Example.org/remote.php/dav/files/ana/Kathála')).toBe(true)
+    expect(sameFolder(url, 'https://cloud.example.org/remote.php/dav/files/ana/Kath%c3%a1la/')).toBe(true)
+    expect(sameFolder(url, 'https://cloud.example.org/remote.php/dav/files/ana/Other/')).toBe(false)
+    expect(sameFolder(url, 'https://other.example.org/remote.php/dav/files/ana/Kath%C3%A1la/')).toBe(false)
+    expect(sameFolder(url, undefined)).toBe(false)
   })
 })
 
@@ -190,6 +263,33 @@ describe('Test connection', () => {
     // A server that writes over a file whatever version was asked for.
     w.honoursIfMatch = false
     expect(await problem(testWebdav(asked(), w.fetch))).toBe('no-if-match')
+  })
+
+  it('says a server that forbids this user the folder (403) is not a wrong password (#816 review)', async () => {
+    w.forbids = 'writes'
+    const e = await testWebdav(asked(), w.fetch).catch((x: unknown) => x) as WebdavError
+    expect(e.problem).toBe('forbidden')
+    expect(e.message).toMatch(/read-only/)
+    w.forbids = 'everything'
+    expect(await problem(testWebdav(asked(), w.fetch))).toBe('forbidden')
+  })
+
+  it('refuses a server that writes a new file over one already there, or reads past a stale version (#816 review)', async () => {
+    w.honoursIfNoneMatch = false
+    await expect(testWebdav(asked(), w.fetch)).rejects.toThrow(/If-None-Match/)
+    w.honoursIfNoneMatch = true
+    w.honoursIfMatchOnGet = false
+    await expect(testWebdav(asked(), w.fetch)).rejects.toThrow(/when reading/)
+    w.honoursIfMatchOnGet = true
+    await expect(testWebdav(asked(), w.fetch)).resolves.toBeUndefined()
+  })
+
+  it('waits for a tag a server says weakly just after a write, as Apache does for a second', async () => {
+    let weak = 2
+    w.listedEtagForm = (e) => (weak > 0 ? `W/${e}` : e)
+    const waits: number[] = []
+    await expect(testWebdav(asked(), w.fetch, async (ms) => { waits.push(ms); weak-- })).resolves.toBeUndefined()
+    expect(waits).toEqual([1100, 1100])
   })
 })
 

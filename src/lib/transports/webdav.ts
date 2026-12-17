@@ -1,6 +1,6 @@
 import { BLOB_DIR, SyncRevConflict, type SyncMeta, type SyncTransport } from '@/lib/syncTransport'
 import {
-  PROPFIND_BODY, WebdavError, WebdavRefused, basicAuth, entryAt, loadWebdavAccount, parseMultistatus, unreachable,
+  PROPFIND_BODY, WebdavError, WebdavRefused, basicAuth, entryAt, loadWebdavAccount, parseMultistatus, refusalOf, strongTag, unreachable,
   CHECK_FILE, type DavEntry, type WebdavAccount,
 } from '@/lib/webdav'
 
@@ -18,9 +18,12 @@ import {
  * - Revs are read from the listing (`PROPFIND`), not from response headers:
  *   a page reads a cross-origin response's `ETag` only where the server
  *   exposes it, and a server set up only to let the page in may not.
- * - A refused password is `WebdavRefused`, which reads as *Backup paused*.
+ * - A tag is recorded and sent strong (`strongTag`): a server may mark one
+ *   weak for a while, or write it differently in a header and a listing.
+ * - A refused password (401) is `WebdavRefused`, and a user not allowed to do
+ *   that here (403) `WebdavForbidden`; both read as *Backup paused*.
  *
- * `account` and `fetchFn` are the tests' to give.
+ * `account`, `fetchFn` and `wait` are the tests' to give.
  */
 
 const PROPFIND = (depth: '0' | '1') => ({ method: 'PROPFIND', headers: { Depth: depth, 'Content-Type': 'application/xml; charset=utf-8' }, body: PROPFIND_BODY })
@@ -28,6 +31,7 @@ const PROPFIND = (depth: '0' | '1') => ({ method: 'PROPFIND', headers: { Depth: 
 export function webdavTransport(
   account: () => Promise<WebdavAccount | null> = loadWebdavAccount,
   fetchFn: typeof fetch = (...args) => fetch(...args),
+  wait: (ms: number) => Promise<void> = (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
 ): SyncTransport {
   async function call(url: string, init: RequestInit): Promise<Response> {
     const a = await account()
@@ -38,7 +42,8 @@ export function webdavTransport(
     } catch {
       throw unreachable()
     }
-    if (res.status === 401 || res.status === 403) throw new WebdavRefused()
+    const refused = refusalOf(res, init.method === 'PUT' || init.method === 'MKCOL' ? 'write' : 'read')
+    if (refused) throw refused
     return res
   }
 
@@ -61,15 +66,17 @@ export function webdavTransport(
     return entryAt(parseMultistatus(await res.text(), url), url) ?? null
   }
 
-  const metaOf = (e: DavEntry): SyncMeta => ({ modified: e.modified ?? 0, rev: e.etag ?? '' })
+  const metaOf = (e: DavEntry): SyncMeta => ({ modified: e.modified ?? 0, rev: e.etag ? strongTag(e.etag) : '' })
 
   /** Read a file at the version its listing gives, again where it changed in between. */
   async function read(name: string): Promise<{ res: Response; entry: DavEntry } | null> {
     for (let tries = 0; tries < 4; tries++) {
+      // Waited a little more each time: a file just written, or a tag still weak (Apache's, for a second), settles.
+      if (tries > 0) await wait(400 * tries)
       const entry = await stat(name)
       if (!entry || entry.folder) return null
       if (!entry.etag) throw new WebdavError('no-if-match', 'The server did not say which version of the file it holds (its ETag), so it was not read.')
-      const res = await call(await urlOf(name), { method: 'GET', headers: { 'If-Match': entry.etag } })
+      const res = await call(await urlOf(name), { method: 'GET', headers: { 'If-Match': strongTag(entry.etag) } })
       if (res.status === 404) return null
       if (res.status === 412) continue
       if (!res.ok) await failed(res, 'read a file')
@@ -112,22 +119,28 @@ export function webdavTransport(
 
     async writeText(name, text, options = {}) {
       const headers: Record<string, string> = {}
-      if (options.expectedRev !== undefined) headers['If-Match'] = options.expectedRev
+      if (options.expectedRev !== undefined) headers['If-Match'] = options.expectedRev ? strongTag(options.expectedRev) : '"kathala-unknown"'
       else if (options.expectAbsent) headers['If-None-Match'] = '*'
       const res = await put(name, text, headers)
       /*
-        The rev this write made. The response's ETag is it, where the page may
-        read it. Otherwise the listing's, but only where it is the size just
-        written: another device writing in between would otherwise be recorded
+        The rev this write made, as the listing gives it — the form every later
+        look compares with. Recorded from the response's ETag header instead,
+        a header written `W/"x"` against a listing's `"x"` read as another
+        version, and every edit after went to a conflict copy (#816 review).
+
+        The listing is taken as this write's only where it is: the version the
+        response named, where the page may read that, or else the size just
+        written. Another device writing in between would otherwise be recorded
         as this device's, and its work never read. Unsure, the rev is left
         empty, which reads as changed and is looked at again — a look that
         finds the same text merges to nothing.
       */
-      const said = res.headers.get('ETag') ?? undefined
+      const said = res.headers.get('ETag')
       const e = await stat(name)
+      const listed = e?.etag ? strongTag(e.etag) : undefined
       const size = new TextEncoder().encode(text).length
-      const rev = said ?? (e?.etag && e.size === size ? e.etag : '')
-      return { modified: e?.modified ?? 0, rev }
+      const ours = said ? listed === strongTag(said) : e?.size === size
+      return { modified: e?.modified ?? 0, rev: listed && ours ? listed : '' }
     },
 
     async writeSideFile(name, text) {
@@ -173,7 +186,8 @@ export async function listWebdavWorlds(
   } catch {
     throw unreachable()
   }
-  if (res.status === 401 || res.status === 403) throw new WebdavRefused()
+  const refused = refusalOf(res, 'read')
+  if (refused) throw refused
   if (res.status !== 207) throw new WebdavError('server', `The server could not list the folder (${res.status}).`)
   return parseMultistatus(await res.text(), a.url)
     .filter((e) => !e.folder && /\.pwk$/i.test(e.name) && e.name !== CHECK_FILE && !/\((conflict copy|this device before loading) /.test(e.name))

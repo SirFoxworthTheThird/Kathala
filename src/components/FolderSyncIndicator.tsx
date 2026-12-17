@@ -46,7 +46,7 @@ const ICONS: Record<Display, typeof Check> = {
 export function FolderSyncIndicator({ worldId }: { worldId: string }) {
   const navigate = useNavigate()
   // Read as the Cloud Sync panel reads it, and told at once of a save, a load or a disconnect (UX-6-7).
-  const { binding, standing: display, now: lookedAt } = useFolderStanding(worldId)
+  const { binding, standing: display, now: lookedAt, paused } = useFolderStanding(worldId)
   /*
     Ticked with each look so "Backed up 4m ago" ages on screen rather than
     freezing at whatever it said when the check last ran.
@@ -71,7 +71,7 @@ export function FolderSyncIndicator({ worldId }: { worldId: string }) {
   if (!display) return null
 
   const Icon = ICONS[display]
-  const { short, detail, tone } = backupSummary({ state: display, lastSyncedAt: binding?.lastSyncedAt, exportedAt, now, dropbox: binding?.place === 'dropbox', webdav: binding?.place === 'webdav' })
+  const { short, detail, tone } = backupSummary({ state: display, lastSyncedAt: binding?.lastSyncedAt, exportedAt, now, dropbox: binding?.place === 'dropbox', webdav: binding?.place === 'webdav' && (paused ?? true) })
 
   return (
     <button

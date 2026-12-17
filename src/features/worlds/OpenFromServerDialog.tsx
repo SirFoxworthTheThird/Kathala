@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { momentSaid } from '@/lib/when'
 import { listWebdavWorlds, webdavTransport } from '@/lib/transports/webdav'
+import { WebdavRefused, clearWebdavAccount } from '@/lib/webdav'
 import { webdavPlace } from '@/lib/syncPlaces'
 import { openKept } from './OpenFromDropboxDialog'
 import { WebdavForm, useWebdavAccount } from './WebdavServer'
@@ -15,6 +16,11 @@ import { WebdavForm, useWebdavAccount } from './WebdavServer'
  * The world is brought in with its pictures and kept on the server from then
  * on; a series' file brings in its books, and leaves the reader on the world
  * list, as Import does.
+ *
+ * The server kept here can be changed, given its password again, or forgotten
+ * from here too: on a device with no world there is no Cloud Sync panel, and a
+ * phone connected to the wrong folder, or whose password was revoked, had no
+ * way out (#816 review).
  */
 
 interface Props {
@@ -27,6 +33,8 @@ interface Props {
 export function OpenFromServerDialog({ open, onOpenChange, onOpened }: Props) {
   const account = useWebdavAccount()
   const [settingUp, setSettingUp] = useState(false)
+  /** The server's password was refused: the form, with the rest filled in. */
+  const [refused, setRefused] = useState(false)
   const [worlds, setWorlds] = useState<Array<{ name: string; modified: number }> | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [opening, setOpening] = useState<string | null>(null)
@@ -36,7 +44,12 @@ export function OpenFromServerDialog({ open, onOpenChange, onOpened }: Props) {
     let gone = false
     setWorlds(null)
     setError(null)
-    listWebdavWorlds().then((w) => { if (!gone) setWorlds(w) }, (e: Error) => { if (!gone) setError(e.message) })
+    setRefused(false)
+    listWebdavWorlds().then((w) => { if (!gone) setWorlds(w) }, (e: Error) => {
+      if (gone) return
+      setError(e.message)
+      if (e instanceof WebdavRefused) setRefused(true)
+    })
     return () => { gone = true }
   }, [open, account])
 
@@ -69,6 +82,21 @@ export function OpenFromServerDialog({ open, onOpenChange, onOpened }: Props) {
         {account === null && (settingUp
           ? <WebdavForm onConnected={() => setSettingUp(false)} onCancel={() => setSettingUp(false)} />
           : <Button variant="outline" onClick={() => setSettingUp(true)}>Set up a server…</Button>)}
+        {account && (settingUp || refused) && (
+          <WebdavForm
+            initialUrl={account.url}
+            initialUsername={refused ? account.username : ''}
+            currentUrl={account.url}
+            onConnected={() => { setSettingUp(false); setRefused(false) }}
+            onCancel={() => { setSettingUp(false); setRefused(false) }}
+          />
+        )}
+        {account && !settingUp && !refused && (
+          <div className="flex flex-wrap gap-2">
+            <Button size="sm" variant="outline" onClick={() => setSettingUp(true)}>Change server…</Button>
+            <Button size="sm" variant="ghost" className="text-[hsl(var(--muted-foreground))]" onClick={() => { void clearWebdavAccount() }}>Forget server</Button>
+          </div>
+        )}
         {account && worlds === null && !error && (
           <p className="text-xs text-[hsl(var(--muted-foreground))]">Reading the folder…</p>
         )}

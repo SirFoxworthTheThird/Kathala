@@ -61,6 +61,9 @@ describe('a WebDAV place (#809)', () => {
     await saveWebdavAccount({ id: 'webdav', url, username: 'ana', password: 'p' })
     expect(await hasAccess(server)).toBe(true)
     expect(await askAccess(server)).toBe(true)
+    // The same folder written another way — the host's case, an escape, no trailing slash — is the same server (#816 review).
+    await saveWebdavAccount({ id: 'webdav', url: 'https://Cloud.Example.org/remote.php/dav/files/ana/Kathala', username: 'ana', password: 'p' })
+    expect(await hasAccess(server)).toBe(true)
     // Another server set up here: this world's is not reached, nor written to.
     await saveWebdavAccount({ id: 'webdav', url: 'https://other.example.org/dav/', username: 'ana', password: 'p' })
     expect(await hasAccess(server)).toBe(false)

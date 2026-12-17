@@ -275,4 +275,112 @@ test.describe('A WebDAV server of your own (#809)', () => {
     await expect(sync.getByText('Up to date', { exact: true })).toBeVisible()
     await expect(chip).toHaveAccessibleName('Backup: Backed up just now')
   })
+
+  /*
+    Two servers, one set up at a time: a world kept on the first reads as kept
+    on another server once the second is set up — not as a wrong password —
+    and connecting to its own server carries it on (#816 review).
+  */
+  test('a world kept on one server, with another set up here, says so, and connecting to its own carries on', async ({ page }) => {
+    const first = await serve()
+    const second = await serve()
+    await world(page)
+    const sync = page.locator('#settings-cloud-sync')
+    const server = sync.getByRole('group', { name: 'WebDAV server' })
+    await server.getByRole('button', { name: 'Set up a server…' }).click()
+    await fillServer(server, first)
+    await server.getByRole('button', { name: 'Connect', exact: true }).click()
+    await server.getByRole('button', { name: 'Keep on this server' }).click()
+    await sync.getByRole('button', { name: 'Save', exact: true }).click()
+    await expect(sync.getByText('Up to date', { exact: true })).toBeVisible()
+
+    // Another server set up here: the world kept on the first pauses, and says why.
+    await server.getByRole('button', { name: 'Forget server' }).click()
+    await expect(sync.getByText('Kathala cannot sign in to this world’s server, so nothing is saved there. Enter the password again to carry on.')).toBeVisible()
+    await sync.getByRole('button', { name: 'Enter the password again' }).click()
+    await server.getByLabel('Folder address').fill(second.root)
+    await server.getByLabel('Username').fill(second.username)
+    await server.getByLabel('App password').fill(second.password)
+    await server.getByRole('button', { name: 'Connect', exact: true }).click()
+    await expect(sync.getByText('This world is kept on another server than the one set up here, so nothing is saved there. Connect to its server to carry on.')).toBeVisible()
+    await expect(page.getByRole('button', { name: /^Backup: / })).toHaveAttribute('title', /kept on another server/)
+    await expect(sync.getByRole('button', { name: 'Enter the password again' })).toHaveCount(0)
+
+    // Its own server again: the form says what switching does, and the world carries on.
+    await sync.getByRole('button', { name: 'Connect to this world’s server' }).click()
+    await expect(server.getByLabel('Folder address')).toHaveValue(first.root)
+    await expect(server.getByText(/Kathala keeps one server set up at a time/)).toBeVisible()
+    await server.getByLabel('Username').fill(first.username)
+    await server.getByLabel('App password').fill(first.password)
+    await server.getByRole('button', { name: 'Connect', exact: true }).click()
+    await expect(sync.getByText('Up to date', { exact: true })).toBeVisible()
+  })
+
+  /*
+    A folder the server shares read-only answers every look and refuses every
+    save with a 403. That is not a wrong password, and the panel does not offer
+    one; it says to check the folder's sharing (#816 review).
+  */
+  test('a folder the server will not let this user write to pauses backup, and is not called a wrong password', async ({ page }) => {
+    const dav = await serve()
+    const worldId = await world(page)
+    const sync = page.locator('#settings-cloud-sync')
+    const server = sync.getByRole('group', { name: 'WebDAV server' })
+    await server.getByRole('button', { name: 'Set up a server…' }).click()
+    await fillServer(server, dav)
+    await server.getByRole('button', { name: 'Connect', exact: true }).click()
+    await server.getByRole('button', { name: 'Keep on this server' }).click()
+    await sync.getByRole('button', { name: 'Save', exact: true }).click()
+    await expect(sync.getByText('Up to date', { exact: true })).toBeVisible()
+
+    dav.forbids = 'writes'
+    await edit(page, worldId, { description: 'a smuggler' })
+    await sync.getByRole('button', { name: 'Save', exact: true }).click()
+    await expect(sync.getByRole('status')).toContainText('does not let this user write to that folder (403)')
+    await expect(sync.getByText('The server takes the password but does not let this user write to this world’s folder, so nothing is saved there. Check the folder’s sharing on the server.')).toBeVisible()
+    await expect(page.getByRole('button', { name: /^Backup: / })).toHaveAccessibleName('Backup: Backup paused')
+    await expect(sync.getByRole('button', { name: 'Enter the password again' })).toHaveCount(0)
+
+    // Shared for writing again: a save goes through, and the pause is gone.
+    dav.forbids = 'nothing'
+    await sync.getByRole('button', { name: 'Save', exact: true }).click()
+    await expect(sync.getByText('Up to date', { exact: true })).toBeVisible()
+  })
+
+  /*
+    On a device with no world there is no Cloud Sync panel, so the server is
+    changed, given its password again, or forgotten from Open from a WebDAV
+    server itself (#816 review).
+  */
+  test('Open from a WebDAV server asks for a refused password again, and changes or forgets the server', async ({ page }) => {
+    const dav = await serve()
+    dav.put('Thaw.pwk', '{}')
+    await resetDB(page)
+    await page.getByRole('button', { name: 'Open from a WebDAV server' }).click()
+    const dialog = page.getByRole('dialog', { name: 'Open from a WebDAV server' })
+    await dialog.getByRole('button', { name: 'Set up a server…' }).click()
+    await fillServer(dialog, dav)
+    await dialog.getByRole('button', { name: 'Connect', exact: true }).click()
+    await expect(dialog.getByRole('list', { name: 'Worlds on the server' })).toContainText('Thaw')
+
+    // The password revoked on the server: the form, with the rest filled in, the cursor at the password.
+    dav.password = 'app-password-2'
+    await dialog.getByRole('button', { name: 'Close' }).click()
+    await page.getByRole('button', { name: 'Open from a WebDAV server' }).click()
+    await expect(dialog.getByRole('alert')).toContainText('refused the username and password')
+    await expect(dialog.getByLabel('Folder address')).toHaveValue(dav.root)
+    await expect(dialog.getByLabel('Username')).toHaveValue(dav.username)
+    await expect(dialog.getByLabel('App password')).toBeFocused()
+    await dialog.getByLabel('App password').fill('app-password-2')
+    await dialog.getByRole('button', { name: 'Connect', exact: true }).click()
+    await expect(dialog.getByRole('list', { name: 'Worlds on the server' })).toContainText('Thaw')
+
+    // Changed, and forgotten.
+    await dialog.getByRole('button', { name: 'Change server…' }).click()
+    await expect(dialog.getByLabel('Folder address')).toHaveValue(dav.root)
+    await dialog.getByRole('button', { name: 'Cancel' }).click()
+    await dialog.getByRole('button', { name: 'Forget server' }).click()
+    await expect(dialog.getByRole('button', { name: 'Set up a server…' })).toBeVisible()
+    await expect(dialog.getByRole('list', { name: 'Worlds on the server' })).toHaveCount(0)
+  })
 })

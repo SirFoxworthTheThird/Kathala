@@ -127,3 +127,47 @@ Asked before building, because the CORS experiment on #809 changed what the issu
 - **Safari and Firefox.** Only Chromium is here. The CORS experiment noted Infomaniak's `Access-Control-Allow-Headers: *` worked in Chromium, which the standard doesn't promise; the guide asks a server's owner to name `Authorization`.
 - **The *Sync images* toggle and the issue's IndexedDB upgrade.** The first was left out by the owner's choice (above). The second was overtaken: #810's database version 3 already has the `accounts` store.
 - **WebDAV in the desktop app.** Not taken (above).
+
+## Review (#816)
+
+A second agent reviewed the PR at `216ef4a` and asked for changes. Each finding, and what was done; every fix has a test that fails without it.
+
+1. **A WebDAV-bound world that joined a series lost its server's address** (high). `loadSyncBinding` gives a book's binding to its series and copied `place` and `handle`, not `url`. So the series reached nothing, read *Backup paused* for good, and no password could bring it back. It copies `url` now (`seriesFolderSync.test.ts`).
+2. **A 403 was read as a wrong password** (medium). A read-only share paused the world with *Enter the password again*; re-entering it passed Test connection, and the world paused again. Now only a 401 is `WebdavRefused`. A 403 is `WebdavForbidden`, also a `PlaceRefused`, worded as the folder's sharing, with no password button.
+   - **Found while fixing it:** a look only reads, and a read-only folder answers every read. So the standing never saw the refused save and said *Saving* for ever. A save's refusal is now kept for the standing (`noteSaveOutcome`), and cleared by a save that goes through or by an account changing.
+3. **One version's ETag in two forms read as two versions** (medium, real servers not verified). The rev was recorded from the PUT's `ETag` header and compared later with the listing's. `W/"x"` against `"x"` sent every later edit to a conflict copy. Now:
+   - the rev is the listing's, in one strong form (`strongTag`), and the header only confirms it;
+   - Test connection waits out a tag a server says weakly just after a write (Apache, for a second);
+   - a read refused at its listed tag waits a little more each time.
+4. **A phone with no world could not change or forget its server** (medium). *Open from a WebDAV server* now has *Change server…* and *Forget server*, and asks for a refused password again with the rest filled in.
+5. **Test connection did not try `If-None-Match: *` or a `GET` with `If-Match`.** It now tries both, each refused where it should be and let through where it should be.
+6. **The guide claimed exposing `ETag` saved a request**, which it never did. The row is gone.
+7. **A raw `%` in one name lost the whole listing.** Names are decoded where they can be.
+8. **Wording and consistency:**
+   - a world kept on another server says so, with *Connect to this world's server*, rather than asking for a password;
+   - the form says that connecting to another server pauses the worlds kept on the first;
+   - the chip on a browser with no folder picker names a WebDAV server;
+   - *Enter the password again* puts the cursor at the password;
+   - the form's status line is there before it has anything to say, so it is announced;
+   - an address written another way (the host's case, escapes, no trailing slash) is the same server (`sameFolder`).
+
+**Still unverified, on a real server:**
+- Apache's weak tags right after a write (now waited for);
+- two writes of the same size within one second on a server whose ETag is the time and size, which `If-Match` cannot tell apart. Test connection cannot detect the second.
+- **Not done:** the panel's own status line, for a world kept nowhere yet, is still drawn only when it has something to say; specs assert its absence.
+
+**Tests added:**
+- **Unit:**
+  - the series keeps the address;
+  - 403 on a write and in Test connection;
+  - the rev under a weak header and a weak listing;
+  - the read's waits;
+  - Test connection's `If-None-Match`, `GET` `If-Match` and weak-tag waits;
+  - a raw `%`;
+  - `sameFolder`;
+  - an equivalent address reached;
+  - the chip's three reasons, and WebDAV named for a browser with no picker.
+- **Browser** (`e2e/webdavSync.spec.ts`):
+  - a world on one server with another set up, and connecting back;
+  - a folder that refuses writes, and its pause cleared by a save that goes through;
+  - *Open from a WebDAV server* asking for a refused password again, then changing and forgetting the server.
