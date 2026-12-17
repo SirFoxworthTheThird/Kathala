@@ -1,0 +1,250 @@
+{
+  "meta": {
+    "date": "2026-12-17T14:41:26.582Z",
+    "browser": "Chromium 158.0.8127.88",
+    "origin": "http://localhost:4173",
+    "code_verifier": "ttgRmCB7wFBMf3LgKl0mTGWb4oXklFRj3M88sefbT923_vmR-BVq9EO7kzSdSXYy",
+    "code_challenge": "BJ4HcTV0dAOXU03ctevnQqJL-AVDyCB45PNrm-8rMZs",
+    "servedByLocalServer": [
+      "GET /"
+    ],
+    "note": "Only Chromium was available; Firefox and WebKit were not tested."
+  },
+  "results": [
+    {
+      "name": "token-consumers-authcode",
+      "method": "POST",
+      "url": "https://login.microsoftonline.com/consumers/oauth2/v2.0/token",
+      "requestHeaders": {
+        "Content-Type": "application/x-www-form-urlencoded (URLSearchParams body)"
+      },
+      "ok": true,
+      "status": 400,
+      "readableHeaders": {
+        "cache-control": "no-store, no-cache",
+        "content-length": "406",
+        "content-type": "application/json; charset=utf-8",
+        "expires": "-1",
+        "pragma": "no-cache",
+        "x-ms-httpver": "1.1",
+        "x-ms-request-id": "bc77398b-dc72-41b3-8b1f-6ec4ee2ba901",
+        "x-ms-srs": "1.P"
+      },
+      "body": "{\"error\":\"invalid_grant\",\"error_description\":\"AADSTS7000012: The grant was obtained for a different tenant. Trace ID: bc77398b-dc72-41b3-8b1f-6ec4ee2ba901 Correlation ID: f1354121-4df0-423f-ad6c-7a042fa2965f Timestamp: 2026-12-17 14:41:21Z\",\"error_codes\":[7000012],\"timestamp\":\"2026-12-17 14:41:21Z\",\"trace_id\":\"bc77398b-dc72-41b3-8b1f-6ec4ee2ba901\",\"correlation_id\":\"f1354121-4df0-423f-ad6c-7a042fa2965f\"}",
+      "console": [
+        {
+          "type": "error",
+          "text": "Failed to load resource: the server responded with a status of 400 (Bad Request)",
+          "url": "https://login.microsoftonline.com/consumers/oauth2/v2.0/token"
+        }
+      ]
+    },
+    {
+      "name": "token-consumers-refresh",
+      "method": "POST",
+      "url": "https://login.microsoftonline.com/consumers/oauth2/v2.0/token",
+      "requestHeaders": {
+        "Content-Type": "application/x-www-form-urlencoded (URLSearchParams body)"
+      },
+      "ok": true,
+      "status": 400,
+      "readableHeaders": {
+        "cache-control": "no-store, no-cache",
+        "content-length": "406",
+        "content-type": "application/json; charset=utf-8",
+        "expires": "-1",
+        "pragma": "no-cache",
+        "x-ms-httpver": "1.1",
+        "x-ms-request-id": "420ed6e1-b500-462c-8dad-338332b08101",
+        "x-ms-srs": "1.P"
+      },
+      "body": "{\"error\":\"invalid_grant\",\"error_description\":\"AADSTS7000012: The grant was obtained for a different tenant. Trace ID: 420ed6e1-b500-462c-8dad-338332b08101 Correlation ID: d4a73119-4780-41bc-9b44-01c9d21104af Timestamp: 2026-12-17 14:41:22Z\",\"error_codes\":[7000012],\"timestamp\":\"2026-12-17 14:41:22Z\",\"trace_id\":\"420ed6e1-b500-462c-8dad-338332b08101\",\"correlation_id\":\"d4a73119-4780-41bc-9b44-01c9d21104af\"}",
+      "console": [
+        {
+          "type": "error",
+          "text": "Failed to load resource: the server responded with a status of 400 (Bad Request)",
+          "url": "https://login.microsoftonline.com/consumers/oauth2/v2.0/token"
+        }
+      ]
+    },
+    {
+      "name": "token-common-authcode",
+      "method": "POST",
+      "url": "https://login.microsoftonline.com/common/oauth2/v2.0/token",
+      "requestHeaders": {
+        "Content-Type": "application/x-www-form-urlencoded (URLSearchParams body)"
+      },
+      "ok": true,
+      "status": 400,
+      "readableHeaders": {
+        "cache-control": "no-store, no-cache",
+        "content-length": "476",
+        "content-type": "application/json; charset=utf-8",
+        "expires": "-1",
+        "pragma": "no-cache",
+        "x-ms-httpver": "1.1",
+        "x-ms-request-id": "815c1bf9-6089-4c5e-be9b-226b79ac6900",
+        "x-ms-srs": "1.P"
+      },
+      "body": "{\"error\":\"invalid_grant\",\"error_description\":\"AADSTS9002313: Invalid request. Request is malformed or invalid. Trace ID: 815c1bf9-6089-4c5e-be9b-226b79ac6900 Correlation ID: 84b830fe-6eb5-4852-a19c-9c97f38bb12f Timestamp: 2026-12-17 14:41:22Z\",\"error_codes\":[9002313],\"timestamp\":\"2026-12-17 14:41:22Z\",\"trace_id\":\"815c1bf9-6089-4c5e-be9b-226b79ac6900\",\"correlation_id\":\"84b830fe-6eb5-4852-a19c-9c97f38bb12f\",\"error_uri\":\"https://login.microsoftonline.com/error?code=9002313\"}",
+      "console": [
+        {
+          "type": "error",
+          "text": "Failed to load resource: the server responded with a status of 400 (Bad Request)",
+          "url": "https://login.microsoftonline.com/common/oauth2/v2.0/token"
+        }
+      ]
+    },
+    {
+      "name": "token-common-refresh",
+      "method": "POST",
+      "url": "https://login.microsoftonline.com/common/oauth2/v2.0/token",
+      "requestHeaders": {
+        "Content-Type": "application/x-www-form-urlencoded (URLSearchParams body)"
+      },
+      "ok": true,
+      "status": 400,
+      "readableHeaders": {
+        "cache-control": "no-store, no-cache",
+        "content-length": "476",
+        "content-type": "application/json; charset=utf-8",
+        "expires": "-1",
+        "pragma": "no-cache",
+        "x-ms-httpver": "1.1",
+        "x-ms-request-id": "09a7df20-2eeb-4c52-a70d-ba809b923801",
+        "x-ms-srs": "1.P"
+      },
+      "body": "{\"error\":\"invalid_grant\",\"error_description\":\"AADSTS9002313: Invalid request. Request is malformed or invalid. Trace ID: 09a7df20-2eeb-4c52-a70d-ba809b923801 Correlation ID: 37d541a4-73ee-4ff8-826e-b72c69a163e9 Timestamp: 2026-12-17 14:41:22Z\",\"error_codes\":[9002313],\"timestamp\":\"2026-12-17 14:41:22Z\",\"trace_id\":\"09a7df20-2eeb-4c52-a70d-ba809b923801\",\"correlation_id\":\"37d541a4-73ee-4ff8-826e-b72c69a163e9\",\"error_uri\":\"https://login.microsoftonline.com/error?code=9002313\"}",
+      "console": [
+        {
+          "type": "error",
+          "text": "Failed to load resource: the server responded with a status of 400 (Bad Request)",
+          "url": "https://login.microsoftonline.com/common/oauth2/v2.0/token"
+        }
+      ]
+    },
+    {
+      "name": "graph-approot",
+      "method": "GET",
+      "url": "https://graph.microsoft.com/v1.0/me/drive/special/approot",
+      "requestHeaders": {
+        "Authorization": "Bearer not-a-token"
+      },
+      "ok": true,
+      "status": 401,
+      "readableHeaders": {
+        "client-request-id": "844b4b02-1620-4467-b548-9acc46359666",
+        "content-type": "application/json",
+        "request-id": "844b4b02-1620-4467-b548-9acc46359666",
+        "www-authenticate": "Bearer realm=\"\", authorization_uri=\"https://login.microsoftonline.com/common/oauth2/authorize\", client_id=\"00000003-0000-0000-c000-000000000000\""
+      },
+      "body": "{\"error\":{\"code\":\"InvalidAuthenticationToken\",\"message\":\"Protocol 'Bearer' failed to validate because The token could not be read.\",\"innerError\":{\"date\":\"2026-12-17T14:41:23\",\"request-id\":\"844b4b02-1620-4467-b548-9acc46359666\",\"client-request-id\":\"844b4b02-1620-4467-b548-9acc46359666\"}}}",
+      "console": [
+        {
+          "type": "error",
+          "text": "Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+          "url": "https://graph.microsoft.com/v1.0/me/drive/special/approot"
+        }
+      ]
+    },
+    {
+      "name": "graph-children",
+      "method": "GET",
+      "url": "https://graph.microsoft.com/v1.0/me/drive/special/approot/children",
+      "requestHeaders": {
+        "Authorization": "Bearer not-a-token"
+      },
+      "ok": true,
+      "status": 401,
+      "readableHeaders": {
+        "client-request-id": "0391500a-57cb-460c-bbe1-73b10b4a9ac4",
+        "content-type": "application/json",
+        "request-id": "0391500a-57cb-460c-bbe1-73b10b4a9ac4",
+        "www-authenticate": "Bearer realm=\"\", authorization_uri=\"https://login.microsoftonline.com/common/oauth2/authorize\", client_id=\"00000003-0000-0000-c000-000000000000\""
+      },
+      "body": "{\"error\":{\"code\":\"InvalidAuthenticationToken\",\"message\":\"Protocol 'Bearer' failed to validate because The token could not be read.\",\"innerError\":{\"date\":\"2026-12-17T14:41:24\",\"request-id\":\"0391500a-57cb-460c-bbe1-73b10b4a9ac4\",\"client-request-id\":\"0391500a-57cb-460c-bbe1-73b10b4a9ac4\"}}}",
+      "console": [
+        {
+          "type": "error",
+          "text": "Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+          "url": "https://graph.microsoft.com/v1.0/me/drive/special/approot/children"
+        }
+      ]
+    },
+    {
+      "name": "graph-put",
+      "method": "PUT",
+      "url": "https://graph.microsoft.com/v1.0/me/drive/special/approot:/Thaw.pwk:/content",
+      "requestHeaders": {
+        "Authorization": "Bearer not-a-token",
+        "Content-Type": "application/octet-stream",
+        "If-Match": "\"{00000000-0000-0000-0000-000000000000},1\""
+      },
+      "ok": true,
+      "status": 401,
+      "readableHeaders": {
+        "client-request-id": "f8db536b-8c20-43c7-a4b5-22ae20822c30",
+        "content-type": "application/json",
+        "request-id": "f8db536b-8c20-43c7-a4b5-22ae20822c30",
+        "www-authenticate": "Bearer realm=\"\", authorization_uri=\"https://login.microsoftonline.com/common/oauth2/authorize\", client_id=\"00000003-0000-0000-c000-000000000000\""
+      },
+      "body": "{\"error\":{\"code\":\"InvalidAuthenticationToken\",\"message\":\"Protocol 'Bearer' failed to validate because The token could not be read.\",\"innerError\":{\"date\":\"2026-12-17T14:41:24\",\"request-id\":\"f8db536b-8c20-43c7-a4b5-22ae20822c30\",\"client-request-id\":\"f8db536b-8c20-43c7-a4b5-22ae20822c30\"}}}",
+      "console": [
+        {
+          "type": "error",
+          "text": "Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+          "url": "https://graph.microsoft.com/v1.0/me/drive/special/approot:/Thaw.pwk:/content"
+        }
+      ]
+    },
+    {
+      "name": "graph-get-content",
+      "method": "GET",
+      "url": "https://graph.microsoft.com/v1.0/me/drive/special/approot:/Thaw.pwk:/content",
+      "requestHeaders": {
+        "Authorization": "Bearer not-a-token"
+      },
+      "ok": true,
+      "status": 401,
+      "readableHeaders": {
+        "client-request-id": "ad9f32d4-f288-4552-8ca3-2bbdee6346dc",
+        "content-type": "application/json",
+        "request-id": "ad9f32d4-f288-4552-8ca3-2bbdee6346dc",
+        "www-authenticate": "Bearer realm=\"\", authorization_uri=\"https://login.microsoftonline.com/common/oauth2/authorize\", client_id=\"00000003-0000-0000-c000-000000000000\""
+      },
+      "body": "{\"error\":{\"code\":\"InvalidAuthenticationToken\",\"message\":\"Protocol 'Bearer' failed to validate because The token could not be read.\",\"innerError\":{\"date\":\"2026-12-17T14:41:25\",\"request-id\":\"ad9f32d4-f288-4552-8ca3-2bbdee6346dc\",\"client-request-id\":\"ad9f32d4-f288-4552-8ca3-2bbdee6346dc\"}}}",
+      "console": [
+        {
+          "type": "error",
+          "text": "Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+          "url": "https://graph.microsoft.com/v1.0/me/drive/special/approot:/Thaw.pwk:/content"
+        }
+      ]
+    },
+    {
+      "name": "graph-upload-session",
+      "method": "POST",
+      "url": "https://graph.microsoft.com/v1.0/me/drive/special/approot:/big.pwk:/createUploadSession",
+      "requestHeaders": {
+        "Authorization": "Bearer not-a-token",
+        "Content-Type": "application/json"
+      },
+      "ok": true,
+      "status": 401,
+      "readableHeaders": {
+        "client-request-id": "30299b5c-4d16-42cd-9427-84fc90aac205",
+        "content-type": "application/json",
+        "request-id": "30299b5c-4d16-42cd-9427-84fc90aac205",
+        "www-authenticate": "Bearer realm=\"\", authorization_uri=\"https://login.microsoftonline.com/common/oauth2/authorize\", client_id=\"00000003-0000-0000-c000-000000000000\""
+      },
+      "body": "{\"error\":{\"code\":\"InvalidAuthenticationToken\",\"message\":\"Protocol 'Bearer' failed to validate because The token could not be read.\",\"innerError\":{\"date\":\"2026-12-17T14:41:25\",\"request-id\":\"30299b5c-4d16-42cd-9427-84fc90aac205\",\"client-request-id\":\"30299b5c-4d16-42cd-9427-84fc90aac205\"}}}",
+      "console": [
+        {
+          "type": "error",
+          "text": "Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+          "url": "https://graph.microsoft.com/v1.0/me/drive/special/approot:/big.pwk:/createUploadSession"
+        }
+      ]
+    }
+  ]
+}

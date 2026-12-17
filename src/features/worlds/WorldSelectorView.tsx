@@ -4,6 +4,8 @@ import { Plus, Scroll, Upload, Sparkles, AlertCircle, FileText, BookOpen, Cloud,
 import { dropboxAvailable } from '@/lib/dropbox'
 import { OpenFromDropboxDialog } from './OpenFromDropboxDialog'
 import { OpenFromServerDialog } from './OpenFromServerDialog'
+import { OpenFromOneDriveDialog } from './OpenFromOneDriveDialog'
+import { onedriveAvailable } from '@/lib/onedrive'
 import { webdavAvailable } from '@/lib/webdav'
 import { useWorldsQuery } from '@/db/hooks/useWorlds'
 import { Button } from '@/components/ui/button'
@@ -108,6 +110,9 @@ export default function WorldSelectorView() {
   // A WebDAV server of the reader's own (#809): in every browser, not the desktop app.
   const webdav = webdavAvailable()
   const [serverOpen, setServerOpen] = useState(false)
+  // OneDrive, where this copy of Kathala is set up for it.
+  const onedrive = onedriveAvailable()
+  const [oneDriveOpen, setOneDriveOpen] = useState(false)
   const [importing, setImporting] = useState(false)
   const [importError, setImportError] = useState<string | null>(null)
   const importRef = useRef<HTMLInputElement>(null)
@@ -325,6 +330,13 @@ export default function WorldSelectorView() {
                     Open from Dropbox
                   </Button>
                 )}
+                {/* A world kept in a personal OneDrive, onto a device that has none. */}
+                {onedrive && (
+                  <Button variant="outline" onClick={() => setOneDriveOpen(true)}>
+                    <Cloud className="h-4 w-4" />
+                    Open from OneDrive
+                  </Button>
+                )}
                 {/* A world kept on a WebDAV server of the reader's own, onto a device that has none (#809). */}
                 {webdav && (
                   <Button variant="outline" onClick={() => setServerOpen(true)}>
@@ -481,6 +493,13 @@ export default function WorldSelectorView() {
         <OpenFromDropboxDialog
           open={dropboxOpen}
           onOpenChange={setDropboxOpen}
+          onOpened={(id) => navigate(`/worlds/${id}`)}
+        />
+      )}
+      {onedrive && (
+        <OpenFromOneDriveDialog
+          open={oneDriveOpen}
+          onOpenChange={setOneDriveOpen}
           onOpened={(id) => navigate(`/worlds/${id}`)}
         />
       )}

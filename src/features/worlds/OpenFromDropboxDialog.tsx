@@ -4,7 +4,7 @@ import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { momentSaid } from '@/lib/when'
 import { db } from '@/db/database'
-import { DROPBOX_ACCOUNT_EVENT, loadDropboxAccount, startDropboxSignIn, takeDropboxNotice, type DropboxAccount } from '@/lib/dropbox'
+import { DROPBOX_ACCOUNT_EVENT, loadDropboxAccount, startDropboxSignIn, takeDropboxNotice } from '@/lib/dropbox'
 import { dropboxTransport, listDropboxWorlds } from '@/lib/transports/dropbox'
 import { hydrateSyncFile } from '@/lib/blobSync'
 import { fileWorld } from '@/lib/syncFile'
@@ -68,8 +68,34 @@ export async function openKept(name: string, transport: SyncTransport, where: Sy
   return { worldId, already: false, series }
 }
 
-export function OpenFromDropboxDialog({ open, onOpenChange, onOpened }: Props) {
-  const [account, setAccount] = useState<DropboxAccount | null | undefined>(undefined)
+/** What the dialog needs of a cloud: its account, how to connect, its worlds, how to reach them. */
+export interface CloudToOpen {
+  name: string
+  load: () => Promise<{ name?: string } | null>
+  event: string
+  takeNotice: () => string | null
+  signIn: () => Promise<void>
+  list: () => Promise<Array<{ name: string; modified: number }>>
+  open: (name: string) => Promise<{ worldId: string; already: boolean; series: boolean }>
+  /** A word about this cloud, shown before connecting. */
+  note?: string
+}
+
+const DROPBOX_TO_OPEN: CloudToOpen = {
+  name: 'Dropbox', load: loadDropboxAccount, event: DROPBOX_ACCOUNT_EVENT, takeNotice: takeDropboxNotice,
+  signIn: startDropboxSignIn, list: () => listDropboxWorlds(), open: openFromDropbox,
+}
+
+export function OpenFromDropboxDialog(props: Props) {
+  return <OpenFromCloudDialog cloud={DROPBOX_TO_OPEN} {...props} />
+}
+
+/**
+ * Open a world kept in a cloud — Dropbox, OneDrive — on a device that does
+ * not have it yet: connect, list the worlds in the app folder, open one.
+ */
+export function OpenFromCloudDialog({ cloud, open, onOpenChange, onOpened }: Props & { cloud: CloudToOpen }) {
+  const [account, setAccount] = useState<{ name?: string } | null | undefined>(undefined)
   const [worlds, setWorlds] = useState<Array<{ name: string; modified: number }> | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [opening, setOpening] = useState<string | null>(null)
@@ -78,30 +104,30 @@ export function OpenFromDropboxDialog({ open, onOpenChange, onOpened }: Props) {
     if (!open) return
     let gone = false
     const read = () => {
-      void loadDropboxAccount().then((a) => { if (!gone) setAccount(a) }, () => { if (!gone) setAccount(null) })
+      void cloud.load().then((a) => { if (!gone) setAccount(a) }, () => { if (!gone) setAccount(null) })
       // A sign-in started here that came back without connecting says why (#815 review).
-      const notice = takeDropboxNotice()
-      if (notice && !gone) setError(`Dropbox did not connect: ${notice}`)
+      const notice = cloud.takeNotice()
+      if (notice && !gone) setError(`${cloud.name} did not connect: ${notice}`)
     }
     read()
-    window.addEventListener(DROPBOX_ACCOUNT_EVENT, read)
-    return () => { gone = true; window.removeEventListener(DROPBOX_ACCOUNT_EVENT, read) }
-  }, [open])
+    window.addEventListener(cloud.event, read)
+    return () => { gone = true; window.removeEventListener(cloud.event, read) }
+  }, [open, cloud])
 
   useEffect(() => {
     if (!open || !account) return
     let gone = false
     setWorlds(null)
     setError(null)
-    listDropboxWorlds().then((w) => { if (!gone) setWorlds(w) }, (e: Error) => { if (!gone) setError(e.message) })
+    cloud.list().then((w) => { if (!gone) setWorlds(w) }, (e: Error) => { if (!gone) setError(e.message) })
     return () => { gone = true }
-  }, [open, account])
+  }, [open, account, cloud])
 
   async function pick(name: string) {
     setOpening(name)
     setError(null)
     try {
-      const { worldId, series } = await openFromDropbox(name)
+      const { worldId, series } = await cloud.open(name)
       onOpenChange(false)
       if (!series) onOpened(worldId)
     } catch (e) {
@@ -115,27 +141,28 @@ export function OpenFromDropboxDialog({ open, onOpenChange, onOpened }: Props) {
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="flex max-w-sm flex-col p-5">
         <DialogHeader>
-          <DialogTitle>Open from Dropbox</DialogTitle>
+          <DialogTitle>{`Open from ${cloud.name}`}</DialogTitle>
           <DialogDescription>
             {account === null
-              ? 'Connect your Dropbox to open a world you keep there. Kathala can reach only its own folder, Apps/Kathala.'
-              : 'The worlds in your Dropbox’s Apps/Kathala folder. One you open is kept there from then on, on this device too.'}
+              ? `Connect your ${cloud.name} to open a world you keep there. Kathala can reach only its own folder, Apps/Kathala.`
+              : `The worlds in your ${cloud.name}’s Apps/Kathala folder. One you open is kept there from then on, on this device too.`}
           </DialogDescription>
         </DialogHeader>
+        {account === null && cloud.note && <p className="text-[11px] leading-snug text-[hsl(var(--muted-foreground))]">{cloud.note}</p>}
         {account === null && (
-          <Button variant="outline" className="gap-1.5" onClick={() => { void startDropboxSignIn().catch((e: Error) => setError(e.message)) }}>
+          <Button variant="outline" className="gap-1.5" onClick={() => { void cloud.signIn().catch((e: Error) => setError(e.message)) }}>
             <Cloud className="h-4 w-4" />
-            Connect Dropbox
+            {`Connect ${cloud.name}`}
           </Button>
         )}
         {account && worlds === null && !error && (
-          <p className="text-xs text-[hsl(var(--muted-foreground))]">Reading your Dropbox…</p>
+          <p className="text-xs text-[hsl(var(--muted-foreground))]">{`Reading your ${cloud.name}…`}</p>
         )}
         {account && worlds !== null && worlds.length === 0 && (
           <p className="text-xs text-[hsl(var(--muted-foreground))]">There is no world in Apps/Kathala yet. Keep one there from a world’s Cloud Sync settings.</p>
         )}
         {account && worlds && worlds.length > 0 && (
-          <ul aria-label="Worlds in Dropbox" className="max-h-72 space-y-1 overflow-y-auto">
+          <ul aria-label={`Worlds in ${cloud.name}`} className="max-h-72 space-y-1 overflow-y-auto">
             {worlds.map((w) => (
               <li key={w.name}>
                 <Button variant="ghost" className="h-auto w-full justify-between gap-2 py-2 text-left" disabled={opening !== null} onClick={() => { void pick(w.name) }}>

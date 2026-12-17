@@ -40,6 +40,10 @@ jobs:
           # origin, and so its IndexedDB, with every other GitHub Pages project
           # of the same account.
           VITE_DROPBOX_CLIENT_ID: ${{ vars.DROPBOX_CLIENT_ID }}
+          # OneDrive's is its Microsoft app registration's client id, as
+          # public as Dropbox's; see docs/records/onedrive-sync.md. The same
+          # caution about this site's shared origin holds.
+          VITE_ONEDRIVE_CLIENT_ID: ${{ vars.ONEDRIVE_CLIENT_ID }}
 
       # This site and the released one at kathala.netlify.app are the same
       # app, so left alone they compete with each other in search results — and

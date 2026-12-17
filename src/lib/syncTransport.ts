@@ -12,7 +12,7 @@
  * and portrait again.
  */
 
-export type SyncTransportKind = 'folder' | 'webdav' | 'dropbox' | 'gdrive'
+export type SyncTransportKind = 'folder' | 'webdav' | 'dropbox' | 'onedrive' | 'gdrive'
 
 /** What a file kept there is, without its contents. */
 export interface SyncMeta {

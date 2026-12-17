@@ -7,6 +7,8 @@ import { FakeDropbox } from '@/test/fakeDropbox'
 import { dropboxTransport } from '@/lib/transports/dropbox'
 import { FakeWebdav } from '@/test/fakeWebdav'
 import { webdavTransport } from '@/lib/transports/webdav'
+import { FakeOneDrive } from '@/test/fakeOneDrive'
+import { onedriveTransport } from '@/lib/transports/onedrive'
 
 /**
  * The contract every synced place meets (#807), held over the folder transport
@@ -26,6 +28,14 @@ const PLACES: Array<{ name: string; make: () => { transport: SyncTransport; fold
       const d = new FakeDropbox()
       d.now = () => clock
       return { transport: dropboxTransport(async () => d.accessToken, d.fetch) }
+    },
+  },
+  {
+    name: 'OneDrive',
+    make: () => {
+      const o = new FakeOneDrive()
+      o.now = () => clock
+      return { transport: onedriveTransport(async () => o.accessToken, o.fetch, async () => {}) }
     },
   },
   {

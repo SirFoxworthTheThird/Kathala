@@ -4,7 +4,10 @@ import { FolderOpen, RefreshCw, Upload, Download, Unlink, KeyRound, Cloud, Serve
 import { Button } from '@/components/ui/button'
 import { ConfirmDialog } from '@/components/ConfirmDialog'
 import { clearFolderBinding, isFolderSyncSupported } from '@/lib/folderSync'
-import { askAccess, isDropbox, isWebdav, placeName, webdavPlace } from '@/lib/syncPlaces'
+import { askAccess, isDropbox, isOneDrive, isWebdav, placeName, webdavPlace } from '@/lib/syncPlaces'
+import { ONEDRIVE_ACCOUNT_EVENT, clearOneDriveAccount, loadOneDriveAccount, onedriveAvailable, startOneDriveSignIn, takeOneDriveNotice, type OneDriveAccount } from '@/lib/onedrive'
+import { checkOneDrive } from '@/lib/transports/onedrive'
+import { CloudAccountGroup } from './CloudAccountGroup'
 import { webdavAvailable } from '@/lib/webdav'
 import { WebdavServer } from './WebdavServer'
 import { DROPBOX_ACCOUNT_EVENT, clearDropboxAccount, dropboxAvailable, loadDropboxAccount, startDropboxSignIn, takeDropboxNotice, type DropboxAccount } from '@/lib/dropbox'
@@ -19,7 +22,7 @@ import {
   pushWorldToFolder, markPulled, mergeKept, seriesFileName, syncBase,
   bindFolder, bindBeside, writeSideCopy, worldCounts, readSyncCopy, type SyncCopy, type SyncWhere,
 } from './folderSyncRunner'
-import { FOLDER_SYNC_LABELS, NO_DROPBOX_LABEL, NO_PERMISSION_LABEL, NO_WEBDAV_LABEL, NO_WEBDAV_OTHER_LABEL, NO_WEBDAV_WRITE_LABEL, beforeLoadCopyName, needsAttention, type FolderSyncState } from '@/lib/folderSyncState'
+import { FOLDER_SYNC_LABELS, NO_DROPBOX_LABEL, NO_ONEDRIVE_LABEL, NO_ONEDRIVE_SIGNED_OUT_LABEL, oneDriveOtherLabel, NO_PERMISSION_LABEL, NO_WEBDAV_LABEL, NO_WEBDAV_OTHER_LABEL, NO_WEBDAV_WRITE_LABEL, beforeLoadCopyName, needsAttention, type FolderSyncState } from '@/lib/folderSyncState'
 import type { BackupState } from '@/lib/backupStanding'
 import type { ConflictPreference, MergePreview } from './cloudSyncHelpers'
 import { LoadPreviewDialog } from './LoadPreviewDialog'
@@ -119,6 +122,22 @@ export function CloudSyncPanel({ worldId, worldName }: { worldId: string; worldN
     return () => { gone = true; window.removeEventListener(DROPBOX_ACCOUNT_EVENT, read) }
   }, [dropbox])
 
+  // OneDrive, the same way, where this copy of Kathala is set up for it.
+  const onedrive = onedriveAvailable()
+  const [oneDriveAccount, setOneDriveAccount] = useState<OneDriveAccount | null>(null)
+  useEffect(() => {
+    if (!onedrive) return
+    let gone = false
+    const read = () => {
+      void loadOneDriveAccount().then((a) => { if (!gone) setOneDriveAccount(a) }, () => {})
+      const notice = takeOneDriveNotice()
+      if (notice) setStatus({ text: `OneDrive did not connect: ${notice}`, error: true })
+    }
+    read()
+    window.addEventListener(ONEDRIVE_ACCOUNT_EVENT, read)
+    return () => { gone = true; window.removeEventListener(ONEDRIVE_ACCOUNT_EVENT, read) }
+  }, [onedrive])
+
   async function handleChooseFolder() {
     let handle: FileSystemDirectoryHandle
     try {
@@ -133,6 +152,24 @@ export function CloudSyncPanel({ worldId, worldName }: { worldId: string; worldN
   /** Keep the world in the connected Dropbox's Kathala folder, read first as a chosen folder is (#810). */
   async function handleKeepInDropbox() {
     await bindTo({ place: 'dropbox' })
+  }
+
+  /**
+   * Keep the world in the connected OneDrive's Kathala folder, once OneDrive
+   * has shown it refuses a write over a newer copy: that guard is allowed but
+   * not in Microsoft's published contract, so it is tried, not assumed.
+   */
+  async function handleKeepInOneDrive() {
+    setSyncState('loading')
+    try {
+      await checkOneDrive()
+    } catch (e) {
+      setStatus({ text: (e as Error).message, error: true })
+      setSyncState('idle')
+      return
+    }
+    // Kept in this account's OneDrive: another signed in here later reads as paused, not as this world's (#817 review).
+    await bindTo({ place: 'onedrive', account: oneDriveAccount?.user, accountName: oneDriveAccount?.name })
   }
 
   /** Keep the world in the WebDAV server's folder, read first as a chosen folder is (#809). */
@@ -187,7 +224,10 @@ export function CloudSyncPanel({ worldId, worldName }: { worldId: string; worldN
   const noServer: Status = paused === 'other-server'
     ? { text: 'This world is kept on another server than the one set up here, so nothing was done. Connect to its server to carry on.', error: true }
     : { text: 'Kathala cannot sign in to this world’s server, so nothing was done. Enter the password again to carry on.', error: true }
-  const notAllowed = (b: NonNullable<typeof binding>) => isDropbox(b) ? signedOut : isWebdav(b) ? noServer : refused
+  const oneDriveEnded: Status = paused === 'other-account'
+    ? { text: `This world is kept in ${binding?.accountName ? `${binding.accountName}’s` : 'another account’s'} OneDrive, not the one connected here, so nothing was done. Connect that account to carry on.`, error: true }
+    : { text: 'Kathala is not connected to OneDrive, so nothing was done. Connect OneDrive again to carry on.', error: true }
+  const notAllowed = (b: NonNullable<typeof binding>) => isDropbox(b) ? signedOut : isOneDrive(b) ? oneDriveEnded : isWebdav(b) ? noServer : refused
 
   async function handleConnectDropbox() {
     try {
@@ -195,6 +235,20 @@ export function CloudSyncPanel({ worldId, worldName }: { worldId: string; worldN
     } catch (e) {
       setStatus({ text: (e as Error).message, error: true })
     }
+  }
+
+  async function handleConnectOneDrive() {
+    try {
+      await startOneDriveSignIn()
+    } catch (e) {
+      setStatus({ text: (e as Error).message, error: true })
+    }
+  }
+
+  async function handleForgetOneDrive() {
+    await clearOneDriveAccount()
+    setStatus({ text: 'Signed out of OneDrive on this device. Your files in OneDrive are where they were.' })
+    announceFolderSync()
   }
 
   async function handleForgetDropbox() {
@@ -207,6 +261,7 @@ export function CloudSyncPanel({ worldId, worldName }: { worldId: string; worldN
     if (!binding) return
     // Dropbox is given back by connecting again, which leaves the page for Dropbox and returns here.
     if (isDropbox(binding)) { await handleConnectDropbox(); return }
+    if (isOneDrive(binding)) { await handleConnectOneDrive(); return }
     // A server is given back by its password, in the server's own form.
     if (isWebdav(binding)) { setAskWebdav((n) => n + 1); return }
     if (await askAccess(binding)) {
@@ -326,11 +381,16 @@ export function CloudSyncPanel({ worldId, worldName }: { worldId: string; worldN
   const shown = !binding || !standing ? null
     : standing === 'no-permission'
       ? (isDropbox(binding) ? NO_DROPBOX_LABEL
+        : isOneDrive(binding) ? (paused === 'other-account' ? oneDriveOtherLabel(binding.accountName) : paused === 'signed-out' ? NO_ONEDRIVE_SIGNED_OUT_LABEL : NO_ONEDRIVE_LABEL)
         : isWebdav(binding) ? (paused === 'other-server' ? NO_WEBDAV_OTHER_LABEL : paused === 'forbidden' ? NO_WEBDAV_WRITE_LABEL : NO_WEBDAV_LABEL)
         : NO_PERMISSION_LABEL)
     : bound(standing) ? FOLDER_SYNC_LABELS[standing]
     : null
   const warn = !!standing && (standing === 'no-permission' || (bound(standing) && needsAttention(standing)))
+
+  /** The places offered here beyond a folder, in words: "in your Dropbox, in your OneDrive or on a WebDAV server of your own". */
+  const offered = [dropbox && 'in your Dropbox', onedrive && 'in your OneDrive', webdav && 'on a WebDAV server of your own'].filter((x): x is string => !!x)
+  const clouds = offered.length > 1 ? `${offered.slice(0, -1).join(', ')} or ${offered[offered.length - 1]}` : offered[0] ?? ''
 
   const lastSynced = binding?.lastSyncedAt
     ? momentSaid(binding.lastSyncedAt)
@@ -345,11 +405,11 @@ export function CloudSyncPanel({ worldId, worldName }: { worldId: string; worldN
         could not keep.
       */
       blurb={supported
-        ? <>Keep this world in a folder on your computer — your Google Drive, OneDrive, Dropbox, or any synced folder{dropbox ? ' — or straight in your Dropbox, from any device' : ''}{webdav ? ', or on a WebDAV server of your own' : ''}.
+        ? <>Keep this world in a folder on your computer — your Google Drive, OneDrive, Dropbox, or any synced folder{clouds ? ` — or straight ${clouds}, from any device` : ''}.
             Once one is chosen, Kathala saves to it on its own half a minute after you stop, and never writes over a copy
             another device left there.</>
-        : dropbox || webdav
-          ? <>Keep this world {dropbox ? 'in your Dropbox' : ''}{dropbox && webdav ? ' or ' : ''}{webdav ? 'on a WebDAV server of your own' : ''}, up to date on every device you connect, or keep a copy yourself.</>
+        : clouds
+          ? <>Keep this world {clouds}, up to date on every device you connect, or keep a copy yourself.</>
           : <>Keep a copy of this world outside this browser.</>}
     >
       {/*
@@ -370,11 +430,11 @@ export function CloudSyncPanel({ worldId, worldName }: { worldId: string; worldN
           This browser does not offer the folder picker, so Kathala cannot keep a copy
           in a folder for you. Brave blocks it, and no mobile browser has it;
           Chrome, Edge, Opera, Vivaldi and the desktop app all do. You can still keep
-          a copy yourself, below{dropbox ? ', or in Dropbox' : ''}{webdav ? `${dropbox ? ',' : ', or'} on a WebDAV server of your own` : ''}.
+          a copy yourself, below{clouds ? `, or keep it ${clouds}` : ''}.
         </p>
       )}
 
-      {(supported || dropbox) && series && (
+      {(supported || dropbox || onedrive) && series && (
         <p className="text-xs text-[hsl(var(--muted-foreground))]">
           {`This book is kept with its series. The folder holds “${series.name}” as one file: the shared cast and world, and every book in it.`}
         </p>
@@ -405,44 +465,29 @@ export function CloudSyncPanel({ worldId, worldName }: { worldId: string; worldN
         </p>
       )}
 
+      {dropbox && (
+        <CloudAccountGroup
+          cloud="Dropbox" account={account} bound={!!binding} busy={busy}
+          keptBlurb="Keep this world in your Dropbox, in Apps/Kathala. Any device connected to the same Dropbox keeps it up to date, a phone too."
+          connectBlurb="Connect your Dropbox to keep this world in it, in Apps/Kathala, on any device — a phone too. Kathala can reach only that folder."
+          onConnect={() => { void handleConnectDropbox() }} onKeep={() => { void handleKeepInDropbox() }} onSignOut={() => { void handleForgetDropbox() }}
+        />
+      )}
+
       {/*
-        The account is shown wherever it is connected, so it can be signed out
-        of: a phone whose every world is kept in Dropbox — the usual state after
-        Open from Dropbox — had nowhere to do it (#815 review).
+        OneDrive: the Kathala folder in a personal OneDrive, the same way. Its
+        connection ends about a day after it is made — Microsoft's limit for a
+        browser app — so it says so before anyone relies on it, and Backup
+        paused says it again when it happens.
       */}
-      {dropbox && (!binding || account) && (
-        <div role="group" aria-label="Dropbox" className="space-y-2 rounded-md border border-[hsl(var(--border))] p-3">
-          <p className="flex items-center gap-2 text-xs font-medium text-[hsl(var(--foreground))]">
-            <Cloud className="h-4 w-4 text-[hsl(var(--muted-foreground))]" />
-            {account ? `Dropbox: connected${account.name ? ` as ${account.name}` : ''}` : 'Dropbox'}
-          </p>
-          {!binding && <p className="text-xs text-[hsl(var(--muted-foreground))]">
-            {account
-              ? 'Keep this world in your Dropbox, in Apps/Kathala. Any device connected to the same Dropbox keeps it up to date, a phone too.'
-              : 'Connect your Dropbox to keep this world in it, in Apps/Kathala, on any device — a phone too. Kathala can reach only that folder.'}
-          </p>}
-          <div className="flex flex-wrap gap-2">
-            {account ? (
-              <>
-                {!binding && (
-                  <Button size="sm" variant="outline" className="gap-1.5" onClick={handleKeepInDropbox} disabled={busy}>
-                    <Cloud className="h-3.5 w-3.5" />
-                    Keep in Dropbox
-                  </Button>
-                )}
-                {/* Not "Disconnect Dropbox": beside a kept world's own Disconnect, two Disconnects meant two different things. */}
-                <Button size="sm" variant="ghost" className="gap-1.5 text-[hsl(var(--muted-foreground))]" onClick={handleForgetDropbox} disabled={busy}>
-                  Sign out of Dropbox
-                </Button>
-              </>
-            ) : (
-              <Button size="sm" variant="outline" className="gap-1.5" onClick={handleConnectDropbox} disabled={busy}>
-                <Cloud className="h-3.5 w-3.5" />
-                Connect Dropbox
-              </Button>
-            )}
-          </div>
-        </div>
+      {onedrive && (
+        <CloudAccountGroup
+          cloud="OneDrive" account={oneDriveAccount} bound={!!binding} busy={busy}
+          keptBlurb="Keep this world in your OneDrive, in Apps/Kathala. Any device connected to the same OneDrive keeps it up to date, a phone too."
+          connectBlurb="Connect a personal OneDrive to keep this world in it, in Apps/Kathala, on any device — a phone too. Kathala can reach only that folder."
+          note="Microsoft keeps a browser connected for about a day. After that, backup pauses until you connect OneDrive again."
+          onConnect={() => { void handleConnectOneDrive() }} onKeep={() => { void handleKeepInOneDrive() }} onSignOut={() => { void handleForgetOneDrive() }}
+        />
       )}
 
       {/*
@@ -478,7 +523,7 @@ export function CloudSyncPanel({ worldId, worldName }: { worldId: string; worldN
           className="space-y-2 rounded-md border border-[hsl(var(--border))] p-3 focus:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--ring))]"
         >
           <p className="text-xs text-[hsl(var(--foreground))]">
-            {`“${!('place' in beside.where) ? beside.where.name : beside.where.place === 'dropbox' ? 'Dropbox' : webdavPlace(beside.where.url)}” already holds “${beside.fileName}”, and it is ${beside.otherName ? `another world, “${beside.otherName}”` : 'not a copy Kathala can read'}. Nothing has been written to it.`}
+            {`“${!('place' in beside.where) ? beside.where.name : beside.where.place === 'dropbox' ? 'Dropbox' : beside.where.place === 'onedrive' ? 'OneDrive' : webdavPlace(beside.where.url)}” already holds “${beside.fileName}”, and it is ${beside.otherName ? `another world, “${beside.otherName}”` : 'not a copy Kathala can read'}. Nothing has been written to it.`}
           </p>
           <div className="flex flex-wrap gap-2">
             <Button size="sm" variant="outline" onClick={handleBeside}>
@@ -491,11 +536,11 @@ export function CloudSyncPanel({ worldId, worldName }: { worldId: string; worldN
         </div>
       )}
 
-      {binding && (supported || isDropbox(binding) || isWebdav(binding)) && (
+      {binding && (supported || isDropbox(binding) || isOneDrive(binding) || isWebdav(binding)) && (
         <div className="rounded-md border border-[hsl(var(--border))] bg-[hsl(var(--muted)/0.3)] p-3 space-y-3">
           {/* Folder + file name */}
           <div className="flex items-center gap-2 min-w-0">
-            {isDropbox(binding)
+            {isDropbox(binding) || isOneDrive(binding)
               ? <Cloud className="h-4 w-4 shrink-0 text-[hsl(var(--muted-foreground))]" />
               : isWebdav(binding)
               ? <Server className="h-4 w-4 shrink-0 text-[hsl(var(--muted-foreground))]" />
@@ -544,7 +589,7 @@ export function CloudSyncPanel({ worldId, worldName }: { worldId: string; worldN
               {standing === 'no-permission' && !(isWebdav(binding) && paused === 'forbidden') && (
                 <Button size="sm" variant="outline" className="mt-2 gap-1.5" onClick={handleGrant} disabled={busy}>
                   <KeyRound className="h-3.5 w-3.5" />
-                  {isDropbox(binding) ? 'Connect Dropbox' : isWebdav(binding) ? (paused === 'other-server' ? 'Connect to this world’s server' : 'Enter the password again') : 'Grant access'}
+                  {isDropbox(binding) ? 'Connect Dropbox' : isOneDrive(binding) ? 'Connect OneDrive' : isWebdav(binding) ? (paused === 'other-server' ? 'Connect to this world’s server' : 'Enter the password again') : 'Grant access'}
                 </Button>
               )}
             </div>
@@ -574,7 +619,7 @@ export function CloudSyncPanel({ worldId, worldName }: { worldId: string; worldN
 
           {/* Change folder / Disconnect */}
           <div className="flex gap-2">
-            {supported && !isDropbox(binding) && !isWebdav(binding) && (
+            {supported && !isDropbox(binding) && !isOneDrive(binding) && !isWebdav(binding) && (
               <Button
                 size="sm" variant="ghost"
                 className="flex-1 gap-1.5 text-[hsl(var(--muted-foreground))]"
@@ -677,11 +722,11 @@ export function CloudSyncPanel({ worldId, worldName }: { worldId: string; worldN
       <ConfirmDialog
         open={confirmDisconnect}
         onOpenChange={(v) => { if (!v) setConfirmDisconnect(false) }}
-        title={binding && isDropbox(binding) ? 'Stop keeping this in Dropbox?' : binding && isWebdav(binding) ? 'Stop keeping this on the server?' : 'Disconnect folder sync?'}
+        title={binding && isDropbox(binding) ? 'Stop keeping this in Dropbox?' : binding && isOneDrive(binding) ? 'Stop keeping this in OneDrive?' : binding && isWebdav(binding) ? 'Stop keeping this on the server?' : 'Disconnect folder sync?'}
         description={binding && isWebdav(binding)
           ? `${series ? `The series “${series.name}”, and every book in it, is` : 'This world is'} no longer kept on ${binding.url ? webdavPlace(binding.url) : 'the server'} from this device. The file on the server is not deleted, and the server stays set up here. You can keep it there again at any time with Keep on this server.`
-          : binding && isDropbox(binding)
-          ? `${series ? `The series “${series.name}”, and every book in it, is` : 'This world is'} no longer kept in Dropbox from this device. The file in Dropbox is not deleted, and Dropbox stays connected. You can keep it there again at any time with Keep in Dropbox.`
+          : binding && (isDropbox(binding) || isOneDrive(binding))
+          ? `${series ? `The series “${series.name}”, and every book in it, is` : 'This world is'} no longer kept in ${isOneDrive(binding) ? 'OneDrive' : 'Dropbox'} from this device. The file in ${isOneDrive(binding) ? 'OneDrive' : 'Dropbox'} is not deleted, and ${isOneDrive(binding) ? 'OneDrive' : 'Dropbox'} stays connected. You can keep it there again at any time with Keep in ${isOneDrive(binding) ? 'OneDrive' : 'Dropbox'}.`
           : series
           ? `This removes the link between the series “${series.name}” and the folder, for every book in it. The file in the folder is not deleted. You can reconnect at any time by choosing the folder again.`
           : 'This removes the link between this world and the folder. The file in the folder is not deleted. You can reconnect at any time by choosing the folder again.'}

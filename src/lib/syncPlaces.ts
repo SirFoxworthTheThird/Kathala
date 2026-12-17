@@ -2,6 +2,8 @@ import { checkPermission, ensurePermission, type FolderBinding } from '@/lib/fol
 import { folderTransport } from '@/lib/transports/folder'
 import { dropboxTransport } from '@/lib/transports/dropbox'
 import { loadDropboxAccount } from '@/lib/dropbox'
+import { OneDriveOtherAccount, loadOneDriveAccount, onedriveToken, type OneDriveAccount } from '@/lib/onedrive'
+import { onedriveTransport } from '@/lib/transports/onedrive'
 import { webdavTransport } from '@/lib/transports/webdav'
 import { loadWebdavAccount, sameFolder, type WebdavAccount } from '@/lib/webdav'
 import type { SyncTransport } from '@/lib/syncTransport'
@@ -15,6 +17,17 @@ import type { SyncTransport } from '@/lib/syncTransport'
 
 export const isDropbox = (binding: Pick<FolderBinding, 'place'>): boolean => binding.place === 'dropbox'
 export const isWebdav = (binding: Pick<FolderBinding, 'place'>): boolean => binding.place === 'webdav'
+export const isOneDrive = (binding: Pick<FolderBinding, 'place'>): boolean => binding.place === 'onedrive'
+
+/**
+ * The OneDrive account connected here, where it is the one the binding is kept
+ * in. A binding from before accounts were told apart has none, and takes the
+ * one connected.
+ */
+async function onedriveFor(binding: FolderBinding): Promise<OneDriveAccount | null> {
+  const account = await loadOneDriveAccount()
+  return account && (!binding.account || binding.account === account.user) ? account : null
+}
 
 /**
  * The WebDAV server kept here, where it is the binding's (#809). A world kept
@@ -29,6 +42,13 @@ async function webdavFor(binding: FolderBinding): Promise<WebdavAccount | null> 
 /** How the binding's world is reached. */
 export function transportOf(binding: FolderBinding): SyncTransport {
   if (isDropbox(binding)) return dropboxTransport()
+  if (isOneDrive(binding)) {
+    // Through its own account only: another signed in here reads as paused, and nothing is read from or written to theirs.
+    return onedriveTransport(async (fresh) => {
+      if (!(await onedriveFor(binding))) throw new OneDriveOtherAccount(binding.accountName)
+      return onedriveToken(fresh)
+    })
+  }
   if (isWebdav(binding)) return webdavTransport(() => webdavFor(binding))
   if (!binding.handle) throw new Error('This world’s folder is not known here any more. Choose it again.')
   return folderTransport(binding.handle)
@@ -41,6 +61,7 @@ export function transportOf(binding: FolderBinding): SyncTransport {
  */
 export async function hasAccess(binding: FolderBinding): Promise<boolean> {
   if (isDropbox(binding)) return !!(await loadDropboxAccount())
+  if (isOneDrive(binding)) return !!(await onedriveFor(binding))
   if (isWebdav(binding)) return !!(await webdavFor(binding))
   return !!binding.handle && checkPermission(binding.handle).catch(() => false)
 }
@@ -51,13 +72,14 @@ export async function hasAccess(binding: FolderBinding): Promise<boolean> {
  * lost connection is made again from the panel's *Connect Dropbox*.
  */
 export async function askAccess(binding: FolderBinding): Promise<boolean> {
-  if (isDropbox(binding) || isWebdav(binding)) return hasAccess(binding)
+  if (isDropbox(binding) || isOneDrive(binding) || isWebdav(binding)) return hasAccess(binding)
   return !!binding.handle && ensurePermission(binding.handle).catch(() => false)
 }
 
 /** What to call the place on screen. */
 export function placeName(binding: FolderBinding): string {
   if (isDropbox(binding)) return 'Dropbox · Apps/Kathala'
+  if (isOneDrive(binding)) return 'OneDrive · Apps/Kathala'
   if (isWebdav(binding)) return `WebDAV · ${binding.url ? webdavPlace(binding.url) : 'server'}`
   return binding.handle?.name ?? 'Folder'
 }

@@ -71,7 +71,7 @@ export function FolderSyncIndicator({ worldId }: { worldId: string }) {
   if (!display) return null
 
   const Icon = ICONS[display]
-  const { short, detail, tone } = backupSummary({ state: display, lastSyncedAt: binding?.lastSyncedAt, exportedAt, now, dropbox: binding?.place === 'dropbox', webdav: binding?.place === 'webdav' && (paused ?? true) })
+  const { short, detail, tone } = backupSummary({ state: display, lastSyncedAt: binding?.lastSyncedAt, exportedAt, now, dropbox: binding?.place === 'dropbox', onedrive: binding?.place === 'onedrive' && ((paused as 'ended' | 'signed-out' | 'other-account' | undefined) ?? true), webdav: binding?.place === 'webdav' && ((paused as 'refused' | 'other-server' | 'forbidden' | undefined) ?? true) })
 
   return (
     <button

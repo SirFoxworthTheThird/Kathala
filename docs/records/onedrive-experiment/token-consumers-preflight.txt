@@ -1,0 +1,25 @@
+HTTP/1.1 200 Connection Established
+
+HTTP/1.1 200 OK
+Cache-Control: no-store, no-cache
+Pragma: no-cache
+Expires: -1
+Strict-Transport-Security: max-age=31536000; includeSubDomains
+X-Content-Type-Options: nosniff
+Access-Control-Allow-Origin: *
+Access-Control-Expose-Headers: Content-Length,Content-Encoding,x-ms-request-id
+Access-Control-Allow-Methods: POST, OPTIONS
+Access-Control-Allow-Headers: content-type
+P3P: CP="DSP CUR OTPi IND OTRi ONL FIN"
+x-ms-request-id: e860e38d-db8b-4d86-a84c-45681ed2cd01
+x-ms-ests-server: 2.1.25687.13 - EUS ProdSlices
+x-ms-httpver: 1.1
+x-ms-srs: 1.P
+Content-Security-Policy-Report-Only: object-src 'none'; base-uri 'self'; script-src 'self' 'nonce-d06m2To4l35nZVonmtUX1w' 'unsafe-inline' 'unsafe-eval' https://*.msauth.net https://*.msftauth.net https://*.msftauthimages.net https://*.msauthimages.net https://*.msidentity.com https://*.microsoftonline-p.com https://*.microsoftazuread-sso.com https://*.azureedge.net https://*.outlook.com https://*.office.com https://*.office365.com https://*.microsoft.com https://*.bing.com 'report-sample'; report-uri https://cspv2.core.microsoft/report/7290fd99-e070-4ee6-abdf-b2158190ceff/ESTS-UX-All
+X-XSS-Protection: 0
+Set-Cookie: fpc=<redacted>; expires=Sat, 16-Jan-2027 14:39:57 GMT; path=/; secure; HttpOnly; SameSite=None
+Set-Cookie: x-ms-gateway-slice=<redacted>; path=/; secure; samesite=none; httponly
+Set-Cookie: stsservicecookie=<redacted>; path=/; secure; samesite=none; httponly
+Date: Thu, 17 Dec 2026 14:39:56 GMT
+Content-Length: 0
+

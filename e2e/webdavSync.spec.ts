@@ -196,7 +196,8 @@ test.describe('A WebDAV server of your own (#809)', () => {
     await edit(phone, worldId, { name: 'Ana Ferreira' })
     await comeBack(phone)
     await expect(phoneSync.getByText('Saved to a conflict copy')).toBeVisible({ timeout: 30_000 })
-    expect([...dav.files.keys()].some((k) => k.includes('conflict copy'))).toBe(true)
+    // The label can show before the copy's upload has landed: wait for the copy, not the words.
+    await expect.poll(() => [...dav.files.keys()].some((k) => k.includes('conflict copy'))).toBe(true)
     await phoneSync.getByRole('button', { name: 'Load', exact: true }).click()
     const preview = phone.getByRole('dialog', { name: 'Load from folder' })
     await expect(preview).toBeVisible()

@@ -1,0 +1,14 @@
+HTTP/1.1 200 Connection Established
+
+HTTP/1.1 200 OK
+Content-Type: text/html; charset=utf-8
+Referrer-Policy: strict-origin-when-cross-origin
+x-ms-route-info: C546_SN1
+x-ms-request-id: c8d6d786-a81f-459c-9c61-6f06a688815d
+PPServer: PPV: 30 H: SN1PEPF000B023C V: 0
+X-Content-Type-Options: nosniff
+Strict-Transport-Security: max-age=31536000
+X-XSS-Protection: 1; mode=block
+Date: Thu, 17 Dec 2026 14:40:19 GMT
+Content-Length: 3503
+

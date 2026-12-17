@@ -271,6 +271,13 @@ describe('a book bound to a folder before it was in a series', () => {
     expect(await hasAccess(b!)).toBe(true)
   })
 
+  it('gives a OneDrive binding to its series with the account it is kept in', async () => {
+    const one = await createWorld({ name: 'The Salt Road', description: '' })
+    await saveFolderBinding({ worldId: one.id, place: 'onedrive', account: 'user-ana', accountName: 'Ana Ferreira', fileName: 'The_Salt_Road.pwk', lastSyncedAt: 0 })
+    const series = await makeSeries(one.id, 'The Salt Books')
+    expect(await loadSyncBinding(one.id)).toMatchObject({ worldId: series.id, place: 'onedrive', account: 'user-ana', accountName: 'Ana Ferreira' })
+  })
+
   it('a series’ file another device put there is loaded or kept apart, never written over', async () => {
     const one = await createWorld({ name: 'The Salt Road', description: '' })
     await saveFolderBinding(binding(one.id, 'The_Salt_Road.pwk'))

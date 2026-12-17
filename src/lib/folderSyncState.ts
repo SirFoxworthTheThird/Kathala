@@ -214,6 +214,26 @@ export const NO_DROPBOX_LABEL = {
   detail: 'Kathala is no longer connected to Dropbox, so nothing is saved there. Connect Dropbox to carry on.',
 }
 
+/** The same, for a world kept in OneDrive whose connection Microsoft ended: a day on, or revoked. */
+export const NO_ONEDRIVE_LABEL = {
+  label: 'Backup paused',
+  detail: 'Kathala’s connection to OneDrive has ended — Microsoft keeps a browser connected for about a day — so nothing is saved there. Connect OneDrive to carry on.',
+}
+
+/** The same, where the reader signed out of OneDrive here: not Microsoft's day (#817 review). */
+export const NO_ONEDRIVE_SIGNED_OUT_LABEL = {
+  label: 'Backup paused',
+  detail: 'OneDrive was signed out of on this device, so nothing is saved there. Connect OneDrive to carry on.',
+}
+
+/** The same, where another Microsoft account than the world's is connected here (#817 review). */
+export function oneDriveOtherLabel(accountName?: string) {
+  return {
+    label: 'Backup paused',
+    detail: `This world is kept in ${accountName ? `${accountName}’s` : 'another account’s'} OneDrive, not the one connected here, so nothing is saved there. Sign out and connect that account to carry on.`,
+  }
+}
+
 export const FOLDER_SYNC_LABELS: Record<FolderSyncState, { label: string; detail: string }> = {
   'never-synced': {
     label: 'Not saved yet',

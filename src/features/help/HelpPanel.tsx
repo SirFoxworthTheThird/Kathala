@@ -405,7 +405,7 @@ const TOPIC_BODY: Record<HelpTopicId, () => React.ReactNode> = {
     <>
       <List>
         <Item><B>Cloud Sync</B> (in World Settings) binds your world to a folder as a <code>.pwk</code> file and saves automatically as you write. An existing file in the folder is read first, never overwritten.</Item>
-        <Item>On a phone, or any device without the folder picker: <B>Dropbox</B>, where this copy of Kathala is set up for it, or <B>a WebDAV server of your own</B> — one that lets Kathala's address in (CORS), which most hosted services do not, so <B>Test connection</B> first. <B>Open from Dropbox</B> and <B>Open from a WebDAV server</B> on the world list bring a world kept there onto a new device.</Item>
+        <Item>On a phone, or any device without the folder picker: <B>Dropbox</B> or <B>OneDrive</B>, where this copy of Kathala is set up for them, or <B>a WebDAV server of your own</B> — one that lets Kathala's address in (CORS), which most hosted services do not, so <B>Test connection</B> first. OneDrive is for personal Microsoft accounts, and Microsoft keeps it connected for about a day at a time. <B>Open from Dropbox</B>, <B>Open from OneDrive</B> and <B>Open from a WebDAV server</B> on the world list bring a world kept there onto a new device.</Item>
         <Item><B>Load</B> brings in the folder's copy via <B>Smart merge</B> (value by value) or <B>Replace this device's copy</B> (backing up this device's copy beside it first).</Item>
         <Item><B>Export</B> — <B>Export as HTML</B> creates a self-contained shareable site; the world-card menu exports a single <code>.pwk</code> or split <code>.pwk</code> + <code>.pwb</code> backup.</Item>
       </List>
