@@ -116,7 +116,29 @@ Dropbox keeps every export it had. Its tests pass unchanged; one browser spec ch
 - **A OneDrive that writes over a newer copy:** not kept in, and said; with one that doesn't, the same press keeps it.
 - **Open from OneDrive:** on a device that has lost the world, it comes back with its picture, kept there, *Up to date*, with nothing sent back.
 
-**Mutants:** see the PR.
+**Mutants:** 21, all killed in the end (`scripts/agents/mutate.mjs`).
+- **Unit:** 15:
+  - a rotated refresh token not kept;
+  - a refused refresh not forgetting the account;
+  - a return sent to the first cloud with a pending sign-in;
+  - no `offline_access`, or the whole-drive scope;
+  - no name;
+  - no `If-Match`, or no `conflictBehavior=fail`;
+  - the token sent to the download host;
+  - no read again;
+  - no `blobs/`;
+  - the guard check skipping the stale write;
+  - side copies listed;
+  - a OneDrive place reached with a Dropbox account;
+  - the chip's folder words.
+- **Browser:** 6:
+  - Keep in OneDrive without the check;
+  - a OneDrive return exchanged as Dropbox's;
+  - Dropbox's words on *Backup paused*;
+  - the standing not told of the account;
+  - the *about a day* note gone;
+  - Open from OneDrive binding to Dropbox.
+- **The first run:** one browser mutant did not compile and was rewritten. One survived: the standing not listening for OneDrive's account. The exchange had always landed before the page's first look. The reconnect in the *a day on* test now holds the exchange three seconds, so the account arrives after that look and must be told; the mutant is killed.
 
 ## Not done, and why
 
