@@ -236,10 +236,10 @@ Electron itself:
   - **On a phone, two groups pass two screens on a real book:**
     - This book, 2.4–2.8 (Calendar and Timelines are most of it);
     - Story tools, 2.1–2.2 (Prose checks and Custom fields).
-  - **Recommended:** those two groups keep folding, on both sizes, so a section is folded in the same place whatever the
+  - **Those two groups keep folding, on both sizes, so a section is folded in the same place whatever the
     screen. The other groups lose it, and the stored fold state keeps only those groups' ids.
-  - **The other choice** is to split *When the story begins* and Calendar into a sixth group. That is a new group, and
-    D-1's list was settled, so it is the owner's to choose.
+  - **Settled by the owner: keep folding.** This book and Story tools fold their sections, on both sizes. The other
+    choice, splitting *When the story begins* and Calendar into a sixth group, was declined.
 - **Look is 1.7 phone screens for one setting.** A card for every theme stacks one per row on a phone. That is the
   section's own layout, not the grouping, so it is left for Part 5 or later, and noted here so it is not mistaken for a
   grouping problem.
