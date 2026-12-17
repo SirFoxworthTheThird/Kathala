@@ -71,7 +71,7 @@ export function FolderSyncIndicator({ worldId }: { worldId: string }) {
   if (!display) return null
 
   const Icon = ICONS[display]
-  const { short, detail, tone } = backupSummary({ state: display, lastSyncedAt: binding?.lastSyncedAt, exportedAt, now })
+  const { short, detail, tone } = backupSummary({ state: display, lastSyncedAt: binding?.lastSyncedAt, exportedAt, now, dropbox: binding?.place === 'dropbox' })
 
   return (
     <button

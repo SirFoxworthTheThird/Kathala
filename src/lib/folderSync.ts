@@ -7,7 +7,14 @@
 export interface FolderBinding {
   /** The world kept in the folder: a world on its own, or the series of a book in one (#698). */
   worldId: string
-  handle: FileSystemDirectoryHandle
+  /**
+   * Where the world is kept (#810): a folder on this machine (absent, as every
+   * binding before #810 is), or the Kathala app folder in the Dropbox account
+   * connected here.
+   */
+  place?: 'folder' | 'dropbox'
+  /** The folder, for a binding to one; absent for Dropbox. */
+  handle?: FileSystemDirectoryHandle
   fileName: string   // e.g. "My_World.pwk"
   lastSyncedAt: number // epoch ms, 0 if never synced
   /**
@@ -47,16 +54,20 @@ const DB_NAME    = 'pw-folder-sync'
 const STORE_NAME = 'bindings'
 /** The last copy this device and the folder both held, per world (#808): a merge's ancestor. */
 const ANCESTORS  = 'ancestors'
+/** Accounts with places that are not a folder here (#810): Dropbox's tokens. */
+export const ACCOUNTS = 'accounts'
 
-function openDb(): Promise<IDBDatabase> {
+/** The folder-sync database, for the stores beside the bindings. */
+export function openDb(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
-    // 2 adds the ancestors (#808). Each store is made only where missing, so a
-    // database at 1 keeps its bindings.
-    const req = indexedDB.open(DB_NAME, 2)
+    // 2 adds the ancestors (#808), 3 the accounts (#810). Each store is made
+    // only where missing, so a database at an earlier version keeps its bindings.
+    const req = indexedDB.open(DB_NAME, 3)
     req.onupgradeneeded = () => {
       const names = req.result.objectStoreNames
       if (!names.contains(STORE_NAME)) req.result.createObjectStore(STORE_NAME, { keyPath: 'worldId' })
       if (!names.contains(ANCESTORS)) req.result.createObjectStore(ANCESTORS, { keyPath: 'worldId' })
+      if (!names.contains(ACCOUNTS)) req.result.createObjectStore(ACCOUNTS, { keyPath: 'id' })
     }
     req.onsuccess = () => resolve(req.result)
     req.onerror   = () => reject(req.error)

@@ -22,3 +22,4 @@ are the lessons that are not, or not yet, rules.
 - [Time whole-book prose passes on a large cast, and re-measure review heuristics on the Library](recheck-prose-heuristics-and-big-casts.md) — Library, prose, performance, review
 - [A file someone imports by hand to get back must hold everything](a-way-back-file-must-be-whole.md) — sync, backup, import, format, pictures
 - [Simulated devices in one test share every per-browser store — give each its own](simulated-devices-share-a-browser.md) — sync, testing, IndexedDB
+- [A fake service must refuse what the real one refuses, or the tests pass on a client that cannot work](a-fake-must-refuse-what-the-service-refuses.md) — sync, testing, fakes, dropbox

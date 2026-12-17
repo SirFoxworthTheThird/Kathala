@@ -1,10 +1,10 @@
-import { saveFolderBinding, loadFolderBinding, clearFolderBinding, checkPermission, saveAncestor, loadAncestor, type FolderBinding } from '@/lib/folderSync'
+import { saveFolderBinding, loadFolderBinding, clearFolderBinding, saveAncestor, loadAncestor, type FolderBinding } from '@/lib/folderSync'
+import { hasAccess, transportOf } from '@/lib/syncPlaces'
 import { db, bibleOf } from '@/db/database'
 import { latestSeq } from '@/db/hooks/useOperations'
 import { resolveFolderSyncState, conflictCopyName, numberedName, planSyncAction, MERGED_UNSAVED, type FolderSyncState } from '@/lib/folderSyncState'
 import { fileWorld, sameWorldFile } from '@/lib/syncFile'
 import { SyncRevConflict, type SyncMeta, type SyncTransport, type WriteCondition } from '@/lib/syncTransport'
-import { folderTransport } from '@/lib/transports/folder'
 import { diffBlobs, hydrateSyncFile, MissingPictures } from '@/lib/blobSync'
 import { exportSyncData, exportSyncFiles, previewSyncFile } from './cloudSyncHelpers'
 import type { SyncBase } from '@/lib/exportImport'
@@ -20,8 +20,8 @@ import type { SyncBase } from '@/lib/exportImport'
  * place that is not a folder.
  */
 
-/** The place a binding keeps its world in. */
-export const transportOf = (binding: FolderBinding): SyncTransport => folderTransport(binding.handle)
+/** The place a binding keeps its world in: a folder, or Dropbox (#810, \`src/lib/syncPlaces.ts\`). */
+export { transportOf }
 
 /**
  * Write the world to its bound file: its uploaded pictures first, each only if
@@ -151,6 +151,7 @@ export async function loadSyncBinding(worldId: string): Promise<FolderBinding | 
   if (!own || !series) return null
   const adopted: FolderBinding = {
     worldId: key,
+    place: own.place,
     handle: own.handle,
     fileName: seriesFileName(series.name),
     lastSyncedAt: 0,
@@ -377,13 +378,23 @@ export type FolderFound =
   | { found: 'empty' | 'same' | 'differs'; binding: FolderBinding }
   | { found: 'other'; otherName: string | null; beside: string }
 
+/** Where a world is bound: a folder chosen here, or the connected Dropbox (#810). */
+export type SyncWhere = FileSystemDirectoryHandle | { place: 'dropbox' }
+
+/** A binding to \`where\`, as it starts: nothing written or read yet. */
+function freshBinding(key: string, where: SyncWhere, fileName: string): FolderBinding {
+  return 'place' in where && where.place === 'dropbox'
+    ? { worldId: key, place: 'dropbox', fileName, lastSyncedAt: 0 }
+    : { worldId: key, handle: where as FileSystemDirectoryHandle, fileName, lastSyncedAt: 0 }
+}
+
 export async function bindFolder(
   key: string,
-  handle: FileSystemDirectoryHandle,
+  where: SyncWhere,
   fileName: string,
-  transport: SyncTransport = folderTransport(handle),
+  transport: SyncTransport = transportOf(freshBinding(key, where, fileName)),
 ): Promise<FolderFound> {
-  const fresh: FolderBinding = { worldId: key, handle, fileName, lastSyncedAt: 0 }
+  const fresh = freshBinding(key, where, fileName)
   const file = await transport.readText(fileName)
   if (!file) {
     await saveFolderBinding(fresh)
@@ -417,8 +428,8 @@ export async function bindFolder(
 }
 
 /** Bind `fileName`, beside another world's file in the folder: a new file, so nothing is there to read. */
-export async function bindBeside(key: string, handle: FileSystemDirectoryHandle, fileName: string): Promise<FolderBinding> {
-  const binding: FolderBinding = { worldId: key, handle, fileName, lastSyncedAt: 0 }
+export async function bindBeside(key: string, where: SyncWhere, fileName: string): Promise<FolderBinding> {
+  const binding = freshBinding(key, where, fileName)
   await saveFolderBinding(binding)
   await saveAncestor(key, null)
   return binding
@@ -523,7 +534,7 @@ export async function autoSaveToFolder(worldId: string, options: SyncOptions = {
   if (!binding) return 'unbound'
   // Only proceed if the user already granted permission this session.
   // Auto-save cannot show a permission prompt (no user gesture).
-  if (!(await checkPermission(binding.handle))) return 'no-permission'
+  if (!(await hasAccess(binding))) return 'no-permission'
   if (inFlight.has(binding.worldId)) return 'busy'
   inFlight.add(binding.worldId)
   try {

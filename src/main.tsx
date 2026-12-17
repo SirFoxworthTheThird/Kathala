@@ -1,3 +1,5 @@
+// First, before the app and its router read the address: a return from Dropbox (#810).
+import './lib/dropboxReturn'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import './index.css'

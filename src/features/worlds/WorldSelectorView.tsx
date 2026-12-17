@@ -1,6 +1,8 @@
 import { useState, useRef, useMemo } from 'react'
 import faviconUrl from '/logo-128.png'
-import { Plus, Scroll, Upload, Sparkles, AlertCircle, FileText, BookOpen } from 'lucide-react'
+import { Plus, Scroll, Upload, Sparkles, AlertCircle, FileText, BookOpen, Cloud } from 'lucide-react'
+import { dropboxAvailable } from '@/lib/dropbox'
+import { OpenFromDropboxDialog } from './OpenFromDropboxDialog'
 import { useWorldsQuery } from '@/db/hooks/useWorlds'
 import { Button } from '@/components/ui/button'
 import { EmptyState } from '@/components/EmptyState'
@@ -99,6 +101,8 @@ export default function WorldSelectorView() {
     something you can act on.
   */
   const [importPromptOpen, setImportPromptOpen] = useState(false)
+  const dropbox = dropboxAvailable()
+  const [dropboxOpen, setDropboxOpen] = useState(false)
   const [importing, setImporting] = useState(false)
   const [importError, setImportError] = useState<string | null>(null)
   const importRef = useRef<HTMLInputElement>(null)
@@ -309,6 +313,13 @@ export default function WorldSelectorView() {
                   <FileText className="h-4 w-4" />
                   Import Manuscript
                 </Button>
+                {/* A world kept in Dropbox, onto a device that has none (#810). */}
+                {dropbox && (
+                  <Button variant="outline" onClick={() => setDropboxOpen(true)}>
+                    <Cloud className="h-4 w-4" />
+                    Open from Dropbox
+                  </Button>
+                )}
               </div>
             </div>
 
@@ -454,6 +465,13 @@ export default function WorldSelectorView() {
         onOpenChange={setDialogOpen}
         onCreated={(id) => navigate(`/worlds/${id}`)}
       />
+      {dropbox && (
+        <OpenFromDropboxDialog
+          open={dropboxOpen}
+          onOpenChange={setDropboxOpen}
+          onOpened={(id) => navigate(`/worlds/${id}`)}
+        />
+      )}
       <ImportManuscriptDialog
         open={manuscriptOpen}
         onOpenChange={setManuscriptOpen}

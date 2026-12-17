@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react'
-import { checkPermission, isFolderSyncSupported, type FolderBinding } from '@/lib/folderSync'
+import { isFolderSyncSupported, type FolderBinding } from '@/lib/folderSync'
+import { hasAccess } from '@/lib/syncPlaces'
+import { DROPBOX_ACCOUNT_EVENT, DropboxSignedOut, dropboxAvailable } from '@/lib/dropbox'
 import type { BackupState } from '@/lib/backupStanding'
 import { loadSyncBinding, readFolderSyncState } from './folderSyncRunner'
 
@@ -58,17 +60,19 @@ export function useFolderStanding(worldId: string | undefined): FolderStanding {
       if (stale()) return
       setBinding(b)
       setNow(Date.now())
-      if (!b) { setStanding(isFolderSyncSupported() ? 'unbacked' : 'unsupported'); return }
+      // Unbound: a place could be chosen here, a folder or Dropbox (#810), or none can.
+      if (!b) { setStanding(isFolderSyncSupported() || dropboxAvailable() ? 'unbacked' : 'unsupported'); return }
       // Permission can lapse between sessions, and auto-save then writes nothing.
-      if (!(await checkPermission(b.handle).catch(() => false))) {
+      if (!(await hasAccess(b))) {
         if (!stale()) setStanding('no-permission')
         return
       }
       try {
         const { state } = await readFolderSyncState(b.worldId, b)
         if (!stale()) setStanding(state)
-      } catch {
-        if (!stale()) setStanding(null)
+      } catch (e) {
+        // Dropbox refused the connection: paused, as a folder whose access lapsed is, and said so (#815 review).
+        if (!stale()) setStanding(e instanceof DropboxSignedOut ? 'no-permission' : null)
       }
     }
 
@@ -76,10 +80,13 @@ export function useFolderStanding(worldId: string | undefined): FolderStanding {
     const timer = setInterval(() => { void look() }, STANDING_POLL_MS)
     const told = () => { void look() }
     window.addEventListener(FOLDER_SYNC_EVENT, told)
+    // Dropbox connected or signed out of: a world kept there stands otherwise now, not in twenty seconds.
+    window.addEventListener(DROPBOX_ACCOUNT_EVENT, told)
     return () => {
       cancelled = true
       clearInterval(timer)
       window.removeEventListener(FOLDER_SYNC_EVENT, told)
+      window.removeEventListener(DROPBOX_ACCOUNT_EVENT, told)
     }
   }, [worldId])
 
