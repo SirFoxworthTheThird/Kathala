@@ -153,6 +153,109 @@ Each part ships as its own pull request into `development`, following `ship-chan
 - Count how the 60 specs reach Settings. The count shows whether one helper can carry most of them: `openSettings(page,
   sectionId)`, which goes to the group a section is in.
 
+#### Part 1, measured
+
+On `development` at `bb947ec`, in a production build (`VITE_E2E=1`), with a throwaway Playwright probe that was not
+kept. Each section's height is its `[data-settings-section]` box. A group's height is the sum of its sections, 40px
+between each (the page's `space-y-10`), and 70px for a title and scope line. One screen is the scroll area's height: 852px
+at 1280×900 and 796px at 390×844.
+
+**The books:**
+- a new, empty world;
+- *The Count of Monte Cristo* (large, one timeline, a calendar);
+- *Inferno* (Longfellow translation): seven timelines and a calendar;
+- *Moby-Dick*: three travel modes;
+- book two of a series made in the app.
+
+The Library books were measured as a writer sees them (reading mode off), and *Monte Cristo* again in reading mode.
+Dropbox and OneDrive were offered through the e2e client-id keys, and nothing was connected.
+
+**The page as it is now**, with the clouds offered:
+
+| | Laptop | Phone |
+|---|---|---|
+| Whole page, empty world | 4,410px | 5,465px |
+| Whole page, *Monte Cristo* | 5,023px | 6,433px |
+| Whole page, *Inferno* | 5,133px | 6,612px |
+| Section index | 107–110px, three rows | 43–44px, one row; two of its buttons lie under *Collapse all* |
+
+**The largest sections**, laptop / phone:
+- **Theme:** 724 / 1,282. It holds the app theme box and a card for every theme.
+- **Cloud Sync:**
+  - 674 / 801 with Dropbox, OneDrive and WebDAV offered;
+  - 722 / 801 on a series book, which says whose folder it is;
+  - 205–269 where none is offered.
+- **Prose checks:** 551–558 / 729–752.
+- **Calendar:** 274 / 274 empty; 475–491 / 584–653 on a book with one.
+- **Timelines:**
+  - 441 / 713 on *Inferno*;
+  - *When the story begins* is 201–233 / 297–305 with one timeline.
+- **Custom fields:** 386–402 / 452–468, with none defined: the templates and an *Add field* per kind.
+
+**Each proposed group, in screens** (laptop / phone):
+
+| Group | Empty world | *Monte Cristo* | *Inferno* | *Moby-Dick* |
+|---|---|---|---|---|
+| This book | 1.2 / 1.3 | 1.8 / 2.4 | 2.0 / 2.8 | 1.8 / 2.4 |
+| Story tools | 1.7 / 2.2 | 1.7 / 2.2 | 1.6 / 2.1 | 1.7 / 2.2 |
+| Backup & sharing, clouds offered | 1.2 / 1.5 | 1.3 / 1.7 | 1.3 / 1.6 | 1.3 / 1.6 |
+| Look | 0.9 / 1.7 | 0.9 / 1.7 | 0.9 / 1.7 | 0.9 / 1.7 |
+| Repair | 0.2 / 0.3 | 0.2 / 0.3 | 0.2 / 0.3 | 0.2 / 0.3 |
+
+App settings is about 0.3 / 0.4 of a screen, before the accounts move there.
+
+**Reading mode:**
+- **Monte Cristo** shows three sections: Reading mode (184 / 264), **Pictures** (184 / 248) and Theme.
+- **Pictures is shown to a reader**, since it sits outside the writer-only block in `WorldSettingsView`. D-1 said reading
+  mode leaves only This book and Look; it also leaves **Backup & sharing**, holding Pictures alone.
+
+**The desktop app**, measured with a stand-in for its spell-checker bridge (`window.electronAPI.spelling`), not in
+Electron itself:
+- **Spelling on this device** is 188 / 276.
+- **Neither cloud is offered** while that bridge is there, and neither is WebDAV: the page reads it as the desktop app,
+  where cloud sign-in is not offered. Cloud Sync is then 205–221px: the folder, and the .pwk export.
+- So in the desktop app, *Accounts on this device* (D-7) would have nothing to list.
+
+**How the 60 specs reach Settings:**
+- **Arriving:** every one goes to `/worlds/:id/settings`, 73 times in all, and none clicks its way there.
+- **Specs that name a section by its id:** 17.
+  - `#settings-cloud-sync` is named 40 times.
+  - `spelling` and `prose-checks` 3 times each.
+  - `world`, `pictures` and `calendar` twice each.
+  - `share` and `custom-fields` once each.
+- **The other 43 find what they want by its name on the page.** 22 of them press *Use reading mode*, and 11 work in the
+  Calendar.
+
+#### What the numbers settle
+
+- **D-6, the index: it goes.** The three rows of buttons (110px) exist because the page is fifteen sections long. A group
+  is its own page, so the list beside it (or the phone's list screen) does the index's work. The phone's *Collapse all*
+  overlap goes with it.
+- **D-6, folding.**
+  - **On a laptop, no group passes two screens.** *Inferno*'s This book reaches 2.0 exactly.
+  - **On a phone, two groups pass two screens on a real book:**
+    - This book, 2.4–2.8 (Calendar and Timelines are most of it);
+    - Story tools, 2.1–2.2 (Prose checks and Custom fields).
+  - **Recommended:** those two groups keep folding, on both sizes, so a section is folded in the same place whatever the
+    screen. The other groups lose it, and the stored fold state keeps only those groups' ids.
+  - **The other choice** is to split *When the story begins* and Calendar into a sixth group. That is a new group, and
+    D-1's list was settled, so it is the owner's to choose.
+- **Look is 1.7 phone screens for one setting.** A card for every theme stacks one per row on a phone. That is the
+  section's own layout, not the grouping, so it is left for Part 5 or later, and noted here so it is not mistaken for a
+  grouping problem.
+- **D-1, reading mode:**
+  - reading mode leaves three groups, not two: This book, **Backup & sharing** (Pictures alone) and Look;
+  - Part 2's reading-mode test asserts those three.
+- **D-7, the desktop app:**
+  - *Accounts on this device* is not shown where no cloud can be offered;
+  - a book's Cloud Sync there points nowhere new: it offers the folder, as now;
+  - Part 4's tests cover the absence and pair it with the browser's presence.
+- **The specs:**
+  - one helper, `openSettings(page, worldId, sectionId)`, carries all of them. It goes to the group a section id belongs
+    to (`/settings/<group>`), and returns the section's locator.
+  - The 43 that look things up by name need only the section id added, most of them `settings-reading-mode`.
+  - Part 2 changes their arrival, not their assertions.
+
 ### Part 2: groups and their pages
 
 - **Routes:** `settings/:group`, the side list on a laptop, the list screen on a phone, and a group's page.
