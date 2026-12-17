@@ -451,7 +451,7 @@ export async function worldCounts(key: string): Promise<{ chapters: number; scen
 }
 
 /** What sync did with one look at the folder. */
-export type AutoSaved = 'unbound' | 'no-permission' | 'busy' | 'in-sync' | 'remote-ahead' | 'pulled' | 'conflict-copy' | 'saved'
+export type AutoSaved = 'unbound' | 'no-permission' | 'busy' | 'in-sync' | 'remote-ahead' | 'pulled' | 'conflict-copy' | 'saved' | 'left-to-save'
 
 /** A look at the folder per world at a time: one already running is not started again beside it. */
 const inFlight = new Set<string>()
@@ -470,6 +470,13 @@ export interface SyncOptions {
    * whether it may still be taken (#808 review). Absent, as \`mayPull\` said.
    */
   stillMayPull?: () => boolean
+  /**
+   * Only take a newer copy, and write nothing (\`left-to-save\`). The look an
+   * open page takes on its own (\`useAutoFolderSync\`) leaves an edit here to
+   * auto-save, which waits for a pause in the writing, and a copy changed on
+   * both sides to that save or the next time the app is come back to.
+   */
+  pullOnly?: boolean
   /** The binding, for a test to give. */
   load?: (worldId: string) => Promise<FolderBinding | null>
   /** The place a binding keeps its world in, for a test to give. */
@@ -534,7 +541,7 @@ async function pullFromFolder(
  * this device's work goes to a side copy.
  */
 export async function autoSaveToFolder(worldId: string, options: SyncOptions = {}): Promise<AutoSaved> {
-  const { load = loadSyncBinding, transportFor = transportOf, mayPull = false, stillMayPull = () => mayPull } = options
+  const { load = loadSyncBinding, transportFor = transportOf, mayPull = false, stillMayPull = () => mayPull, pullOnly = false } = options
   const binding = await load(worldId)
   if (!binding) return 'unbound'
   // Only proceed if the user already granted permission this session.
@@ -543,13 +550,13 @@ export async function autoSaveToFolder(worldId: string, options: SyncOptions = {
   if (inFlight.has(binding.worldId)) return 'busy'
   inFlight.add(binding.worldId)
   try {
-    return await lookOnce(binding, transportFor(binding), mayPull, stillMayPull)
+    return await lookOnce(binding, transportFor(binding), mayPull, stillMayPull, pullOnly)
   } finally {
     inFlight.delete(binding.worldId)
   }
 }
 
-async function lookOnce(binding: FolderBinding, transport: SyncTransport, mayPull: boolean, stillMayPull: () => boolean): Promise<AutoSaved> {
+async function lookOnce(binding: FolderBinding, transport: SyncTransport, mayPull: boolean, stillMayPull: () => boolean, pullOnly: boolean): Promise<AutoSaved> {
   // Twice at most: a write the place refuses, because another device wrote in
   // between, is planned again from a fresh look rather than written over.
   for (let attempt = 0; ; attempt++) {
@@ -558,6 +565,7 @@ async function lookOnce(binding: FolderBinding, transport: SyncTransport, mayPul
     if (action === 'none') return 'in-sync'
     if (action === 'wait') return 'remote-ahead'
     if (action === 'auto-pull') return (await pullFromFolder(binding, transport, localSeq, stillMayPull)) ? 'pulled' : 'remote-ahead'
+    if (pullOnly) return 'left-to-save'
     if (action === 'conflict-copy' || attempt > 0) {
       // Both sides moved. Writing the bound file would destroy the other
       // device's work; writing nothing would strand this one. A side copy

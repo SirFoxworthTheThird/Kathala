@@ -429,6 +429,58 @@ describe.each(PLACES)('a world shared through $name', ({ make }) => {
     })
   })
 
+  // The look an open page takes on its own, every IDLE_PULL_MS: it takes a copy, and writes nothing.
+  async function idleLook(device: Device) {
+    const did = await autoSaveToFolder(W, { mayPull: true, pullOnly: true, load: async () => device.binding, transportFor: () => place.transport })
+    const stored = await loadFolderBinding(W)
+    if (stored) device.binding = { ...stored, handle: place.handle }
+    return did
+  }
+
+  it('the idle look takes a newer copy, as coming back does', async () => {
+    const { a, b } = await twoDevices()
+    tick()
+    await on(a, async () => { await updateEvent('ev-1', { title: 'The Reckoning' }); tick(); await look(a) })
+    tick()
+    await on(b, async () => {
+      expect(await idleLook(b)).toBe('pulled')
+      expect((await db.events.get('ev-1'))!.title).toBe('The Reckoning')
+      expect(await stateOf(b)).toBe('in-sync')
+      expect(await idleLook(b)).toBe('in-sync')
+    })
+  })
+
+  it('the idle look leaves an edit here to auto-save, and a copy changed on both sides alone', async () => {
+    const { a, b } = await twoDevices()
+    tick()
+    await on(b, async () => {
+      await updateEvent('ev-2', { title: 'B’s crossing' })
+      tick()
+      const before = place.read(FILE)
+      expect(await idleLook(b)).toBe('left-to-save')
+      expect(place.read(FILE)).toBe(before)
+      // Auto-save, after a pause in the writing, does write it.
+      expect(await look(b, false)).toBe('saved')
+      expect(JSON.parse(place.read(FILE)).events.find((e: { id: string }) => e.id === 'ev-2').title).toBe('B’s crossing')
+    })
+    tick()
+    // Both moved: A takes B's save, edits and saves; B edits again, unsaved.
+    await on(a, async () => { expect(await look(a)).toBe('pulled') })
+    tick()
+    await on(a, async () => { await updateEvent('ev-1', { title: 'A’s reckoning' }); tick(); expect(await look(a)).toBe('saved') })
+    tick()
+    await on(b, async () => {
+      await updateEvent('ev-2', { title: 'B again' })
+      tick()
+      expect(await stateOf(b)).toBe('conflict')
+      const before = place.read(FILE)
+      expect(await idleLook(b)).toBe('left-to-save')
+      expect(place.read(FILE)).toBe(before)
+      expect(b.binding.conflictFileName).toBeUndefined()
+      expect(await look(b)).toBe('conflict-copy')
+    })
+  })
+
   it('takes nothing on its own where what both last held is not known (#808)', async () => {
     const { a, b } = await twoDevices()
     tick()
