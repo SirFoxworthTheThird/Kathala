@@ -16,8 +16,12 @@
 Dropbox only lets a registered app connect. The owner creates one at dropbox.com/developers:
 - **Access:** "App folder", named Kathala, so files land in `/Apps/Kathala/`.
 - **Permissions:** `files.metadata.read`, `files.content.read` and `files.content.write`.
-- **Redirect URIs:** the published app's address (the GitHub Pages URL, with its trailing `/`) and `http://localhost:5173/` for development.
+- **Redirect URIs:** the published app's address, with its trailing `/`, and `http://localhost:5173/` for development. The app sends the page's address without `index.html`, so a page opened as `…/index.html` still matches `…/`.
+- **Permissions, again:** Sign out revokes the tokens (`auth/token/revoke`), which needs no extra scope.
 - **Build:** the app key goes into the build as `VITE_DROPBOX_CLIENT_ID`. The key is public by design under PKCE; there is no secret.
+  - **The released site** (Netlify) takes it from Netlify's environment settings.
+  - **The dev site** (GitHub Pages, `deploy-dev.yml`) takes it from the repository variable `DROPBOX_CLIENT_ID`; left unset, it offers no Dropbox.
+- **Where to turn it on:** an origin of its own. The tokens are kept in IndexedDB, which any page of the same origin can read. The Netlify site has its own; the GitHub Pages site shares `<owner>.github.io` with every other Pages project of the account, any of which could read the refresh token. So set the Pages variable only if no other Pages project there is untrusted, or give the dev site a custom domain first.
 
 Until then Dropbox is not shown anywhere: no key, no Dropbox. Browser tests set a key at run time in an e2e build only (`kathala-e2e-dropbox-client-id`), so only their spec sees Dropbox.
 
@@ -51,7 +55,7 @@ The CORS experiment on #809 measured that Google's endpoints answer a browser pa
 - Everything #807 and #808 built works over Dropbox unchanged: pictures under `blobs/`, the ancestor, automatic pull, conflict copies, Load.
 
 **Screens:**
-- **Cloud Sync** offers *Connect Dropbox*. Then: *Dropbox: connected as …*, *Keep in Dropbox* (read first, as a chosen folder is) and *Disconnect Dropbox*. A lost connection is *Backup paused*, with *Connect Dropbox* in place of *Grant access*.
+- **Cloud Sync** offers *Connect Dropbox*. Then: *Dropbox: connected as …*, *Keep in Dropbox* (read first, as a chosen folder is) and *Sign out of Dropbox* (named *Disconnect Dropbox* until the review: beside a kept world's own *Disconnect*, two Disconnects meant two things). A lost connection is *Backup paused*, with *Connect Dropbox* in place of *Grant access*.
 - **The world list** offers *Open from Dropbox*: the worlds in `Apps/Kathala`, newest first, without side copies.
   - **Opening one** brings it in with its pictures and keeps it there, recorded as a load is, so it reads *Up to date* at once. A first version compared the file with the import, which fills in defaults the file doesn't carry, and read *Newer copy in folder* (caught by the spec).
   - **A world already here** isn't brought in over itself; it's opened.
@@ -84,4 +88,54 @@ The CORS experiment on #809 measured that Google's endpoints answer a browser pa
 
 - **Run against the real Dropbox.** That needs the owner's app key (above).
 - **Uploads over 150 MB.** Dropbox wants an upload session for those; one `.pwk` with pictures kept apart is far smaller (1.2 MB for *Dracula*).
-- **Showing why a connection failed.** A failed exchange is written to the console, and the panel goes on offering *Connect Dropbox*.
+- **Signing in from an app installed to an iPhone's home screen.** The return is now kept in `localStorage` as well as `sessionStorage`, for a return into another browsing context. Whether iOS brings the reader back into the installed app at all is for a device to show, once there is an app key.
+
+## Review (#815)
+
+A second agent reviewed the PR at `29c1f47` and asked for changes. Each finding, what it was and what was done. Every fix has a test that fails without it (mutants below).
+
+1. **A revoked connection stopped backup without a word** (high). Access to Dropbox was read as "an account is saved here", and a refresh Dropbox refused threw but kept the account. So the standing read failed, the chip went away, the panel offered nothing, and auto-save failed silently. Now a refused refresh forgets the account, so everything reads it as gone. The standing reads a `DropboxSignedOut` as *Backup paused* too, and looks again whenever the account changes. Chip and panel say *no longer connected to Dropbox … Connect Dropbox*, not the folder's *Grant access*.
+2. **A refresh in flight undid a sign-out or a new sign-in** (medium). It saved the account it had read before the network wait. Now the account is written only if it is still the one the refresh was made for, read and written in one transaction. Calls that find the token run out together share one refresh (three made three before). Sign out also revokes the tokens at Dropbox, best effort.
+3. **The panel's messages were drawn only for a kept world** (medium). A failed *Keep in Dropbox* or sign-out said nothing. The status line now shows for a world kept nowhere yet.
+4. **Sign out could not be reached once a world was kept in Dropbox** (medium). On a phone, after *Open from Dropbox*, that was every world. The account is now shown wherever it is connected.
+5. **Nothing checked the PKCE verifier against its challenge** (test gap). The fake now issues a code at the authorize step for the challenge and address asked with, and exchanges it only for that verifier and that address. A mutant that sends the wrong challenge passed before; it is killed now.
+6. **The fake ignored `strict_conflict`** (test gap). It now behaves as Dropbox documents. Without `strict_conflict`, an update of a file deleted since is written again, and identical content at a stale rev is no conflict; with `autorename`, a conflict is renamed. Two transport tests need the strict mode.
+7. **Open from Dropbox of a series went to the series' own id** (low-medium), which opened the shared cast and maps as a book with no chapters. It now leaves the reader on the world list, as Import does.
+8. **A download without a readable `Dropbox-API-Result` read as no version** (suspected). Every copy would have carried no rev, and a newer file elsewhere never read as changed. Such a download is now refused.
+9. **Sign-in from an installed iOS app may not come back** (suspected). See *Not done*. The return is also kept in `localStorage`, and is stale after 15 minutes.
+10. **Tokens on a shared GitHub Pages origin** (suspected). See *Before it can be used*.
+
+**The smaller points:**
+- **The app key in the build.** The dev build now passes it from a repository variable.
+- **`…/index.html`.** It gives the same redirect address as `…/`.
+- **A return this device did not start** is taken off the address too, and said.
+- **A declined or failed sign-in** is said in the panel or the dialog, where it used to go only to the console.
+- **The Disconnect confirm** is worded for Dropbox.
+- **The series notice** shows on a phone.
+- **The dialog's comment** no longer claims a binding it does not make.
+- **Conflicted copies.** The Dropbox desktop app's own are left out of *Open from Dropbox*.
+- **`listDropboxWorlds`.** Its paging and its 401 retry are tested.
+- **Reconnecting.** It reads *Up to date* at once, not at the next 20-second look.
+
+**Found while fixing:**
+- **The save-beside offer on a phone.** It was drawn only where there is a folder picker, so on a phone *Keep in Dropbox* into a Dropbox already holding another world under the name did nothing visible. It is drawn wherever the offer stands now.
+- **A vacuous browser check.** Its *Up to date* also matched the phone blurb's "up to date on every device", so it moved on before the save. It is exact now.
+
+**Tests added:**
+- **`dropboxAuth.test.ts`:**
+  - the wrong verifier and the wrong address refused;
+  - a refused refresh forgetting the account;
+  - a sign-out and a new sign-in each made while a refresh waits;
+  - one refresh for three calls;
+  - revoke on sign-out, offline included;
+  - the return from `localStorage`, stale, unmatched, said once;
+  - `index.html`.
+- **`dropboxTransport.test.ts`:** the two strict conflicts, a download without its rev, desktop conflicted copies, listing pages and the 401 retry.
+- **`backupStanding.test.ts`:** the chip's words for Dropbox.
+- **`e2e/dropboxSync.spec.ts`:**
+  - revoked and connected again, on the same world;
+  - signed out of before and after keeping;
+  - a declined sign-in;
+  - the save-beside offer with no folder picker;
+  - a series opened from Dropbox, on a browser with no picker.
+
