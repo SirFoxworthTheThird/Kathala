@@ -5,6 +5,8 @@ import { FakeFolder, setFolderClock } from '@/test/fakeFolder'
 import { MemoryTransport } from '@/test/memoryTransport'
 import { FakeDropbox } from '@/test/fakeDropbox'
 import { dropboxTransport } from '@/lib/transports/dropbox'
+import { FakeWebdav } from '@/test/fakeWebdav'
+import { webdavTransport } from '@/lib/transports/webdav'
 
 /**
  * The contract every synced place meets (#807), held over the folder transport
@@ -24,6 +26,14 @@ const PLACES: Array<{ name: string; make: () => { transport: SyncTransport; fold
       const d = new FakeDropbox()
       d.now = () => clock
       return { transport: dropboxTransport(async () => d.accessToken, d.fetch) }
+    },
+  },
+  {
+    name: 'a WebDAV server',
+    make: () => {
+      const w = new FakeWebdav()
+      w.now = () => clock
+      return { transport: webdavTransport(async () => ({ id: 'webdav', url: w.root, username: w.username, password: w.password }), w.fetch) }
     },
   },
 ]

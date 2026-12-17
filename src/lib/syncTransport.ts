@@ -30,6 +30,13 @@ export interface SyncMeta {
   rev: string
 }
 
+/**
+ * The place refused this device: a Dropbox connection gone, a WebDAV password
+ * changed or revoked. Read as *Backup paused*, which asks the reader to connect
+ * again, rather than as a place that could not be read (#809).
+ */
+export class PlaceRefused extends Error {}
+
 /** A write refused because the file is no longer the version the writer expected. */
 export class SyncRevConflict extends Error {
   constructor(name: string) {

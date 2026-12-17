@@ -1,8 +1,10 @@
 import { useState, useRef, useMemo } from 'react'
 import faviconUrl from '/logo-128.png'
-import { Plus, Scroll, Upload, Sparkles, AlertCircle, FileText, BookOpen, Cloud } from 'lucide-react'
+import { Plus, Scroll, Upload, Sparkles, AlertCircle, FileText, BookOpen, Cloud, Server } from 'lucide-react'
 import { dropboxAvailable } from '@/lib/dropbox'
 import { OpenFromDropboxDialog } from './OpenFromDropboxDialog'
+import { OpenFromServerDialog } from './OpenFromServerDialog'
+import { webdavAvailable } from '@/lib/webdav'
 import { useWorldsQuery } from '@/db/hooks/useWorlds'
 import { Button } from '@/components/ui/button'
 import { EmptyState } from '@/components/EmptyState'
@@ -103,6 +105,9 @@ export default function WorldSelectorView() {
   const [importPromptOpen, setImportPromptOpen] = useState(false)
   const dropbox = dropboxAvailable()
   const [dropboxOpen, setDropboxOpen] = useState(false)
+  // A WebDAV server of the reader's own (#809): in every browser, not the desktop app.
+  const webdav = webdavAvailable()
+  const [serverOpen, setServerOpen] = useState(false)
   const [importing, setImporting] = useState(false)
   const [importError, setImportError] = useState<string | null>(null)
   const importRef = useRef<HTMLInputElement>(null)
@@ -320,6 +325,13 @@ export default function WorldSelectorView() {
                     Open from Dropbox
                   </Button>
                 )}
+                {/* A world kept on a WebDAV server of the reader's own, onto a device that has none (#809). */}
+                {webdav && (
+                  <Button variant="outline" onClick={() => setServerOpen(true)}>
+                    <Server className="h-4 w-4" />
+                    Open from a WebDAV server
+                  </Button>
+                )}
               </div>
             </div>
 
@@ -469,6 +481,13 @@ export default function WorldSelectorView() {
         <OpenFromDropboxDialog
           open={dropboxOpen}
           onOpenChange={setDropboxOpen}
+          onOpened={(id) => navigate(`/worlds/${id}`)}
+        />
+      )}
+      {webdav && (
+        <OpenFromServerDialog
+          open={serverOpen}
+          onOpenChange={setServerOpen}
           onOpened={(id) => navigate(`/worlds/${id}`)}
         />
       )}

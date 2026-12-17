@@ -1,6 +1,8 @@
 import 'fake-indexeddb/auto'
 import { describe, it, expect, beforeEach } from 'vitest'
-import { askAccess, hasAccess, isDropbox, placeName, transportOf } from '@/lib/syncPlaces'
+import { askAccess, hasAccess, isDropbox, isWebdav, placeName, transportOf } from '@/lib/syncPlaces'
+import { clearWebdavAccount, saveWebdavAccount } from '@/lib/webdav'
+import { FakeWebdav } from '@/test/fakeWebdav'
 import { clearDropboxAccount, saveDropboxAccount } from '@/lib/dropbox'
 import type { FolderBinding } from '@/lib/folderSync'
 import { FakeFolder } from '@/test/fakeFolder'
@@ -14,7 +16,7 @@ import { FakeFolder } from '@/test/fakeFolder'
 const dropbox: FolderBinding = { worldId: 'w', place: 'dropbox', fileName: 'Thaw.pwk', lastSyncedAt: 0 }
 const folder = (): FolderBinding => ({ worldId: 'w', handle: new FakeFolder().handle, fileName: 'Thaw.pwk', lastSyncedAt: 0 })
 
-beforeEach(async () => { await clearDropboxAccount(async () => new Response(null)) })
+beforeEach(async () => { await clearDropboxAccount(async () => new Response(null)); await clearWebdavAccount() })
 
 describe('a Dropbox place', () => {
   it('may be reached while the account is connected here, and not once it is not', async () => {
@@ -49,3 +51,43 @@ describe('a folder place', () => {
     expect(() => transportOf(b)).toThrow('Choose it again.')
   })
 })
+
+describe('a WebDAV place (#809)', () => {
+  const url = 'https://cloud.example.org/remote.php/dav/files/ana/Kathala/'
+  const server: FolderBinding = { worldId: 'w', place: 'webdav', url, fileName: 'Thaw.pwk', lastSyncedAt: 0 }
+
+  it('may be reached while its own server is set up here, and not another', async () => {
+    expect(await hasAccess(server)).toBe(false)
+    await saveWebdavAccount({ id: 'webdav', url, username: 'ana', password: 'p' })
+    expect(await hasAccess(server)).toBe(true)
+    expect(await askAccess(server)).toBe(true)
+    // The same folder written another way — the host's case, an escape, no trailing slash — is the same server (#816 review).
+    await saveWebdavAccount({ id: 'webdav', url: 'https://Cloud.Example.org/remote.php/dav/files/ana/Kathala', username: 'ana', password: 'p' })
+    expect(await hasAccess(server)).toBe(true)
+    // Another server set up here: this world's is not reached, nor written to.
+    await saveWebdavAccount({ id: 'webdav', url: 'https://other.example.org/dav/', username: 'ana', password: 'p' })
+    expect(await hasAccess(server)).toBe(false)
+    expect(await askAccess(server)).toBe(false)
+  })
+
+  it('is reached over WebDAV, at its own server only, and named by it', async () => {
+    expect(isWebdav(server)).toBe(true)
+    expect(isDropbox(server)).toBe(false)
+    expect(transportOf(server).kind).toBe('webdav')
+    expect(placeName(server)).toBe('WebDAV · cloud.example.org/remote.php/dav/files/ana/Kathala')
+    const w = new FakeWebdav(url)
+    const realFetch = globalThis.fetch
+    globalThis.fetch = w.fetch
+    try {
+      await saveWebdavAccount({ id: 'webdav', url: 'https://other.example.org/dav/', username: w.username, password: w.password })
+      await expect(transportOf(server).readMeta('Thaw.pwk')).rejects.toThrow(/refused/)
+      expect(w.calls).toEqual([])
+      await saveWebdavAccount({ id: 'webdav', url, username: w.username, password: w.password })
+      w.put('Thaw.pwk', 'text')
+      expect((await transportOf(server).readText('Thaw.pwk'))!.text).toBe('text')
+    } finally {
+      globalThis.fetch = realFetch
+    }
+  })
+})
+

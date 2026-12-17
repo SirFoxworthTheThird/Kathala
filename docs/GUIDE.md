@@ -230,7 +230,9 @@ have:
   a world from a draft. Where Kathala is set up for Dropbox, **Open from Dropbox**
   brings in a world you keep there — on a phone, say — and keeps it there from
   then on (see [Cloud Sync](#cloud-sync)). A series comes in whole, every book
-  in it, and you stay on the world list, where its books now are.
+  in it, and you stay on the world list, where its books now are. **Open from a
+  WebDAV server** does the same for a server of your own, and sets the server up
+  first on a device that has none.
 
 Most books keep their maps and cover art on the web rather than inside the file,
 so the card says **Pictures load from the web** — the book itself works offline,
@@ -6262,6 +6264,53 @@ top bar's backup chip and the panel say **Backup paused**, and the panel offers
 stopped. Dropbox is not offered in the desktop app, which keeps a folder instead.
 
 ![Cloud Sync keeping a world in Dropbox](images/169-sync-dropbox.png)
+
+**Keeping a world on a server of your own (WebDAV).** In a browser — not the
+desktop app, which keeps a folder, a mounted server among them — the panel also
+offers **Your own server (WebDAV)**. It is for a server you run, or one whose
+owner lets Kathala's address in: a web page can only talk to a server that
+allows it (CORS), and most hosted services do not — of ten measured, only one
+did, and a Nextcloud does only with the WebAppPassword app. So try it first.
+
+**Set up a server…** asks for the folder's address (it starts with `https://`;
+Kathala reaches a server over nothing else), a username and an **app password**.
+Kathala keeps the password on this device so it can save on its own, so make an
+app password for it on your server, one you can revoke there without changing
+your own. **Test connection** checks what Kathala needs, and says which it does
+not get: that the server lets this page in, takes the password, lets this user
+write to the folder, and keeps to a file's version when writing and reading —
+the guards that stop one device writing over, or reading past, another's copy.
+It leaves a small file, `.kathala-check`, in the folder. **Connect** tests and
+then keeps the server; **Keep on this server** keeps the world there, read first
+as a chosen folder is, and from then on everything below works the same.
+**Forget server** forgets the address and password on this device; nothing on
+the server is deleted.
+
+Kathala keeps one server set up at a time; connecting to another pauses the
+worlds kept on the first, and the form says so. When a world is paused, the
+chip and the panel say **Backup paused** and why: the server stopped taking the
+password — changed, or revoked — and **Enter the password again** opens the form
+with the rest filled in; the world is kept on another server than the one set up
+here, and **Connect to this world's server** opens it for that one; or the
+server takes the password but does not let this user write to the folder, which
+is put right in the folder's sharing on the server, not here. On a device with
+no world, **Open from a WebDAV server** does the same: it asks for a refused
+password again, and offers **Change server…** and **Forget server**.
+
+For the server's owner, the browser needs these on the folder's address,
+answered to an `OPTIONS` request without asking for a password:
+
+| Header | Value |
+|---|---|
+| `Access-Control-Allow-Origin` | Kathala's address, e.g. `https://kathala.netlify.app` (or `*`) |
+| `Access-Control-Allow-Methods` | `GET, PUT, PROPFIND, MKCOL, OPTIONS` |
+| `Access-Control-Allow-Headers` | `Authorization, Depth, Content-Type, If-Match, If-None-Match` |
+
+List `Authorization` by name: the standard does not let
+`Access-Control-Allow-Headers: *` cover it, and a browser that keeps to the
+standard then refuses the password.
+
+![Setting up a WebDAV server in Cloud Sync](images/170-sync-webdav.png)
 
 **Choosing a folder reads it first.** Setting up a second machine usually means
 choosing the folder the first one already saves to, so Kathala looks before it

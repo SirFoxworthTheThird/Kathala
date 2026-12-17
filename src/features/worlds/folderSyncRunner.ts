@@ -151,8 +151,10 @@ export async function loadSyncBinding(worldId: string): Promise<FolderBinding | 
   if (!own || !series) return null
   const adopted: FolderBinding = {
     worldId: key,
+    // The whole place, as the book had it: a WebDAV server's address too, or the series could reach nothing (#816 review).
     place: own.place,
     handle: own.handle,
+    url: own.url,
     fileName: seriesFileName(series.name),
     lastSyncedAt: 0,
     lastSyncedSeq: await syncVersion(key),
@@ -379,13 +381,13 @@ export type FolderFound =
   | { found: 'other'; otherName: string | null; beside: string }
 
 /** Where a world is bound: a folder chosen here, or the connected Dropbox (#810). */
-export type SyncWhere = FileSystemDirectoryHandle | { place: 'dropbox' }
+export type SyncWhere = FileSystemDirectoryHandle | { place: 'dropbox' } | { place: 'webdav'; url: string }
 
 /** A binding to \`where\`, as it starts: nothing written or read yet. */
 function freshBinding(key: string, where: SyncWhere, fileName: string): FolderBinding {
-  return 'place' in where && where.place === 'dropbox'
-    ? { worldId: key, place: 'dropbox', fileName, lastSyncedAt: 0 }
-    : { worldId: key, handle: where as FileSystemDirectoryHandle, fileName, lastSyncedAt: 0 }
+  if ('place' in where && where.place === 'dropbox') return { worldId: key, place: 'dropbox', fileName, lastSyncedAt: 0 }
+  if ('place' in where && where.place === 'webdav') return { worldId: key, place: 'webdav', url: where.url, fileName, lastSyncedAt: 0 }
+  return { worldId: key, handle: where as FileSystemDirectoryHandle, fileName, lastSyncedAt: 0 }
 }
 
 export async function bindFolder(

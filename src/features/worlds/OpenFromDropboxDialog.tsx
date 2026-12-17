@@ -8,7 +8,8 @@ import { DROPBOX_ACCOUNT_EVENT, loadDropboxAccount, startDropboxSignIn, takeDrop
 import { dropboxTransport, listDropboxWorlds } from '@/lib/transports/dropbox'
 import { hydrateSyncFile } from '@/lib/blobSync'
 import { fileWorld } from '@/lib/syncFile'
-import { bindBeside, markPulled } from './folderSyncRunner'
+import { bindBeside, markPulled, type SyncWhere } from './folderSyncRunner'
+import type { SyncTransport } from '@/lib/syncTransport'
 import { announceFolderSync } from './useFolderStanding'
 
 /**
@@ -35,10 +36,18 @@ interface Props {
 }
 
 /** Bring a world kept in Dropbox in, and keep it there. Gives the world's id. */
-export async function openFromDropbox(name: string): Promise<{ worldId: string; already: boolean; series: boolean }> {
-  const transport = dropboxTransport()
+export function openFromDropbox(name: string): Promise<{ worldId: string; already: boolean; series: boolean }> {
+  return openKept(name, dropboxTransport(), { place: 'dropbox' })
+}
+
+/**
+ * Bring a world kept in a place in, and keep it there (#810, #809): Dropbox,
+ * or a WebDAV server. Gives the world's id, whether it was here already, and
+ * whether the file was a series'.
+ */
+export async function openKept(name: string, transport: SyncTransport, where: SyncWhere): Promise<{ worldId: string; already: boolean; series: boolean }> {
   const file = await transport.readText(name)
-  if (!file) throw new Error(`“${name}” is no longer in Dropbox.`)
+  if (!file) throw new Error(`“${name}” is no longer there.`)
   const held = fileWorld(file.text)
   if (!held) throw new Error(`“${name}” is not a world Kathala can read.`)
   const lib = await import('@/lib/exportImport')
@@ -53,7 +62,7 @@ export async function openFromDropbox(name: string): Promise<{ worldId: string; 
   // file it read. Recorded as a load records it — the version read, and the file
   // as the ancestor — rather than compared again, since the import fills in
   // defaults the file does not spell out.
-  const binding = await bindBeside(worldId, { place: 'dropbox' }, name)
+  const binding = await bindBeside(worldId, where, name)
   await markPulled(worldId, binding, { pulled: { text, raw: file.text, meta: file.meta } }, transport)
   announceFolderSync()
   return { worldId, already: false, series }
