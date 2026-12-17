@@ -192,3 +192,23 @@ A second agent reviewed the PR at `768e095` and found no data loss against the f
   - a sign-out said as one;
   - Open from OneDrive refusing a OneDrive that would write over a newer copy, then opening once it would not.
 
+**Mutants:** 19 against the review fixes, all killed in the end; one was rewritten first because it did not compile.
+- **Unit:**
+  - a stale return matching no cloud, or exchanged;
+  - each guard step gone;
+  - no throttling wait;
+  - a raw base64 decode;
+  - the empty-rev fallback made unconditional;
+  - a download 404 failing;
+  - a missing folder's list throwing;
+  - `blobs/` failing for good;
+  - no `sub` kept;
+  - a sign-out not remembered;
+  - any account reaching a world, and the transport ignoring the account;
+  - a series dropping the account;
+  - the chip's sign-out words.
+- **Browser:**
+  - Open without the guard;
+  - Keep without the account;
+  - another account read as Microsoft's day.
+
