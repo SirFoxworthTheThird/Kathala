@@ -6205,7 +6205,11 @@ the folder's copy holds before anything is applied.
 Kathala — switching back to its tab or window, unlocking your phone, coming back
 online — it looks at the folder. If another device has saved a newer copy and
 you have changed nothing here since the two last matched, Kathala takes it
-without asking, and the panel and top bar say **Up to date**. It does not do
+without asking, and the panel and top bar say **Up to date**. It also looks
+every 20 seconds while Kathala stays open and on screen, so a device left on a
+page — the Manuscript on a second monitor, a phone open beside you — catches up
+without your leaving it; that look only takes a newer copy, and leaves your own
+changes to the save half a minute after you stop. It does not do
 this while you are typing: with the cursor in a field, or a scene's prose not
 yet saved, it waits and looks again shortly after. Like **Load**, taking the
 newer copy starts **Undo** afresh. If you *have* changed something here too,
@@ -6435,7 +6439,7 @@ words as the top bar:
 | **Not saved yet** | *Not saved yet* | Nothing of this world's is in the folder yet; the first save writes it. |
 | **Up to date** | *Backed up* and when | The folder holds the same version as this device. |
 | **Unsaved changes** | *Saving — last* and when | You have edits the folder hasn't received yet; auto-save sends them. |
-| **Newer copy in folder** | *Newer copy in folder* | Another device saved to this folder. Taken on its own when you come back to Kathala with nothing changed here; **Load** to take it now. |
+| **Newer copy in folder** | *Newer copy in folder* | Another device saved to this folder. Taken on its own, with nothing changed here, when you come back to Kathala or within 20 seconds while it is open on screen; **Load** to take it now. |
 | **Saved to a conflict copy** | *Conflict copy saved* | You edited here *and* another device saved — see below. |
 | **Backup paused** | *Backup paused* | The browser no longer lets Kathala at the folder — see below. |
 

@@ -80,7 +80,9 @@ test.describe('Automatic sync with the folder (#808)', () => {
     await savedWorld(page)
     const sync = page.locator('#settings-cloud-sync')
     await otherDeviceWrites(page, { description: 'a smuggler' })
-    // Not taken while nobody has come back: the panel sees it waiting.
+    // Not taken while nobody has come back: the panel sees it waiting. (The
+    // idle look is off under a driven browser unless a spec sets it; the test
+    // after this one is about it.)
     await expect(sync.getByText('Newer copy in folder')).toBeVisible({ timeout: 30_000 })
     expect((await ana(page))?.description).toBe('a ferrywoman')
 
@@ -88,6 +90,51 @@ test.describe('Automatic sync with the folder (#808)', () => {
     await expect.poll(async () => (await ana(page))?.description).toBe('a smuggler')
     await expect(sync.getByText('Up to date')).toBeVisible()
     await expect(page.getByRole('dialog', { name: 'Load from folder' })).toHaveCount(0)
+  })
+
+  test('a page left open takes a newer copy on its own; not while hidden, nor while someone is writing', async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem('kathala-e2e-idle-pull-ms', '1000'))
+    await savedWorld(page)
+    const sync = page.locator('#settings-cloud-sync')
+    const seen = (state: 'hidden' | 'visible') => page.evaluate((v) => Object.defineProperty(document, 'visibilityState', { value: v, configurable: true }), state)
+
+    // Hidden, as an app left in a phone's background: nothing taken.
+    await seen('hidden')
+    await otherDeviceWrites(page, { description: 'a smuggler' })
+    await page.waitForTimeout(4_000)
+    expect((await ana(page))?.description).toBe('a ferrywoman')
+
+    // Shown again, with nothing said to the page, and someone typing in a field: nothing taken.
+    const field = page.getByRole('main').getByRole('textbox').first()
+    await field.focus()
+    await seen('visible')
+    await page.waitForTimeout(4_000)
+    expect((await ana(page))?.description).toBe('a ferrywoman')
+
+    // Nobody writing: the idle look takes it, with no event to wake it.
+    await field.blur()
+    await expect.poll(async () => (await ana(page))?.description, { timeout: 10_000 }).toBe('a smuggler')
+    await expect(sync.getByText('Up to date')).toBeVisible()
+  })
+
+  test('the idle look writes nothing: an edit here is left to auto-save, or to coming back', async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem('kathala-e2e-idle-pull-ms', '1000'))
+    const worldId = await savedWorld(page)
+    const inFile = () => page.evaluate(async () => {
+      const dir = await (await navigator.storage.getDirectory()).getDirectoryHandle('sync')
+      return (await (await dir.getFileHandle('Thaw.pwk')).getFile()).text()
+    })
+    await page.evaluate(async (w) => {
+      const db = (window as { __pwdb?: never }).__pwdb as unknown as Db
+      await db.characters.update('ana', { name: 'Ana Ferreira', updatedAt: Date.now() })
+      await db.operations.put({ id: `op-${Date.now()}`, worldId: w, seq: 900_000, entityType: 'character', entityId: 'ana', op: 'update', at: Date.now() })
+    }, worldId)
+    // Several idle looks, well inside auto-save's pause: nothing written.
+    await page.waitForTimeout(5_000)
+    expect(await inFile()).not.toContain('Ana Ferreira')
+    // Come back to: written.
+    await comeBack(page)
+    await expect.poll(inFile).toContain('Ana Ferreira')
   })
 
   test('nothing is taken while a field has focus or prose is owed, and it is once nobody is writing', async ({ page }) => {
