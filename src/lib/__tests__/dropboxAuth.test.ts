@@ -2,7 +2,7 @@ import 'fake-indexeddb/auto'
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import {
   codeChallenge, dropboxAvailable, dropboxToken, finishDropboxSignIn, loadDropboxAccount, saveDropboxAccount,
-  clearDropboxAccount, takeDropboxReturn, DropboxSignedOut, redirectUri, noteDropbox, takeDropboxNotice,
+  clearDropboxAccount, takeDropboxReturn, DropboxSignedOut, redirectUri, noteDropbox, takeDropboxNotice, DROPBOX_ACCOUNT_EVENT,
 } from '@/lib/dropbox'
 import { hasAccess } from '@/lib/syncPlaces'
 import { FakeDropbox } from '@/test/fakeDropbox'
@@ -195,6 +195,23 @@ describe('the tokens', () => {
     h.release()
     expect(await asked).toBe('other-access')
     expect(await loadDropboxAccount()).toMatchObject({ refreshToken: 'refresh-other', accessToken: 'other-access', name: 'Other' })
+  })
+
+  it('says the account changed when it is connected or forgotten, and not when only its token is renewed', async () => {
+    let told = 0
+    const count = () => { told++ }
+    window.addEventListener(DROPBOX_ACCOUNT_EVENT, count)
+    try {
+      await saveDropboxAccount({ id: 'dropbox', refreshToken: 'refresh-1', accessToken: 'old', expiresAt: 0 })
+      expect(told).toBe(1)
+      await dropboxToken(false, d.fetch)
+      expect((await loadDropboxAccount())!.accessToken).toBe(d.accessToken)
+      expect(told).toBe(1)
+      await clearDropboxAccount(d.fetch)
+      expect(told).toBe(2)
+    } finally {
+      window.removeEventListener(DROPBOX_ACCOUNT_EVENT, count)
+    }
   })
 
   it('refreshes once for calls that find the token run out together', async () => {

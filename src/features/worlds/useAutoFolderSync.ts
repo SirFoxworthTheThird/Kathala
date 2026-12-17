@@ -89,7 +89,8 @@ export function useAutoFolderSync(worldId: string | undefined) {
         if (['saved', 'conflict-copy', 'pulled'].includes(did)) announceFolderSync()
         if (did === 'remote-ahead' && !mayPull && !gone) retry = setTimeout(() => { void look() }, PULL_RETRY_MS)
       } catch {
-        // As auto-save: the world is committed here, and the panel shows where the folder stands.
+        // As auto-save: the world is committed here, and the panel shows where the folder stands — told now.
+        announceFolderSync()
       }
     }
     const shown = () => { if (document.visibilityState === 'visible') void look() }
@@ -122,7 +123,10 @@ export function useAutoFolderSync(worldId: string | undefined) {
         if (['saved', 'conflict-copy'].includes(await autoSaveToFolder(worldId))) announceFolderSync()
       } catch {
         // A failed auto-save is not silent data loss: the world is already
-        // committed locally, and the panel shows the folder is behind.
+        // committed locally, and the panel shows the folder is behind. Told
+        // now, not at the standing's next look twenty seconds on: a refusal
+        // from Dropbox reads as Backup paused at once (#815 review).
+        announceFolderSync()
       }
     }, DEBOUNCE_MS)
 

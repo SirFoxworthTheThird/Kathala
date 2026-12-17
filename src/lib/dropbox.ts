@@ -215,7 +215,7 @@ export async function saveDropboxAccount(account: DropboxAccount): Promise<void>
  * Disconnect or a new sign-in made while it waited was undone by it (#815
  * review). Gives whether it was written.
  */
-async function swapAccount(still: (now: DropboxAccount | null) => boolean, next: DropboxAccount | null): Promise<boolean> {
+async function swapAccount(still: (now: DropboxAccount | null) => boolean, next: DropboxAccount | null, announce = true): Promise<boolean> {
   const db = await openDb()
   const done = await new Promise<boolean>((resolve, reject) => {
     const tx = db.transaction(ACCOUNTS, 'readwrite')
@@ -231,7 +231,7 @@ async function swapAccount(still: (now: DropboxAccount | null) => boolean, next:
     tx.oncomplete = () => { db.close(); resolve(wrote) }
     tx.onerror = () => { db.close(); reject(tx.error) }
   })
-  if (done) announceDropbox()
+  if (done && announce) announceDropbox()
   return done
 }
 
@@ -293,7 +293,14 @@ async function refresh(account: DropboxAccount, fetchFn: typeof fetch): Promise<
   if (!res.ok) throw new Error(`Dropbox could not be reached (${res.status}).`)
   const t = await res.json() as { access_token: string; expires_in: number }
   const next = { ...account, accessToken: t.access_token, expiresAt: Date.now() + (t.expires_in - 60) * 1000 }
-  if (await swapAccount(same, next)) return next.accessToken
+  /*
+    Not announced: the same account with a new token is no change to anyone
+    reading the account. Announced, every reader of the standing looked again,
+    and a look that renewed the token announced again — where Dropbox renewed
+    and still refused, the looks never settled, and the chip kept saying
+    *Backed up* (#815 review).
+  */
+  if (await swapAccount(same, next, false)) return next.accessToken
   return CHANGED
 }
 

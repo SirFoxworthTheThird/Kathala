@@ -39,6 +39,8 @@ export class FakeDropbox {
   readonly calls: string[] = []
   accessToken = 'access-1'
   refreshToken = 'refresh-1'
+  /** Refuse every file request, whatever the token: a connection that renews and still is not let in. */
+  refusesFiles = false
   /** How many entries a listing gives per page, so a test can make it page. */
   pageSize = 1000
   /** Codes the token endpoint has exchanged, and the verifier each was exchanged with. */
@@ -107,7 +109,7 @@ export class FakeDropbox {
       return json(400, { error: 'unsupported_grant_type' })
     }
 
-    if (req.headers.authorization !== `Bearer ${this.accessToken}`) {
+    if (req.headers.authorization !== `Bearer ${this.accessToken}` || (this.refusesFiles && !url.pathname.includes('/users/'))) {
       this.calls.push(`401 ${url.pathname}`)
       return json(401, { error_summary: 'expired_access_token/', error: { '.tag': 'expired_access_token' } })
     }

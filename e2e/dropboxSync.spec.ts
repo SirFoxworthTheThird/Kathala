@@ -172,6 +172,30 @@ test.describe('Dropbox (#810)', () => {
     await expect(chip).toHaveAccessibleName('Backup: Backed up just now')
   })
 
+  /*
+    Where Dropbox renews the token and still refuses it, the account stays
+    here — it renewed — and the standing reads the refusal itself as paused.
+    Read as "could not tell", the chip went away and the panel said nothing,
+    as with a revoked connection (#815 review).
+  */
+  test('a connection Dropbox renews and still refuses pauses backup and says so', async ({ page }) => {
+    const dropbox = await withDropbox(page)
+    await world(page)
+    await keptInDropbox(page)
+    const sync = page.locator('#settings-cloud-sync')
+    const chip = page.getByRole('button', { name: /^Backup: / })
+    await expect(chip).toHaveAccessibleName('Backup: Backed up just now')
+    dropbox.refusesFiles = true
+    await comeBack(page)
+    await expect(chip).toHaveAccessibleName('Backup: Backup paused')
+    await expect(sync.getByText('Kathala is no longer connected to Dropbox, so nothing is saved there. Connect Dropbox to carry on.')).toBeVisible()
+    expect(dropbox.calls).toContain('oauth2/token refresh_token')
+    // And it settles: renewing a token is no change of account, so it does not set every reader looking again.
+    const settled = dropbox.calls.length
+    await page.waitForTimeout(3000)
+    expect(dropbox.calls.slice(settled).filter((c) => c.startsWith('oauth2/token'))).toEqual([])
+  })
+
   test('Dropbox can be signed out of before a world is kept there and after, and says what it did', async ({ page }) => {
     const dropbox = await withDropbox(page)
     await world(page)
