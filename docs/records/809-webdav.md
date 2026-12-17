@@ -100,7 +100,26 @@ Asked before building, because the CORS experiment on #809 changed what the issu
 - **A server without CORS:** the form says so, and nothing is kept.
 - **A password changed on the server:** *Backup paused* on the chip and in the panel. *Enter the password again* opens the form filled in, and *Up to date* follows.
 
-**Mutants:** see the PR.
+**Mutants:** 19, all killed in the end (`scripts/agents/mutate.mjs`).
+- **Unit:** 14, among them:
+  - no `If-Match` or `If-None-Match`;
+  - a read not at the listed ETag;
+  - the listing's rev taken without the size check;
+  - no `MKCOL`, or one every time;
+  - a refused password not a `PlaceRefused`;
+  - a page not let in read as offline;
+  - `http://` allowed;
+  - Test connection not checking `If-Match`, or not checking for a file;
+  - side copies listed;
+  - 404 propstats read;
+  - another server's password used.
+- **Browser:** 5:
+  - the standing not told of the server;
+  - the folder's words on *Backup paused*;
+  - its button not opening the form;
+  - Open binding to the wrong place;
+  - Connect not testing first.
+- **The first run:** six were rewritten because they did not compile, which proves nothing. One of those, *404 propstats read*, then survived: the test's 404 had only an empty `getlastmodified`, which an empty value cannot change. It now has an empty `getcontentlength` too, which, read, is a picture of size 0, written again on every save.
 
 ## Not done, and why
 
