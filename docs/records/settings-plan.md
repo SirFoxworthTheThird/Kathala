@@ -66,9 +66,11 @@ Not measured yet (Part 1):
 - Dropbox and OneDrive offered;
 - a phone with a world open.
 
-## Decisions (proposed; the owner's to settle)
+## Decisions
 
-- **D-1: groups, each its own page.** Settings becomes five short pages, with a list of them beside the page on a
+D-1 is settled by the owner. The rest are proposed, for the owner to settle.
+
+- **D-1: groups, each its own page** (settled: the owner chose separate pages over one page with group headings). Settings becomes five short pages, with a list of them beside the page on a
   laptop. On a phone the list is a screen of its own, and choosing a group opens it, as a phone's own settings do.
   - The address says the group: `/worlds/:id/settings/:group`. `/worlds/:id/settings` opens the first group on a
     laptop and the list on a phone.
@@ -169,14 +171,12 @@ Each part ships as its own pull request into `development`, following `ship-chan
 
 ## Open questions for the owner
 
-1. **Pages or one grouped page?** The alternative to D-1 is one page with five group headings and a side index.
-   - That is less change, and every setting stays one scroll away.
-   - The cost is that the scroll and the pinned index remain, and so does the backup link's need to scroll.
-   - Separate pages are recommended.
-2. **Should the cloud accounts move to App settings?** Dropbox, OneDrive and a WebDAV server are connected once per
+Settled: separate pages, not one grouped page (D-1).
+
+1. **Should the cloud accounts move to App settings?** Dropbox, OneDrive and a WebDAV server are connected once per
    device, and are shown now inside each book's Cloud Sync.
    - Moving them would make App settings the place to connect or sign out.
    - A book's Cloud Sync would then only choose where *this* book is kept.
    - This is a larger change to a panel that has just been reviewed twice. Leaving it for a later part is recommended.
-3. **Should Look stay its own group** for a single setting, or join **This book**? It is its own group above because
+2. **Should Look stay its own group** for a single setting, or join **This book**? It is its own group above because
    in reading mode it is one of the two things a reader may change, and a group of its own keeps it findable there.
