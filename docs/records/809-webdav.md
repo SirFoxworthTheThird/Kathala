@@ -171,3 +171,23 @@ A second agent reviewed the PR at `216ef4a` and asked for changes. Each finding,
   - a world on one server with another set up, and connecting back;
   - a folder that refuses writes, and its pause cleared by a save that goes through;
   - *Open from a WebDAV server* asking for a refused password again, then changing and forgetting the server.
+
+**Mutants:** 18 against the review fixes, all killed in the end; four were rewritten first because they did not compile.
+- **Unit:**
+  - the series dropping the address;
+  - a 403 read as a password;
+  - the rev taken from the header;
+  - a weak tag kept weak;
+  - no wait between reads;
+  - Test connection without the `If-None-Match`, `GET` or weak-tag checks;
+  - a raw `%` throwing;
+  - addresses compared exactly;
+  - the chip's reasons;
+  - WebDAV unnamed for a browser with no picker.
+- **Browser:**
+  - a refused save not kept;
+  - a forbidden folder offering a password;
+  - another server read as a password;
+  - a refusal outliving a new account;
+  - the dialog not asking for a refused password;
+  - the cursor not at the password.
