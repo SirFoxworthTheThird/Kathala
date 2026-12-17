@@ -105,6 +105,17 @@ describe('backupSummary', () => {
     expect(s.detail).not.toContain('Dropbox')
   })
 
+  it('says a world kept in OneDrive lost its connection, why — about a day — and to connect again', () => {
+    const s = backupSummary({ state: 'no-permission', lastSyncedAt: AT - 2 * 86_400_000, now: AT, onedrive: true })
+    expect(s.tone).toBe('warn')
+    expect(s.detail).toContain('connection to OneDrive has ended')
+    expect(s.detail).toContain('about a day')
+    expect(s.detail).toContain('since 2d ago')
+    expect(s.detail).toContain('Connect OneDrive again')
+    expect(s.detail).not.toContain('folder')
+    expect(backupSummary({ state: 'no-permission', lastSyncedAt: AT, now: AT, dropbox: true }).detail).not.toContain('OneDrive')
+  })
+
   it('says what brings a WebDAV world back: its own server, or the server’s sharing, not the password (#816 review)', () => {
     const other = backupSummary({ state: 'no-permission', lastSyncedAt: AT, now: AT, webdav: 'other-server' }).detail
     expect(other).toContain('kept on another server')

@@ -1,6 +1,7 @@
 import 'fake-indexeddb/auto'
 import { describe, it, expect, beforeEach } from 'vitest'
-import { askAccess, hasAccess, isDropbox, isWebdav, placeName, transportOf } from '@/lib/syncPlaces'
+import { askAccess, hasAccess, isDropbox, isOneDrive, isWebdav, placeName, transportOf } from '@/lib/syncPlaces'
+import { clearOneDriveAccount, saveOneDriveAccount } from '@/lib/onedrive'
 import { clearWebdavAccount, saveWebdavAccount } from '@/lib/webdav'
 import { FakeWebdav } from '@/test/fakeWebdav'
 import { clearDropboxAccount, saveDropboxAccount } from '@/lib/dropbox'
@@ -16,7 +17,7 @@ import { FakeFolder } from '@/test/fakeFolder'
 const dropbox: FolderBinding = { worldId: 'w', place: 'dropbox', fileName: 'Thaw.pwk', lastSyncedAt: 0 }
 const folder = (): FolderBinding => ({ worldId: 'w', handle: new FakeFolder().handle, fileName: 'Thaw.pwk', lastSyncedAt: 0 })
 
-beforeEach(async () => { await clearDropboxAccount(async () => new Response(null)); await clearWebdavAccount() })
+beforeEach(async () => { await clearDropboxAccount(async () => new Response(null)); await clearWebdavAccount(); await clearOneDriveAccount() })
 
 describe('a Dropbox place', () => {
   it('may be reached while the account is connected here, and not once it is not', async () => {
@@ -31,6 +32,29 @@ describe('a Dropbox place', () => {
     expect(isDropbox(dropbox)).toBe(true)
     expect(transportOf(dropbox).kind).toBe('dropbox')
     expect(placeName(dropbox)).toBe('Dropbox · Apps/Kathala')
+  })
+})
+
+describe('a OneDrive place', () => {
+  const onedrive: FolderBinding = { worldId: 'w', place: 'onedrive', fileName: 'Thaw.pwk', lastSyncedAt: 0 }
+
+  it('may be reached while the account is connected here, and not once it is not', async () => {
+    expect(await hasAccess(onedrive)).toBe(false)
+    expect(await askAccess(onedrive)).toBe(false)
+    await saveOneDriveAccount({ id: 'onedrive', refreshToken: 'r', accessToken: 'a', expiresAt: Date.now() + 60_000, signedInAt: Date.now() })
+    expect(await hasAccess(onedrive)).toBe(true)
+    expect(await askAccess(onedrive)).toBe(true)
+    // A Dropbox account is not a OneDrive one.
+    await clearOneDriveAccount()
+    await saveDropboxAccount({ id: 'dropbox', refreshToken: 'r', accessToken: 'a', expiresAt: Date.now() + 60_000 })
+    expect(await hasAccess(onedrive)).toBe(false)
+  })
+
+  it('is reached through Graph, and named as the app folder', () => {
+    expect(isOneDrive(onedrive)).toBe(true)
+    expect(isDropbox(onedrive)).toBe(false)
+    expect(transportOf(onedrive).kind).toBe('onedrive')
+    expect(placeName(onedrive)).toBe('OneDrive · Apps/Kathala')
   })
 })
 

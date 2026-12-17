@@ -137,8 +137,9 @@ test.describe('Dropbox (#810)', () => {
     theirs('a smuggler, retired')
     await comeBack(page)
     await expect(sync.getByText('Saved to a conflict copy')).toBeVisible({ timeout: 30_000 })
+    // The label can show before the copy's upload has landed: wait for the copy, not the words.
+    await expect.poll(() => [...dropbox.files.values()].some((f) => f.name.includes('conflict copy'))).toBe(true)
     const copy = [...dropbox.files.values()].find((f) => f.name.includes('conflict copy'))
-    expect(copy).toBeDefined()
     expect(JSON.parse(new TextDecoder().decode(copy!.data)).characters.find((c: { id: string }) => c.id === 'ana').name).toBe('Ana Ferreira')
     expect(JSON.parse(dropbox.text('/Thaw.pwk')!).characters.find((c: { id: string }) => c.id === 'ana').description).toBe('a smuggler, retired')
   })

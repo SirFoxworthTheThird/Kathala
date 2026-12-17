@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { isFolderSyncSupported, type FolderBinding } from '@/lib/folderSync'
 import { hasAccess } from '@/lib/syncPlaces'
 import { DROPBOX_ACCOUNT_EVENT, dropboxAvailable } from '@/lib/dropbox'
+import { ONEDRIVE_ACCOUNT_EVENT, onedriveAvailable } from '@/lib/onedrive'
 import { PlaceRefused } from '@/lib/syncTransport'
 import { WEBDAV_ACCOUNT_EVENT, WebdavForbidden, loadWebdavAccount } from '@/lib/webdav'
 import { isWebdav } from '@/lib/syncPlaces'
@@ -90,7 +91,7 @@ export function useFolderStanding(worldId: string | undefined): FolderStanding {
       setNow(Date.now())
       setPaused(undefined)
       // Unbound: a place could be chosen here, a folder or Dropbox (#810), or none can.
-      if (!b) { setStanding(isFolderSyncSupported() || dropboxAvailable() ? 'unbacked' : 'unsupported'); return }
+      if (!b) { setStanding(isFolderSyncSupported() || dropboxAvailable() || onedriveAvailable() ? 'unbacked' : 'unsupported'); return }
       // Permission can lapse between sessions, and auto-save then writes nothing.
       if (!(await hasAccess(b))) {
         const why = isWebdav(b) ? ((await loadWebdavAccount()) ? 'other-server' : 'refused') : undefined
@@ -118,6 +119,7 @@ export function useFolderStanding(worldId: string | undefined): FolderStanding {
     window.addEventListener(FOLDER_SYNC_EVENT, told)
     // Dropbox connected or signed out of: a world kept there stands otherwise now, not in twenty seconds.
     window.addEventListener(DROPBOX_ACCOUNT_EVENT, reconnected)
+    window.addEventListener(ONEDRIVE_ACCOUNT_EVENT, reconnected)
     // A WebDAV server set up, forgotten, or its password given again (#809): the same.
     window.addEventListener(WEBDAV_ACCOUNT_EVENT, reconnected)
     return () => {
@@ -125,6 +127,7 @@ export function useFolderStanding(worldId: string | undefined): FolderStanding {
       clearInterval(timer)
       window.removeEventListener(FOLDER_SYNC_EVENT, told)
       window.removeEventListener(DROPBOX_ACCOUNT_EVENT, reconnected)
+      window.removeEventListener(ONEDRIVE_ACCOUNT_EVENT, reconnected)
       window.removeEventListener(WEBDAV_ACCOUNT_EVENT, reconnected)
     }
   }, [worldId])

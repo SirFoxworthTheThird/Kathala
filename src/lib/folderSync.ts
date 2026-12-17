@@ -12,7 +12,7 @@ export interface FolderBinding {
    * binding before #810 is), the Kathala app folder in the Dropbox account
    * connected here, or a folder on a WebDAV server (#809).
    */
-  place?: 'folder' | 'dropbox' | 'webdav'
+  place?: 'folder' | 'dropbox' | 'webdav' | 'onedrive'
   /** The WebDAV folder's address, for a binding to one (#809): the server kept here must be this one. */
   url?: string
   /** The folder, for a binding to one; absent for Dropbox. */

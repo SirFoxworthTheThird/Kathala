@@ -214,6 +214,12 @@ export const NO_DROPBOX_LABEL = {
   detail: 'Kathala is no longer connected to Dropbox, so nothing is saved there. Connect Dropbox to carry on.',
 }
 
+/** The same, for a world kept in OneDrive whose connection has ended: a day on, or signed out of. */
+export const NO_ONEDRIVE_LABEL = {
+  label: 'Backup paused',
+  detail: 'Kathala’s connection to OneDrive has ended — Microsoft keeps a browser connected for about a day — so nothing is saved there. Connect OneDrive to carry on.',
+}
+
 export const FOLDER_SYNC_LABELS: Record<FolderSyncState, { label: string; detail: string }> = {
   'never-synced': {
     label: 'Not saved yet',
