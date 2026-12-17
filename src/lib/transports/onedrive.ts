@@ -105,7 +105,25 @@ export function onedriveTransport(
     throw new Error(`“${path}” kept changing while it was read. Try again.`)
   }
 
+  let appFolder: Promise<void> | null = null
+  /**
+   * The app folder, asked for once before the first write: Microsoft makes
+   * `Apps/<app>` when it is first looked at, and refuses (404) a write into it
+   * before then. Measured on a real OneDrive: Keep in OneDrive, as a new
+   * account's first act, failed with "404: itemNotFound", where a phone that
+   * had looked into the folder first could write.
+   */
+  function ensureAppFolder(): Promise<void> {
+    appFolder ??= (async () => {
+      const res = await call(GRAPH)
+      if (res.status === 404) throw new Error('OneDrive would not make Kathala’s folder in this account (404). If the account has never used OneDrive, open onedrive.live.com with it once, then try again.')
+      if (!res.ok) await failed(res, 'reach Kathala’s folder')
+    })().catch((e: unknown) => { appFolder = null; throw e })
+    return appFolder
+  }
+
   async function upload(path: string, data: string | Blob, headers: Record<string, string>, failIfThere = false): Promise<DriveItem> {
+    await ensureAppFolder()
     const url = `${itemUrl(path)}/content${failIfThere ? '?@microsoft.graph.conflictBehavior=fail' : ''}`
     const res = await call(url, { method: 'PUT', headers: { 'Content-Type': 'application/octet-stream', ...headers }, body: data })
     if (res.status === 412 || (failIfThere && res.status === 409)) throw new SyncRevConflict(path)
@@ -117,6 +135,7 @@ export function onedriveTransport(
   /** `blobs/`, made once where it is not there yet. */
   function ensureBlobDir(): Promise<void> {
     blobDir ??= (async () => {
+      await ensureAppFolder()
       const res = await call(`${GRAPH}/children`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },

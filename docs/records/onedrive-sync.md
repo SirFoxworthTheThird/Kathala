@@ -212,3 +212,11 @@ A second agent reviewed the PR at `768e095` and found no data loss against the f
   - Keep without the account;
   - another account read as Microsoft's day.
 
+
+## Found on a real OneDrive
+
+The owner registered the app and tried it on the dev site. On a phone, Keep in OneDrive worked; on a desktop, it failed with *"OneDrive could not write the file (404: itemNotFound)"*.
+
+**The cause:** Microsoft makes the app folder, `Apps/Kathala`, when it is first looked at, and refuses a write into it before then. On the desktop, Keep in OneDrive was the account's first act. It went straight to the guard check's first write, a `PUT` into a folder that did not exist yet. On the phone something had looked at the folder first. Open from OneDrive lists it, which is likely; this is inferred from the report and not traced.
+
+**The fix:** the transport asks for the app folder (`GET …/special/approot`) once, before its first write. An account that will not have one is told what to do. The fake now refuses a write into an app folder that hasn't been looked at, so the unit and browser tests start from a new account's OneDrive. With the fix taken out, the new tests and most of the existing OneDrive tests fail with the same 404.

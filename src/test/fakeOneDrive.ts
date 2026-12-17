@@ -66,6 +66,13 @@ export class FakeOneDrive {
   refusesEveryIfMatch = false
   /** Whether `@microsoft.graph.conflictBehavior=fail` is honoured. */
   honoursConflictFail = true
+  /**
+   * Whether the app folder is there. Microsoft makes it when it is first
+   * looked at (a GET of the folder itself), and refuses a write into it
+   * before then — measured on a real OneDrive, where Keep in OneDrive as a new
+   * account's first act failed with 404 itemNotFound.
+   */
+  appFolderMade = false
   /** How many of the next Graph requests are answered 429, asking the client to wait. */
   throttleNext = 0
   displayName = 'Ana Ferreira'
@@ -79,6 +86,7 @@ export class FakeOneDrive {
 
   /** Another device writing a file: a new eTag, now. */
   put(path: string, text: string | Uint8Array): Stored {
+    this.appFolderMade = true
     const data = typeof text === 'string' ? enc.encode(text) : text
     const stored = { data, eTag: `"{F${(++this.tags).toString(16).padStart(6, '0')}},1"`, modified: new Date(this.now()).toISOString(), name: path.split('/').pop()! }
     this.files.set(path, stored)
@@ -189,6 +197,8 @@ export class FakeOneDrive {
       return json(200, { value, ...(nextLink ? { '@odata.nextLink': nextLink } : {}) })
     }
 
+    if (req.method === 'GET' && tail === '' && path === '') this.appFolderMade = true
+    if (!this.appFolderMade) return graphError(404, 'itemNotFound')
     if (req.method === 'GET' && tail === '') {
       const f = this.files.get(path)
       if (f) return json(200, itemOf(path, f))
