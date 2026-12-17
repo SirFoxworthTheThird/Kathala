@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from 'vitest'
-import { onedriveTransport, checkOneDrive, listOneDriveWorlds } from '@/lib/transports/onedrive'
+import { onedriveTransport, checkOneDrive, listOneDriveWorlds, GRAPH } from '@/lib/transports/onedrive'
 import { OneDriveSignedOut } from '@/lib/onedrive'
 import { SyncRevConflict } from '@/lib/syncTransport'
 import { FakeOneDrive, DOWNLOAD_HOST } from '@/test/fakeOneDrive'
@@ -171,6 +171,34 @@ describe('reading', () => {
   Microsoft's published contract. So it is tried, both ways, before a world
   is kept in OneDrive; a OneDrive that writes over a newer copy is refused.
 */
+/*
+  Microsoft makes the app folder when it is first looked at, and refuses a
+  write into it before then. Measured on a real OneDrive: Keep in OneDrive as a
+  new account's first act failed with "404: itemNotFound".
+*/
+describe('a OneDrive whose app folder is not there yet', () => {
+  it('looks at the folder before the first write, so the write lands', async () => {
+    expect(o.appFolderMade).toBe(false)
+    await checkOneDrive(token, o.fetch)
+    const firstPut = o.calls.findIndex((c) => c.startsWith('PUT'))
+    expect(o.calls.slice(0, firstPut)).toContain('GET /')
+    expect(o.text('.kathala-check')).toMatch(/Kathala checks/)
+  })
+
+  it('makes it once, however many writes follow', async () => {
+    const t = onedriveTransport(token, o.fetch, noWait)
+    await t.writeText('Thaw.pwk', 'one')
+    await t.writeBlob('aa', new Blob([new Uint8Array([1])]))
+    await t.writeText('Thaw.pwk', 'two')
+    expect(o.calls.filter((c) => c === 'GET /')).toHaveLength(1)
+  })
+
+  it('says so where the account will not have one', async () => {
+    const none: typeof fetch = async (input, init) => (String(input) === GRAPH ? new Response('{"error":{"code":"itemNotFound"}}', { status: 404 }) : o.fetch(input, init))
+    await expect(onedriveTransport(token, none, noWait).writeText('Thaw.pwk', 'x')).rejects.toThrow(/would not make Kathala’s folder in this account/)
+  })
+})
+
 describe('the guard check', () => {
   it('passes a OneDrive that refuses a stale write and lets a current one through', async () => {
     await expect(checkOneDrive(token, o.fetch)).resolves.toBeUndefined()
