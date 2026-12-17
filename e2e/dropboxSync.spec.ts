@@ -134,13 +134,14 @@ test.describe('Dropbox (#810)', () => {
   })
 
   test('Open from Dropbox brings a world onto a device that has none, with its picture, and keeps it there', async ({ page }) => {
-    await withDropbox(page)
+    const dropbox = await withDropbox(page)
     await world(page)
     await keptInDropbox(page)
 
     // This device loses the world; the Dropbox account stays connected.
     await resetDB(page)
     await page.goto('/', { waitUntil: 'load' })
+    const callsBefore = dropbox.calls.length
     await page.getByRole('button', { name: 'Open from Dropbox' }).click()
     const dialog = page.getByRole('dialog', { name: 'Open from Dropbox' })
     await dialog.getByRole('list', { name: 'Worlds in Dropbox' }).getByRole('button', { name: /Thaw/ }).click()
@@ -158,5 +159,7 @@ test.describe('Dropbox (#810)', () => {
     const sync = page.locator('#settings-cloud-sync')
     await expect(sync.getByText('Dropbox · Apps/Kathala')).toBeVisible()
     await expect(sync.getByText('Up to date')).toBeVisible()
+    // Up to date because it holds what it read, recorded as a load is — not because it sent the world back.
+    expect(dropbox.calls.slice(callsBefore).filter((c) => c.startsWith('files/upload'))).toEqual([])
   })
 })
