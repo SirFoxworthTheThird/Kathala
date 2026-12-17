@@ -42,6 +42,9 @@ interface Stored { data: Uint8Array; eTag: string; modified: string; name: strin
 const enc = new TextEncoder()
 const dec = new TextDecoder()
 export const GRAPH_ROOT = 'https://graph.microsoft.com/v1.0/me/drive/special/approot'
+/** Items by id; only the app folder's is answered. */
+export const GRAPH_ITEMS = 'https://graph.microsoft.com/v1.0/me/drive/items'
+export const APP_FOLDER_ID = 'APPROOT!101'
 export const DOWNLOAD_HOST = 'https://download.fake-1drv.test'
 const DAY = 24 * 3600_000
 
@@ -159,14 +162,17 @@ export class FakeOneDrive {
       return { status: 200, headers: { 'Content-Type': 'application/octet-stream' }, body: f.data }
     }
 
-    if (!req.url.startsWith(GRAPH_ROOT)) return graphError(404, 'itemNotFound')
+    // The app folder by id: as `special/approot`, which is all it is here.
+    const byId = `${GRAPH_ITEMS}/${encodeURIComponent(APP_FOLDER_ID)}`
+    const viaId = req.url.startsWith(byId)
+    if (!viaId && !req.url.startsWith(GRAPH_ROOT)) return graphError(404, 'itemNotFound')
     if (req.headers.authorization !== `Bearer ${this.accessToken}`) {
       this.calls.push(`401 ${req.method}`)
       return json(401, { error: { code: 'InvalidAuthenticationToken', message: 'Access token has expired or is not yet valid.' } })
     }
 
     // After the app folder: '' | '/children' | ':/path:' | ':/path:/children' | ':/path:/content'
-    let rest = decodeURIComponent(url.pathname.slice(new URL(GRAPH_ROOT).pathname.length))
+    let rest = decodeURIComponent(url.pathname.slice(new URL(viaId ? byId : GRAPH_ROOT).pathname.length))
     let path = '', tail = rest
     if (rest.startsWith(':/')) {
       rest = rest.slice(2)
@@ -181,7 +187,7 @@ export class FakeOneDrive {
       this.downloads.set(key, p)
       return { name: f.name, eTag: f.eTag, cTag: f.eTag.replace('{', 'c{'), size: f.data.length, lastModifiedDateTime: f.modified, file: { mimeType: 'application/octet-stream' }, '@microsoft.graph.downloadUrl': `${DOWNLOAD_HOST}/${key}` }
     }
-    const folderOf = (p: string) => ({ name: p.split('/').pop() || 'Kathala', folder: { childCount: 0 } })
+    const folderOf = (p: string) => ({ ...(p === '' ? { id: APP_FOLDER_ID } : {}), name: p.split('/').pop() || 'Kathala', folder: { childCount: 0 } })
     const isFolder = (p: string) => p === '' || this.folders.has(p)
     const children = (p: string) => {
       const prefix = p ? `${p}/` : ''
@@ -210,6 +216,9 @@ export class FakeOneDrive {
       return page(children(path))
     }
     if (req.method === 'POST' && tail === '/children') {
+      // Measured on a real OneDrive: a folder asked for through `special/approot`
+      // is refused, where the same request through the folder's id is made.
+      if (!viaId && path === '') return graphError(400, 'invalidRequest')
       const asked = JSON.parse(req.body ? dec.decode(req.body) : '{}') as { name: string; folder?: unknown; '@microsoft.graph.conflictBehavior'?: string }
       const p = path ? `${path}/${asked.name}` : asked.name
       if (!isFolder(path)) return graphError(404, 'itemNotFound')
