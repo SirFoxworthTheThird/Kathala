@@ -140,11 +140,16 @@ describe('the worlds in the folder', () => {
 })
 
 describe('a multistatus', () => {
+  /*
+    A server lists the properties it does not have under a 404, as empty
+    elements. Read, an empty getcontentlength is a size of 0 — a picture that
+    reads as cut short, and is written again on every save.
+  */
   it('reads only what a 200 propstat gives, with addresses resolved and names decoded', () => {
     const xml = `<?xml version="1.0"?><D:multistatus xmlns:D="DAV:">
       <D:response><D:href>/dav/Kathala/Ch%C3%A2teau.pwk</D:href>
         <D:propstat><D:prop><D:getetag>"x1"</D:getetag><D:getcontentlength>12</D:getcontentlength><D:resourcetype/></D:prop><D:status>HTTP/1.1 200 OK</D:status></D:propstat>
-        <D:propstat><D:prop><D:getlastmodified/></D:prop><D:status>HTTP/1.1 404 Not Found</D:status></D:propstat>
+        <D:propstat><D:prop><D:getlastmodified/><D:getcontentlength/></D:prop><D:status>HTTP/1.1 404 Not Found</D:status></D:propstat>
       </D:response>
       <D:response><D:href>https://dav.example.test/dav/Kathala/blobs/</D:href>
         <D:propstat><D:prop><D:resourcetype><D:collection/></D:resourcetype></D:prop><D:status>HTTP/1.1 200 OK</D:status></D:propstat>
