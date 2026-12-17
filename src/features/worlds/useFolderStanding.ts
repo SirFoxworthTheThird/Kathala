@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { isFolderSyncSupported, type FolderBinding } from '@/lib/folderSync'
 import { hasAccess } from '@/lib/syncPlaces'
-import { dropboxAvailable } from '@/lib/dropbox'
+import { DROPBOX_ACCOUNT_EVENT, DropboxSignedOut, dropboxAvailable } from '@/lib/dropbox'
 import type { BackupState } from '@/lib/backupStanding'
 import { loadSyncBinding, readFolderSyncState } from './folderSyncRunner'
 
@@ -70,8 +70,9 @@ export function useFolderStanding(worldId: string | undefined): FolderStanding {
       try {
         const { state } = await readFolderSyncState(b.worldId, b)
         if (!stale()) setStanding(state)
-      } catch {
-        if (!stale()) setStanding(null)
+      } catch (e) {
+        // Dropbox refused the connection: paused, as a folder whose access lapsed is, and said so (#815 review).
+        if (!stale()) setStanding(e instanceof DropboxSignedOut ? 'no-permission' : null)
       }
     }
 
@@ -79,10 +80,13 @@ export function useFolderStanding(worldId: string | undefined): FolderStanding {
     const timer = setInterval(() => { void look() }, STANDING_POLL_MS)
     const told = () => { void look() }
     window.addEventListener(FOLDER_SYNC_EVENT, told)
+    // Dropbox connected or signed out of: a world kept there stands otherwise now, not in twenty seconds.
+    window.addEventListener(DROPBOX_ACCOUNT_EVENT, told)
     return () => {
       cancelled = true
       clearInterval(timer)
       window.removeEventListener(FOLDER_SYNC_EVENT, told)
+      window.removeEventListener(DROPBOX_ACCOUNT_EVENT, told)
     }
   }, [worldId])
 

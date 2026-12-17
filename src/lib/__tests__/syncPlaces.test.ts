@@ -14,7 +14,7 @@ import { FakeFolder } from '@/test/fakeFolder'
 const dropbox: FolderBinding = { worldId: 'w', place: 'dropbox', fileName: 'Thaw.pwk', lastSyncedAt: 0 }
 const folder = (): FolderBinding => ({ worldId: 'w', handle: new FakeFolder().handle, fileName: 'Thaw.pwk', lastSyncedAt: 0 })
 
-beforeEach(async () => { await clearDropboxAccount() })
+beforeEach(async () => { await clearDropboxAccount(async () => new Response(null)) })
 
 describe('a Dropbox place', () => {
   it('may be reached while the account is connected here, and not once it is not', async () => {

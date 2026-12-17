@@ -4,7 +4,7 @@ import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { momentSaid } from '@/lib/when'
 import { db } from '@/db/database'
-import { DROPBOX_ACCOUNT_EVENT, loadDropboxAccount, startDropboxSignIn, type DropboxAccount } from '@/lib/dropbox'
+import { DROPBOX_ACCOUNT_EVENT, loadDropboxAccount, startDropboxSignIn, takeDropboxNotice, type DropboxAccount } from '@/lib/dropbox'
 import { dropboxTransport, listDropboxWorlds } from '@/lib/transports/dropbox'
 import { hydrateSyncFile } from '@/lib/blobSync'
 import { fileWorld } from '@/lib/syncFile'
@@ -17,29 +17,36 @@ import { announceFolderSync } from './useFolderStanding'
  * in with its pictures and kept in Dropbox from then on, as **Keep in Dropbox**
  * would have kept it.
  *
- * A world already here is not brought in over itself: it is opened, and its
- * Cloud Sync panel loads what Dropbox has, with the merge's questions.
+ * A world already here is not brought in over itself: it is opened as it is.
+ * Kept in Dropbox from its Cloud Sync panel, it is read first, and a copy that
+ * differs is loaded with the merge's questions, never written over.
+ *
+ * A series' file brings in the series and its books, and the dialog leaves the
+ * reader on the world list, where they are, as Import does. Sent to the
+ * series' own id, the app opened its shared cast and maps as though they were
+ * a book with no chapters (#815 review).
  */
 
 interface Props {
   open: boolean
   onOpenChange: (open: boolean) => void
-  /** The world brought in, or the one already here, to go to. */
+  /** The world brought in, or the one already here, to go to. Not called for a series, whose books are on the world list. */
   onOpened: (worldId: string) => void
 }
 
 /** Bring a world kept in Dropbox in, and keep it there. Gives the world's id. */
-export async function openFromDropbox(name: string): Promise<{ worldId: string; already: boolean }> {
+export async function openFromDropbox(name: string): Promise<{ worldId: string; already: boolean; series: boolean }> {
   const transport = dropboxTransport()
   const file = await transport.readText(name)
   if (!file) throw new Error(`“${name}” is no longer in Dropbox.`)
   const held = fileWorld(file.text)
   if (!held) throw new Error(`“${name}” is not a world Kathala can read.`)
-  if (await db.worlds.get(held.id)) return { worldId: held.id, already: true }
-  const text = await hydrateSyncFile(file.text, { local: async () => null, remote: (sha256) => transport.readBlob(sha256) })
   const lib = await import('@/lib/exportImport')
+  const series = lib.isSeriesFile(JSON.parse(file.text))
+  if (await db.worlds.get(held.id)) return { worldId: held.id, already: true, series }
+  const text = await hydrateSyncFile(file.text, { local: async () => null, remote: (sha256) => transport.readBlob(sha256) })
   const data: unknown = JSON.parse(text)
-  const worldId = lib.isSeriesFile(data)
+  const worldId = series
     ? await lib.importSeriesData(lib.readSeriesFile(data), 'replace')
     : await lib.importWorldFromJson(text)
   // Kept in Dropbox from here, and level with it: this device holds exactly the
@@ -49,7 +56,7 @@ export async function openFromDropbox(name: string): Promise<{ worldId: string; 
   const binding = await bindBeside(worldId, { place: 'dropbox' }, name)
   await markPulled(worldId, binding, { pulled: { text, raw: file.text, meta: file.meta } }, transport)
   announceFolderSync()
-  return { worldId, already: false }
+  return { worldId, already: false, series }
 }
 
 export function OpenFromDropboxDialog({ open, onOpenChange, onOpened }: Props) {
@@ -61,7 +68,12 @@ export function OpenFromDropboxDialog({ open, onOpenChange, onOpened }: Props) {
   useEffect(() => {
     if (!open) return
     let gone = false
-    const read = () => { void loadDropboxAccount().then((a) => { if (!gone) setAccount(a) }, () => { if (!gone) setAccount(null) }) }
+    const read = () => {
+      void loadDropboxAccount().then((a) => { if (!gone) setAccount(a) }, () => { if (!gone) setAccount(null) })
+      // A sign-in started here that came back without connecting says why (#815 review).
+      const notice = takeDropboxNotice()
+      if (notice && !gone) setError(`Dropbox did not connect: ${notice}`)
+    }
     read()
     window.addEventListener(DROPBOX_ACCOUNT_EVENT, read)
     return () => { gone = true; window.removeEventListener(DROPBOX_ACCOUNT_EVENT, read) }
@@ -80,9 +92,9 @@ export function OpenFromDropboxDialog({ open, onOpenChange, onOpened }: Props) {
     setOpening(name)
     setError(null)
     try {
-      const { worldId } = await openFromDropbox(name)
+      const { worldId, series } = await openFromDropbox(name)
       onOpenChange(false)
-      onOpened(worldId)
+      if (!series) onOpened(worldId)
     } catch (e) {
       setError((e as Error).message)
     } finally {

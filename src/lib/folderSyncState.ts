@@ -190,6 +190,12 @@ export const NO_PERMISSION_LABEL = {
   detail: 'Kathala has lost access to the folder, so nothing is saved there. Grant access to carry on.',
 }
 
+/** The same, for a world kept in Dropbox whose connection is gone: signed out of, or revoked in Dropbox (#815 review). */
+export const NO_DROPBOX_LABEL = {
+  label: 'Backup paused',
+  detail: 'Kathala is no longer connected to Dropbox, so nothing is saved there. Connect Dropbox to carry on.',
+}
+
 export const FOLDER_SYNC_LABELS: Record<FolderSyncState, { label: string; detail: string }> = {
   'never-synced': {
     label: 'Not saved yet',

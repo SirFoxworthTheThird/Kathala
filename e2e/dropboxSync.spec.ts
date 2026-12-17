@@ -26,12 +26,18 @@ const CORS = {
   'Access-Control-Expose-Headers': 'Dropbox-API-Result',
 }
 
-async function withDropbox(page: Page): Promise<FakeDropbox> {
-  const dropbox = new FakeDropbox()
+/** The fake, and whether the reader at Dropbox's authorize page allows access next time (true) or declines. */
+type Dropbox = FakeDropbox & { allows: boolean }
+
+async function withDropbox(page: Page): Promise<Dropbox> {
+  const dropbox = Object.assign(new FakeDropbox(), { allows: true })
   await page.addInitScript(() => localStorage.setItem('kathala-e2e-dropbox-client-id', 'test-app-key'))
   await page.route('https://www.dropbox.com/oauth2/authorize**', async (route) => {
     const asked = new URL(route.request().url())
-    const back = `${asked.searchParams.get('redirect_uri')}?code=the-code&state=${asked.searchParams.get('state')}`
+    // The code is issued for the challenge and address asked with, and exchanged only with them (#815 review).
+    const back = dropbox.allows
+      ? dropbox.authorize(asked)
+      : `${asked.searchParams.get('redirect_uri')}?error=access_denied&error_description=${encodeURIComponent('The user chose not to give your app access to their Dropbox account.')}&state=${asked.searchParams.get('state')}`
     await route.fulfill({ status: 302, headers: { location: back } })
   })
   for (const host of ['https://api.dropboxapi.com/**', 'https://content.dropboxapi.com/**']) {
@@ -46,6 +52,9 @@ async function withDropbox(page: Page): Promise<FakeDropbox> {
   }
   return dropbox
 }
+
+/** A browser with no folder picker, as every phone's is: Dropbox is the only place offered. */
+const noPicker = (page: Page) => page.addInitScript(() => { delete (window as { showDirectoryPicker?: unknown }).showDirectoryPicker })
 
 const ana = (page: Page) => page.evaluate(async () => ((window as { __pwdb?: never }).__pwdb as unknown as Db).characters.get('ana'))
 const comeBack = (page: Page) => page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
@@ -80,7 +89,8 @@ async function keptInDropbox(page: Page) {
   await expect(sync.getByText('Dropbox · Apps/Kathala')).toBeVisible()
   await expect(sync.getByText('Not saved yet')).toBeVisible()
   await sync.getByRole('button', { name: 'Save', exact: true }).click()
-  await expect(sync.getByText('Up to date')).toBeVisible()
+  // Exact: with no folder picker, the panel's blurb says "up to date on every device" from the start.
+  await expect(sync.getByText('Up to date', { exact: true })).toBeVisible()
 }
 
 test.describe('Dropbox (#810)', () => {
@@ -116,7 +126,7 @@ test.describe('Dropbox (#810)', () => {
     theirs('a smuggler')
     await comeBack(page)
     await expect.poll(async () => (await ana(page))?.description).toBe('a smuggler')
-    await expect(sync.getByText('Up to date')).toBeVisible()
+    await expect(sync.getByText('Up to date', { exact: true })).toBeVisible()
 
     // Both write: nothing is merged on its own, and this device's work is kept in Dropbox beside the other.
     await page.evaluate(async (w) => {
@@ -131,6 +141,100 @@ test.describe('Dropbox (#810)', () => {
     expect(copy).toBeDefined()
     expect(JSON.parse(new TextDecoder().decode(copy!.data)).characters.find((c: { id: string }) => c.id === 'ana').name).toBe('Ana Ferreira')
     expect(JSON.parse(dropbox.text('/Thaw.pwk')!).characters.find((c: { id: string }) => c.id === 'ana').description).toBe('a smuggler, retired')
+  })
+
+  /*
+    Revoked in Dropbox, the account stayed here, read as connected: the chip
+    went away, the panel said nothing and offered nothing, and auto-save failed
+    without a word (#815 review). Before and after, on the same world.
+  */
+  test('a connection revoked in Dropbox pauses backup and says so; connecting again carries on', async ({ page }) => {
+    const dropbox = await withDropbox(page)
+    await world(page)
+    await keptInDropbox(page)
+    const sync = page.locator('#settings-cloud-sync')
+    const chip = page.getByRole('button', { name: /^Backup: / })
+    await expect(chip).toHaveAccessibleName('Backup: Backed up just now')
+    await expect(sync.getByText('Backup paused')).toHaveCount(0)
+
+    // Revoked from Dropbox's own settings: no token Kathala holds works now.
+    dropbox.refreshToken = 'refresh-revoked-elsewhere'
+    dropbox.expireToken()
+    await comeBack(page)
+    await expect(chip).toHaveAccessibleName('Backup: Backup paused')
+    await expect(chip).toHaveAttribute('title', /no longer connected to Dropbox/)
+    await expect(sync.getByText('Backup paused')).toBeVisible()
+    await expect(sync.getByText('Kathala is no longer connected to Dropbox, so nothing is saved there. Connect Dropbox to carry on.')).toBeVisible()
+
+    await sync.getByRole('button', { name: 'Connect Dropbox' }).click()
+    await expect(page).toHaveURL(/#\/worlds\/.*\/settings$/)
+    await expect(sync.getByText('Up to date', { exact: true })).toBeVisible()
+    await expect(chip).toHaveAccessibleName('Backup: Backed up just now')
+  })
+
+  test('Dropbox can be signed out of before a world is kept there and after, and says what it did', async ({ page }) => {
+    const dropbox = await withDropbox(page)
+    await world(page)
+    const sync = page.locator('#settings-cloud-sync')
+    const group = sync.getByRole('group', { name: 'Dropbox' })
+
+    // Kept nowhere yet: what it did is said, where it used to say nothing (#815 review).
+    await group.getByRole('button', { name: 'Connect Dropbox' }).click()
+    await expect(group).toContainText('Dropbox: connected as Test Writer')
+    await expect(sync.getByRole('status')).toHaveCount(0)
+    await group.getByRole('button', { name: 'Sign out of Dropbox' }).click()
+    await expect(sync.getByRole('status')).toHaveText('Signed out of Dropbox on this device. Your files in Dropbox are where they were.')
+    await expect(group.getByRole('button', { name: 'Connect Dropbox' })).toBeVisible()
+    expect(dropbox.calls).toContain('auth/token/revoke')
+
+    // Kept there: the account is still shown, so it can be signed out of — on a phone, the only place it could be.
+    await keptInDropbox(page)
+    await expect(group).toContainText('Dropbox: connected as Test Writer')
+    await expect(group.getByRole('button', { name: 'Keep in Dropbox' })).toHaveCount(0)
+    await group.getByRole('button', { name: 'Sign out of Dropbox' }).click()
+    await expect(sync.getByText('Backup paused')).toBeVisible()
+    await expect(sync.getByRole('button', { name: 'Connect Dropbox' })).toBeVisible()
+    await expect(group).toHaveCount(0)
+  })
+
+  test('a sign-in declined at Dropbox comes back to the panel and says so', async ({ page }) => {
+    const dropbox = await withDropbox(page)
+    await world(page)
+    const sync = page.locator('#settings-cloud-sync')
+    const group = sync.getByRole('group', { name: 'Dropbox' })
+    dropbox.allows = false
+    await group.getByRole('button', { name: 'Connect Dropbox' }).click()
+    await expect(page).toHaveURL(/#\/worlds\/.*\/settings$/)
+    await expect(sync.getByRole('status')).toHaveText('Dropbox did not connect: The user chose not to give your app access to their Dropbox account.')
+    await expect(group.getByRole('button', { name: 'Connect Dropbox' })).toBeVisible()
+    // Nothing was kept, and the address carries no code.
+    expect(page.url()).not.toContain('code=')
+    expect(page.url()).not.toContain('error=')
+    dropbox.allows = true
+    await group.getByRole('button', { name: 'Connect Dropbox' }).click()
+    await expect(group).toContainText('Dropbox: connected as Test Writer')
+  })
+
+  /*
+    On a phone, a Dropbox that already holds another world under this name was
+    offered nothing: the offer to save beside it was drawn only where there was
+    a folder picker, so Keep in Dropbox did nothing visible (#815 review).
+  */
+  test('on a phone, Keep in Dropbox where another world has the name offers to save beside it', async ({ page }) => {
+    const dropbox = await withDropbox(page)
+    await noPicker(page)
+    await world(page)
+    dropbox.put('/Thaw.pwk', JSON.stringify({ version: 25, exportedAt: Date.now(), world: { id: 'another-world', name: 'Another Thaw' } }))
+    const sync = page.locator('#settings-cloud-sync')
+    await expect(sync.getByRole('button', { name: 'Choose sync folder…' })).toHaveCount(0)
+    const group = sync.getByRole('group', { name: 'Dropbox' })
+    await group.getByRole('button', { name: 'Connect Dropbox' }).click()
+    await group.getByRole('button', { name: 'Keep in Dropbox' }).click()
+    const offer = sync.getByRole('group', { name: 'The folder holds another file of this name' })
+    await expect(offer).toContainText('“Dropbox” already holds “Thaw.pwk”, and it is another world, “Another Thaw”')
+    await offer.getByRole('button', { name: /^Save beside it as/ }).click()
+    await expect(sync.getByText('Dropbox · Apps/Kathala')).toBeVisible()
+    expect(JSON.parse(dropbox.text('/Thaw.pwk')!).world.id).toBe('another-world')
   })
 
   test('Open from Dropbox brings a world onto a device that has none, with its picture, and keeps it there', async ({ page }) => {
@@ -158,8 +262,48 @@ test.describe('Dropbox (#810)', () => {
     await page.goto(`/#/worlds/${worldId}/settings`, { waitUntil: 'load' })
     const sync = page.locator('#settings-cloud-sync')
     await expect(sync.getByText('Dropbox · Apps/Kathala')).toBeVisible()
-    await expect(sync.getByText('Up to date')).toBeVisible()
+    await expect(sync.getByText('Up to date', { exact: true })).toBeVisible()
     // Up to date because it holds what it read, recorded as a load is — not because it sent the world back.
     expect(dropbox.calls.slice(callsBefore).filter((c) => c.startsWith('files/upload'))).toEqual([])
+  })
+  /*
+    A series' file brings in the series and its books. It used to go to the
+    series' own id, which opened the shared cast and maps as a book with no
+    chapters (#815 review); it stays on the world list, as Import does.
+  */
+  test('Open from Dropbox of a series brings in its books and leaves the reader on the world list', async ({ page }) => {
+    await withDropbox(page)
+    // On a phone, where a book's settings said nothing of its series (#815 review).
+    await noPicker(page)
+    await resetDB(page)
+    await page.getByRole('button', { name: 'New World' }).click()
+    await page.getByLabel('Name').fill('The Salt Road')
+    await page.getByRole('button', { name: 'Create World' }).last().click()
+    await expect(page).toHaveURL(/#\/worlds\//)
+    await page.goto('/#/', { waitUntil: 'load' })
+    const main = page.getByRole('main')
+    await main.getByRole('button', { name: 'More actions for The Salt Road' }).click()
+    await main.getByRole('menuitem', { name: /Make a series/ }).click()
+    await page.getByRole('dialog', { name: 'Make a series' }).getByLabel('Series name').fill('The Salt Books')
+    await page.getByRole('dialog', { name: 'Make a series' }).getByRole('button', { name: 'Make the series' }).click()
+    await main.getByRole('region', { name: 'Series: The Salt Books' }).getByRole('button', { name: 'Add a book' }).click()
+    await page.getByLabel('Title').fill('The Second Road')
+    await page.getByRole('button', { name: 'Add the book' }).click()
+    await expect(page).toHaveURL(/#\/worlds\//)
+    const two = page.url().split('/worlds/')[1].split('/')[0]
+    await page.goto(`/#/worlds/${two}/settings`, { waitUntil: 'load' })
+    await expect(page.locator('#settings-cloud-sync').getByText('This book is kept with its series. The folder holds “The Salt Books” as one file: the shared cast and world, and every book in it.')).toBeVisible()
+    await keptInDropbox(page)
+
+    await resetDB(page)
+    await page.goto('/', { waitUntil: 'load' })
+    await page.getByRole('button', { name: 'Open from Dropbox' }).click()
+    const dialog = page.getByRole('dialog', { name: 'Open from Dropbox' })
+    await dialog.getByRole('list', { name: 'Worlds in Dropbox' }).getByRole('button', { name: /The Salt Books series/ }).click()
+    await expect(dialog).toHaveCount(0)
+    const card = page.getByRole('main').getByRole('region', { name: 'Series: The Salt Books' })
+    await expect(card).toContainText('The Salt Road')
+    await expect(card).toContainText('The Second Road')
+    expect(new URL(page.url()).hash).toMatch(/^(#\/?)?$/)
   })
 })

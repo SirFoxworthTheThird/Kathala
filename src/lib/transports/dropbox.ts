@@ -75,7 +75,18 @@ export function dropboxTransport(
     const res = await call(`${CONTENT}/files/download`, { method: 'POST', headers: { 'Dropbox-API-Arg': headerJson({ path }) } })
     if (res.status === 409 && (await summary(res.clone())).includes('not_found')) return null
     if (!res.ok) await failed(res, 'read a file')
-    return { body: res, meta: JSON.parse(res.headers.get('Dropbox-API-Result') ?? '{}') as FileMetadata }
+    /*
+      The file's rev comes in this header. Read as '{}' when it could not be
+      read, every copy carried no rev, so another device's newer file never
+      read as changed and the next save went over it at a rev read fresh (#815
+      review). A read that cannot say which version it read is no read.
+    */
+    let meta: Partial<FileMetadata> = {}
+    try { meta = JSON.parse(res.headers.get('Dropbox-API-Result') ?? '{}') as Partial<FileMetadata> } catch { meta = {} }
+    if (typeof meta.rev !== 'string' || !meta.rev || Number.isNaN(Date.parse(meta.server_modified ?? ''))) {
+      throw new Error('Dropbox sent a file without saying which version it is, so it was not read.')
+    }
+    return { body: res, meta: meta as FileMetadata }
   }
 
   async function upload(path: string, data: string | Blob, mode: unknown): Promise<FileMetadata> {
@@ -156,7 +167,8 @@ export async function listDropboxWorlds(
     if (!res.ok) throw new Error(`Dropbox could not list the folder (${res.status}).`)
     const page = (await res.json()) as { entries: FileMetadata[]; cursor: string; has_more: boolean }
     for (const e of page.entries) {
-      if (e['.tag'] === 'file' && /\.pwk$/i.test(e.name) && !/\((conflict copy|this device before loading) /.test(e.name)) {
+      // Not Kathala's own side copies, nor the copies the Dropbox desktop app makes of a file two machines changed.
+      if (e['.tag'] === 'file' && /\.pwk$/i.test(e.name) && !/\((conflict copy|this device before loading) /.test(e.name) && !/ conflicted copy[ )]/i.test(e.name)) {
         out.push({ name: e.name, modified: Date.parse(e.server_modified) })
       }
     }

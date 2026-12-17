@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button'
 import { ConfirmDialog } from '@/components/ConfirmDialog'
 import { clearFolderBinding, isFolderSyncSupported } from '@/lib/folderSync'
 import { askAccess, isDropbox, placeName } from '@/lib/syncPlaces'
-import { DROPBOX_ACCOUNT_EVENT, clearDropboxAccount, dropboxAvailable, loadDropboxAccount, startDropboxSignIn, type DropboxAccount } from '@/lib/dropbox'
+import { DROPBOX_ACCOUNT_EVENT, clearDropboxAccount, dropboxAvailable, loadDropboxAccount, startDropboxSignIn, takeDropboxNotice, type DropboxAccount } from '@/lib/dropbox'
 import { exportWorld } from '@/lib/exportImport'
 import { useBookDrafts } from '@/db/hooks/useBookDrafts'
 import { useWorld } from '@/db/hooks/useWorlds'
@@ -17,7 +17,7 @@ import {
   pushWorldToFolder, markPulled, mergeKept, seriesFileName, syncBase,
   bindFolder, bindBeside, writeSideCopy, worldCounts, readSyncCopy, type SyncCopy, type SyncWhere,
 } from './folderSyncRunner'
-import { FOLDER_SYNC_LABELS, NO_PERMISSION_LABEL, beforeLoadCopyName, needsAttention, type FolderSyncState } from '@/lib/folderSyncState'
+import { FOLDER_SYNC_LABELS, NO_DROPBOX_LABEL, NO_PERMISSION_LABEL, beforeLoadCopyName, needsAttention, type FolderSyncState } from '@/lib/folderSyncState'
 import type { BackupState } from '@/lib/backupStanding'
 import type { ConflictPreference, MergePreview } from './cloudSyncHelpers'
 import { LoadPreviewDialog } from './LoadPreviewDialog'
@@ -102,7 +102,12 @@ export function CloudSyncPanel({ worldId, worldName }: { worldId: string; worldN
   useEffect(() => {
     if (!dropbox) return
     let gone = false
-    const read = () => { void loadDropboxAccount().then((a) => { if (!gone) setAccount(a) }, () => {}) }
+    const read = () => {
+      void loadDropboxAccount().then((a) => { if (!gone) setAccount(a) }, () => {})
+      // A sign-in that came back without connecting is said here, where the reader set out from (#815 review).
+      const notice = takeDropboxNotice()
+      if (notice) setStatus({ text: `Dropbox did not connect: ${notice}`, error: true })
+    }
     read()
     window.addEventListener(DROPBOX_ACCOUNT_EVENT, read)
     return () => { gone = true; window.removeEventListener(DROPBOX_ACCOUNT_EVENT, read) }
@@ -179,7 +184,7 @@ export function CloudSyncPanel({ worldId, worldName }: { worldId: string; worldN
 
   async function handleForgetDropbox() {
     await clearDropboxAccount()
-    setStatus({ text: 'Dropbox is disconnected on this device. Your files in Dropbox are where they were.' })
+    setStatus({ text: 'Signed out of Dropbox on this device. Your files in Dropbox are where they were.' })
     announceFolderSync()
   }
 
@@ -300,7 +305,7 @@ export function CloudSyncPanel({ worldId, worldName }: { worldId: string; worldN
     words for no folder, where this panel shows the chooser instead.
   */
   const shown = !binding || !standing ? null
-    : standing === 'no-permission' ? NO_PERMISSION_LABEL
+    : standing === 'no-permission' ? (isDropbox(binding) ? NO_DROPBOX_LABEL : NO_PERMISSION_LABEL)
     : bound(standing) ? FOLDER_SYNC_LABELS[standing]
     : null
   const warn = !!standing && (standing === 'no-permission' || (bound(standing) && needsAttention(standing)))
@@ -347,7 +352,7 @@ export function CloudSyncPanel({ worldId, worldName }: { worldId: string; worldN
         </p>
       )}
 
-      {supported && series && (
+      {(supported || dropbox) && series && (
         <p className="text-xs text-[hsl(var(--muted-foreground))]">
           {`This book is kept with its series. The folder holds “${series.name}” as one file: the shared cast and world, and every book in it.`}
         </p>
@@ -366,26 +371,46 @@ export function CloudSyncPanel({ worldId, worldName }: { worldId: string; worldN
         browser has the folder picker. Offered only where this copy of Kathala
         has a Dropbox app key, and not in the desktop app.
       */}
-      {dropbox && !binding && (
+      {/*
+        Said here as well as in the kept world's box: the acts of a world kept
+        nowhere yet — Keep in Dropbox, Connect Dropbox, Sign out of Dropbox —
+        failed or finished with nothing on screen, since this line was drawn only
+        in that box (#815 review).
+      */}
+      {!binding && status && (
+        <p role="status" className={`text-xs ${status.error ? 'text-[hsl(var(--error-ink))]' : 'text-[hsl(var(--muted-foreground))]'}`}>
+          {status.text}
+        </p>
+      )}
+
+      {/*
+        The account is shown wherever it is connected, so it can be signed out
+        of: a phone whose every world is kept in Dropbox — the usual state after
+        Open from Dropbox — had nowhere to do it (#815 review).
+      */}
+      {dropbox && (!binding || account) && (
         <div role="group" aria-label="Dropbox" className="space-y-2 rounded-md border border-[hsl(var(--border))] p-3">
           <p className="flex items-center gap-2 text-xs font-medium text-[hsl(var(--foreground))]">
             <Cloud className="h-4 w-4 text-[hsl(var(--muted-foreground))]" />
             {account ? `Dropbox: connected${account.name ? ` as ${account.name}` : ''}` : 'Dropbox'}
           </p>
-          <p className="text-xs text-[hsl(var(--muted-foreground))]">
+          {!binding && <p className="text-xs text-[hsl(var(--muted-foreground))]">
             {account
               ? 'Keep this world in your Dropbox, in Apps/Kathala. Any device connected to the same Dropbox keeps it up to date, a phone too.'
               : 'Connect your Dropbox to keep this world in it, in Apps/Kathala, on any device — a phone too. Kathala can reach only that folder.'}
-          </p>
+          </p>}
           <div className="flex flex-wrap gap-2">
             {account ? (
               <>
-                <Button size="sm" variant="outline" className="gap-1.5" onClick={handleKeepInDropbox} disabled={busy}>
-                  <Cloud className="h-3.5 w-3.5" />
-                  Keep in Dropbox
-                </Button>
+                {!binding && (
+                  <Button size="sm" variant="outline" className="gap-1.5" onClick={handleKeepInDropbox} disabled={busy}>
+                    <Cloud className="h-3.5 w-3.5" />
+                    Keep in Dropbox
+                  </Button>
+                )}
+                {/* Not "Disconnect Dropbox": beside a kept world's own Disconnect, two Disconnects meant two different things. */}
                 <Button size="sm" variant="ghost" className="gap-1.5 text-[hsl(var(--muted-foreground))]" onClick={handleForgetDropbox} disabled={busy}>
-                  Disconnect Dropbox
+                  Sign out of Dropbox
                 </Button>
               </>
             ) : (
@@ -403,7 +428,8 @@ export function CloudSyncPanel({ worldId, worldName }: { worldId: string; worldN
         one Kathala cannot read (D-1). It is not written over; this world can go
         beside it, under another name.
       */}
-      {supported && beside && (
+      {/* Not only where there is a folder picker: Keep in Dropbox, on a phone, finds the same (#815 review). */}
+      {beside && (
         <div
           ref={besideRef}
           tabIndex={-1}
@@ -608,8 +634,10 @@ export function CloudSyncPanel({ worldId, worldName }: { worldId: string; worldN
       <ConfirmDialog
         open={confirmDisconnect}
         onOpenChange={(v) => { if (!v) setConfirmDisconnect(false) }}
-        title="Disconnect folder sync?"
-        description={series
+        title={binding && isDropbox(binding) ? 'Stop keeping this in Dropbox?' : 'Disconnect folder sync?'}
+        description={binding && isDropbox(binding)
+          ? `${series ? `The series “${series.name}”, and every book in it, is` : 'This world is'} no longer kept in Dropbox from this device. The file in Dropbox is not deleted, and Dropbox stays connected. You can keep it there again at any time with Keep in Dropbox.`
+          : series
           ? `This removes the link between the series “${series.name}” and the folder, for every book in it. The file in the folder is not deleted. You can reconnect at any time by choosing the folder again.`
           : 'This removes the link between this world and the folder. The file in the folder is not deleted. You can reconnect at any time by choosing the folder again.'}
         // It said Delete, under a sentence saying nothing is deleted (UX-6-5).

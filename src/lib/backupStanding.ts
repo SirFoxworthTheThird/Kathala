@@ -64,8 +64,10 @@ export function backupSummary(input: {
   /** Epoch ms of the last copy exported by hand on this device; 0 or undefined if never. */
   exportedAt?: number
   now?: number
+  /** Kept in Dropbox (#810), whose lost access is a lost connection, given back by connecting again. */
+  dropbox?: boolean
 }): BackupSummary {
-  const { state, lastSyncedAt = 0, exportedAt = 0, now = Date.now() } = input
+  const { state, lastSyncedAt = 0, exportedAt = 0, now = Date.now(), dropbox = false } = input
   const when = lastSyncedAt > 0 ? relativeTime(lastSyncedAt, now) : null
   const copied = exportedAt > 0 ? relativeTime(exportedAt, now) : null
 
@@ -113,6 +115,15 @@ export function backupSummary(input: {
         tone: 'muted',
       }
     case 'no-permission':
+      if (dropbox) {
+        return {
+          short: 'Backup paused',
+          detail: when
+            ? `Kathala is no longer connected to Dropbox — nothing has been saved there since ${when}. Connect Dropbox again in Cloud Sync.`
+            : 'Kathala is no longer connected to Dropbox. Connect Dropbox again in Cloud Sync.',
+          tone: 'warn',
+        }
+      }
       return {
         short: 'Backup paused',
         detail: when

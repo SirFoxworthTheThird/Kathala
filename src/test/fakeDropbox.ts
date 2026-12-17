@@ -1,9 +1,17 @@
+import { createHash } from 'node:crypto'
+
 /**
  * Dropbox's HTTP API as far as Kathala uses it (#810), held in memory: the
- * token endpoint, the account, file metadata, folder listing, download and
- * upload, with Dropbox's revs, conflicts and 401s. Plain TypeScript with no
- * app imports, so the unit tests (through `fetch`) and the browser spec
- * (through Playwright's routing) talk to the same Dropbox.
+ * authorize step, the token endpoint, the account, file metadata, folder
+ * listing, download and upload, with Dropbox's revs, conflicts and 401s. No
+ * app imports, and run in Node either way, so the unit tests (through `fetch`)
+ * and the browser spec (through Playwright's routing) talk to the same Dropbox.
+ *
+ * Where Dropbox is strict, so is this (#815 review): a code is exchanged only
+ * with the verifier whose challenge it was issued for, and the same redirect
+ * address; and an upload's conflicts are Dropbox's, which without
+ * `strict_conflict` let an `update` re-create a deleted file and accept
+ * identical content at a stale rev.
  */
 
 export interface FakeRequest {
@@ -33,8 +41,10 @@ export class FakeDropbox {
   refreshToken = 'refresh-1'
   /** How many entries a listing gives per page, so a test can make it page. */
   pageSize = 1000
-  /** Codes the token endpoint has issued, and the verifier each was asked with. */
+  /** Codes the token endpoint has exchanged, and the verifier each was exchanged with. */
   readonly codes = new Map<string, string>()
+  /** Codes the authorize step has issued, with what the exchange must match. */
+  private issued = new Map<string, { challenge: string; method: string; redirectUri: string; clientId: string }>()
   private revs = 0
   private tokens = 1
   now: () => number = () => Date.now()
@@ -57,6 +67,16 @@ export class FakeDropbox {
     this.accessToken = `access-${++this.tokens}-unissued`
   }
 
+  /**
+   * The reader allowing access at Dropbox's authorize address: a code for what
+   * was asked, to come back with. Gives the address Dropbox sends the reader to.
+   */
+  authorize(asked: URL, code = 'the-code'): string {
+    const q = asked.searchParams
+    this.issued.set(code, { challenge: q.get('code_challenge') ?? '', method: q.get('code_challenge_method') ?? '', redirectUri: q.get('redirect_uri') ?? '', clientId: q.get('client_id') ?? '' })
+    return `${q.get('redirect_uri')}?code=${encodeURIComponent(code)}&state=${encodeURIComponent(q.get('state') ?? '')}`
+  }
+
   handle(req: FakeRequest): FakeResponse {
     const url = new URL(req.url)
     const json = (status: number, value: unknown, headers: Record<string, string> = {}): FakeResponse =>
@@ -67,8 +87,15 @@ export class FakeDropbox {
       const form = new URLSearchParams(req.body ? dec.decode(req.body) : '')
       this.calls.push(`oauth2/token ${form.get('grant_type')}`)
       if (form.get('grant_type') === 'authorization_code') {
-        if (!form.get('code_verifier') || !form.get('client_id')) return json(400, { error: 'invalid_request' })
-        this.codes.set(form.get('code') ?? '', form.get('code_verifier') ?? '')
+        const code = form.get('code') ?? '', verifier = form.get('code_verifier') ?? ''
+        const issued = this.issued.get(code)
+        if (!verifier || !form.get('client_id')) return json(400, { error: 'invalid_request' })
+        // RFC 7636: the verifier's S256 hash is the challenge the code was issued for.
+        const challenge = createHash('sha256').update(verifier).digest('base64url')
+        if (!issued || issued.method !== 'S256' || issued.challenge !== challenge || issued.clientId !== form.get('client_id')) return json(400, { error: 'invalid_grant', error_description: 'code verifier does not match the challenge' })
+        if (issued.redirectUri !== form.get('redirect_uri')) return json(400, { error: 'invalid_grant', error_description: 'redirect_uri mismatch' })
+        this.issued.delete(code)
+        this.codes.set(code, verifier)
         this.accessToken = `access-${++this.tokens}`
         return json(200, { access_token: this.accessToken, refresh_token: this.refreshToken, expires_in: 14400, token_type: 'bearer' })
       }
@@ -89,6 +116,14 @@ export class FakeDropbox {
     if (endpoint === 'users/get_current_account') {
       this.calls.push(endpoint)
       return json(200, { name: { display_name: 'Test Writer' } })
+    }
+
+    if (endpoint === 'auth/token/revoke') {
+      // Every token of the connection stops working: the access token, and the refresh token behind it.
+      this.calls.push(endpoint)
+      this.refreshToken = `refresh-revoked-${++this.tokens}`
+      this.expireToken()
+      return json(200, null)
     }
 
     const argHeader = req.headers['dropbox-api-arg']
@@ -128,10 +163,19 @@ export class FakeDropbox {
       const path = String(arg.path)
       const mode = arg.mode as { '.tag': string; update?: string }
       const now = this.files.get(path.toLowerCase())
-      if (mode['.tag'] === 'add' && now) return fail('path/conflict/file/')
-      if (mode['.tag'] === 'update' && (!now || now.rev !== mode.update)) return fail('path/conflict/file/')
-      const stored = this.put(path, req.body ?? new Uint8Array())
-      return json(200, meta(stored, path))
+      const body = req.body ?? new Uint8Array()
+      let conflict = mode['.tag'] === 'add' ? !!now : mode['.tag'] === 'update' ? (!now || now.rev !== mode.update) : false
+      if (conflict && arg.strict_conflict !== true) {
+        // Not strict: an update of a file since deleted writes it again, and content already there is no conflict.
+        if (!now) conflict = false
+        else if (now.data.length === body.length && now.data.every((b, i) => b === body[i])) return json(200, meta(now, path))
+      }
+      if (conflict) {
+        if (arg.autorename !== true) return fail('path/conflict/file/')
+        const renamed = path.replace(/(\.[^./]*)?$/, ' (1)$1')
+        return json(200, meta(this.put(renamed, body), renamed))
+      }
+      return json(200, meta(this.put(path, body), path))
     }
 
     return json(404, { error_summary: `unknown endpoint ${endpoint}` })

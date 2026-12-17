@@ -84,6 +84,15 @@ describe('backupSummary', () => {
     expect(s.detail).toContain('nothing has been saved since 2d ago')
   })
 
+  it('says a world kept in Dropbox lost its connection, and to connect again, rather than to grant a folder access (#815 review)', () => {
+    const s = backupSummary({ state: 'no-permission', lastSyncedAt: AT - 2 * 86_400_000, now: AT, dropbox: true })
+    expect(s.tone).toBe('warn')
+    expect(s.detail).toContain('no longer connected to Dropbox')
+    expect(s.detail).toContain('since 2d ago')
+    expect(s.detail).not.toContain('folder')
+    expect(backupSummary({ state: 'no-permission', lastSyncedAt: AT, now: AT }).detail).toContain('folder')
+  })
+
   it('warns about the three states a writer has to resolve, and about nothing else', () => {
     const warns = (['unbacked', 'unsupported', 'in-sync', 'local-ahead', 'never-synced', 'remote-ahead', 'conflict', 'no-permission'] as const)
       .filter((state) => backupSummary({ state, lastSyncedAt: AT, now: AT }).tone === 'warn')
