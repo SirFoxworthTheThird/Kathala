@@ -120,6 +120,7 @@ A second agent reviewed the PR at `29c1f47` and asked for changes. Each finding,
 **Found while fixing:**
 - **The save-beside offer on a phone.** It was drawn only where there is a folder picker, so on a phone *Keep in Dropbox* into a Dropbox already holding another world under the name did nothing visible. It is drawn wherever the offer stands now.
 - **A vacuous browser check.** Its *Up to date* also matched the phone blurb's "up to date on every device", so it moved on before the save. It is exact now.
+- **A renewal loop.** Where Dropbox renews a token and still refuses it, the account stays, and the standing reads the refusal itself as *Backup paused*. The first mutant run showed that branch untested. The test written for it found the looks never settled: a renewal announced an account change, every reader looked again, and each look renewed again, so the chip kept saying *Backed up*. A renewal of the same account is not announced now. A failed automatic sync also tells the standing at once, not at its next 20-second look.
 
 **Tests added:**
 - **`dropboxAuth.test.ts`:**
@@ -138,4 +139,10 @@ A second agent reviewed the PR at `29c1f47` and asked for changes. Each finding,
   - a declined sign-in;
   - the save-beside offer with no folder picker;
   - a series opened from Dropbox, on a browser with no picker.
+  - a connection that renews and still is refused, settling on *Backup paused*.
+
+**Mutants:** 27 run against the review fixes, all killed in the end.
+- **Unit:** 13, among them the refused refresh kept, the refresh writing over a newer account, no single flight, no revoke, a renewal announced, strict mode dropped, a rev-less download trusted, and the `localStorage` and staleness rules.
+- **Browser:** 14, among them the wrong PKCE challenge (passed before the fake checked it), the status drawn only for a kept world, the account only for an unbound one, the offer and the series notice only with a picker, a series navigated to, a sign-in failure only in the console, the standing not told, and the Dropbox wording.
+- **One survived the first run:** the standing reading `DropboxSignedOut` as *paused*, since clearing the account covered the same ground. It is killed by the renewal test above.
 
