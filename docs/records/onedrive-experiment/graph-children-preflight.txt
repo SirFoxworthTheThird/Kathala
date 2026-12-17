@@ -1,0 +1,15 @@
+HTTP/1.1 200 Connection Established
+
+HTTP/2 200 
+strict-transport-security: max-age=31536000
+request-id: 7657bfe7-3274-46c1-a997-14272731ee6e
+client-request-id: 7657bfe7-3274-46c1-a997-14272731ee6e
+x-ms-ags-diagnostic: {"ServerInfo":{"DataCenter":"Central US","Slice":"E","Ring":"4","ScaleUnit":"002","RoleInstance":"DS3PEPF0001D911"}}
+access-control-allow-origin: *
+access-control-expose-headers: ETag, Location, Preference-Applied, Content-Range, request-id, client-request-id, ReadWriteConsistencyToken, Retry-After, SdkVersion, WWW-Authenticate, DPoP-Nonce, x-ms-client-gcc-tenant, X-Planner-Operationid, x-ms-permissions-recommendations, Rate-Limit-Reason
+access-control-allow-methods: DELETE, GET, OPTIONS, POST, PUT, PATCH
+access-control-allow-headers: authorization
+access-control-max-age: 86400
+date: Thu, 17 Dec 2026 14:40:01 GMT
+content-length: 0
+
