@@ -24,6 +24,7 @@ import { ProseCheckSettingsForm } from './ProseCheckSettings'
 import { SettingsPage, SettingsList } from './SettingsPages'
 import { settingsGroups, groupNamed, groupOfSection, settingsPath, sectionsOf, scopeOf } from '@/lib/settingsGroups'
 import { AppThemeSection, SpellingSection } from './AppSettings'
+import { AccountsSection } from './AccountsSection'
 import { useMediaQuery, TABLET } from '@/lib/useMediaQuery'
 import { APP_THEMES, themeClass } from '@/lib/themes'
 import { SettingsSection, SettingsFoldProvider, useSettingsFold } from './SettingsSection'
@@ -228,7 +229,7 @@ function WorldSettingsBody() {
 
   /*
     Every section, by id; a page shows its group's (`SECTION_GROUP`), in that
-    order. Those from Travel Modes on calibrate the draft rather than describe
+    order. Those from Travel modes on calibrate the draft rather than describe
     the story, and are the writer's (`!readingMode`): travel speeds, the
     continuity checker's tolerance, a word target, the timelines and calendar,
     sync, and database repair. The HTML export goes too — it writes out the
@@ -462,7 +463,7 @@ function WorldSettingsBody() {
 ),
     /* Travel modes */
     'settings-travel-modes': !readingMode && (
-          <SettingsSection id="settings-travel-modes" label="Travel Modes"
+          <SettingsSection id="settings-travel-modes" label="Travel modes"
       blurb={<>Used for distance calculations on the map. Speed is in {scaleUnit} per in-world day.{' '}
                 {scaleUnit === 'units' && 'Set the map scale unit in map settings to use real distances.'}</>}
     >
@@ -525,10 +526,10 @@ function WorldSettingsBody() {
     /* Continuity */
     'settings-continuity': !readingMode && (
           <SettingsSection id="settings-continuity" label="Continuity"
-      blurb={<>Number of consecutive scenes a character can be involved in without a snapshot update before a stale-state warning is raised.</>}
+      blurb={<>The Continuity Checker warns when a character takes part in this many scenes in a row with nothing said about their state.</>}
     >
             <div className="flex items-center gap-3">
-              <Label htmlFor="stale-threshold" className="shrink-0">Stale snapshot threshold</Label>
+              <Label htmlFor="stale-threshold" className="shrink-0">Warn when a character’s state is not said for</Label>
               <input
                 id="stale-threshold"
                 type="number"
@@ -680,6 +681,7 @@ function WorldSettingsBody() {
     /* Calendar */
     'settings-calendar': !readingMode && world && <CalendarEditor world={world} />,
     /* Spelling on this device: the desktop app's languages (issue #705). */
+    'settings-accounts': <AccountsSection />,
     'settings-app-theme': <AppThemeSection />,
     'settings-spelling': <SpellingSection />,
     /* Share */
@@ -700,7 +702,7 @@ function WorldSettingsBody() {
             </Button>
           </SettingsSection>
 ),
-    /* DB Health */
+    /* Broken records (DB Health), on Repair */
     'settings-db-health': !readingMode && worldId && <DbHealthPanel worldId={worldId} />,
     /* Cloud Sync */
     'settings-cloud-sync': !readingMode && worldId && (

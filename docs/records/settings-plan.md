@@ -374,6 +374,39 @@ Done after Part 3, which makes App settings, and before Part 5's renames, becaus
 - **Tests:** specs that look up the old names are updated in the same commit.
 - **Guide:** *DB Health* becomes *Repair*, and its subsection and table-of-contents entry change with it.
 
+#### Parts 4 and 5, as built
+
+Done together, and tested with only the specs they touch, at the owner's word.
+
+- **Part 4, the accounts:** `AccountsSection.tsx` is *Accounts on this device*, first on App settings.
+  - **Dropbox and OneDrive:** connect, or sign out.
+  - **WebDAV server:** set up, *Change server…*, or forget.
+  - **Book counts:** each says how many books on this device it keeps (`booksKeptIn`: a series' binding counts every
+    book of the series; a OneDrive book kept in another account's OneDrive is not this account's).
+  - **Sign-out:** one that keeps any book asks first, saying what it pauses.
+  - **Desktop app:** not shown, since nothing can be offered there.
+- **A book's Cloud Sync:**
+  - offers each connected account for keeping (`CloudAccountGroup`, `WebdavServer` trimmed to that);
+  - names the ones not connected, with a link to App settings;
+  - keeps its repair buttons in Backup paused, and the server's form opens there from them.
+  - The other-account pause now says *Sign out of it in App settings and connect that account*.
+- **Part 5, the names:**
+  - *DB Health* is **Broken records**, on the Repair page, with **Look for broken records**; its help topic is *Repair:
+    broken records*.
+  - *Stale snapshot threshold* is *Warn when a character's state is not said for* N scenes.
+  - *Travel Modes* is *Travel modes*.
+- **Tests:**
+  - unit: `accountBooks.test.ts`;
+  - e2e, rewritten for the move: `dropboxSync`, `onedriveSync`, `webdavSync`;
+  - e2e, added to: `nameSpelling` (desktop absence and browser presence) and `settingsPages` (the new names);
+  - e2e, updated for the renames: `settingsFold`, `readingMode`.
+- **Mutants: five, all killed.**
+  - the series count;
+  - signing out without asking;
+  - the section shown in the desktop app;
+  - the book's pointer removed;
+  - a OneDrive count across accounts.
+
 ## Open questions for the owner
 
 None left. Settled:

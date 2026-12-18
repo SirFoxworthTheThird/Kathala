@@ -7,10 +7,12 @@ import { scopeOf } from '@/lib/settingsGroups'
 import { Label } from '@/components/ui/label'
 import { SettingsSection, SettingsFoldProvider } from './SettingsSection'
 import { SpellingLanguagesChooser } from './SpellingLanguages'
+import { AccountsSection } from './AccountsSection'
 
 /*
   App settings (docs/records/settings-plan.md, D-2): what is every book's on
-  this device rather than one book's. Reached from a book's settings, as its
+  this device rather than one book's — the cloud accounts (D-7), the app
+  theme, the spelling languages. Reached from a book's settings, as its
   last page, and from the world list, where there is no book (`AppSettingsScreen`).
 */
 
@@ -72,6 +74,7 @@ export function AppSettingsScreen() {
           <h1 className="text-xl font-semibold text-[hsl(var(--foreground))]">App settings</h1>
           <p className="mt-1 text-sm text-[hsl(var(--muted-foreground))]">{scopeOf('app', false)}</p>
           <div className="mt-6 space-y-10">
+            <AccountsSection />
             <AppThemeSection />
             <SpellingSection />
           </div>

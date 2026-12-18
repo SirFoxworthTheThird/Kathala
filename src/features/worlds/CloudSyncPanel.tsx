@@ -5,12 +5,14 @@ import { Button } from '@/components/ui/button'
 import { ConfirmDialog } from '@/components/ConfirmDialog'
 import { clearFolderBinding, isFolderSyncSupported } from '@/lib/folderSync'
 import { askAccess, isDropbox, isOneDrive, isWebdav, placeName, webdavPlace } from '@/lib/syncPlaces'
-import { ONEDRIVE_ACCOUNT_EVENT, clearOneDriveAccount, loadOneDriveAccount, onedriveAvailable, startOneDriveSignIn, takeOneDriveNotice, type OneDriveAccount } from '@/lib/onedrive'
+import { ONEDRIVE_ACCOUNT_EVENT, loadOneDriveAccount, onedriveAvailable, startOneDriveSignIn, takeOneDriveNotice, type OneDriveAccount } from '@/lib/onedrive'
 import { checkOneDrive } from '@/lib/transports/onedrive'
 import { CloudAccountGroup } from './CloudAccountGroup'
 import { webdavAvailable } from '@/lib/webdav'
-import { WebdavServer } from './WebdavServer'
-import { DROPBOX_ACCOUNT_EVENT, clearDropboxAccount, dropboxAvailable, loadDropboxAccount, startDropboxSignIn, takeDropboxNotice, type DropboxAccount } from '@/lib/dropbox'
+import { WebdavServer, useWebdavAccount } from './WebdavServer'
+import { Link } from 'react-router-dom'
+import { settingsPath } from '@/lib/settingsGroups'
+import { DROPBOX_ACCOUNT_EVENT, dropboxAvailable, loadDropboxAccount, startDropboxSignIn, takeDropboxNotice, type DropboxAccount } from '@/lib/dropbox'
 import { exportWorld } from '@/lib/exportImport'
 import { useBookDrafts } from '@/db/hooks/useBookDrafts'
 import { useWorld } from '@/db/hooks/useWorlds'
@@ -106,6 +108,7 @@ export function CloudSyncPanel({ worldId, worldName }: { worldId: string; worldN
   const [account, setAccount] = useState<DropboxAccount | null>(null)
   // A WebDAV server of the reader's own (#809): offered in every browser, as an opt-in.
   const webdav = webdavAvailable()
+  const webdavAccount = useWebdavAccount()
   /** Bumped to open the server's form, from Backup paused's button. */
   const [askWebdav, setAskWebdav] = useState(0)
   useEffect(() => {
@@ -137,6 +140,13 @@ export function CloudSyncPanel({ worldId, worldName }: { worldId: string; worldN
     window.addEventListener(ONEDRIVE_ACCOUNT_EVENT, read)
     return () => { gone = true; window.removeEventListener(ONEDRIVE_ACCOUNT_EVENT, read) }
   }, [onedrive])
+
+  /** The places offered here that no account is connected to yet. */
+  const unconnected = [
+    ...(dropbox && !account ? ['your Dropbox'] : []),
+    ...(onedrive && !oneDriveAccount ? ['your OneDrive'] : []),
+    ...(webdav && webdavAccount === null ? ['your own server (WebDAV)'] : []),
+  ]
 
   async function handleChooseFolder() {
     let handle: FileSystemDirectoryHandle
@@ -243,18 +253,6 @@ export function CloudSyncPanel({ worldId, worldName }: { worldId: string; worldN
     } catch (e) {
       setStatus({ text: (e as Error).message, error: true })
     }
-  }
-
-  async function handleForgetOneDrive() {
-    await clearOneDriveAccount()
-    setStatus({ text: 'Signed out of OneDrive on this device. Your files in OneDrive are where they were.' })
-    announceFolderSync()
-  }
-
-  async function handleForgetDropbox() {
-    await clearDropboxAccount()
-    setStatus({ text: 'Signed out of Dropbox on this device. Your files in Dropbox are where they were.' })
-    announceFolderSync()
   }
 
   async function handleGrant() {
@@ -465,12 +463,24 @@ export function CloudSyncPanel({ worldId, worldName }: { worldId: string; worldN
         </p>
       )}
 
+      {/*
+        Connecting is App settings' (settings-plan.md, D-7): an account is
+        connected once, for every book on this device. A book kept nowhere yet
+        says where, naming the places not connected.
+      */}
+      {!binding && unconnected.length > 0 && (
+        <p className="text-xs text-[hsl(var(--muted-foreground))]">
+          {`To keep this book in ${orList(unconnected)}, connect it in `}
+          <Link to={settingsPath(worldId, 'settings-accounts')} state={{ section: 'settings-accounts' }} className="underline underline-offset-2 hover:text-[hsl(var(--foreground))]">App settings</Link>
+          {', under Accounts on this device.'}
+        </p>
+      )}
+
       {dropbox && (
         <CloudAccountGroup
           cloud="Dropbox" account={account} bound={!!binding} busy={busy}
           keptBlurb="Keep this world in your Dropbox, in Apps/Kathala. Any device connected to the same Dropbox keeps it up to date, a phone too."
-          connectBlurb="Connect your Dropbox to keep this world in it, in Apps/Kathala, on any device — a phone too. Kathala can reach only that folder."
-          onConnect={() => { void handleConnectDropbox() }} onKeep={() => { void handleKeepInDropbox() }} onSignOut={() => { void handleForgetDropbox() }}
+          onKeep={() => { void handleKeepInDropbox() }}
         />
       )}
 
@@ -483,10 +493,8 @@ export function CloudSyncPanel({ worldId, worldName }: { worldId: string; worldN
       {onedrive && (
         <CloudAccountGroup
           cloud="OneDrive" account={oneDriveAccount} bound={!!binding} busy={busy}
-          keptBlurb="Keep this world in your OneDrive, in Apps/Kathala. Any device connected to the same OneDrive keeps it up to date, a phone too."
-          connectBlurb="Connect a personal OneDrive to keep this world in it, in Apps/Kathala, on any device — a phone too. Kathala can reach only that folder."
-          note="Microsoft keeps a browser connected for about a day. After that, backup pauses until you connect OneDrive again."
-          onConnect={() => { void handleConnectOneDrive() }} onKeep={() => { void handleKeepInOneDrive() }} onSignOut={() => { void handleForgetOneDrive() }}
+          keptBlurb="Keep this world in your OneDrive, in Apps/Kathala. Any device connected to the same OneDrive keeps it up to date, a phone too. Microsoft keeps a browser connected for about a day; after that, backup pauses until you connect OneDrive again."
+          onKeep={() => { void handleKeepInOneDrive() }}
         />
       )}
 
@@ -500,7 +508,6 @@ export function CloudSyncPanel({ worldId, worldName }: { worldId: string; worldN
         <WebdavServer
           bound={!!binding}
           boundUrl={binding && isWebdav(binding) ? binding.url : undefined}
-          boundElsewhere={!!binding && !isWebdav(binding)}
           busy={busy}
           onKeep={(url) => { void handleKeepOnWebdav(url) }}
           onStatus={setStatus}
@@ -736,4 +743,9 @@ export function CloudSyncPanel({ worldId, worldName }: { worldId: string; worldN
       />
     </SettingsSection>
   )
+}
+
+/** "a", "a or b", "a, b or c". */
+function orList(items: string[]): string {
+  return items.length < 2 ? items.join('') : `${items.slice(0, -1).join(', ')} or ${items[items.length - 1]}`
 }

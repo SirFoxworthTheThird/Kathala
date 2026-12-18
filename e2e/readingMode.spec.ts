@@ -452,7 +452,7 @@ test('help answers the question a reader actually has', async ({ page }) => {
   const reading = await help.locator('button[aria-expanded]').allTextContents()
   expect(reading.some((t) => t.includes('Reading a book')), `sections: ${reading.join(' | ')}`).toBe(true)
   // And the ones describing screens a reader does not have are gone.
-  expect(reading.some((t) => t.includes('Database health'))).toBe(false)
+  expect(reading.some((t) => t.includes('Repair: broken records'))).toBe(false)
   expect(reading.some((t) => t.includes('Find, replace & export'))).toBe(false)
 
   // The mirror: a writer gets those and not the reading section.
@@ -464,7 +464,7 @@ test('help answers the question a reader actually has', async ({ page }) => {
   await page.getByRole('button', { name: 'Help' }).click()
   await settle(page)
   const writing = await help.locator('button[aria-expanded]').allTextContents()
-  expect(writing.some((t) => t.includes('Database health'))).toBe(true)
+  expect(writing.some((t) => t.includes('Repair: broken records'))).toBe(true)
   expect(writing.some((t) => t.includes('Reading a book'))).toBe(false)
 })
 

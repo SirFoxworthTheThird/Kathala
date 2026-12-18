@@ -8,7 +8,8 @@
  * a link that names a section (`state.section`) reads it to find its page.
  *
  * **App settings** (Part 3, D-2) holds what is every book's on this device:
- * the app theme and the desktop app's spelling languages. It is listed last in
+ * the cloud accounts (Part 4, D-7), the app theme and the desktop app's
+ * spelling languages. It is listed last in
  * a book's settings, set apart, and is reached from the world list too.
  */
 
@@ -59,6 +60,7 @@ export const SECTION_GROUP: Readonly<Record<string, SettingsGroupId>> = {
   'settings-pictures': 'backup',
   'settings-theme': 'look',
   'settings-db-health': 'repair',
+  'settings-accounts': 'app',
   'settings-app-theme': 'app',
   'settings-spelling': 'app',
 }

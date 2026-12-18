@@ -414,7 +414,7 @@ const TOPIC_BODY: Record<HelpTopicId, () => React.ReactNode> = {
 
   'db-health': () => (
     <>
-      <P>World Settings can <B>Scan for orphans</B>: old snapshots, memberships, or map references whose parent no longer exists, often left by older imports or deleted data.</P>
+      <P>Settings, on its <B>Repair</B> page, can <B>Look for broken records</B>: old snapshots, memberships, or map references whose parent no longer exists, often left by older imports or deleted data.</P>
       <P><B>Clean up</B> removes only the orphaned records listed by the scan; valid world data is left untouched.</P>
     </>
   ),

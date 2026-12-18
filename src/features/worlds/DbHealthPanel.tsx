@@ -56,10 +56,10 @@ export function DbHealthPanel({ worldId }: Props) {
     : []
 
   return (
-    <SettingsSection id="settings-db-health" label="DB Health"
-      blurb={<>Scan for snapshot or membership records whose parent entity (scene, character, item, etc.) has been deleted,
-          and for sub-maps whose parent map is gone. Orphaned records can cause ghost entries in the continuity
-          checker, and orphaned sub-maps keep showing up as linkable maps.</>}
+    <SettingsSection id="settings-db-health" label="Broken records"
+      blurb={<>Records left behind when what they belonged to was deleted: a character’s state, a membership or a
+          place for a scene, character or item that is gone, and sub-maps whose parent map is gone. They can put
+          ghost entries in the Continuity Checker, and a left-over sub-map keeps being offered as a map to link.</>}
     >
       <Button
         variant="outline"
@@ -72,7 +72,7 @@ export function DbHealthPanel({ worldId }: Props) {
           ? <RefreshCw className="h-3.5 w-3.5 animate-spin" />
           : <ShieldCheck className="h-3.5 w-3.5" />
         }
-        {scanning ? 'Scanning…' : 'Scan for orphans'}
+        {scanning ? 'Looking…' : 'Look for broken records'}
       </Button>
 
       {justCleaned && !report && (

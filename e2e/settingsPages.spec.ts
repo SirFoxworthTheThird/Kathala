@@ -65,6 +65,12 @@ test.describe('World settings, a page per group', () => {
     // App settings is every book's, and says so where this book's pages do not.
     await expect(page.getByRole('main').getByText('Applies to every book on this device.')).toBeVisible()
     await expect(page.getByRole('main').getByText('Applies to this book only.')).toHaveCount(0)
+    // Repair's section and button say what they do (settings-plan.md, D-5).
+    await pages(page).getByRole('link', { name: 'Repair' }).click()
+    const repair = page.locator('#settings-db-health')
+    await expect(repair.getByRole('heading', { name: 'Broken records' })).toBeVisible()
+    await expect(repair.getByRole('button', { name: 'Look for broken records' })).toBeVisible()
+    await expect(page.getByText('DB Health')).toHaveCount(0)
     // The old index across the top is gone with the one long page.
     await expect(page.getByRole('navigation', { name: 'Settings sections' })).toHaveCount(0)
   })

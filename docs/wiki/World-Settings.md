@@ -8,8 +8,8 @@ Per-world settings live under **Settings** in the navigation rail, as five pages
 | **Story tools** | Custom fields; travel modes; continuity; prose checks |
 | **Backup & sharing** | Cloud Sync, first; Export as HTML; pictures |
 | **Look** | The book's theme |
-| **Repair** | DB Health |
-| **App settings** | Every book's on this device: the app theme, and the desktop app's spelling languages. Listed apart, and also reached from the world list |
+| **Repair** | Broken records: records left behind by a deletion |
+| **App settings** | Every book's on this device: the cloud accounts (Dropbox, OneDrive, a WebDAV server), the app theme, and the desktop app's spelling languages. Listed apart, and also reached from the world list |
 
 Each page says under its name what its settings apply to: this book only, or every book on this device. On a laptop the pages are listed down the left of Settings, which opens on **This book**. On a phone Settings opens on the list of pages, and **All settings** goes back to it. The sections of **This book** and **Story tools** fold: click a heading to close or open it, and the choice is remembered on this device.
 
@@ -47,7 +47,7 @@ Define travel modes with **speeds** for map distance calculations. The [Continui
 
 ## Continuity
 
-**Continuity stale-snapshot threshold** — how many events a character may go without a fresh snapshot before the checker mentions it. Default 5.
+**Continuity** — *Warn when a character's state is not said for* N scenes: how many scenes in a row a character may take part in with nothing said about their state before the checker mentions it. Default 5.
 
 ---
 
@@ -76,11 +76,11 @@ See [Export and Import](Export-and-Import).
 
 ---
 
-## Database health
+## Repair: broken records
 
-Deleting a parent record can occasionally leave an old snapshot, membership, or sub-map reference behind — especially after importing older files.
+Deleting a parent record can occasionally leave an old snapshot, membership, or sub-map reference behind — especially after importing older files. On Settings' **Repair** page:
 
-- **Scan for orphans** reports unreachable records by table.
+- **Look for broken records** reports unreachable records by table.
 - **Clean up** removes only the records whose parent no longer exists.
 
 ---
