@@ -72,13 +72,26 @@ async function world(page: Page): Promise<string> {
   return worldId
 }
 
-/** Connect OneDrive from the panel and keep the world in it, saved once. */
+const pagesNav = (page: Page) => page.getByRole('navigation', { name: 'Settings pages' })
+/** OneDrive in App settings' Accounts on this device, where it is connected and signed out of (settings-plan.md, D-7). */
+const account = (page: Page) => page.locator('#settings-accounts').getByRole('group', { name: 'OneDrive' })
+const toApp = (page: Page) => pagesNav(page).getByRole('link', { name: 'App settings' }).click()
+const toBackup = (page: Page) => pagesNav(page).getByRole('link', { name: 'Backup & sharing' }).click()
+
+/** Connect OneDrive in App settings, coming back there, as `name`. */
+async function connect(page: Page, name = 'Ana Ferreira') {
+  await toApp(page)
+  await account(page).getByRole('button', { name: 'Connect OneDrive' }).click()
+  await expect(page).toHaveURL(/#\/worlds\/.*\/settings\/app$/)
+  await expect(account(page)).toContainText(`OneDrive: connected as ${name}`)
+}
+
+/** From the book's Backup & sharing: connect OneDrive in App settings and keep the world in it, saved once. */
 async function keptInOneDrive(page: Page) {
   const sync = page.locator('#settings-cloud-sync')
+  await connect(page)
+  await toBackup(page)
   const group = sync.getByRole('group', { name: 'OneDrive' })
-  await group.getByRole('button', { name: 'Connect OneDrive' }).click()
-  await expect(page).toHaveURL(/#\/worlds\/.*\/settings\/backup$/)
-  await expect(group).toContainText('OneDrive: connected as Ana Ferreira')
   await group.getByRole('button', { name: 'Keep in OneDrive' }).click()
   await expect(sync.getByText('OneDrive · Apps/Kathala')).toBeVisible()
   await expect(sync.getByText('Not saved yet', { exact: true })).toBeVisible()
@@ -92,10 +105,12 @@ test.describe('OneDrive', () => {
   test('connecting OneDrive and keeping a world there saves it, its picture under blobs/, after checking OneDrive keeps to versions', async ({ page }) => {
     const onedrive = await withOneDrive(page)
     await world(page)
-    const group = page.locator('#settings-cloud-sync').getByRole('group', { name: 'OneDrive' })
-    await expect(group).toContainText('Connect a personal OneDrive')
-    // Said before anyone relies on it: the connection lasts about a day.
-    await expect(group).toContainText('Microsoft keeps a browser connected for about a day')
+    // Not connected: the book names OneDrive among the places to connect in App settings.
+    await expect(page.locator('#settings-cloud-sync').getByText(/^To keep this book in/)).toContainText('your OneDrive')
+    // Said before anyone relies on it, where it is connected: the connection lasts about a day.
+    await toApp(page)
+    await expect(account(page)).toContainText('Microsoft keeps a browser connected for about a day')
+    await toBackup(page)
     await keptInOneDrive(page)
     const file = JSON.parse(onedrive.text('Thaw.pwk')!)
     expect(file.characters.find((c: { id: string }) => c.id === 'ana').description).toBe('a ferrywoman')
@@ -141,9 +156,9 @@ test.describe('OneDrive', () => {
     onedrive.honoursIfMatch = false
     await world(page)
     const sync = page.locator('#settings-cloud-sync')
+    await connect(page)
+    await toBackup(page)
     const group = sync.getByRole('group', { name: 'OneDrive' })
-    await group.getByRole('button', { name: 'Connect OneDrive' }).click()
-    await expect(group).toContainText('OneDrive: connected as Ana Ferreira')
     await group.getByRole('button', { name: 'Keep in OneDrive' }).click()
     await expect(sync.getByRole('status')).toContainText('did not refuse a write over a newer copy')
     await expect(sync.getByText('OneDrive · Apps/Kathala')).toHaveCount(0)
@@ -196,24 +211,34 @@ test.describe('OneDrive', () => {
     await world(page)
     await keptInOneDrive(page)
     const sync = page.locator('#settings-cloud-sync')
-    const group = sync.getByRole('group', { name: 'OneDrive' })
 
-    await group.getByRole('button', { name: 'Sign out of OneDrive' }).click()
+    // Signed out in App settings, which says first that it pauses this book.
+    await toApp(page)
+    await expect(account(page)).toContainText('1 book on this device kept here.')
+    await account(page).getByRole('button', { name: 'Sign out of OneDrive…' }).click()
+    await account(page).getByRole('button', { name: 'Sign out of OneDrive', exact: true }).click()
     // Signed out here: said as that, not as Microsoft's day.
+    await toBackup(page)
     await expect(sync.getByText('OneDrive was signed out of on this device, so nothing is saved there. Connect OneDrive to carry on.')).toBeVisible()
 
     onedrive.displayName = 'Bo Lindqvist'
     onedrive.userId = 'user-bo'
+    // The book's repair, in place.
     await sync.getByRole('button', { name: 'Connect OneDrive' }).click()
-    await expect(group).toContainText('OneDrive: connected as Bo Lindqvist')
-    await expect(sync.getByText('This world is kept in Ana Ferreira’s OneDrive, not the one connected here, so nothing is saved there. Sign out and connect that account to carry on.')).toBeVisible()
+    await expect(page).toHaveURL(/#\/worlds\/.*\/settings\/backup$/)
+    await expect(sync.getByText('This world is kept in Ana Ferreira’s OneDrive, not the one connected here, so nothing is saved there. Sign out of it in App settings and connect that account to carry on.')).toBeVisible()
     await expect(page.getByRole('button', { name: /^Backup: / })).toHaveAccessibleName('Backup: Backup paused')
     const before = onedrive.calls.length
     await comeBack(page)
     await page.waitForTimeout(1500)
     expect(onedrive.calls.slice(before).filter((c) => /^(GET|PUT|POST) /.test(c))).toEqual([])
 
-    await group.getByRole('button', { name: 'Sign out of OneDrive' }).click()
+    // Bo's account keeps none of this device's books, so it is signed out of at once.
+    await toApp(page)
+    await expect(account(page)).toContainText('OneDrive: connected as Bo Lindqvist')
+    await expect(account(page)).toContainText('0 books on this device kept here.')
+    await account(page).getByRole('button', { name: 'Sign out of OneDrive', exact: true }).click()
+    await toBackup(page)
     onedrive.displayName = 'Ana Ferreira'
     onedrive.userId = 'user-ana'
     await sync.getByRole('button', { name: 'Connect OneDrive' }).click()

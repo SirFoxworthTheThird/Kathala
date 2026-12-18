@@ -54,7 +54,7 @@ describe('the groups offered', () => {
 
   it('sets apart App settings alone, as every book’s rather than this one’s', () => {
     expect(SETTINGS_GROUPS.filter((g) => g.device).map((g) => g.id)).toEqual(['app'])
-    expect(sectionsOf('app')).toEqual(['settings-app-theme', 'settings-spelling'])
+    expect(sectionsOf('app')).toEqual(['settings-accounts', 'settings-app-theme', 'settings-spelling'])
   })
 })
 

@@ -24,6 +24,7 @@ import { ProseCheckSettingsForm } from './ProseCheckSettings'
 import { SettingsPage, SettingsList } from './SettingsPages'
 import { settingsGroups, groupNamed, groupOfSection, settingsPath, sectionsOf, scopeOf } from '@/lib/settingsGroups'
 import { AppThemeSection, SpellingSection } from './AppSettings'
+import { AccountsSection } from './AccountsSection'
 import { useMediaQuery, TABLET } from '@/lib/useMediaQuery'
 import { APP_THEMES, themeClass } from '@/lib/themes'
 import { SettingsSection, SettingsFoldProvider, useSettingsFold } from './SettingsSection'
@@ -680,6 +681,7 @@ function WorldSettingsBody() {
     /* Calendar */
     'settings-calendar': !readingMode && world && <CalendarEditor world={world} />,
     /* Spelling on this device: the desktop app's languages (issue #705). */
+    'settings-accounts': <AccountsSection />,
     'settings-app-theme': <AppThemeSection />,
     'settings-spelling': <SpellingSection />,
     /* Share */

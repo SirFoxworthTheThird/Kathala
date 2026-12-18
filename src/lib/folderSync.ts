@@ -99,6 +99,17 @@ export async function loadFolderBinding(worldId: string): Promise<FolderBinding 
   })
 }
 
+/** Every world's or series' binding on this device: what App settings counts per account (settings-plan.md, D-7). */
+export async function loadAllFolderBindings(): Promise<FolderBinding[]> {
+  const db = await openDb()
+  return new Promise((resolve, reject) => {
+    const tx  = db.transaction(STORE_NAME, 'readonly')
+    const req = tx.objectStore(STORE_NAME).getAll()
+    req.onsuccess = () => { db.close(); resolve((req.result ?? []) as FolderBinding[]) }
+    req.onerror   = () => { db.close(); reject(req.error) }
+  })
+}
+
 /** Forget a world's folder, and with it what the two last agreed on. */
 export async function clearFolderBinding(worldId: string): Promise<void> {
   const db = await openDb()

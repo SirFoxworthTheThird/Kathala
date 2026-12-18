@@ -131,6 +131,23 @@ async function fillServer(scope: ReturnType<Page['locator']>, dav: FakeWebdav, p
   await scope.getByLabel('App password').fill(password)
 }
 
+const pagesNav = (page: Page) => page.getByRole('navigation', { name: 'Settings pages' })
+const toApp = (page: Page) => pagesNav(page).getByRole('link', { name: 'App settings' }).click()
+const toBackup = (page: Page) => pagesNav(page).getByRole('link', { name: 'Backup & sharing' }).click()
+/** The server in App settings' Accounts on this device, where it is set up, changed and forgotten (settings-plan.md, D-7). */
+const accountServer = (page: Page) => page.locator('#settings-accounts').getByRole('group', { name: 'WebDAV server' })
+
+/** Set the server up in App settings, and come back to the book's Backup & sharing. */
+async function setUp(page: Page, dav: FakeWebdav) {
+  await toApp(page)
+  const server = accountServer(page)
+  await server.getByRole('button', { name: 'Set up a server…' }).click()
+  await fillServer(server, dav)
+  await server.getByRole('button', { name: 'Connect', exact: true }).click()
+  await expect(server).toContainText(`WebDAV: ${dav.username} at ${where(dav)}`)
+  await toBackup(page)
+}
+
 test.describe('A WebDAV server of your own (#809)', () => {
   test.describe.configure({ timeout: 180_000 })
 
@@ -140,14 +157,21 @@ test.describe('A WebDAV server of your own (#809)', () => {
     const sync = page.locator('#settings-cloud-sync')
     const server = sync.getByRole('group', { name: 'WebDAV server' })
 
-    // Set up from the panel: tested first, then kept, then the world kept there.
-    await server.getByRole('button', { name: 'Set up a server…' }).click()
-    await fillServer(server, dav)
-    await server.getByRole('button', { name: 'Test connection' }).click()
-    await expect(server.getByRole('status')).toHaveText('The server lets Kathala in, takes a write, and keeps to a file’s version. It can keep a world.')
+    // Not set up: the book names the server among the places to connect in App settings, and offers none here.
+    await expect(sync.getByText(/^To keep this book in/)).toContainText('your own server (WebDAV)')
+    await expect(server).toHaveCount(0)
+
+    // Set up in App settings: tested first, then kept; then the world kept there, from the book.
+    await toApp(page)
+    const account = accountServer(page)
+    await account.getByRole('button', { name: 'Set up a server…' }).click()
+    await fillServer(account, dav)
+    await account.getByRole('button', { name: 'Test connection' }).click()
+    await expect(account.getByRole('status')).toHaveText('The server lets Kathala in, takes a write, and keeps to a file’s version. It can keep a world.')
     expect(dav.files.has('Thaw.pwk')).toBe(false)
-    await server.getByRole('button', { name: 'Connect', exact: true }).click()
-    await expect(server).toContainText(`WebDAV: ana at ${where(dav)}`)
+    await account.getByRole('button', { name: 'Connect', exact: true }).click()
+    await expect(account).toContainText(`WebDAV: ana at ${where(dav)}`)
+    await toBackup(page)
     await server.getByRole('button', { name: 'Keep on this server' }).click()
     await expect(sync.getByText(`WebDAV · ${where(dav)}`)).toBeVisible()
     await expect(sync.getByText('Not saved yet', { exact: true })).toBeVisible()
@@ -231,12 +255,15 @@ test.describe('A WebDAV server of your own (#809)', () => {
   test('a server that does not let the page in is said plainly, and nothing is kept', async ({ page }) => {
     const dav = await serve({ cors: false })
     await world(page)
-    const server = page.locator('#settings-cloud-sync').getByRole('group', { name: 'WebDAV server' })
+    await toApp(page)
+    const server = accountServer(page)
     await server.getByRole('button', { name: 'Set up a server…' }).click()
     await fillServer(server, dav)
     await server.getByRole('button', { name: 'Connect', exact: true }).click()
     await expect(server.getByRole('status')).toContainText('does not allow Kathala’s address (CORS)')
-    await expect(server.getByRole('button', { name: 'Keep on this server' })).toHaveCount(0)
+    await expect(server.getByRole('button', { name: 'Change server…' })).toHaveCount(0)
+    await toBackup(page)
+    await expect(page.locator('#settings-cloud-sync').getByRole('button', { name: 'Keep on this server' })).toHaveCount(0)
     expect(await page.evaluate(() => new Promise((resolve) => {
       const req = indexedDB.open('pw-folder-sync')
       req.onsuccess = () => { const get = req.result.transaction('accounts').objectStore('accounts').get('webdav'); get.onsuccess = () => resolve(get.result ?? null) }
@@ -253,9 +280,7 @@ test.describe('A WebDAV server of your own (#809)', () => {
     await world(page)
     const sync = page.locator('#settings-cloud-sync')
     const server = sync.getByRole('group', { name: 'WebDAV server' })
-    await server.getByRole('button', { name: 'Set up a server…' }).click()
-    await fillServer(server, dav)
-    await server.getByRole('button', { name: 'Connect', exact: true }).click()
+    await setUp(page, dav)
     await server.getByRole('button', { name: 'Keep on this server' }).click()
     await sync.getByRole('button', { name: 'Save', exact: true }).click()
     await expect(sync.getByText('Up to date', { exact: true })).toBeVisible()
@@ -288,15 +313,19 @@ test.describe('A WebDAV server of your own (#809)', () => {
     await world(page)
     const sync = page.locator('#settings-cloud-sync')
     const server = sync.getByRole('group', { name: 'WebDAV server' })
-    await server.getByRole('button', { name: 'Set up a server…' }).click()
-    await fillServer(server, first)
-    await server.getByRole('button', { name: 'Connect', exact: true }).click()
+    await setUp(page, first)
     await server.getByRole('button', { name: 'Keep on this server' }).click()
     await sync.getByRole('button', { name: 'Save', exact: true }).click()
     await expect(sync.getByText('Up to date', { exact: true })).toBeVisible()
 
+    // Forgotten in App settings, which says first that it pauses this book.
+    await toApp(page)
+    await expect(accountServer(page)).toContainText('1 book on this device kept here.')
+    await accountServer(page).getByRole('button', { name: 'Forget server…' }).click()
+    await expect(accountServer(page)).toContainText('Forgetting the server pauses the backup of the 1 book kept on it from this device.')
+    await accountServer(page).getByRole('button', { name: 'Forget server', exact: true }).click()
+    await toBackup(page)
     // Another server set up here: the world kept on the first pauses, and says why.
-    await server.getByRole('button', { name: 'Forget server' }).click()
     await expect(sync.getByText('Kathala cannot sign in to this world’s server, so nothing is saved there. Enter the password again to carry on.')).toBeVisible()
     await sync.getByRole('button', { name: 'Enter the password again' }).click()
     await server.getByLabel('Folder address').fill(second.root)
@@ -327,9 +356,7 @@ test.describe('A WebDAV server of your own (#809)', () => {
     const worldId = await world(page)
     const sync = page.locator('#settings-cloud-sync')
     const server = sync.getByRole('group', { name: 'WebDAV server' })
-    await server.getByRole('button', { name: 'Set up a server…' }).click()
-    await fillServer(server, dav)
-    await server.getByRole('button', { name: 'Connect', exact: true }).click()
+    await setUp(page, dav)
     await server.getByRole('button', { name: 'Keep on this server' }).click()
     await sync.getByRole('button', { name: 'Save', exact: true }).click()
     await expect(sync.getByText('Up to date', { exact: true })).toBeVisible()

@@ -230,7 +230,7 @@ export const NO_ONEDRIVE_SIGNED_OUT_LABEL = {
 export function oneDriveOtherLabel(accountName?: string) {
   return {
     label: 'Backup paused',
-    detail: `This world is kept in ${accountName ? `${accountName}’s` : 'another account’s'} OneDrive, not the one connected here, so nothing is saved there. Sign out and connect that account to carry on.`,
+    detail: `This world is kept in ${accountName ? `${accountName}’s` : 'another account’s'} OneDrive, not the one connected here, so nothing is saved there. Sign out of it in App settings and connect that account to carry on.`,
   }
 }
 

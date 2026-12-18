@@ -6070,7 +6070,7 @@ the app, opened from **Settings** (the gear at the foot of the sidebar):
 | **Backup & sharing** | **[Cloud Sync](#cloud-sync)** first, then **Share** (Export as HTML), then **Pictures**. |
 | **Look** | The book's **theme**. |
 | **Repair** | **[DB Health](#db-health)**. |
-| **App settings** | Not this book's but every book's on this device: the **app theme**, and in the desktop app the spell checker's **languages**. Listed apart, below the book's five, and also reached from **App settings** at the top of the world list. |
+| **App settings** | Not this book's but every book's on this device: the **[accounts](#cloud-sync)** you keep books in — Dropbox, OneDrive, a server of your own — the **app theme**, and in the desktop app the spell checker's **languages**. Listed apart, below the book's five, and also reached from **App settings** at the top of the world list. |
 
 Each page says, under its name, what its settings apply to: *Applies to this
 book only*, or for App settings *Applies to every book on this device*. In a
@@ -6261,13 +6261,21 @@ instead — that works everywhere, and it holds everything the folder would, its
 pictures inside the one file. You just choose where it goes each time rather
 than Kathala keeping it up to date for you.
 
+**Accounts are connected in App settings.** Dropbox, OneDrive and a server of
+your own are connected once on a device, for every book on it, so they are
+connected and signed out of under **Accounts on this device** in
+[App settings](#world-settings--export). A book's Cloud Sync offers each
+connected one for keeping that book, and names the ones not connected yet with a
+link to App settings. Each account says how many books on this device it keeps,
+and signing out of one that keeps any says first that it pauses their backup.
+
 **Keeping a world in Dropbox.** Where this copy of Kathala is set up for it,
-the panel also offers **Dropbox** — the way to keep a world up to date on a
-phone or tablet, where no browser has the folder picker. **Connect Dropbox**
-takes you to Dropbox to allow it and brings you back to the panel; Kathala can
-reach only its own folder there, `Apps/Kathala`, and stays connected until you
-sign out. If you decline at Dropbox, or the sign-in fails, the panel says so
-when you come back. **Keep in Dropbox** then keeps the world in that folder, read
+Dropbox is the way to keep a world up to date on a phone or tablet, where no
+browser has the folder picker. **Connect Dropbox**, in App settings, takes you
+to Dropbox to allow it and brings you back; Kathala can reach only its own
+folder there, `Apps/Kathala`, and stays connected until you sign out. If you
+decline at Dropbox, or the sign-in fails, App settings says so when you come
+back. **Keep in Dropbox**, in a book's Cloud Sync, then keeps the world in that folder, read
 first just as a chosen folder is — if Dropbox already holds another world under
 this name, you are offered to save beside it — and from then on everything below
 works the same: saving on its own, taking the newer copy when you come back to
@@ -6279,29 +6287,29 @@ world list to bring the world in, pictures and all; it is kept in Dropbox from
 then on. On a computer, the Dropbox app shows the same files in
 `~/Dropbox/Apps/Kathala`, so choosing that folder as a sync folder keeps a world
 there too, and the phone and the computer share it. **Disconnect** stops keeping
-this world in Dropbox. **Sign out of Dropbox**, shown wherever the account is
-connected — beside a world kept there too — forgets the account on this device
-and tells Dropbox to stop honouring its sign-in. Neither deletes anything in
-Dropbox. If the connection is lost — signed out of, or revoked in Dropbox — the
-top bar's backup chip and the panel say **Backup paused**, and the panel offers
-**Connect Dropbox** again; once you are connected, saving carries on where it
-stopped. Dropbox is not offered in the desktop app, which keeps a folder instead.
+this world in Dropbox. **Sign out of Dropbox**, in App settings, forgets the
+account on this device and tells Dropbox to stop honouring its sign-in. Neither
+deletes anything in Dropbox. If the connection is lost — signed out of, or
+revoked in Dropbox — the top bar's backup chip and the panel say **Backup
+paused**, and the book's panel offers **Connect Dropbox** again, right there;
+once you are connected, saving carries on where it stopped. Dropbox is not offered in the desktop app, which keeps a folder instead.
 
 ![Cloud Sync keeping a world in Dropbox](images/169-sync-dropbox.png)
 
 **Keeping a world in OneDrive.** Where this copy of Kathala is set up for it,
-the panel also offers **OneDrive**, for a **personal Microsoft account**, the
-same way: **Connect OneDrive** takes you to Microsoft to allow it and brings you
-back; Kathala can reach only its own folder there, `Apps/Kathala`; **Keep in
-OneDrive** keeps the world in it; **Sign out of OneDrive** forgets the account on
-this device; and **Open from OneDrive** on the world list brings a world kept
+**OneDrive**, for a **personal Microsoft account**, works the same way:
+**Connect OneDrive**, in App settings, takes you to Microsoft to allow it and
+brings you back; Kathala can reach only its own folder there, `Apps/Kathala`;
+**Keep in OneDrive**, in a book's Cloud Sync, keeps the world in it; **Sign out
+of OneDrive**, in App settings, forgets the account on this device; and **Open from OneDrive** on the world list brings a world kept
 there onto another device. On a computer, the OneDrive app shows the same files
 in `OneDrive/Apps/Kathala`.
 
 The difference is how long it stays connected. Microsoft keeps an app that runs
 in a browser connected for **about a day** after you sign in, and no longer —
-it says so beside **Connect OneDrive**. After that, the backup chip and the panel
-say **Backup paused**, and **Connect OneDrive** signs you in again; nothing you
+App settings says so beside **Connect OneDrive**, and a book's **Keep in
+OneDrive** says it again. After that, the backup chip and the panel say **Backup
+paused**, and the book's **Connect OneDrive** signs you in again; nothing you
 wrote meanwhile is lost, and saving carries on where it stopped. So OneDrive
 suits writing you keep up to date while you work; for a world that backs itself
 up for weeks without you, Dropbox or a folder is better.
@@ -6317,20 +6325,20 @@ for personal accounts only.
 A world is kept in the OneDrive of the account that kept it. If someone else
 signs in to OneDrive on the same device, that world says **Backup paused** — kept
 in the first account's OneDrive, not the one connected — and nothing is read
-from or written to the other account's; sign out and connect the first account
-to carry on. A pause after you signed out yourself says that, rather than
+from or written to the other account's; sign out of it in App settings and
+connect the first account to carry on. A pause after you signed out yourself says that, rather than
 Microsoft's day.
 
 ![Cloud Sync keeping a world in OneDrive](images/171-sync-onedrive.png)
 
 **Keeping a world on a server of your own (WebDAV).** In a browser — not the
-desktop app, which keeps a folder, a mounted server among them — the panel also
-offers **Your own server (WebDAV)**. It is for a server you run, or one whose
+desktop app, which keeps a folder, a mounted server among them — App settings
+also offers **Your own server (WebDAV)**. It is for a server you run, or one whose
 owner lets Kathala's address in: a web page can only talk to a server that
 allows it (CORS), and most hosted services do not — of ten measured, only one
 did, and a Nextcloud does only with the WebAppPassword app. So try it first.
 
-**Set up a server…** asks for the folder's address (it starts with `https://`;
+**Set up a server…**, in App settings, asks for the folder's address (it starts with `https://`;
 Kathala reaches a server over nothing else), a username and an **app password**.
 Kathala keeps the password on this device so it can save on its own, so make an
 app password for it on your server, one you can revoke there without changing
@@ -6339,10 +6347,11 @@ not get: that the server lets this page in, takes the password, lets this user
 write to the folder, and keeps to a file's version when writing and reading —
 the guards that stop one device writing over, or reading past, another's copy.
 It leaves a small file, `.kathala-check`, in the folder. **Connect** tests and
-then keeps the server; **Keep on this server** keeps the world there, read first
-as a chosen folder is, and from then on everything below works the same.
-**Forget server** forgets the address and password on this device; nothing on
-the server is deleted.
+then keeps the server; **Keep on this server**, in a book's Cloud Sync, keeps the
+world there, read first as a chosen folder is, and from then on everything below
+works the same. **Change server…** and **Forget server**, in App settings, change
+or forget the address and password on this device; nothing on the server is
+deleted.
 
 Kathala keeps one server set up at a time; connecting to another pauses the
 worlds kept on the first, and the form says so. When a world is paused, the

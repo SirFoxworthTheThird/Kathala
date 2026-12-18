@@ -77,14 +77,35 @@ async function world(page: Page): Promise<string> {
   return worldId
 }
 
-/** Connect Dropbox from the panel and keep the world in it, saved once. */
+const pagesNav = (page: Page) => page.getByRole('navigation', { name: 'Settings pages' })
+/** Dropbox in App settings' Accounts on this device, where it is connected and signed out of (settings-plan.md, D-7). */
+const account = (page: Page) => page.locator('#settings-accounts').getByRole('group', { name: 'Dropbox' })
+const toApp = (page: Page) => pagesNav(page).getByRole('link', { name: 'App settings' }).click()
+const toBackup = (page: Page) => pagesNav(page).getByRole('link', { name: 'Backup & sharing' }).click()
+
+/** Connect Dropbox in App settings: away to Dropbox, and back where the reader set out from. */
+async function connect(page: Page) {
+  await toApp(page)
+  await account(page).getByRole('button', { name: 'Connect Dropbox' }).click()
+  await expect(page).toHaveURL(/#\/worlds\/.*\/settings\/app$/)
+  await expect(account(page)).toContainText('Dropbox: connected as Test Writer')
+}
+
+/** From the book's Backup & sharing: connect Dropbox where it points, and keep the world in it, saved once. */
 async function keptInDropbox(page: Page) {
   const sync = page.locator('#settings-cloud-sync')
+  // Not connected: the book says where to connect it, rather than connecting here.
+  const pointer = sync.getByText(/^To keep this book in/)
+  await expect(pointer).toContainText('your Dropbox')
+  await expect(sync.getByRole('button', { name: 'Connect Dropbox' })).toHaveCount(0)
+  await sync.getByRole('link', { name: 'App settings' }).click()
+  await account(page).getByRole('button', { name: 'Connect Dropbox' }).click()
+  await expect(page).toHaveURL(/#\/worlds\/.*\/settings\/app$/)
+  await expect(account(page)).toContainText('Dropbox: connected as Test Writer')
+  await toBackup(page)
+  // Connected: offered for keeping, and no longer named as a place to connect.
+  await expect(pointer).not.toContainText('Dropbox')
   const group = sync.getByRole('group', { name: 'Dropbox' })
-  await group.getByRole('button', { name: 'Connect Dropbox' }).click()
-  // Away to Dropbox, and back where the reader was.
-  await expect(page).toHaveURL(/#\/worlds\/.*\/settings\/backup$/)
-  await expect(group).toContainText('Dropbox: connected as Test Writer')
   await group.getByRole('button', { name: 'Keep in Dropbox' }).click()
   await expect(sync.getByText('Dropbox · Apps/Kathala')).toBeVisible()
   await expect(sync.getByText('Not saved yet')).toBeVisible()
@@ -99,8 +120,6 @@ test.describe('Dropbox (#810)', () => {
   test('connecting Dropbox and keeping a world there saves the world, and its picture under blobs/', async ({ page }) => {
     const dropbox = await withDropbox(page)
     await world(page)
-    // Not connected: Dropbox is offered, nothing is kept there yet.
-    await expect(page.locator('#settings-cloud-sync').getByRole('group', { name: 'Dropbox' })).toContainText('Connect your Dropbox')
     await keptInDropbox(page)
     const file = JSON.parse(dropbox.text('/Thaw.pwk')!)
     expect(file.characters.find((c: { id: string }) => c.id === 'ana').description).toBe('a ferrywoman')
@@ -197,47 +216,52 @@ test.describe('Dropbox (#810)', () => {
     expect(dropbox.calls.slice(settled).filter((c) => c.startsWith('oauth2/token'))).toEqual([])
   })
 
-  test('Dropbox can be signed out of before a world is kept there and after, and says what it did', async ({ page }) => {
+  test('Dropbox is signed out of in App settings: at once where it keeps nothing, and where it keeps a book, after saying what that pauses', async ({ page }) => {
     const dropbox = await withDropbox(page)
     await world(page)
-    const sync = page.locator('#settings-cloud-sync')
-    const group = sync.getByRole('group', { name: 'Dropbox' })
+    await connect(page)
+    const status = page.locator('#settings-accounts').getByRole('status')
 
-    // Kept nowhere yet: what it did is said, where it used to say nothing (#815 review).
-    await group.getByRole('button', { name: 'Connect Dropbox' }).click()
-    await expect(group).toContainText('Dropbox: connected as Test Writer')
-    await expect(sync.getByRole('status')).toHaveCount(0)
-    await group.getByRole('button', { name: 'Sign out of Dropbox' }).click()
-    await expect(sync.getByRole('status')).toHaveText('Signed out of Dropbox on this device. Your files in Dropbox are where they were.')
-    await expect(group.getByRole('button', { name: 'Connect Dropbox' })).toBeVisible()
+    // Keeping nothing: signed out at once, and said (#815 review).
+    await expect(account(page)).toContainText('0 books on this device kept here.')
+    await expect(status).toHaveCount(0)
+    await account(page).getByRole('button', { name: 'Sign out of Dropbox', exact: true }).click()
+    await expect(status).toHaveText('Signed out of Dropbox on this device. Your files in Dropbox are where they were.')
+    await expect(account(page).getByRole('button', { name: 'Connect Dropbox' })).toBeVisible()
     expect(dropbox.calls).toContain('auth/token/revoke')
 
-    // Kept there: the account is still shown, so it can be signed out of — on a phone, the only place it could be.
+    // Keeping this book: it says first what signing out pauses.
+    await toBackup(page)
     await keptInDropbox(page)
-    await expect(group).toContainText('Dropbox: connected as Test Writer')
-    await expect(group.getByRole('button', { name: 'Keep in Dropbox' })).toHaveCount(0)
-    await group.getByRole('button', { name: 'Sign out of Dropbox' }).click()
+    await toApp(page)
+    await expect(account(page)).toContainText('1 book on this device kept here.')
+    await account(page).getByRole('button', { name: 'Sign out of Dropbox…' }).click()
+    await expect(account(page)).toContainText('Signing out pauses the backup of the 1 book kept in Dropbox on this device.')
+    await account(page).getByRole('button', { name: 'Sign out of Dropbox', exact: true }).click()
+
+    // The book reads paused, keeps its one repair in place, and has no sign-out of its own.
+    await toBackup(page)
+    const sync = page.locator('#settings-cloud-sync')
     await expect(sync.getByText('Backup paused')).toBeVisible()
     await expect(sync.getByRole('button', { name: 'Connect Dropbox' })).toBeVisible()
-    await expect(group).toHaveCount(0)
+    await expect(sync.getByRole('button', { name: /^Sign out of/ })).toHaveCount(0)
   })
 
-  test('a sign-in declined at Dropbox comes back to the panel and says so', async ({ page }) => {
+  test('a sign-in declined at Dropbox comes back to App settings and says so', async ({ page }) => {
     const dropbox = await withDropbox(page)
     await world(page)
-    const sync = page.locator('#settings-cloud-sync')
-    const group = sync.getByRole('group', { name: 'Dropbox' })
+    await toApp(page)
     dropbox.allows = false
-    await group.getByRole('button', { name: 'Connect Dropbox' }).click()
-    await expect(page).toHaveURL(/#\/worlds\/.*\/settings\/backup$/)
-    await expect(sync.getByRole('status')).toHaveText('Dropbox did not connect: The user chose not to give your app access to their Dropbox account.')
-    await expect(group.getByRole('button', { name: 'Connect Dropbox' })).toBeVisible()
+    await account(page).getByRole('button', { name: 'Connect Dropbox' }).click()
+    await expect(page).toHaveURL(/#\/worlds\/.*\/settings\/app$/)
+    await expect(page.locator('#settings-accounts').getByRole('status')).toHaveText('Dropbox did not connect: The user chose not to give your app access to their Dropbox account.')
+    await expect(account(page).getByRole('button', { name: 'Connect Dropbox' })).toBeVisible()
     // Nothing was kept, and the address carries no code.
     expect(page.url()).not.toContain('code=')
     expect(page.url()).not.toContain('error=')
     dropbox.allows = true
-    await group.getByRole('button', { name: 'Connect Dropbox' }).click()
-    await expect(group).toContainText('Dropbox: connected as Test Writer')
+    await account(page).getByRole('button', { name: 'Connect Dropbox' }).click()
+    await expect(account(page)).toContainText('Dropbox: connected as Test Writer')
   })
 
   /*
@@ -252,9 +276,9 @@ test.describe('Dropbox (#810)', () => {
     dropbox.put('/Thaw.pwk', JSON.stringify({ version: 25, exportedAt: Date.now(), world: { id: 'another-world', name: 'Another Thaw' } }))
     const sync = page.locator('#settings-cloud-sync')
     await expect(sync.getByRole('button', { name: 'Choose sync folder…' })).toHaveCount(0)
-    const group = sync.getByRole('group', { name: 'Dropbox' })
-    await group.getByRole('button', { name: 'Connect Dropbox' }).click()
-    await group.getByRole('button', { name: 'Keep in Dropbox' }).click()
+    await connect(page)
+    await toBackup(page)
+    await sync.getByRole('group', { name: 'Dropbox' }).getByRole('button', { name: 'Keep in Dropbox' }).click()
     const offer = sync.getByRole('group', { name: 'The folder holds another file of this name' })
     await expect(offer).toContainText('“Dropbox” already holds “Thaw.pwk”, and it is another world, “Another Thaw”')
     await offer.getByRole('button', { name: /^Save beside it as/ }).click()

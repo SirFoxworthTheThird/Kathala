@@ -4,7 +4,7 @@ import { Button } from '@/components/ui/button'
 import { Field } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import {
-  WEBDAV_ACCOUNT_EVENT, clearWebdavAccount, folderUrl, loadWebdavAccount, sameFolder, saveWebdavAccount, testWebdav,
+  WEBDAV_ACCOUNT_EVENT, folderUrl, loadWebdavAccount, sameFolder, saveWebdavAccount, testWebdav,
   type WebdavAccount,
 } from '@/lib/webdav'
 import { webdavPlace } from '@/lib/syncPlaces'
@@ -127,8 +127,6 @@ interface Props {
   bound: boolean
   /** The world is kept on a WebDAV server, at this folder. */
   boundUrl?: string
-  /** The world is kept in a folder or in Dropbox: the server is shown only where one is set up, to be forgotten. */
-  boundElsewhere?: boolean
   busy: boolean
   /** Keep the world in the server's folder. */
   onKeep: (url: string) => void
@@ -138,22 +136,22 @@ interface Props {
   openSignal?: number
 }
 
-/** The server in the Cloud Sync panel: set up, kept to, or forgotten. */
-export function WebdavServer({ bound, boundUrl, boundElsewhere = false, busy, onKeep, onStatus, openSignal }: Props) {
+/**
+ * The server in a book's Cloud Sync panel: offered for keeping the book, where
+ * one is set up and the book is kept nowhere yet; and its form, opened from
+ * Backup paused to enter the password again or connect to the book's own
+ * server. Setting a server up, changing it and forgetting it are App
+ * settings' (settings-plan.md, D-7).
+ */
+export function WebdavServer({ bound, boundUrl, busy, onKeep, onStatus, openSignal }: Props) {
   const account = useWebdavAccount()
   const [open, setOpen] = useState(false)
 
   // Asked to enter the password again: the form, for this world's server.
   useEffect(() => { if (openSignal) setOpen(true) }, [openSignal])
 
-  async function forget() {
-    await clearWebdavAccount()
-    onStatus({ text: 'The server is forgotten on this device, its password with it. Your files on it are where they were.' })
-  }
-
-  if (account === undefined || (boundElsewhere && !account)) return null
-  // This world's server is not the one set up here: the world reads as paused until it is.
-  const otherServer = !!account && !!boundUrl && !sameFolder(account.url, boundUrl)
+  if (account === undefined) return null
+  if (!open && (!account || bound)) return null
 
   return (
     <div role="group" aria-label="WebDAV server" className="space-y-2 rounded-md border border-[hsl(var(--border))] p-3">
@@ -161,20 +159,6 @@ export function WebdavServer({ bound, boundUrl, boundElsewhere = false, busy, on
         <Server className="h-4 w-4 text-[hsl(var(--muted-foreground))]" />
         {account ? `WebDAV: ${account.username} at ${webdavPlace(account.url)}` : 'Your own server (WebDAV)'}
       </p>
-      {!open && !account && (
-        <p className="text-xs text-[hsl(var(--muted-foreground))]">
-          For a WebDAV server you run, or one that lets Kathala’s address in (CORS) — most hosted services do not, so test it first.
-          Kathala keeps the world in a folder there, from any device.
-        </p>
-      )}
-      {!open && account && !bound && (
-        <p className="text-xs text-[hsl(var(--muted-foreground))]">Keep this world in that folder. Any device connected to the same server keeps it up to date.</p>
-      )}
-      {/* Connected to from Backup paused's button, which says the same. */}
-      {!open && otherServer && (
-        <p className="text-xs text-[hsl(var(--muted-foreground))]">{`This world is kept on another server, ${webdavPlace(boundUrl!)}.`}</p>
-      )}
-
       {open ? (
         <WebdavForm
           initialUrl={boundUrl ?? account?.url ?? ''}
@@ -183,26 +167,16 @@ export function WebdavServer({ bound, boundUrl, boundElsewhere = false, busy, on
           onConnected={(a) => { setOpen(false); onStatus({ text: `Connected to ${webdavPlace(a.url)}.` }) }}
           onCancel={() => setOpen(false)}
         />
-      ) : (
-        <div className="flex flex-wrap gap-2">
-          {!account && (
-            <Button size="sm" variant="outline" className="gap-1.5" disabled={busy} onClick={() => setOpen(true)}>
-              <Server className="h-3.5 w-3.5" />
-              Set up a server…
-            </Button>
-          )}
-          {account && !bound && (
+      ) : account && (
+        <>
+          <p className="text-xs text-[hsl(var(--muted-foreground))]">Keep this world in that folder. Any device connected to the same server keeps it up to date.</p>
+          <div className="flex flex-wrap gap-2">
             <Button size="sm" variant="outline" className="gap-1.5" disabled={busy} onClick={() => onKeep(account.url)}>
               <Server className="h-3.5 w-3.5" />
               Keep on this server
             </Button>
-          )}
-          {account && (
-            <Button size="sm" variant="ghost" className="text-[hsl(var(--muted-foreground))]" disabled={busy} onClick={() => { void forget() }}>
-              Forget server
-            </Button>
-          )}
-        </div>
+          </div>
+        </>
       )}
     </div>
   )
