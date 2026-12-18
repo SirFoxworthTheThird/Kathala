@@ -28,6 +28,6 @@ test.describe('The first ten minutes', () => {
     // Backing out leaves the shelf as it was.
     await page.keyboard.press('Escape')
     await expect(dialog).toHaveCount(0)
-    await expect(page.getByRole('main')).toContainText('No worlds yet')
+    await expect(page.getByRole('main').getByRole('heading', { name: 'Know what is true at every moment of your story.' })).toBeVisible()
   })
 })

@@ -8,7 +8,7 @@ test.describe('World management', () => {
 
   test('shows the empty state and the ways in', async ({ page }) => {
     await expect(page.getByRole('heading', { name: 'Kathala' })).toBeVisible()
-    await expect(page.getByRole('main')).toContainText('No worlds yet')
+    await expect(page.getByRole('main').getByRole('heading', { name: 'Know what is true at every moment of your story.' })).toBeVisible()
     // The empty state no longer carries its own copy of the entry points — they
     // live in the header's two groups, one control each.
     await expect(page.getByRole('group', { name: 'Start something new' })

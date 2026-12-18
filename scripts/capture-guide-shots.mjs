@@ -487,7 +487,8 @@ const shots = [
   // ── The shelf, and screens that need a second state ───────────────────────
   {
     name: '01-home-empty', book: ILIAD, reading: false, fresh: true,
-    ready: (page) => page.getByRole('button', { name: 'New World' }),
+    // The newcomer's page, with the Library column it opens beside on a wide screen.
+    ready: (page) => page.getByRole('heading', { name: 'Know what is true at every moment of your story.' }),
   },
   {
     /*

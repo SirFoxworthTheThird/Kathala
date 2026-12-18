@@ -254,12 +254,21 @@ wrong file. So it asks first, naming the world it would overwrite: *Replace your
 copy of "Highbarrow"?* Backing out changes nothing. Only the world in the file is
 affected either way — your other worlds are untouched.
 
-With nothing on the shelf yet, the page names the two routes most people want
-first — **New World** to start from scratch, and the **Library** to open a world
-built from a published book — and points at the groups along the top, rather
-than repeating buttons that are already on screen.
+With nothing on the shelf yet, the page says what Kathala is for, and offers one
+book to try it on. **Open Dracula** downloads *Dracula* from the Library and
+opens it at its first scene — a finished world, with its chapters, cast and
+places already mapped. Beside it, a small look at what that means: pick a
+chapter, and Jonathan Harker's place and state change to what the book says at
+that point. Below are the things worth knowing before you start: there is no
+account, your books stay on this device, and — where this copy of Kathala offers
+it — a book can be kept in a folder or an account and opened on another device.
 
-![Empty world selector](images/01-home-empty.png)
+Writing your own? **New World** at the top of the screen starts one from
+scratch, and the **Library** has the other books. The page names them rather
+than repeating buttons already on screen. It is shown only while there are no
+worlds; once you have one, the shelf below takes its place.
+
+![The world list with no worlds yet](images/01-home-empty.png)
 
 Once you have worlds, each appears as a card with its name, date, and
 description. Click a card to open it; the ⋯ menu on each card exports or deletes
