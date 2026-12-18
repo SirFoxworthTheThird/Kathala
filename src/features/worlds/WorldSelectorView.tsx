@@ -1,6 +1,6 @@
 import { useState, useRef, useMemo } from 'react'
 import faviconUrl from '/logo-128.png'
-import { Plus, Scroll, Upload, Sparkles, AlertCircle, FileText, BookOpen, Cloud, Server, Settings } from 'lucide-react'
+import { Plus, Upload, Sparkles, AlertCircle, FileText, BookOpen, Cloud, Server, Settings } from 'lucide-react'
 import { dropboxAvailable } from '@/lib/dropbox'
 import { OpenFromDropboxDialog } from './OpenFromDropboxDialog'
 import { OpenFromServerDialog } from './OpenFromServerDialog'
@@ -9,7 +9,7 @@ import { onedriveAvailable } from '@/lib/onedrive'
 import { webdavAvailable } from '@/lib/webdav'
 import { useWorldsQuery } from '@/db/hooks/useWorlds'
 import { Button } from '@/components/ui/button'
-import { EmptyState } from '@/components/EmptyState'
+import { NewcomerWelcome } from './NewcomerWelcome'
 import { WorldCard } from './WorldCard'
 import { SeriesCard, SeriesImportDialog } from './SeriesCard'
 import { CreateWorldDialog } from './CreateWorldDialog'
@@ -378,7 +378,7 @@ export default function WorldSelectorView() {
         <main className="min-w-0 flex-1 p-6 lg:overflow-y-auto">
           {worlds.length === 0 ? (
             /*
-              No buttons here on purpose.
+              No entry point repeated here on purpose.
 
               Three of the five entry points used to sit in this space, ungrouped,
               directly under the header's two labelled groups — a second, competing
@@ -387,20 +387,18 @@ export default function WorldSelectorView() {
               at all, which is the best first run this app has.
 
               Repeating a button that is already on screen and already grouped is
-              what caused that, so the empty state names the routes in prose and
-              points up at them instead. It also keeps every entry point to exactly
-              one control: two buttons reading "New World" on one screen is an
-              ambiguity for anyone navigating by name, not only for a test.
+              what caused that, so the newcomer's page names the header's routes in
+              prose and points up at them. Its one action opens a particular book,
+              which nothing else on the screen does. Every entry point is still
+              exactly one control: two buttons reading "New World" on one screen is
+              an ambiguity for anyone navigating by name, not only for a test.
+
+              Not drawn until the worlds have loaded, or someone who has worlds
+              would see it flash past on every visit.
             */
-            <EmptyState
-              icon={Scroll}
-              title="No worlds yet"
-              description={
-                railOpen
-                  ? 'Use New World at the top of the screen to start from scratch, or pick a published book from the Library on the right. You can also bring in a .pwk export or a manuscript draft from there.'
-                  : 'Use New World at the top of the screen to start from scratch, or the Library to open a world built from a published book. You can also bring in a .pwk export or a manuscript draft from there.'
-              }
-            />
+            worldsLoaded && (
+              <NewcomerWelcome libraryBeside={railOpen} onOpenWorld={(worldId) => navigate(`/worlds/${worldId}`)} />
+            )
           ) : (
             /*
               Two shelves, not one.

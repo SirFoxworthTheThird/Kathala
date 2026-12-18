@@ -49,11 +49,12 @@ test.describe('World selector entry points', () => {
     // Three of the five used to sit in the empty state, ungrouped, under the
     // header's two groups — a second hierarchy with a different label for the
     // same thing, and no Library at all. Repeating them here was what caused
-    // that, so it names them in prose and points up.
+    // that, so the newcomer's page names them in prose and points up.
     await resetDB(page)
 
     const empty = page.getByRole('main')
-    await expect(empty.getByText('No worlds yet')).toBeVisible({ timeout: 30_000 })
+    await expect(empty.getByRole('heading', { name: 'Know what is true at every moment of your story.' }))
+      .toBeVisible({ timeout: 30_000 })
     await expect(empty).toContainText('New World')
     await expect(empty).toContainText('Library')
 
@@ -65,8 +66,8 @@ test.describe('World selector entry points', () => {
       await expect(page.getByRole('button', { name, exact: true }),
         `"${name}" should be one button on the page, not two`).toHaveCount(1)
     }
-    // Nothing in the empty state is a control at all.
-    await expect(empty.getByRole('button')).toHaveCount(0)
+    // Its own controls are the one book it offers and the demonstration's chapters: none is an entry point.
+    await expect(empty.getByRole('button')).toHaveText(['Open Dracula', 'Chapter 1', 'Chapter 2', 'Chapter 4', 'Chapter 9'])
 
     // Paired presence: the routes it names are live in the header's groups.
     await page.getByRole('group', { name: 'Start something new' })
