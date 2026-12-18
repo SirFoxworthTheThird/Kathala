@@ -391,12 +391,12 @@ export const HELP_TOPICS: readonly HelpTopicMeta[] = [
   },
   {
     id: 'db-health',
-    title: 'Database health',
+    title: 'Repair: broken records',
     group: 'settings-shortcuts',
     writerOnly: true,
     route: 'settings',
     routeLabel: 'Open Settings',
-    keywords: 'database health scan for orphans snapshots memberships map references deleted clean up',
+    keywords: 'repair broken records database health scan for orphans snapshots memberships map references deleted clean up',
   },
   {
     id: 'shortcuts',

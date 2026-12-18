@@ -69,7 +69,7 @@ Without all three, distance checks can't run meaningfully.
 
 A character with no snapshot for more than N events is flagged as possibly forgotten. **This is not necessarily an error** — they may simply be off-stage.
 
-Set N under *Continuity* in [World Settings](World-Settings). Default is 5.
+Set N under *Continuity*, on the **Story tools** page of [World Settings](World-Settings): *Warn when a character's state is not said for* N scenes. Default is 5.
 
 ---
 

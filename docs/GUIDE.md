@@ -5964,8 +5964,10 @@ different number for each scene, so it stays one at a time.
 
 Each finding links straight to the offending scene so you can fix it in context.
 The travel checks rely on a **map scale** (set one on the map) and **travel
-modes** with speeds (in World settings). The stale-snapshot sensitivity is
-configurable in Settings. A scene set where a character's last record already
+modes** with speeds (in Settings, on **Story tools**). How many scenes a
+character may go with nothing said about their state before it is flagged is set
+there too, under **Continuity**: *Warn when a character's state is not said
+for* so many scenes. A scene set where a character's last record already
 puts them confirms that record, so somebody the headers keep placing in the
 same house is not called stale for it. If a finding is intentional, **suppress** it and add an
 optional reason. The checker can show suppressed findings later so you can review
@@ -6066,10 +6068,10 @@ the app, opened from **Settings** (the gear at the foot of the sidebar):
 | Page | What is on it |
 |---|---|
 | **This book** | The book's **name**, **description** and **cover image**; its **word target** and **deadline** (for the dashboard's [Writing Progress](#the-world-dashboard) burndown and finish projection); **When the story begins**; its in-world **[calendar](#calendar--character-ages)**; and **Reading mode**. |
-| **Story tools** | Your own **[custom fields](#custom-fields)** for characters, places and items; **travel modes** with speeds for map distances; **Continuity**, the stale-snapshot threshold; and **Prose checks**. |
+| **Story tools** | Your own **[custom fields](#custom-fields)** for characters, places and items; **travel modes** with speeds for map distances; **Continuity**, how many scenes a character may go with nothing said about their state before the checker warns; and **Prose checks**. |
 | **Backup & sharing** | **[Cloud Sync](#cloud-sync)** first, then **Share** (Export as HTML), then **Pictures**. |
 | **Look** | The book's **theme**. |
-| **Repair** | **[DB Health](#db-health)**. |
+| **Repair** | **[Broken records](#repair-broken-records)**: records left behind by a deletion, found and cleaned up. |
 | **App settings** | Not this book's but every book's on this device: the **[accounts](#cloud-sync)** you keep books in — Dropbox, OneDrive, a server of your own — the **app theme**, and in the desktop app the spell checker's **languages**. Listed apart, below the book's five, and also reached from **App settings** at the top of the world list. |
 
 Each page says, under its name, what its settings apply to: *Applies to this
@@ -6205,12 +6207,13 @@ app. Click the cover to
   optionally split with a **`.pwb`** images file. These are the files you import
   back on the world selector — the app's portable, offline save format.
 
-### DB Health
+### Repair: broken records
 
 Deleting a parent record can occasionally leave an old snapshot, membership, or
-sub-map reference behind—especially after importing older files. **Scan for
-orphans** reports those unreachable records by table, and **Clean up** removes
-only the records whose parent no longer exists.
+sub-map reference behind—especially after importing older files. On Settings'
+**Repair** page, **Look for broken records** reports those unreachable records by
+table, and **Clean up** removes only the records whose parent no longer exists.
+(It was called DB Health, and the button *Scan for orphans*.)
 
 ### Cloud Sync
 
@@ -6268,6 +6271,8 @@ connected and signed out of under **Accounts on this device** in
 connected one for keeping that book, and names the ones not connected yet with a
 link to App settings. Each account says how many books on this device it keeps,
 and signing out of one that keeps any says first that it pauses their backup.
+
+![Accounts on this device, in App settings: Dropbox keeping one book, and a server not set up](images/173-app-accounts.png)
 
 **Keeping a world in Dropbox.** Where this copy of Kathala is set up for it,
 Dropbox is the way to keep a world up to date on a phone or tablet, where no

@@ -15,7 +15,7 @@ import { resetDB } from './helpers/reset'
 
 const continuity = (page: Page) => page.getByRole('button', { name: 'Continuity', exact: true })
 /** The Continuity section's own control, standing for "its body is on screen". */
-const continuityBody = (page: Page) => page.getByLabel('Stale snapshot threshold')
+const continuityBody = (page: Page) => page.getByLabel('Warn when a character’s state is not said for')
 
 async function newWorld(page: Page): Promise<string> {
   await resetDB(page)
