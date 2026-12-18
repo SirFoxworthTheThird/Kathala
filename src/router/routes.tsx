@@ -18,6 +18,7 @@ const TimelineView = lazyRetry(() => import('@/features/timeline/TimelineView'))
 const TimelineScreen = lazyRetry(() => import('@/features/timeline/TimelineScreen'))
 const CharacterArcView = lazyRetry(() => import('@/features/arc/CharacterArcView'))
 const WorldSettingsView = lazyRetry(() => import('@/features/worlds/WorldSettingsView'))
+const AppSettingsScreen = lazyRetry(() => import('@/features/worlds/AppSettings'))
 const LoreView = lazyRetry(() => import('@/features/lore/LoreView'))
 const LorePageEditor = lazyRetry(() => import('@/features/lore/LorePageEditor'))
 const FactionsView = lazyRetry(() => import('@/features/factions/FactionsView'))
@@ -98,6 +99,8 @@ export const router = createHashRouter([
     // Also what an address naming no screen reaches: the router hands its 404 to the first route's boundary.
     errorElement: <RouteError />,
   },
+  // App settings from the world list, where there is no book (settings-plan.md, D-2).
+  { path: '/settings', element: <Wrap><AppSettingsScreen /></Wrap>, errorElement: <RouteError /> },
   {
     path: '/worlds/:worldId',
     element: <AppShell />,
@@ -136,7 +139,7 @@ export const router = createHashRouter([
       { path: 'calendar', element: <Wrap path="calendar"><CalendarView /></Wrap> },
       { path: 'structure', element: <Wrap path="structure"><StructureView /></Wrap> },
       { path: 'arc', element: <Wrap path="arc"><CharacterArcView /></Wrap> },
-      { path: 'settings', element: <Wrap path="settings"><WorldSettingsView /></Wrap> },
+      { path: 'settings/:group?', element: <Wrap path="settings"><WorldSettingsView /></Wrap> },
       { path: 'lore', element: <Wrap path="lore"><LoreView /></Wrap> },
       { path: 'lore/:pageId', element: <Wrap><LorePageEditor /></Wrap> },
       { path: 'factions', element: <Wrap path="factions"><FactionsView /></Wrap> },

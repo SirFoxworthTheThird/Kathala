@@ -17,7 +17,7 @@ test.describe('World cover image', () => {
     const imageUrl = IMAGE_URL
 
     // Set the cover from settings by linking a URL.
-    await page.goto(`/#/worlds/${worldId}/settings`, { waitUntil: 'load' })
+    await page.goto(`/#/worlds/${worldId}/settings/book`, { waitUntil: 'load' })
     await page.getByRole('button', { name: 'Link cover image by URL' }).click()
     await page.getByPlaceholder('https://…/image.png').fill(imageUrl)
     await page.getByRole('button', { name: 'Add linked image' }).click()

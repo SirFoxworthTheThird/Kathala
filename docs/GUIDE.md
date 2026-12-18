@@ -227,7 +227,13 @@ have:
   World from AI** to build one from a description.
 - **Bring something in** — the **Library** of worlds built from published books,
   **Import World** for an existing `.pwk` file, or **Import Manuscript** to build
-  a world from a draft.
+  a world from a draft. Where Kathala is set up for Dropbox, **Open from Dropbox**
+  brings in a world you keep there — on a phone, say — and keeps it there from
+  then on (see [Cloud Sync](#cloud-sync)). A series comes in whole, every book
+  in it, and you stay on the world list, where its books now are. **Open from a
+  WebDAV server** does the same for a server of your own, and sets the server up
+  first on a device that has none; **Open from OneDrive**, where Kathala is set
+  up for it, for a personal OneDrive.
 
 Most books keep their maps and cover art on the web rather than inside the file,
 so the card says **Pictures load from the web** — the book itself works offline,
@@ -1761,7 +1767,7 @@ browser's red.
   is added at once.
   - The dictionary is your computer's, so names you have added stay known in
     every world.
-- **Choose the languages** to check in World settings, under **Spelling on this
+- **Choose the languages** to check in **App settings**, under **Spelling on this
   device**. They are kept on this computer, and start as the system's language.
   On a Mac, the system's own settings choose them.
 
@@ -4902,7 +4908,8 @@ it. Undo brings back either.
 **Include research files**, above **Export a .pwk copy…** in World Settings →
 Cloud Sync, says how much the files come to, and can be unticked to take the
 research without them. It is the one place to choose: the world card's exports
-and the sync folder's own file always carry the files. Above 200 MB of files it starts
+and the sync folder always carry the files (the folder keeps them in its `blobs`
+folder, beside its `.pwk`, as it does pictures). Above 200 MB of files it starts
 unticked, with a warning, because a copy that large may not open again in a
 browser. Loading a copy made without them keeps the files already here, and
 an item whose file is in neither says *File not in this copy*, with **Choose the
@@ -5957,8 +5964,10 @@ different number for each scene, so it stays one at a time.
 
 Each finding links straight to the offending scene so you can fix it in context.
 The travel checks rely on a **map scale** (set one on the map) and **travel
-modes** with speeds (in World settings). The stale-snapshot sensitivity is
-configurable in Settings. A scene set where a character's last record already
+modes** with speeds (in Settings, on **Story tools**). How many scenes a
+character may go with nothing said about their state before it is flagged is set
+there too, under **Continuity**: *Warn when a character's state is not said
+for* so many scenes. A scene set where a character's last record already
 puts them confirms that record, so somebody the headers keep placing in the
 same house is not called stale for it. If a finding is intentional, **suppress** it and add an
 optional reason. The checker can show suppressed findings later so you can review
@@ -6053,37 +6062,55 @@ part of it.
 
 ## World settings & export
 
-Per-world settings let you rename the world, set a **cover image**, pick a
-**theme**, define **travel modes** with speeds for map distance calculations, set
-the **continuity stale-snapshot threshold**, set a book-level **word target** and
-**deadline** (for the dashboard's [Writing Progress](#the-world-dashboard)
-burndown and finish projection), configure an in-world
-**[calendar](#calendar--character-ages)** for story dates and character ages, and
-make your own **[custom fields](#custom-fields)** for characters, places and items.
+A book's settings are five pages, each one group of settings, and a sixth for
+the app, opened from **Settings** (the gear at the foot of the sidebar):
 
-The world's **name** and **description** are edited by clicking what they say:
+| Page | What is on it |
+|---|---|
+| **This book** | The book's **name**, **description** and **cover image**; its **word target** and **deadline** (for the dashboard's [Writing Progress](#the-world-dashboard) burndown and finish projection); **When the story begins**; its in-world **[calendar](#calendar--character-ages)**; and **Reading mode**. |
+| **Story tools** | Your own **[custom fields](#custom-fields)** for characters, places and items; **travel modes** with speeds for map distances; **Continuity**, how many scenes a character may go with nothing said about their state before the checker warns; and **Prose checks**. |
+| **Backup & sharing** | **[Cloud Sync](#cloud-sync)** first, then **Share** (Export as HTML), then **Pictures**. |
+| **Look** | The book's **theme**. |
+| **Repair** | **[Broken records](#repair-broken-records)**: records left behind by a deletion, found and cleaned up. |
+| **App settings** | Not this book's but every book's on this device: the **[accounts](#cloud-sync)** you keep books in — Dropbox, OneDrive, a server of your own — the **app theme**, and in the desktop app the spell checker's **languages**. Listed apart, below the book's five, and also reached from **App settings** at the top of the world list. |
+
+Each page says, under its name, what its settings apply to: *Applies to this
+book only*, or for App settings *Applies to every book on this device*. In a
+book of a series, **Story tools** says its custom fields are the series', shared
+by every book in it, and **Backup & sharing** that Cloud Sync keeps the whole
+series as one file.
+
+![App settings, opened from the world list](images/172-app-settings.png)
+
+On a laptop the pages are listed down the left of Settings, the one you are on
+highlighted, and Settings opens on **This book**. On a phone Settings opens on
+the list, each page with a line saying what it holds; pick one to open it, and
+**All settings** takes you back.
+
+![World settings on a laptop: the list of pages, and This book open](images/60-settings-pages.png)
+
+A link elsewhere in the app that is about one setting opens its page: the
+**Backup** status in the top bar and the dashboard's backup suggestions open
+**Backup & sharing**, with Cloud Sync at the top; the Prose pass's settings link
+opens **Story tools** at **Prose checks**.
+
+In reading mode Settings has three of the book's pages: **This book**, holding
+only **Reading mode** (and, in a later book of a series, whether the earlier
+books count as read); **Backup & sharing**, holding only **Pictures**; and
+**Look** — and **App settings**. The rest describe a draft, and are a
+writer's.
+
+![World settings on a phone: the list of pages](images/64-settings-phone-list.png)
+
+The book's **name** and **description** are edited by clicking what they say:
 the row is the control, and an empty description reads *Describe your world…*
 rather than announcing that there isn't one.
 
-The sections are **World**, **Reading mode**, **Pictures**, **Theme**, **Travel
-Modes**, **Custom fields**, **Continuity**, **Manuscript**, **Prose checks**,
-**When the story begins**, **Calendar**, **Share**, **DB Health** and **Cloud
-Sync**, so the screen opens with a row of chips — one per section, under the
-same names — that stays put as you scroll and jumps you straight to the
-one you came for, its heading landing just below the row. It lists only the
-sections actually on screen: reading mode puts most of them away, and the chips
-go with them. On a phone the chips are one line that you swipe sideways, rather
-than a block a quarter of the screen tall.
-
-**Every section folds.** Click its heading to close it and click again to open
-it; **Collapse all**, at the end of the chip row, turns the whole screen into a
-list of headings you can pick from, and becomes **Expand all** once it has.
-Sections start open, and what you fold away is remembered on this device — a
-chip still jumps to a section you've closed, opening it on the way.
-
-![World settings with every section folded](images/64-settings-collapsed.png)
-
-![World settings, with its section index](images/60-settings-index.png)
+**The sections of This book and Story tools fold**, since on a phone those two
+pages are the longest. Click a section's heading to close it and click again to
+open it. Sections start open, and what you fold away is remembered on this
+device; a link to a section you've closed opens it on the way. The other pages
+are short, and their sections don't fold.
 
 **When the story begins** says the day the story's clock starts. With a
 [calendar](#calendar--character-ages) it is a date on it — day, month and year — and without
@@ -6110,11 +6137,12 @@ All-timelines view and the bottom bar) and the calendar place both eras where
 they actually fall. A scene's pinned in-world day stays relative to its own
 timeline's clock.
 
-**Theme** is two settings in one section, because there are two things to
-decide. **App theme** is the one Kathala itself wears — on the world list, and
-in every world that has not asked for something else. Below it, the seventeen cards
-set *this* world's theme, and the first of them, **Inherit app theme**, hands the
-decision back to the setting above. So a Gothic novel can be Horror and a space
+**Theme** is two settings on two pages, because there are two things to
+decide. The **app theme**, in **App settings**, is the one Kathala itself wears
+— on the world list, and in every book that has not asked for something else.
+On a book's **Look** page, the seventeen cards set *this* book's theme, and the
+first of them, **Inherit app theme**, hands the decision back to the app theme;
+the line above them links to App settings. So a Gothic novel can be Horror and a space
 opera Sci-Fi while everything else stays with whatever you chose for the app.
 The seventeen are Dark Slate, Fantasy, Sci-Fi, Cyberpunk, Dystopian, Horror,
 Gothic, Mystery, Mythic, Adventure, Historical, Western, Action, Noir, Romance,
@@ -6179,12 +6207,13 @@ app. Click the cover to
   optionally split with a **`.pwb`** images file. These are the files you import
   back on the world selector — the app's portable, offline save format.
 
-### DB Health
+### Repair: broken records
 
 Deleting a parent record can occasionally leave an old snapshot, membership, or
-sub-map reference behind—especially after importing older files. **Scan for
-orphans** reports those unreachable records by table, and **Clean up** removes
-only the records whose parent no longer exists.
+sub-map reference behind—especially after importing older files. On Settings'
+**Repair** page, **Look for broken records** reports those unreachable records by
+table, and **Clean up** removes only the records whose parent no longer exists.
+(It was called DB Health, and the button *Scan for orphans*.)
 
 ### Cloud Sync
 
@@ -6194,14 +6223,166 @@ file-sync service. Once a folder is chosen, Kathala saves to it on its own, half
 a minute after you stop. **Save** writes the world now; **Load** shows you what
 the folder's copy holds before anything is applied.
 
+**Taking the newer copy on its own.** When you open the world, or come back to
+Kathala — switching back to its tab or window, unlocking your phone, coming back
+online — it looks at the folder. If another device has saved a newer copy and
+you have changed nothing here since the two last matched, Kathala takes it
+without asking, and the panel and top bar say **Up to date**. It also looks
+every 20 seconds while Kathala stays open and on screen, so a device left on a
+page — the Manuscript on a second monitor, a phone open beside you — catches up
+without your leaving it; that look only takes a newer copy, and leaves your own
+changes to the save half a minute after you stop. It does not do
+this while you are typing: with the cursor in a field, or a scene's prose not
+yet saved, it waits and looks again shortly after. Like **Load**, taking the
+newer copy starts **Undo** afresh. If you *have* changed something here too,
+nothing is taken on its own: your work goes to a conflict copy (below) and
+**Load** lets you combine the two.
+
+**Pictures are kept beside the file, once.** Maps, portraits and other pictures
+you uploaded go in a `blobs` folder next to the `.pwk`, one file each, named
+by a fingerprint of the picture (its SHA-256); the `.pwk` lists them. A picture
+is written there the first time it is saved and never again, so fixing a typo
+writes the `.pwk` and nothing else, and a file-sync service only has the text
+to send. Two worlds in one folder that use the same picture share its file.
+Pictures linked from the web are kept as links, as always.
+
+The folder's `.pwk` is therefore not a whole copy on its own: to move a world by
+hand, or keep a copy somewhere else, use **Export a .pwk copy…** (below), which
+holds everything in one file. An older version of Kathala cannot open the
+folder's file, and says so rather than opening it without its pictures, so
+update Kathala on every machine that shares the folder. If **Load** finds the
+`.pwk` has arrived before some of its pictures — a file-sync service still at
+work — it loads nothing and says how many have not arrived yet; try again once
+the folder has finished syncing.
+
 This depends on one browser feature, the folder picker, and not every browser
 has it. Chrome, Edge, Opera, Vivaldi and the desktop app do; Firefox and Safari
 do not, **Brave blocks it deliberately and offers no way to switch it back on**,
 and no browser on a phone or tablet has it. Being Chromium-based is not enough
 on its own. Where it is missing, the panel says so and offers a **.pwk export**
-instead — that works everywhere, and it is the same file the folder copy would
-have held, pictures included. You just choose where it goes each time rather
+instead — that works everywhere, and it holds everything the folder would, its
+pictures inside the one file. You just choose where it goes each time rather
 than Kathala keeping it up to date for you.
+
+**Accounts are connected in App settings.** Dropbox, OneDrive and a server of
+your own are connected once on a device, for every book on it, so they are
+connected and signed out of under **Accounts on this device** in
+[App settings](#world-settings--export). A book's Cloud Sync offers each
+connected one for keeping that book, and names the ones not connected yet with a
+link to App settings. Each account says how many books on this device it keeps,
+and signing out of one that keeps any says first that it pauses their backup.
+
+![Accounts on this device, in App settings: Dropbox keeping one book, and a server not set up](images/173-app-accounts.png)
+
+**Keeping a world in Dropbox.** Where this copy of Kathala is set up for it,
+Dropbox is the way to keep a world up to date on a phone or tablet, where no
+browser has the folder picker. **Connect Dropbox**, in App settings, takes you
+to Dropbox to allow it and brings you back; Kathala can reach only its own
+folder there, `Apps/Kathala`, and stays connected until you sign out. If you
+decline at Dropbox, or the sign-in fails, App settings says so when you come
+back. **Keep in Dropbox**, in a book's Cloud Sync, then keeps the world in that folder, read
+first just as a chosen folder is — if Dropbox already holds another world under
+this name, you are offered to save beside it — and from then on everything below
+works the same: saving on its own, taking the newer copy when you come back to
+the app, conflict copies, **Load**. Pictures are kept once in
+`Apps/Kathala/blobs`.
+
+On another device, connect the same Dropbox and use **Open from Dropbox** on the
+world list to bring the world in, pictures and all; it is kept in Dropbox from
+then on. On a computer, the Dropbox app shows the same files in
+`~/Dropbox/Apps/Kathala`, so choosing that folder as a sync folder keeps a world
+there too, and the phone and the computer share it. **Disconnect** stops keeping
+this world in Dropbox. **Sign out of Dropbox**, in App settings, forgets the
+account on this device and tells Dropbox to stop honouring its sign-in. Neither
+deletes anything in Dropbox. If the connection is lost — signed out of, or
+revoked in Dropbox — the top bar's backup chip and the panel say **Backup
+paused**, and the book's panel offers **Connect Dropbox** again, right there;
+once you are connected, saving carries on where it stopped. Dropbox is not offered in the desktop app, which keeps a folder instead.
+
+![Cloud Sync keeping a world in Dropbox](images/169-sync-dropbox.png)
+
+**Keeping a world in OneDrive.** Where this copy of Kathala is set up for it,
+**OneDrive**, for a **personal Microsoft account**, works the same way:
+**Connect OneDrive**, in App settings, takes you to Microsoft to allow it and
+brings you back; Kathala can reach only its own folder there, `Apps/Kathala`;
+**Keep in OneDrive**, in a book's Cloud Sync, keeps the world in it; **Sign out
+of OneDrive**, in App settings, forgets the account on this device; and **Open from OneDrive** on the world list brings a world kept
+there onto another device. On a computer, the OneDrive app shows the same files
+in `OneDrive/Apps/Kathala`.
+
+The difference is how long it stays connected. Microsoft keeps an app that runs
+in a browser connected for **about a day** after you sign in, and no longer —
+App settings says so beside **Connect OneDrive**, and a book's **Keep in
+OneDrive** says it again. After that, the backup chip and the panel say **Backup
+paused**, and the book's **Connect OneDrive** signs you in again; nothing you
+wrote meanwhile is lost, and saving carries on where it stopped. So OneDrive
+suits writing you keep up to date while you work; for a world that backs itself
+up for weeks without you, Dropbox or a folder is better.
+
+Before keeping a world there — with **Keep in OneDrive** or **Open from
+OneDrive** — Kathala checks that OneDrive refuses to write over a newer copy of a
+file, the guard that keeps one device from writing over another's work, which
+Microsoft does not promise for every kind of upload; it says so, and keeps
+nothing there, if it does not. It leaves a small file, `.kathala-check`, in the
+folder. Work and school accounts are not offered: the folder Kathala keeps to is
+for personal accounts only.
+
+A world is kept in the OneDrive of the account that kept it. If someone else
+signs in to OneDrive on the same device, that world says **Backup paused** — kept
+in the first account's OneDrive, not the one connected — and nothing is read
+from or written to the other account's; sign out of it in App settings and
+connect the first account to carry on. A pause after you signed out yourself says that, rather than
+Microsoft's day.
+
+![Cloud Sync keeping a world in OneDrive](images/171-sync-onedrive.png)
+
+**Keeping a world on a server of your own (WebDAV).** In a browser — not the
+desktop app, which keeps a folder, a mounted server among them — App settings
+also offers **Your own server (WebDAV)**. It is for a server you run, or one whose
+owner lets Kathala's address in: a web page can only talk to a server that
+allows it (CORS), and most hosted services do not — of ten measured, only one
+did, and a Nextcloud does only with the WebAppPassword app. So try it first.
+
+**Set up a server…**, in App settings, asks for the folder's address (it starts with `https://`;
+Kathala reaches a server over nothing else), a username and an **app password**.
+Kathala keeps the password on this device so it can save on its own, so make an
+app password for it on your server, one you can revoke there without changing
+your own. **Test connection** checks what Kathala needs, and says which it does
+not get: that the server lets this page in, takes the password, lets this user
+write to the folder, and keeps to a file's version when writing and reading —
+the guards that stop one device writing over, or reading past, another's copy.
+It leaves a small file, `.kathala-check`, in the folder. **Connect** tests and
+then keeps the server; **Keep on this server**, in a book's Cloud Sync, keeps the
+world there, read first as a chosen folder is, and from then on everything below
+works the same. **Change server…** and **Forget server**, in App settings, change
+or forget the address and password on this device; nothing on the server is
+deleted.
+
+Kathala keeps one server set up at a time; connecting to another pauses the
+worlds kept on the first, and the form says so. When a world is paused, the
+chip and the panel say **Backup paused** and why: the server stopped taking the
+password — changed, or revoked — and **Enter the password again** opens the form
+with the rest filled in; the world is kept on another server than the one set up
+here, and **Connect to this world's server** opens it for that one; or the
+server takes the password but does not let this user write to the folder, which
+is put right in the folder's sharing on the server, not here. On a device with
+no world, **Open from a WebDAV server** does the same: it asks for a refused
+password again, and offers **Change server…** and **Forget server**.
+
+For the server's owner, the browser needs these on the folder's address,
+answered to an `OPTIONS` request without asking for a password:
+
+| Header | Value |
+|---|---|
+| `Access-Control-Allow-Origin` | Kathala's address, e.g. `https://kathala.netlify.app` (or `*`) |
+| `Access-Control-Allow-Methods` | `GET, PUT, PROPFIND, MKCOL, OPTIONS` |
+| `Access-Control-Allow-Headers` | `Authorization, Depth, Content-Type, If-Match, If-None-Match` |
+
+List `Authorization` by name: the standard does not let
+`Access-Control-Allow-Headers: *` cover it, and a browser that keeps to the
+standard then refuses the password.
+
+![Setting up a WebDAV server in Cloud Sync](images/170-sync-webdav.png)
 
 **Choosing a folder reads it first.** Setting up a second machine usually means
 choosing the folder the first one already saves to, so Kathala looks before it
@@ -6232,17 +6413,20 @@ scenes, chapters, places and items it adds or changes. Its two choices:
   two people rearranging different scenes both get their way, and both devices
   end up with the same sequence.
 
-  Once this device has saved to the folder, Kathala knows when the two copies
-  last matched, so a record only one of them has changed since is taken as that
-  copy has it — a description rewritten on your laptop simply arrives, whatever
-  you choose below. Only a single value — a name, a description, a status —
-  that **both** copies changed is listed, under **Changed in both copies**, with
-  the two versions side by side, and you choose which wins: **Most recent**,
-  **Keep mine**, or **Use theirs**. The line under **Smart merge** says which
-  your choice takes. Where this device has never saved to the folder, it
-  cannot tell who changed what, and the list is headed **Different in the two
-  copies** instead. The world's own settings — its name, description,
-  calendar and targets — are merged the same way.
+  Once this device has saved to the folder, or loaded from it, Kathala keeps a
+  copy of the world as the two last matched, and compares each value with it.
+  So whatever only one copy changed since is taken as that copy has it, value
+  by value: a character's name changed on your phone and her description
+  rewritten on your laptop both arrive, whatever you choose below, and no
+  device's clock decides it. Only a single value — a name, a description, a
+  status — that **both** copies changed, differently, is listed, under
+  **Changed in both copies**, with the two versions side by side, and you
+  choose which wins: **Most recent**, **Keep mine**, or **Use theirs**. The line
+  under **Smart merge** says which your choice takes. Where this device has
+  never saved to the folder or loaded from it, it cannot tell who changed what,
+  and the list is headed **Different in the two copies** instead. The world's
+  own settings — its name, description, calendar and targets — are merged the
+  same way.
 
   Anything you deleted stays deleted — deletions travel with the file rather
   than reappearing because the other copy still had them. If you deleted
@@ -6253,7 +6437,8 @@ scenes, chapters, places and items it adds or changes. Its two choices:
   saying how many chapters and scenes go, and since Undo cannot take it back, it
   writes this device's copy to the folder beside the other first —
   `My_World (this device before loading 2026-11-30 1412).pwk` — so you can
-  import that file to return to it.
+  import that file to return to it. That copy, like a conflict copy, is a whole
+  file with its pictures inside it, so **Import World** brings it back as it was.
 
 The preview scrolls if it is long; **Cancel** and Escape leave without changing
 anything.
@@ -6277,7 +6462,7 @@ anything.
   reader, who need not see the book's earlier drafts. Where it has
   [research](#research) files, **Include research files** says how much they
   come to. This is the one place to leave them out: the world card's exports,
-  and the folder's own file, always carry them.
+  and the sync folder, always carry them.
 
 The panel shows where the folder stands relative to this device, in the same
 words as the top bar:
@@ -6287,7 +6472,7 @@ words as the top bar:
 | **Not saved yet** | *Not saved yet* | Nothing of this world's is in the folder yet; the first save writes it. |
 | **Up to date** | *Backed up* and when | The folder holds the same version as this device. |
 | **Unsaved changes** | *Saving — last* and when | You have edits the folder hasn't received yet; auto-save sends them. |
-| **Newer copy in folder** | *Newer copy in folder* | Another device saved to this folder — **Load** to catch up. |
+| **Newer copy in folder** | *Newer copy in folder* | Another device saved to this folder. Taken on its own, with nothing changed here, when you come back to Kathala or within 20 seconds while it is open on screen; **Load** to take it now. |
 | **Saved to a conflict copy** | *Conflict copy saved* | You edited here *and* another device saved — see below. |
 | **Backup paused** | *Backup paused* | The browser no longer lets Kathala at the folder — see below. |
 

@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { settingsPath } from '@/lib/settingsGroups'
 import { useNavigate, useParams } from 'react-router-dom'
 import { CalendarDays, History, CircleDashed } from 'lucide-react'
 import { useWorld, updateWorld } from '@/db/hooks/useWorlds'
@@ -105,7 +106,7 @@ export default function CalendarView() {
                 <CalendarDays className="h-3.5 w-3.5" />
                 Enable calendar
               </Button>
-              <Button size="sm" variant="outline" onClick={() => navigate(`/worlds/${worldId}/settings`)}>
+              <Button size="sm" variant="outline" onClick={() => navigate(settingsPath(worldId ?? '', 'settings-calendar'), { state: { section: 'settings-calendar' } })}>
                 Set it up in World settings
               </Button>
             </div>

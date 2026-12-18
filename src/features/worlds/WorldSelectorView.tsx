@@ -1,6 +1,12 @@
 import { useState, useRef, useMemo } from 'react'
 import faviconUrl from '/logo-128.png'
-import { Plus, Scroll, Upload, Sparkles, AlertCircle, FileText, BookOpen } from 'lucide-react'
+import { Plus, Scroll, Upload, Sparkles, AlertCircle, FileText, BookOpen, Cloud, Server, Settings } from 'lucide-react'
+import { dropboxAvailable } from '@/lib/dropbox'
+import { OpenFromDropboxDialog } from './OpenFromDropboxDialog'
+import { OpenFromServerDialog } from './OpenFromServerDialog'
+import { OpenFromOneDriveDialog } from './OpenFromOneDriveDialog'
+import { onedriveAvailable } from '@/lib/onedrive'
+import { webdavAvailable } from '@/lib/webdav'
 import { useWorldsQuery } from '@/db/hooks/useWorlds'
 import { Button } from '@/components/ui/button'
 import { EmptyState } from '@/components/EmptyState'
@@ -10,7 +16,7 @@ import { CreateWorldDialog } from './CreateWorldDialog'
 import { ImportManuscriptDialog } from './ImportManuscriptDialog'
 import { LibraryDialog, LibraryRail } from './LibraryDialog'
 import { LLMPromptDialog } from './LLMPromptDialog'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, Link } from 'react-router-dom'
 import { importWorld, importWorldImages, importSeriesData, isSeriesFile, readSeriesFile, type SeriesExportFile } from '@/lib/exportImport'
 import { startReadingAtOpening } from '@/db/hooks/useReadingStart'
 import { partitionShelfWorlds, readingLeads } from '@/lib/worldShelves'
@@ -99,6 +105,14 @@ export default function WorldSelectorView() {
     something you can act on.
   */
   const [importPromptOpen, setImportPromptOpen] = useState(false)
+  const dropbox = dropboxAvailable()
+  const [dropboxOpen, setDropboxOpen] = useState(false)
+  // A WebDAV server of the reader's own (#809): in every browser, not the desktop app.
+  const webdav = webdavAvailable()
+  const [serverOpen, setServerOpen] = useState(false)
+  // OneDrive, where this copy of Kathala is set up for it.
+  const onedrive = onedriveAvailable()
+  const [oneDriveOpen, setOneDriveOpen] = useState(false)
   const [importing, setImporting] = useState(false)
   const [importError, setImportError] = useState<string | null>(null)
   const importRef = useRef<HTMLInputElement>(null)
@@ -240,6 +254,14 @@ export default function WorldSelectorView() {
               <h1 className="text-xl font-bold text-[hsl(var(--foreground))]">Kathala</h1>
               <p className="text-sm text-[hsl(var(--muted-foreground))]">Where stories take shape across time and worlds</p>
             </div>
+            {/* What is every book's on this device, reachable without opening one (settings-plan.md, D-2). */}
+            <Link
+              to="/settings"
+              className="ml-auto inline-flex min-h-11 shrink-0 items-center gap-1.5 self-start whitespace-nowrap rounded-md px-2 text-sm text-[hsl(var(--muted-foreground))] transition-colors hover:bg-[hsl(var(--accent)/0.5)] hover:text-[hsl(var(--foreground))] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--ring))] sm:ml-2 sm:self-center"
+            >
+              <Settings className="h-4 w-4" aria-hidden="true" />
+              App settings
+            </Link>
           </div>
           {/*
             Five equal-weight buttons in a row meant a newcomer had to read all
@@ -309,6 +331,27 @@ export default function WorldSelectorView() {
                   <FileText className="h-4 w-4" />
                   Import Manuscript
                 </Button>
+                {/* A world kept in Dropbox, onto a device that has none (#810). */}
+                {dropbox && (
+                  <Button variant="outline" onClick={() => setDropboxOpen(true)}>
+                    <Cloud className="h-4 w-4" />
+                    Open from Dropbox
+                  </Button>
+                )}
+                {/* A world kept in a personal OneDrive, onto a device that has none. */}
+                {onedrive && (
+                  <Button variant="outline" onClick={() => setOneDriveOpen(true)}>
+                    <Cloud className="h-4 w-4" />
+                    Open from OneDrive
+                  </Button>
+                )}
+                {/* A world kept on a WebDAV server of the reader's own, onto a device that has none (#809). */}
+                {webdav && (
+                  <Button variant="outline" onClick={() => setServerOpen(true)}>
+                    <Server className="h-4 w-4" />
+                    Open from a WebDAV server
+                  </Button>
+                )}
               </div>
             </div>
 
@@ -454,6 +497,27 @@ export default function WorldSelectorView() {
         onOpenChange={setDialogOpen}
         onCreated={(id) => navigate(`/worlds/${id}`)}
       />
+      {dropbox && (
+        <OpenFromDropboxDialog
+          open={dropboxOpen}
+          onOpenChange={setDropboxOpen}
+          onOpened={(id) => navigate(`/worlds/${id}`)}
+        />
+      )}
+      {onedrive && (
+        <OpenFromOneDriveDialog
+          open={oneDriveOpen}
+          onOpenChange={setOneDriveOpen}
+          onOpened={(id) => navigate(`/worlds/${id}`)}
+        />
+      )}
+      {webdav && (
+        <OpenFromServerDialog
+          open={serverOpen}
+          onOpenChange={setServerOpen}
+          onOpened={(id) => navigate(`/worlds/${id}`)}
+        />
+      )}
       <ImportManuscriptDialog
         open={manuscriptOpen}
         onOpenChange={setManuscriptOpen}

@@ -22,7 +22,7 @@ async function settings(page: Page) {
   await page.getByRole('button', { name: 'Create World' }).last().click()
   await expect(page).toHaveURL(/#\/worlds\//)
   const worldId = page.url().split('/worlds/')[1].split('/')[0]
-  await page.goto(`/#/worlds/${worldId}/settings`, { waitUntil: 'load' })
+  await page.goto(`/#/worlds/${worldId}/settings/book`, { waitUntil: 'load' })
   return worldId
 }
 

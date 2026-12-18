@@ -33,7 +33,7 @@ test.describe('The world on the journal', () => {
 
   test('Disable calendar asks, naming what goes, and Undo brings the calendar back (UX-4-2)', async ({ page }) => {
     const worldId = await blank(page, 'Thaw')
-    await page.goto(`/#/worlds/${worldId}/settings`, { waitUntil: 'load' })
+    await page.goto(`/#/worlds/${worldId}/settings/book`, { waitUntil: 'load' })
     await page.getByRole('button', { name: 'Enable calendar' }).click()
     const suffix = page.getByLabel('Year suffix')
     await suffix.fill('AC')
@@ -59,7 +59,7 @@ test.describe('The world on the journal', () => {
 
   test('a theme is an undo step, as any edit is (UX-6-6)', async ({ page }) => {
     const worldId = await blank(page, 'Themes')
-    await page.goto(`/#/worlds/${worldId}/settings`, { waitUntil: 'load' })
+    await page.goto(`/#/worlds/${worldId}/settings/look`, { waitUntil: 'load' })
     const before = await ops(page, worldId)
     await page.getByRole('button', { name: /Noir Silver gelatin/ }).click()
     await expect.poll(async () => (await world(page, worldId)).theme).toBe('theme-noir')

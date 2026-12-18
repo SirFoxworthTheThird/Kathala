@@ -1,4 +1,5 @@
 import { Fragment, useMemo, useState, type ReactNode } from 'react'
+import { settingsPath } from '@/lib/settingsGroups'
 import { Link } from 'react-router-dom'
 import { ArrowRight, MessageSquareQuote, RotateCcw, X } from 'lucide-react'
 import type { Character, WorldEvent } from '@/types'
@@ -561,7 +562,7 @@ function SpeechPassList({
       )}
 
       <Link
-        to={`/worlds/${worldId}/settings`}
+        to={settingsPath(worldId, 'settings-prose-checks')}
         state={{ section: 'settings-prose-checks' }}
         className="px-1.5 text-[11px] text-[hsl(var(--muted-foreground))] underline underline-offset-2"
       >

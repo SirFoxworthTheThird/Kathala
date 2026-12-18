@@ -7,6 +7,8 @@ import { createTimeline, createChapter, createEvent, updateEvent } from '@/db/ho
 import { makeSeries, addBook, leaveSeries } from '@/db/hooks/useSeries'
 import { serializeSeries, readSeriesFile, importSeriesData } from '@/lib/exportImport'
 import { saveFolderBinding, loadFolderBinding, type FolderBinding } from '@/lib/folderSync'
+import { hasAccess } from '@/lib/syncPlaces'
+import { saveWebdavAccount } from '@/lib/webdav'
 import {
   readFolderSyncState, pushWorldToFolder, pushConflictCopy, markPulled,
   loadSyncBinding, syncVersion, seriesFileName, autoSaveToFolder,
@@ -253,6 +255,29 @@ describe('a book bound to a folder before it was in a series', () => {
     expect(await stateOf(b)).toBe('never-synced')
   })
 
+  /*
+    The series took the book's place but not a server's address: a series kept
+    on WebDAV could reach nothing, and read as paused for good, with no
+    password that could bring it back (#816 review).
+  */
+  it('gives a WebDAV server to its series, address and all', async () => {
+    const url = 'https://cloud.example.org/remote.php/dav/files/ana/Kathala/'
+    await saveWebdavAccount({ id: 'webdav', url, username: 'ana', password: 'p' })
+    const one = await createWorld({ name: 'The Salt Road', description: '' })
+    await saveFolderBinding({ worldId: one.id, place: 'webdav', url, fileName: 'The_Salt_Road.pwk', lastSyncedAt: 0 })
+    const series = await makeSeries(one.id, 'The Salt Books')
+    const b = await loadSyncBinding(one.id)
+    expect(b).toMatchObject({ worldId: series.id, place: 'webdav', url, fileName: 'The_Salt_Books_series.pwk' })
+    expect(await hasAccess(b!)).toBe(true)
+  })
+
+  it('gives a OneDrive binding to its series with the account it is kept in', async () => {
+    const one = await createWorld({ name: 'The Salt Road', description: '' })
+    await saveFolderBinding({ worldId: one.id, place: 'onedrive', account: 'user-ana', accountName: 'Ana Ferreira', fileName: 'The_Salt_Road.pwk', lastSyncedAt: 0 })
+    const series = await makeSeries(one.id, 'The Salt Books')
+    expect(await loadSyncBinding(one.id)).toMatchObject({ worldId: series.id, place: 'onedrive', account: 'user-ana', accountName: 'Ana Ferreira' })
+  })
+
   it('a series’ file another device put there is loaded or kept apart, never written over', async () => {
     const one = await createWorld({ name: 'The Salt Road', description: '' })
     await saveFolderBinding(binding(one.id, 'The_Salt_Road.pwk'))
@@ -273,17 +298,17 @@ describe('auto-save in a book of a series', () => {
     const name = seriesFileName(series.name)
     // Nothing there yet: book two's look saves the series.
     tick()
-    expect(await autoSaveToFolder(two.id, found)).toBe('saved')
+    expect(await autoSaveToFolder(two.id, { load: found })).toBe('saved')
     const first = folder.files.get(name)!
     expect(JSON.parse(first.text).type).toBe('series')
     // In step, a change the journal does not hold (a cursor moved, a panel opened) writes nothing.
     tick()
-    expect(await autoSaveToFolder(one.id, found)).toBe('in-sync')
+    expect(await autoSaveToFolder(one.id, { load: found })).toBe('in-sync')
     expect(folder.files.get(name)).toBe(first)
     // An edit in book two, looked at from book one: the series is saved again, with it.
     await updateEvent(s2.id, { title: 'The quay' })
     tick()
-    expect(await autoSaveToFolder(one.id, found)).toBe('saved')
+    expect(await autoSaveToFolder(one.id, { load: found })).toBe('saved')
     const titles = JSON.parse(folder.read(name)).books.flatMap((p: { events: Array<{ title: string }> }) => p.events.map((e) => e.title))
     expect(titles).toContain('The quay')
   })
@@ -293,24 +318,24 @@ describe('auto-save in a book of a series', () => {
     const name = seriesFileName(series.name)
     await saveFolderBinding(binding(series.id, name))
     tick()
-    expect(await autoSaveToFolder(one.id, found)).toBe('saved')
+    expect(await autoSaveToFolder(one.id, { load: found })).toBe('saved')
     // Another device saves the series to the folder.
     tick()
     const theirs = { text: folder.read(name).replace('"The gate"', '"The gate, theirs"'), lastModified: clock }
     folder.files.set(name, theirs)
     tick()
-    expect(await autoSaveToFolder(one.id, found)).toBe('remote-ahead')
+    expect(await autoSaveToFolder(one.id, { load: found })).toBe('remote-ahead')
     expect(folder.files.get(name)).toBe(theirs)
     // And with an edit here too, this device's goes to a side copy.
     await updateEvent(s1.id, { title: 'The gate, ours' })
     tick()
-    expect(await autoSaveToFolder(one.id, found)).toBe('conflict-copy')
+    expect(await autoSaveToFolder(one.id, { load: found })).toBe('conflict-copy')
     expect(folder.files.get(name)).toBe(theirs)
     expect([...folder.files.keys()].some((k) => k.includes('conflict copy'))).toBe(true)
   })
 
   it('a book with no folder, nor its series, is not saved', async () => {
     const { two } = await saltBooks()
-    expect(await autoSaveToFolder(two.id, async (id) => loadSyncBinding(id))).toBe('unbound')
+    expect(await autoSaveToFolder(two.id, { load: async (id) => loadSyncBinding(id) })).toBe('unbound')
   })
 })

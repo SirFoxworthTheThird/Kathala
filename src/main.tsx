@@ -1,3 +1,5 @@
+// First, before the app and its router read the address: a return from signing in to Dropbox or OneDrive.
+import './lib/signInReturn'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import './index.css'

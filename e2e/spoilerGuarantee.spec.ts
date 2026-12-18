@@ -229,7 +229,7 @@ test('search does not hand a reader a route from the end of the book', async ({ 
 
   // The presence half: with the gate off, the very same query finds it.
   const worldPath = new URL(page.url()).hash.replace(/^#/, '').split('/').slice(0, 3).join('/')
-  await page.goto(`/#${worldPath}/settings`)
+  await page.goto(`/#${worldPath}/settings/book`)
   await settle(page)
   await page.getByRole('button', { name: 'Use reading mode', exact: true, pressed: true }).click()
   await settle(page)

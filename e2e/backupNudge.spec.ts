@@ -146,7 +146,7 @@ test.describe('a browser that cannot be given a folder', () => {
     await expect(page.getByText('Keep a copy of this world somewhere safe')).toBeVisible({ timeout: 20_000 })
     await expect(page.getByText('Keep a copy of this world in a folder')).toHaveCount(0)
 
-    await page.goto(`/#/worlds/${worldId}/settings`, { waitUntil: 'load' })
+    await page.goto(`/#/worlds/${worldId}/settings/backup`, { waitUntil: 'load' })
     await settle(page)
     const main = page.getByRole('main')
 
@@ -162,7 +162,7 @@ test.describe('a browser that cannot be given a folder', () => {
   test('while a browser that can be is still offered the folder', async ({ page }) => {
     const worldId = await worldWithAScene(page)
     await addACharacterAndScene(page, worldId)
-    await page.goto(`/#/worlds/${worldId}/settings`, { waitUntil: 'load' })
+    await page.goto(`/#/worlds/${worldId}/settings/backup`, { waitUntil: 'load' })
     await settle(page)
     const main = page.getByRole('main')
 
@@ -175,29 +175,27 @@ test.describe('a browser that cannot be given a folder', () => {
  * The chip lands on the backup, not three screens above it.
  *
  * Both entry points added with the chip — the chip itself and the dashboard
- * nudge — navigated to bare `/settings`, and Cloud Sync is the eleventh of
+ * nudge — navigated to bare `/settings`, and Cloud Sync was the eleventh of
  * eleven sections, measured by a writer at 2,849px down. Somebody with eleven
  * thousand words in one browser profile clicked the control that says *your
  * only copy is here* and arrived at the world's name and cover image.
  *
- * The app is on a hash router, so the jump travels as router state rather than
- * a URL fragment; that makes this only checkable in a browser.
+ * Settings is a page per group now, and the chip opens Backup & sharing, whose
+ * first section is Cloud Sync (settings-plan.md, Part 2).
  */
 test.describe('the backup chip arrives where the backup is', () => {
   test.describe.configure({ timeout: 240_000 })
 
-  test('scrolls to Cloud Sync, which can now make a file', async ({ page }) => {
+  test('opens Backup & sharing at Cloud Sync, which can make a file', async ({ page }) => {
     const worldId = await worldWithAScene(page)
     await addACharacterAndScene(page, worldId)
     await page.goto(`/#/worlds/${worldId}/`, { waitUntil: 'load' })
     await settle(page)
 
-    // Scoped to the section, because the index chip across the top of Settings
-    // carries the same name and a page-wide lookup matches both.
     const heading = page.locator('#settings-cloud-sync h2')
 
     await page.getByRole('button', { name: /^Backup:/ }).click()
-    await expect(page).toHaveURL(/\/settings/)
+    await expect(page).toHaveURL(/\/settings\/backup$/)
     await expect(heading).toBeInViewport({ timeout: 20_000 })
 
     /*
@@ -227,20 +225,18 @@ test.describe('the backup chip arrives where the backup is', () => {
     await expect(page.getByRole('button', { name: /^Backup:/ })).toHaveAccessibleName('Backup: Copy exported just now', { timeout: 20_000 })
   })
 
-  test('while arriving at Settings any other way leaves it where it was', async ({ page }) => {
+  test('while arriving at Settings any other way opens This book, where the backup is not', async ({ page }) => {
     /*
-      The pair, and it is the half that matters: Cloud Sync is far enough down
-      that it is out of view on arrival, so the assertion above is about the
-      jump and not about a short page where everything is visible anyway.
+      The pair: Settings itself opens on This book, the first page, so landing
+      on Cloud Sync above is the chip's doing and not where Settings starts.
     */
     const worldId = await worldWithAScene(page)
     await addACharacterAndScene(page, worldId)
     await page.goto(`/#/worlds/${worldId}/settings`, { waitUntil: 'load' })
     await settle(page)
-
-    const heading = page.locator('#settings-cloud-sync h2')
-    await expect(heading).toBeAttached({ timeout: 20_000 })
-    await expect(heading).not.toBeInViewport()
+    await expect(page).toHaveURL(/\/settings\/book$/)
+    await expect(page.locator('#settings-world')).toBeVisible({ timeout: 20_000 })
+    await expect(page.locator('#settings-cloud-sync')).toHaveCount(0)
   })
 })
 

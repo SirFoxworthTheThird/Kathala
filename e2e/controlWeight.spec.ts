@@ -101,7 +101,7 @@ test.describe('Controls carry the weight of what they do', () => {
 
   test('SET-3: name and description are edited by clicking what they say', async ({ page }) => {
     const worldId = await world(page)
-    await page.goto(`/#/worlds/${worldId}/settings`, { waitUntil: 'load' })
+    await page.goto(`/#/worlds/${worldId}/settings/book`, { waitUntil: 'load' })
     await settleNav(page)
 
     // The read view is the control (EV-3's pattern), and it has a name — the

@@ -53,7 +53,7 @@ test.describe('Reading ahead in the chapter bar', () => {
       turning reading mode off must bring them all back — otherwise this test
       would pass just as well against a bar that had lost its titles entirely.
     */
-    await page.goto(`/#/worlds/${worldId}/settings`, { waitUntil: 'load' })
+    await page.goto(`/#/worlds/${worldId}/settings/book`, { waitUntil: 'load' })
     await page.getByRole('button', { name: 'Use reading mode', exact: true, pressed: true }).click()
     await settle(page)
     await page.goto(`/#/worlds/${worldId}/manuscript`, { waitUntil: 'load' })

@@ -14,6 +14,9 @@ import { settle } from './helpers/settle'
  * sentence that describes it.
  */
 
+const pages = (page: Page) => page.getByRole('navigation', { name: 'Settings pages' })
+
+/** A new book, at its settings' App settings page. */
 async function openSettings(page: Page) {
   await resetDB(page)
   await page.getByRole('button', { name: 'New World' }).click()
@@ -21,6 +24,8 @@ async function openSettings(page: Page) {
   await page.getByRole('button', { name: 'Create World' }).last().click()
   await expect(page).toHaveURL(/#\/worlds\//)
   await page.getByRole('link', { name: /settings/i }).first().click()
+  // Settings opens on This book; the app theme is every book's, on App settings (settings-plan.md, D-2).
+  await pages(page).getByRole('link', { name: 'App settings' }).click()
   await expect(page.getByLabel('App theme')).toBeVisible({ timeout: 30_000 })
 }
 
@@ -32,12 +37,9 @@ test.describe('The app theme has a control', () => {
 
   test('setting it changes what an inheriting world looks like — and only then', async ({ page }) => {
     await openSettings(page)
-
-    // A new world inherits, so the app theme is what is applied.
-    await expect(page.getByRole('button', { name: /Inherit app theme/ })).toBeVisible()
     expect(await rootClass(page), 'the default app theme adds no class').not.toContain('theme-')
 
-    // Presence: choosing an app theme applies it, through the inherit path.
+    // Presence: choosing an app theme applies it, through the inherit path a new book is on.
     await page.getByLabel('App theme').selectOption('horror')
     await expect.poll(() => rootClass(page),
       { message: 'the chosen app theme should reach the document' }).toContain('theme-horror')
@@ -45,8 +47,14 @@ test.describe('The app theme has a control', () => {
     // Absence: a world with a theme of its own is not touched by the app theme.
     // Without this half the assertion above could pass on a global that
     // overrides everything, which is not what "inherit" means.
+    await pages(page).getByRole('link', { name: 'Look' }).click()
+    await expect(page.getByRole('button', { name: /Inherit app theme/ })).toBeVisible()
+    // The book's own page holds no app theme: it says where that is.
+    await expect(page.getByLabel('App theme')).toHaveCount(0)
     await page.getByRole('button', { name: /Cyberpunk/ }).click()
     await expect.poll(() => rootClass(page)).toContain('theme-cyberpunk')
+    await page.locator('#settings-theme').getByRole('link', { name: 'App settings' }).click()
+    await expect(page).toHaveURL(/\/settings\/app$/)
     await page.getByLabel('App theme').selectOption('western')
     await page.waitForTimeout(600)
     expect(await rootClass(page),
@@ -55,6 +63,7 @@ test.describe('The app theme has a control', () => {
 
     // And handing the world back to inherit picks the app theme up again, so
     // the "only then" above is a rule rather than a dead branch.
+    await pages(page).getByRole('link', { name: 'Look' }).click()
     await page.getByRole('button', { name: /Inherit app theme/ }).click()
     await expect.poll(() => rootClass(page)).toContain('theme-western')
   })
@@ -68,5 +77,19 @@ test.describe('The app theme has a control', () => {
     await settle(page)
     expect(await rootClass(page)).toContain('theme-noir')
     await expect(page.getByLabel('App theme')).toHaveValue('noir')
+  })
+
+  test('App settings is reached from the world list, with no book open, and sets what the list wears', async ({ page }) => {
+    await resetDB(page)
+    await page.getByRole('link', { name: 'App settings' }).click()
+    await expect(page).toHaveURL(/#\/settings$/)
+    await expect(page.getByRole('heading', { name: 'App settings', level: 1 })).toBeVisible()
+    await expect(page.getByText('Applies to every book on this device.')).toBeVisible()
+    // No book's pages here: there is no book.
+    await expect(pages(page)).toHaveCount(0)
+    await page.getByLabel('App theme').selectOption('mystery')
+    await page.getByRole('link', { name: 'All worlds' }).click()
+    await expect(page).toHaveURL(/#\/$/)
+    await expect.poll(() => rootClass(page)).toContain('theme-mystery')
   })
 })

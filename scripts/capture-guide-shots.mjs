@@ -347,7 +347,7 @@ const shots = [
   },
   {
     name: '15-settings', book: ILIAD, reading: false,
-    go: (page, id) => page.goto(`${BASE}/#/worlds/${id}/settings`, { waitUntil: 'load' }),
+    go: (page, id) => page.goto(`${BASE}/#/worlds/${id}/settings/book`, { waitUntil: 'load' }),
     ready: (page) => page.getByRole('heading', { name: 'WORLD' }),
   },
 
@@ -393,13 +393,18 @@ const shots = [
     ready: (page) => page.getByRole('button', { name: 'Honour and Command' }),
   },
   {
-    name: '64-settings-collapsed', book: ILIAD, reading: false,
-    go: async (page, id) => {
+    /* Settings on a phone: the list of its pages (settings-plan.md, Part 2). */
+    name: '64-settings-phone-list', fresh: true,
+    go: async (page) => {
+      await page.setViewportSize({ width: 390, height: 844 })
+      await page.getByRole('button', { name: 'New World' }).click()
+      await page.getByLabel('Name').fill('The Iliad')
+      await page.getByRole('button', { name: 'Create World' }).last().click()
+      await page.waitForURL(/#\/worlds\//)
+      const id = page.url().split('/worlds/')[1].split('/')[0]
       await page.goto(`${BASE}/#/worlds/${id}/settings`, { waitUntil: 'load' })
-      await page.getByRole('heading', { name: 'WORLD' }).waitFor({ state: 'visible', timeout: 30_000 })
-      await page.getByRole('button', { name: 'Collapse all' }).click()
     },
-    ready: (page) => page.getByRole('button', { name: /Expand all/i }),
+    ready: (page) => page.getByRole('navigation', { name: 'Settings pages' }),
   },
   {
     name: '16-search', book: ILIAD, reading: false,
@@ -503,7 +508,7 @@ const shots = [
       await world('The Salt Road')
       const main = page.getByRole('main')
       await main.getByRole('button', { name: 'More actions for The Salt Road' }).click()
-      await main.getByRole('button', { name: /Make a series/ }).click()
+      await main.getByRole('menuitem', { name: /Make a series/ }).click()
       await page.getByLabel('Series name').fill('The Salt Books')
       await page.getByRole('button', { name: 'Make the series' }).click()
       await main.getByRole('region', { name: 'Series: The Salt Books' }).getByRole('button', { name: 'Add a book' }).click()
@@ -545,7 +550,7 @@ const shots = [
     name: '142-custom-fields-settings', book: ILIAD, reading: false, fresh: true,
     go: async (page) => {
       const id = await saltLedger(page)
-      await page.goto(`${BASE}/#/worlds/${id}/settings`, { waitUntil: 'load' })
+      await page.goto(`${BASE}/#/worlds/${id}/settings/story`, { waitUntil: 'load' })
       const section = page.locator('#settings-custom-fields')
       await section.getByRole('button', { name: 'Add the Mystery suspects fields' }).click()
       await section.getByRole('button', { name: 'Add the Ships fields' }).click()
@@ -563,7 +568,7 @@ const shots = [
     name: '143-custom-fields-character', book: ILIAD, reading: false, fresh: true,
     go: async (page) => {
       const id = await saltLedger(page)
-      await page.goto(`${BASE}/#/worlds/${id}/settings`, { waitUntil: 'load' })
+      await page.goto(`${BASE}/#/worlds/${id}/settings/story`, { waitUntil: 'load' })
       await page.locator('#settings-custom-fields').getByRole('button', { name: 'Add the Mystery suspects fields' }).click()
       await page.locator('#settings-custom-fields').getByText('Added Alibi, Motive, Means, Suspicion to characters.').waitFor()
       await page.evaluate(async (worldId) => {
@@ -826,7 +831,7 @@ const shots = [
       await page.goto(`${BASE}/#/`, { waitUntil: 'load' })
       const main = page.getByRole('main')
       await main.getByRole('button', { name: 'More actions for The Salt Road' }).click()
-      await main.getByRole('button', { name: /Make a series/ }).click()
+      await main.getByRole('menuitem', { name: /Make a series/ }).click()
       await page.getByLabel('Series name').fill('The Salt Books')
       await page.getByRole('button', { name: 'Make the series' }).click()
       await main.getByRole('region', { name: 'Series: The Salt Books' }).getByRole('button', { name: 'Add a book' }).click()
@@ -834,7 +839,7 @@ const shots = [
       await page.getByRole('button', { name: 'Add the book' }).click()
       await page.waitForURL(/#\/worlds\//)
       const two = page.url().split('/worlds/')[1].split('/')[0]
-      await page.goto(`${BASE}/#/worlds/${two}/settings`, { waitUntil: 'load' })
+      await page.goto(`${BASE}/#/worlds/${two}/settings/backup`, { waitUntil: 'load' })
       const sync = page.locator('#settings-cloud-sync')
       await sync.getByRole('button', { name: 'Choose sync folder…' }).click()
       await sync.getByRole('button', { name: 'Save', exact: true }).click()
@@ -869,7 +874,7 @@ const shots = [
       await page.goto(`${BASE}/#/`, { waitUntil: 'load' })
       const main = page.getByRole('main')
       await main.getByRole('button', { name: 'More actions for The Salt Road' }).click()
-      await main.getByRole('button', { name: /Make a series/ }).click()
+      await main.getByRole('menuitem', { name: /Make a series/ }).click()
       await page.getByLabel('Series name').fill('The Salt Books')
       await page.getByRole('button', { name: 'Make the series' }).click()
       await main.getByRole('region', { name: 'Series: The Salt Books' }).getByRole('button', { name: 'Add a book' }).click()
@@ -897,7 +902,7 @@ const shots = [
       await page.goto(`${BASE}/#/`, { waitUntil: 'load' })
       const main = page.getByRole('main')
       await main.getByRole('button', { name: 'More actions for The Salt Road' }).click()
-      await main.getByRole('button', { name: /Make a series/ }).click()
+      await main.getByRole('menuitem', { name: /Make a series/ }).click()
       await page.getByLabel('Series name').fill('The Salt Books')
       await page.getByRole('button', { name: 'Make the series' }).click()
       await main.getByRole('region', { name: 'Series: The Salt Books' }).getByRole('button', { name: 'Add a book' }).click()
@@ -943,7 +948,7 @@ const shots = [
       }, [one, two])
       const main = page.getByRole('main')
       await main.getByRole('button', { name: 'More actions for The Salt Road' }).click()
-      await main.getByRole('button', { name: /Make a series/ }).click()
+      await main.getByRole('menuitem', { name: /Make a series/ }).click()
       await page.getByLabel('Series name').fill('The Salt Books')
       await page.getByRole('button', { name: 'Make the series' }).click()
       await main.getByRole('button', { name: 'More actions for The Second Road' }).click()
@@ -1045,27 +1050,22 @@ const shots = [
     ready: (page) => page.getByRole('button', { name: /Ch\. 24|The Ransom/ }).first(),
   },
   {
-    name: '60-settings-index', book: ILIAD, reading: false,
-    /*
-      Expanded, whatever the last shot left behind. `64-settings-collapsed`
-      clicks "Collapse all", and that choice persists in localStorage — so this
-      shot found "Expand all" instead and reported the screen as never having
-      rendered, on a screen that had.
-    */
-    go: async (page, id) => {
-      await page.goto(`${BASE}/#/worlds/${id}/settings`, { waitUntil: 'load' })
-      await page.getByRole('heading', { name: 'WORLD' }).waitFor({ state: 'visible', timeout: 30_000 })
-      const expand = page.getByRole('button', { name: /Expand all/i })
-      if (await expand.isVisible().catch(() => false)) await expand.click()
-    },
-    ready: (page) => page.getByRole('button', { name: 'Collapse all' }),
+    /* App settings from the world list, with no book open (settings-plan.md, Part 3). */
+    name: '172-app-settings', book: ILIAD, reading: false,
+    go: (page) => page.goto(`${BASE}/#/settings`, { waitUntil: 'load' }),
+    ready: (page) => page.getByLabel('App theme'),
+  },
+  {
+    /* Settings on a laptop: the list of pages beside This book (settings-plan.md, Part 2). */
+    name: '60-settings-pages', book: ILIAD, reading: false,
+    go: (page, id) => page.goto(`${BASE}/#/worlds/${id}/settings/book`, { waitUntil: 'load' }),
+    ready: (page) => page.getByRole('navigation', { name: 'Settings pages' }),
   },
   {
     name: '43-settings-sync', book: ILIAD, reading: false,
     go: async (page, id) => {
-      await page.goto(`${BASE}/#/worlds/${id}/settings`, { waitUntil: 'load' })
-      await page.getByRole('heading', { name: 'WORLD' }).waitFor({ state: 'visible', timeout: 30_000 })
-      await page.getByText(/sync/i).first().scrollIntoViewIfNeeded()
+      await page.goto(`${BASE}/#/worlds/${id}/settings/backup`, { waitUntil: 'load' })
+      await page.getByRole('heading', { name: 'Cloud Sync' }).waitFor({ state: 'visible', timeout: 30_000 })
     },
     ready: (page) => page.getByText(/sync/i).first(),
   },
@@ -1375,12 +1375,11 @@ const shots = [
   {
     name: '30-calendar', book: ILIAD, reading: false,
     go: async (page, id) => {
-      await page.goto(`${BASE}/#/worlds/${id}/settings`, { waitUntil: 'load' })
+      await page.goto(`${BASE}/#/worlds/${id}/settings/book`, { waitUntil: 'load' })
       const section = page.locator('#settings-calendar')
       await section.waitFor({ state: 'visible', timeout: 30_000 })
       await section.getByRole('button', { name: /^Months/ }).click()
-      // By the index's own chip, which leaves the section's heading clear of the sticky index.
-      await page.getByRole('navigation', { name: 'Settings sections' }).getByRole('link', { name: 'Calendar', exact: true }).click()
+      await section.evaluate((el) => el.scrollIntoView({ block: 'start' }))
       await page.waitForTimeout(1200)
     },
     ready: (page) => page.locator('#settings-calendar').getByRole('spinbutton', { name: 'Month 1 length in days' }),
@@ -1494,7 +1493,7 @@ const shots = [
       not on the Calendar screen, which is where a probe looked for them.
     */
     go: async (page, id) => {
-      await page.goto(`${BASE}/#/worlds/${id}/settings`, { waitUntil: 'load' })
+      await page.goto(`${BASE}/#/worlds/${id}/settings/book`, { waitUntil: 'load' })
       await page.getByRole('heading', { name: 'WORLD' }).waitFor({ state: 'visible', timeout: 30_000 })
       await page.getByRole('heading', { name: /CALENDAR/i }).first().scrollIntoViewIfNeeded()
     },

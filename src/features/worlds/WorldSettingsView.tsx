@@ -1,7 +1,7 @@
 import { EarlierBooksSetting } from './EarlierBooks'
-import { useState, useMemo, useRef, useEffect } from 'react'
+import { useState, useMemo, useRef, useEffect, Fragment, type ReactNode } from 'react'
 import { BlockingReason } from '@/components/BlockingReason'
-import { useParams, useLocation } from 'react-router-dom'
+import { useParams, useLocation, Navigate, Link } from 'react-router-dom'
 import { Footprints, Plus, Pencil, Check, X, Trash2, FileCode2, Upload, Image as ImageIcon, BookOpen } from 'lucide-react'
 import { useWorld, updateWorld } from '@/db/hooks/useWorlds'
 import { useTimelines, updateTimeline } from '@/db/hooks/useTimeline'
@@ -21,11 +21,12 @@ import { CalendarEditor } from './CalendarEditor'
 import { InWorldDatePicker } from '@/components/InWorldDatePicker'
 import { dateToDayNumber, dayNumberToDate } from '@/lib/calendar'
 import { ProseCheckSettingsForm } from './ProseCheckSettings'
-import { SettingsIndex, applySettingsScrollMargin, useSettingsSections } from './SettingsIndex'
+import { SettingsPage, SettingsList } from './SettingsPages'
+import { settingsGroups, groupNamed, groupOfSection, settingsPath, sectionsOf, scopeOf } from '@/lib/settingsGroups'
+import { AppThemeSection, SpellingSection } from './AppSettings'
+import { AccountsSection } from './AccountsSection'
+import { useMediaQuery, TABLET } from '@/lib/useMediaQuery'
 import { APP_THEMES, themeClass } from '@/lib/themes'
-import { useAppStore, type AppTheme } from '@/store'
-import { SpellingLanguagesChooser } from './SpellingLanguages'
-import { spellingBridge } from '@/lib/desktopSpelling'
 import { SettingsSection, SettingsFoldProvider, useSettingsFold } from './SettingsSection'
 import { LocalPicturesSection } from './LocalPicturesSection'
 import { CustomFieldsSettings } from './CustomFieldsSettings'
@@ -104,71 +105,75 @@ function WorldSettingsBody() {
   const timelines = useTimelines(worldId ?? null)
   const maps = useRootMapLayers(worldId ?? null)
   const travelModes = useTravelModes(worldId ?? null)
-  const appTheme = useAppStore((s) => s.theme)
-  const setAppTheme = useAppStore((s) => s.setTheme)
-  // The index reads the sections that actually rendered, since half of them are
-  // conditional — see SettingsIndex.
-  const rootRef = useRef<HTMLDivElement>(null)
-  const sections = useSettingsSections(rootRef)
+  // Which group's page this is (docs/records/settings-plan.md, D-1).
+  const { group: groupName } = useParams<{ group?: string }>()
+  const wide = useMediaQuery(TABLET)
+  const groups = settingsGroups(readingMode)
+  const named = groupNamed(groupName)
+  const jumpTo = (useLocation().state as { section?: string } | null)?.section
+  /*
+    Where this address should be instead, if anywhere:
+    - a link that names a section (`state.section`: the backup chip, the
+      dashboard's backup suggestions, the Prose pass) goes to that section's
+      group, keeping the section to land on;
+    - on a laptop, Settings with no group is This book, the first page;
+    - a group not offered here (a writer's group in reading mode, a name that is
+      not a group) is This book too. Only once the world has loaded, since until
+      then reading mode reads as off.
+    On a phone, Settings with no group is the list of groups.
+  */
+  const redirectTo = !worldId ? null
+    : jumpTo && named?.id !== groupOfSection(jumpTo) ? settingsPath(worldId, jumpTo)
+    : !named && (wide || groupName !== undefined) ? settingsPath(worldId)
+    : named && world && !groups.some((g) => g.id === named.id) ? settingsPath(worldId)
+    : null
+  const group = redirectTo ? undefined : named
 
   /*
     Arriving pointed at one section.
 
     The backup chip and the dashboard's backup nudge both sent the writer here
-    and left them at the top — and Cloud Sync is the eleventh of eleven
-    sections, measured at 2,849px down. A writer with eleven thousand words in
-    one browser profile clicked the thing that says *your only copy is here* and
-    landed on the world's name and cover image.
+    and left them at the top of one long page, with Cloud Sync the last of its
+    sections. Each group is its own page now, and Cloud Sync is the first of
+    its group's, but a section further down a long group (Prose checks, last in
+    Story tools) still needs scrolling to.
 
     Router state rather than a URL fragment, because the app is on a hash router
     and a bare `#settings-cloud-sync` would be read as a route. `reveal` first,
-    since a scroll to a folded heading looks like nothing happening. The wait is
-    for the section to exist: half of them are conditional and the index reads
-    them from the DOM in an effect, so on the first paint the target is not
-    there yet.
+    since a scroll to a folded heading looks like nothing happening.
   */
-  const jumpTo = (useLocation().state as { section?: string } | null)?.section
   const { reveal } = useSettingsFold()
   // Held in a ref so that folding any section — which mints a new `reveal` —
   // cannot restart the scroll below and drag a reading writer back up.
   const revealRef = useRef(reveal)
   revealRef.current = reveal
   useEffect(() => {
-    if (!jumpTo) return
+    if (!jumpTo || !group) return
     revealRef.current(jumpTo)
 
     /*
       Scrolled more than once, because one scroll lands in the wrong place.
 
-      Measured: a single `scrollIntoView` on arrival leaves the scroll container
-      at 1,350px with the target still 1,459px down the viewport. The scroll
-      itself is fine — the page is simply shorter when it runs than it is a
-      moment later, as the live queries settle and the sections below fill in,
-      and the container has not got that far to scroll yet.
+      Measured on the one long page: a single `scrollIntoView` on arrival left
+      the target 1,459px down the viewport. The scroll itself is fine — the
+      page is shorter when it runs than it is a moment later, as the live
+      queries settle and the sections above fill in.
 
       So it is re-applied while the page is still growing, and stops either when
-      the target has arrived or after two seconds, so that a writer who scrolls
+      the target is on screen or after two seconds, so that a writer who scrolls
       away in the meantime is not dragged back. `auto` rather than `smooth`: a
       smooth scroll restarted three times reads as a stutter.
     */
     const started = Date.now()
     const timer = setInterval(() => {
       const target = document.getElementById(jumpTo)
-      const nav = rootRef.current?.querySelector<HTMLElement>('nav[aria-label="Settings sections"]') ?? null
-      const navBottom = target ? applySettingsScrollMargin(target, nav) : (nav?.getBoundingClientRect().bottom ?? 0)
-      /*
-        "On screen below the sticky index", not "at the top" — Cloud Sync is the
-        last section, so the container runs out of scroll before its heading
-        reaches the top, while mid-page sections like Prose checks would land
-        underneath the sticky section bar if `scrollMarginTop` stayed at 64px.
-      */
       const top = target?.getBoundingClientRect().top
-      const settled = top != null && top >= navBottom && top < window.innerHeight
+      const settled = top != null && top >= 0 && top < window.innerHeight
       if (settled || Date.now() - started > 2_000) { clearInterval(timer); return }
       target?.scrollIntoView({ block: 'start' })
     }, 100)
     return () => clearInterval(timer)
-  }, [jumpTo])
+  }, [jumpTo, group])
 
   // World name / description
   const [name, setName] = useState('')
@@ -222,13 +227,18 @@ function WorldSettingsBody() {
     setNewSpeed('')
   }
 
-  return (
-    <div ref={rootRef} className="p-6 space-y-10 max-w-2xl">
-      {/* SET-2: eleven sections in one scroll, with nothing to navigate by. */}
-      <SettingsIndex sections={sections} />
-
-      {/* World identity — a downloaded book is not the reader's to rename. */}
-      {!readingMode && (
+  /*
+    Every section, by id; a page shows its group's (`SECTION_GROUP`), in that
+    order. Those from Travel modes on calibrate the draft rather than describe
+    the story, and are the writer's (`!readingMode`): travel speeds, the
+    continuity checker's tolerance, a word target, the timelines and calendar,
+    sync, and database repair. The HTML export goes too — it writes out the
+    whole world, cursor and all, so offering it would hand a reader the ending
+    in a file.
+  */
+  const blocks: Record<string, ReactNode> = {
+    /* World identity — a downloaded book is not the reader's to rename. */
+    'settings-world': !readingMode && (
         <SettingsSection id="settings-world" label="World">
 
           {/* Name */}
@@ -342,11 +352,10 @@ function WorldSettingsBody() {
             </div>
           </Field>
         </SettingsSection>
-      )}
-
-      {/* Reading mode. `world` loads asynchronously, so guard it — the rest of
-          this view uses `world?.` for the same reason. */}
-      {world && (
+      ),
+    /* Reading mode. `world` loads asynchronously, so guard it — the rest of
+          this view uses `world?.` for the same reason. */
+    'settings-reading-mode': world && (
       <SettingsSection id="settings-reading-mode" label="Reading mode"
       blurb={<>Present this world to someone reading the book rather than writing it. Characters,
             items and places the story has not introduced yet are hidden until the chapter
@@ -405,10 +414,9 @@ function WorldSettingsBody() {
           </p>
         )}
       </SettingsSection>
-      )}
-
-      {/* `world` loads asynchronously — same guard as the section above. */}
-      {world && (
+      ),
+    /* `world` loads asynchronously — same guard as the section above. */
+    'settings-pictures': world && (
       <SettingsSection id="settings-pictures" label="Pictures"
         blurb={<>A picture is either a file kept in this browser or a link to one on the web.
               Linked pictures are fetched each time they are shown, so they need a connection
@@ -416,39 +424,13 @@ function WorldSettingsBody() {
       >
         <LocalPicturesSection worldId={world.id} />
       </SettingsSection>
-      )}
-
-      {/* World theme */}
+      ),
+    /* World theme */
+    'settings-theme': (
       <SettingsSection id="settings-theme" label="Theme"
-      blurb={<>Override the app theme for this world. <em>Inherit app theme</em> uses the setting below.</>}
+      blurb={<>This book’s theme. <em>Inherit app theme</em> uses the theme set in{' '}
+        <Link to={settingsPath(worldId ?? '', 'settings-app-theme')} className="underline underline-offset-2 hover:text-[hsl(var(--foreground))]">App settings</Link>, for every book on this device.</>}
     >
-        {/*
-          SET-1: this section offered to override a setting the app gave no way
-          to set. The app theme is real and load-bearing — it is what the world
-          list uses, and what every world set to inherit resolves to — but its
-          only control, `ThemePicker`, was exported and never rendered. So the
-          default option inherited from a value nobody could change, and the
-          sentence above described a screen that did not exist. It exists here
-          now, beside the sentence that describes it.
-        */}
-        <div className="flex flex-wrap items-center gap-3 rounded-lg border border-[hsl(var(--border))] bg-[hsl(var(--card)/0.55)] p-3">
-          <div className="min-w-0 flex-1">
-            <Label htmlFor="app-theme" className="text-xs font-semibold">App theme</Label>
-            <p className="mt-0.5 text-[10px] leading-snug text-[hsl(var(--muted-foreground))]">
-              Used on the world list, and by every world set to inherit.
-            </p>
-          </div>
-          <select
-            id="app-theme"
-            value={appTheme}
-            onChange={(e) => setAppTheme(e.target.value as AppTheme)}
-            className="h-8 rounded-md border border-[hsl(var(--input))] bg-[hsl(var(--background))] px-2 text-xs text-[hsl(var(--foreground))] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--ring))]"
-          >
-            {APP_THEMES.map((t) => (
-              <option key={t.id} value={t.id}>{t.icon} {t.label}</option>
-            ))}
-          </select>
-        </div>
         <div className="grid gap-2 sm:grid-cols-2">
           {APP_THEMES.map((t) => {
             const worldThemeClass = themeClass(t.id)
@@ -478,17 +460,10 @@ function WorldSettingsBody() {
           })}
         </div>
       </SettingsSection>
-
-      {/* Everything from here calibrates the draft rather than describing the
-          story: travel speeds for map distances, the continuity checker's
-          tolerance, a word target and deadline, per-timeline day offsets, the
-          in-world calendar's own definition, folder sync, and database repair.
-          The HTML export goes too — it writes out the whole world, cursor and
-          all, so offering it here would hand a reader the ending in a file. */}
-      {!readingMode && (
-        <>
-          {/* Travel modes */}
-          <SettingsSection id="settings-travel-modes" label="Travel Modes"
+),
+    /* Travel modes */
+    'settings-travel-modes': !readingMode && (
+          <SettingsSection id="settings-travel-modes" label="Travel modes"
       blurb={<>Used for distance calculations on the map. Speed is in {scaleUnit} per in-world day.{' '}
                 {scaleUnit === 'units' && 'Set the map scale unit in map settings to use real distances.'}</>}
     >
@@ -538,23 +513,23 @@ function WorldSettingsBody() {
               </div>
             )}
           </SettingsSection>
-
-          {/* Custom fields (issue #699) */}
-          {worldId && (
+),
+    /* Custom fields (issue #699) */
+    'settings-custom-fields': !readingMode && worldId && (
             <SettingsSection id="settings-custom-fields" label="Custom fields"
               blurb={<>Your own fields on characters, places and items: a mage&rsquo;s school, a ship&rsquo;s class, a suspect&rsquo;s alibi.
                 Each is fixed, one value each, or changes over time, said at a scene and read at the cursor. In a series the fields are the series&rsquo;, shared by every book.</>}
             >
               <CustomFieldsSettings worldId={worldId} />
             </SettingsSection>
-          )}
-
-          {/* Continuity */}
+          ),
+    /* Continuity */
+    'settings-continuity': !readingMode && (
           <SettingsSection id="settings-continuity" label="Continuity"
-      blurb={<>Number of consecutive scenes a character can be involved in without a snapshot update before a stale-state warning is raised.</>}
+      blurb={<>The Continuity Checker warns when a character takes part in this many scenes in a row with nothing said about their state.</>}
     >
             <div className="flex items-center gap-3">
-              <Label htmlFor="stale-threshold" className="shrink-0">Stale snapshot threshold</Label>
+              <Label htmlFor="stale-threshold" className="shrink-0">Warn when a character’s state is not said for</Label>
               <input
                 id="stale-threshold"
                 type="number"
@@ -570,8 +545,9 @@ function WorldSettingsBody() {
               <span className="text-xs text-[hsl(var(--muted-foreground))]">scenes</span>
             </div>
           </SettingsSection>
-
-          {/* Manuscript */}
+),
+    /* Manuscript */
+    'settings-manuscript': !readingMode && (
           <SettingsSection id="settings-manuscript" label="Manuscript"
       blurb={<>A book-level word target and an optional deadline. The dashboard's Writing Progress panel
                 shows a burndown, the words/day needed, and a projected finish date.</>}
@@ -618,23 +594,22 @@ function WorldSettingsBody() {
               )}
             </div>
           </SettingsSection>
-
-          {/* The prose pass's checks (editorial-plan.md, R6). */}
-          {world && (
+),
+    /* The prose pass's checks (editorial-plan.md, R6). */
+    'settings-prose-checks': !readingMode && world && (
             <SettingsSection id="settings-prose-checks" label="Prose checks"
               blurb={<>What the <strong>Prose pass</strong> on Read looks for, and how strictly. The defaults find, on average, about four things in a scene of 2,500 words of a published novel.</>}
             >
               <ProseCheckSettingsForm world={world} />
             </SettingsSection>
-          )}
-
-          {/*
+          ),
+    /*
             When each timeline's clock starts — for every book, not only one with
             several timelines. It was shown only for those, as a raw day number,
             so a one-timeline book had no way to say it begins on 1 November
             2011 (writer run 8). With a calendar it is a date on it.
-          */}
-          {timelines.length > 0 && (
+          */
+    'settings-timelines': !readingMode && timelines.length > 0 && (
             <SettingsSection id="settings-timelines" label={timelines.length > 1 ? 'Timelines' : 'When the story begins'}
       blurb={timelines.length > 1
         ? <>Each timeline's clock starts at its own day. Give a historically-shifted timeline
@@ -702,21 +677,15 @@ function WorldSettingsBody() {
                 </fieldset>
               )}
             </SettingsSection>
-          )}
-
-          {/* Calendar */}
-          {world && <CalendarEditor world={world} />}
-
-          {/* Spelling on this device: the desktop app's languages (issue #705). */}
-          {spellingBridge() && (
-            <SettingsSection id="settings-spelling" label="Spelling on this device"
-              blurb={<>The desktop app’s spell checker: which languages it checks. Kept on this computer, for every world. The world’s own names are known to it while the world is open.</>}
-            >
-              <SpellingLanguagesChooser />
-            </SettingsSection>
-          )}
-
-          {/* Share */}
+          ),
+    /* Calendar */
+    'settings-calendar': !readingMode && world && <CalendarEditor world={world} />,
+    /* Spelling on this device: the desktop app's languages (issue #705). */
+    'settings-accounts': <AccountsSection />,
+    'settings-app-theme': <AppThemeSection />,
+    'settings-spelling': <SpellingSection />,
+    /* Share */
+    'settings-share': !readingMode && (
           <SettingsSection id="settings-share" label="Share"
       blurb={<>Export a read-only HTML snapshot of this world — characters, timeline, locations, items and relationships — that anyone can open in a browser.</>}
     >
@@ -732,23 +701,27 @@ function WorldSettingsBody() {
               Export as HTML
             </Button>
           </SettingsSection>
-
-          {/* DB Health */}
-          {worldId && <DbHealthPanel worldId={worldId} />}
-
-          {/* Cloud Sync */}
-          {worldId && (
+),
+    /* Broken records (DB Health), on Repair */
+    'settings-db-health': !readingMode && worldId && <DbHealthPanel worldId={worldId} />,
+    /* Cloud Sync */
+    'settings-cloud-sync': !readingMode && worldId && (
             <CloudSyncPanel worldId={worldId} worldName={world?.name ?? ''} />
-          )}
-        </>
-      )}
-    </div>
+          ),
+  }
+
+  if (redirectTo) return <Navigate to={redirectTo} state={jumpTo ? { section: jumpTo } : undefined} replace />
+  if (!group || !worldId) return <SettingsList worldId={worldId ?? ''} groups={groups} readingMode={readingMode} />
+  return (
+    <SettingsPage worldId={worldId} group={group} groups={groups} wide={wide} scope={scopeOf(group.id, !!world?.seriesId)}>
+      {sectionsOf(group.id).map((id) => <Fragment key={id}>{blocks[id]}</Fragment>)}
+    </SettingsPage>
   )
 }
 
 /**
- * The fold state is shared by every section *and* by the index above them, so
- * it is provided around the whole screen rather than held inside it.
+ * The fold state is shared by every section of the page, and by the jump to a
+ * section, which opens it before scrolling there.
  */
 export default function WorldSettingsView() {
   return (

@@ -22,7 +22,7 @@ test('the world backup downloads in an automated browser', async ({ page }) => {
   expect(await page.evaluate(() => [typeof (window as { showSaveFilePicker?: unknown }).showSaveFilePicker, navigator.webdriver]))
     .toEqual(['function', true])
 
-  await page.goto(`/#/worlds/${worldId}/settings`, { waitUntil: 'load' })
+  await page.goto(`/#/worlds/${worldId}/settings/backup`, { waitUntil: 'load' })
   const download = page.waitForEvent('download', { timeout: 20_000 })
   await page.getByRole('button', { name: 'Export a .pwk copy…' }).click()
   const file = await download

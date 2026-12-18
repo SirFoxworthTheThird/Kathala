@@ -148,7 +148,7 @@ test('in the desktop app, the world’s names go to the spell checker’s dictio
   await expect.poll(async () => (await sent(page)).filter((w) => w === 'Ashen' || w === 'Circle')).toEqual(['Ashen', 'Circle'])
 
   // The languages, chosen on this device.
-  await page.goto(`/#/worlds/${worldId}/settings`, { waitUntil: 'load' })
+  await page.goto(`/#/worlds/${worldId}/settings/app`, { waitUntil: 'load' })
   const section = page.locator('#settings-spelling')
   await expect(section).toContainText('Spelling on this device')
   const french = section.getByRole('checkbox', { name: /^French|fr/ })
@@ -169,11 +169,16 @@ test('in the desktop app, the world’s names go to the spell checker’s dictio
 test('on a Mac the section says the system chooses; in a browser there is no section', async ({ page, context }) => {
   await desktop(page, true)
   const worldId = await openPage(page)
-  await page.goto(`/#/worlds/${worldId}/settings`, { waitUntil: 'load' })
+  await page.goto(`/#/worlds/${worldId}/settings/app`, { waitUntil: 'load' })
   await expect(page.locator('#settings-spelling')).toContainText('the languages chosen in the system’s own settings')
+  // The desktop app offers no cloud, so it has no accounts to list (settings-plan.md, D-7).
+  await expect(page.locator('#settings-accounts')).toHaveCount(0)
 
+  // The page the section would be on, in a browser: there, without it.
   const browser = await context.newPage()
-  await browser.goto(`/#/worlds/${worldId}/settings`, { waitUntil: 'load' })
-  await expect(browser.locator('#settings-world')).toBeVisible()
+  await browser.goto(`/#/worlds/${worldId}/settings/app`, { waitUntil: 'load' })
+  await expect(browser.locator('#settings-app-theme')).toBeVisible()
+  // A browser can keep a book on a server of its own, so it has an account to set up.
+  await expect(browser.locator('#settings-accounts').getByRole('group', { name: 'WebDAV server' })).toBeVisible()
   await expect(browser.locator('#settings-spelling')).toHaveCount(0)
 })

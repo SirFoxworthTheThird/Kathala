@@ -64,8 +64,18 @@ export function backupSummary(input: {
   /** Epoch ms of the last copy exported by hand on this device; 0 or undefined if never. */
   exportedAt?: number
   now?: number
+  /** Kept in Dropbox (#810), whose lost access is a lost connection, given back by connecting again. */
+  dropbox?: boolean
+  /**
+   * Kept on a WebDAV server (#809): why it is paused, so the words name what
+   * brings it back — the password, the world's own server, or the server's
+   * sharing (#816 review). `true` is the password.
+   */
+  webdav?: boolean | 'refused' | 'other-server' | 'forbidden'
+  /** Kept in OneDrive: why it is paused — Microsoft's day (`true`, `ended`), signed out of here, or another account connected (#817 review). */
+  onedrive?: boolean | 'ended' | 'signed-out' | 'other-account'
 }): BackupSummary {
-  const { state, lastSyncedAt = 0, exportedAt = 0, now = Date.now() } = input
+  const { state, lastSyncedAt = 0, exportedAt = 0, now = Date.now(), dropbox = false, webdav = false, onedrive = false } = input
   const when = lastSyncedAt > 0 ? relativeTime(lastSyncedAt, now) : null
   const copied = exportedAt > 0 ? relativeTime(exportedAt, now) : null
 
@@ -109,10 +119,47 @@ export function backupSummary(input: {
       */
       return {
         short: 'Not backed up',
-        detail: 'This world exists only in this browser, and this browser cannot keep a folder copy — Brave blocks it, and no mobile browser offers it. Export a .pwk file from World Settings to keep one yourself.',
+        // Every such browser can keep a world on a WebDAV server of the reader's own (#809), so it is named, after the copy anyone can make (#816 review).
+        detail: 'This world exists only in this browser, and this browser cannot keep a folder copy — Brave blocks it, and no mobile browser offers it. Export a .pwk file from World Settings to keep one yourself, or keep it on a WebDAV server of your own in Cloud Sync.',
         tone: 'muted',
       }
     case 'no-permission':
+      if (onedrive === 'signed-out' || onedrive === 'other-account') {
+        const why = onedrive === 'signed-out'
+          ? ['OneDrive was signed out of on this device', 'Connect OneDrive again in Cloud Sync.']
+          : ['This world is kept in another account’s OneDrive than the one connected here', 'Connect that account in Cloud Sync.']
+        return { short: 'Backup paused', detail: when ? `${why[0]} — nothing has been saved there since ${when}. ${why[1]}` : `${why[0]}. ${why[1]}`, tone: 'warn' }
+      }
+      if (onedrive) {
+        return {
+          short: 'Backup paused',
+          detail: when
+            ? `Kathala’s connection to OneDrive has ended — Microsoft keeps a browser connected for about a day — and nothing has been saved there since ${when}. Connect OneDrive again in Cloud Sync.`
+            : 'Kathala’s connection to OneDrive has ended — Microsoft keeps a browser connected for about a day. Connect OneDrive again in Cloud Sync.',
+          tone: 'warn',
+        }
+      }
+      if (webdav) {
+        const why = webdav === 'other-server'
+          ? ['This world is kept on another server than the one set up here', 'Connect to its server in Cloud Sync.']
+          : webdav === 'forbidden'
+          ? ['The server does not let this user write to this world’s folder', 'Check the folder’s sharing on the server.']
+          : ['Kathala cannot sign in to this world’s server', 'Enter the password again in Cloud Sync.']
+        return {
+          short: 'Backup paused',
+          detail: when ? `${why[0]} — nothing has been saved there since ${when}. ${why[1]}` : `${why[0]}. ${why[1]}`,
+          tone: 'warn',
+        }
+      }
+      if (dropbox) {
+        return {
+          short: 'Backup paused',
+          detail: when
+            ? `Kathala is no longer connected to Dropbox — nothing has been saved there since ${when}. Connect Dropbox again in Cloud Sync.`
+            : 'Kathala is no longer connected to Dropbox. Connect Dropbox again in Cloud Sync.',
+          tone: 'warn',
+        }
+      }
       return {
         short: 'Backup paused',
         detail: when

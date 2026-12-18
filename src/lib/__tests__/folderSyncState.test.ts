@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import {
-  resolveFolderSyncState, canAutoPush, needsAttention, conflictCopyName, beforeLoadCopyName, numberedName, MERGED_UNSAVED, MODIFIED_TOLERANCE_MS,
+  resolveFolderSyncState, planSyncAction, canAutoPush, needsAttention, conflictCopyName, beforeLoadCopyName, numberedName, MERGED_UNSAVED, MODIFIED_TOLERANCE_MS,
 } from '@/lib/folderSyncState'
 
 // A world that has been pushed once: 10 operations, file written at t=1000.
@@ -128,5 +128,40 @@ describe('a merge that kept work the folder lacks', () => {
       expect(state).toBe('local-ahead')
       expect(canAutoPush(state)).toBe(true)
     }
+  })
+})
+
+describe('planSyncAction (#808)', () => {
+  it('pushes what only this device changed, and pulls what only the folder did, where it may', () => {
+    expect(planSyncAction('never-synced', { mayPull: false })).toBe('auto-push')
+    expect(planSyncAction('local-ahead', { mayPull: false })).toBe('auto-push')
+    expect(planSyncAction('remote-ahead', { mayPull: true })).toBe('auto-pull')
+    expect(planSyncAction('in-sync', { mayPull: true })).toBe('none')
+  })
+
+  it('waits on a newer copy it may not take now', () => {
+    expect(planSyncAction('remote-ahead', { mayPull: false })).toBe('wait')
+  })
+
+  it('never merges on its own where both moved: a conflict copy, whatever it may pull', () => {
+    expect(planSyncAction('conflict', { mayPull: true })).toBe('conflict-copy')
+    expect(planSyncAction('conflict', { mayPull: false })).toBe('conflict-copy')
+  })
+})
+
+describe('a place whose rev is not a time (#808)', () => {
+  const synced = { localSeq: 5, lastSyncedSeq: 5, lastPushedFileModified: 1_000 }
+
+  it('reads the file as moved when its rev changed, though its time did not', () => {
+    expect(resolveFolderSyncState({ ...synced, fileModified: 1_000, fileRev: 'etag-2', lastPushedRev: 'etag-1' })).toBe('remote-ahead')
+  })
+
+  it('reads it as unchanged when its rev is the same, though its time moved', () => {
+    expect(resolveFolderSyncState({ ...synced, fileModified: 900_000, fileRev: 'etag-1', lastPushedRev: 'etag-1' })).toBe('in-sync')
+  })
+
+  it('compares times, with their tolerance, where the rev is the time (a folder) or one rev is not known', () => {
+    expect(resolveFolderSyncState({ ...synced, fileModified: 1_000, fileRev: '1000', lastPushedRev: '999', revIsTime: true })).toBe('in-sync')
+    expect(resolveFolderSyncState({ ...synced, fileModified: 9_000, fileRev: 'etag-1' })).toBe('remote-ahead')
   })
 })

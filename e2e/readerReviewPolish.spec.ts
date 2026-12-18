@@ -18,7 +18,7 @@ import { downloadLibraryBook } from './helpers/library'
  */
 
 async function toggleReadingMode(page: Page, worldId: string, on: boolean) {
-  await page.goto(`/#/worlds/${worldId}/settings`, { waitUntil: 'load' })
+  await page.goto(`/#/worlds/${worldId}/settings/book`, { waitUntil: 'load' })
   await settle(page)
   const toggle = page.getByRole('button', { name: 'Use reading mode', exact: true })
   await expect(toggle).toBeVisible({ timeout: 20_000 })

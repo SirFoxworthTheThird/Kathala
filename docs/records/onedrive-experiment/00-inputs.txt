@@ -1,0 +1,4 @@
+code_verifier used: 96L1FMteeqttNr4dzURJWoiEMDJohkQaQHeCITaQg6hNRSFqfHFktFOyQJ5P0cmV
+code_challenge (S256): 3j04tKKrNOg3ojVaYykrUg48XX-suAM-rLhZlHqmuXk
+client_id: 00000000-0000-0000-0000-000000000000; code: fake-code; refresh_token: fake-refresh-token; bearer: not-a-token
+measured at 2026-12-17T14:39:57Z

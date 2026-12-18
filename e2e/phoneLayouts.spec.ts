@@ -399,41 +399,22 @@ test.describe('on the screen, at 390 and 320', () => {
     }).toPass()
   })
 
-  test('the Settings index is one row on a phone, and a jump lands below it (UX-3-13)', async ({ page }) => {
+  test('Settings on a phone is a list of its pages, each a full-width row (UX-3-13)', async ({ page }) => {
     const worldId = await book(page)
     await page.goto(`/#/worlds/${worldId}/settings`, { waitUntil: 'load' })
-    const nav = page.getByRole('navigation', { name: 'Settings sections' })
-    await expect(nav).toBeVisible()
-    // Measured at 169px tall, wrapped.
-    expect((await box(nav)).height).toBeLessThan(60)
-    const chips = nav.getByRole('link')
-    // A section in the middle of the page, so there is page below it to scroll to.
-    const chip = chips.nth(Math.floor((await chips.count()) / 2))
-    const label = (await chip.textContent())!.trim()
-    await chip.scrollIntoViewIfNeeded()
-    await chip.tap()
-    const heading = page.getByRole('main').getByRole('heading', { name: label, exact: true }).first()
-    await expect(async () => {
-      const [n, h] = [await box(nav), await box(heading)]
-      expect(h.y).toBeGreaterThanOrEqual(n.y + n.height - 1)
-      expect(h.y).toBeLessThan(n.y + n.height + 120)
-    }).toPass()
-
-    // Where there is room the chips wrap, every one of them in view.
-    await page.setViewportSize({ width: 1280, height: 800 })
-    await expect(async () => expect(await onScreen(page, chips.last())).toBe(true)).toPass()
-
-    // Wrapped into a taller bar, a jump still lands below it: the margin is the bar's height, not a guess.
-    await page.setViewportSize({ width: 700, height: 800 })
-    await page.reload({ waitUntil: 'load' })
-    await expect(nav).toBeVisible()
-    expect((await box(nav)).height).toBeGreaterThan(80)
-    await chip.click()
-    await expect(async () => {
-      const [n, h] = [await box(nav), await box(heading)]
-      expect(h.y).toBeGreaterThanOrEqual(n.y + n.height - 1)
-      expect(h.y).toBeLessThan(n.y + n.height + 120)
-    }).toPass()
+    // UX-3-13 was a sticky index of chips 169px tall, a quarter of the screen.
+    // There is no index now: the list is the screen, and a page has none above it.
+    await expect(page.getByRole('navigation', { name: 'Settings sections' })).toHaveCount(0)
+    const links = page.getByRole('navigation', { name: 'Settings pages' }).getByRole('link')
+    await expect(links).toHaveCount(6)
+    const width = await page.evaluate(() => window.innerWidth)
+    for (const link of await links.all()) {
+      const b = await box(link)
+      expect(b.x).toBeGreaterThanOrEqual(0)
+      expect(b.x + b.width).toBeLessThanOrEqual(width)
+      expect(b.height).toBeGreaterThanOrEqual(44)
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
   })
 
   test('the Link and Attach lists have a filter that finds inside their groups (UX-2-13)', async ({ page }) => {
