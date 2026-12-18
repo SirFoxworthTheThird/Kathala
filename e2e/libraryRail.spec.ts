@@ -80,7 +80,7 @@ test.describe('Desktop Library column', () => {
     await expect(headerToggle).toBeFocused()
 
     await page.reload({ waitUntil: 'load' })
-    await expect(page.getByRole('main').getByText('No worlds yet')).toBeVisible()
+    await expect(page.getByRole('main').getByRole('heading', { name: 'Know what is true at every moment of your story.' })).toBeVisible()
     await expect(rail).toHaveCount(0)
     await expect(headerToggle).toHaveAttribute('aria-expanded', 'false')
 
@@ -157,7 +157,7 @@ test.describe('Desktop Library column', () => {
     await page.setViewportSize({ width: 768, height: 900 })
     await resetDB(page)
 
-    await expect(page.getByRole('main').getByText('No worlds yet')).toBeVisible()
+    await expect(page.getByRole('main').getByRole('heading', { name: 'Know what is true at every moment of your story.' })).toBeVisible()
     await expect(page.getByRole('complementary', { name: 'Library' })).toHaveCount(0)
     await expect(page.getByRole('dialog', { name: 'Library' })).toHaveCount(0)
 
