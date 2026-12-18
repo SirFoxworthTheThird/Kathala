@@ -147,7 +147,7 @@ export function NewcomerWelcome({ libraryBeside, onOpenWorld }: NewcomerWelcomeP
                 <path d="M40 200 L 110 140 L 165 92 L 210 70" fill="none" stroke="hsl(var(--muted-foreground))" strokeOpacity="0.6" strokeWidth="1.5" strokeDasharray="4 4" />
               </svg>
               {[
-                ['Budapest', 19, 82], ['Bistritz', 44, 58], ['Borgo Pass', 58, 40], ['Castle Dracula', 37, 12],
+                ['Budapest', 19, 82], ['Bistritz', 48, 58], ['Borgo Pass', 58, 40], ['Castle Dracula', 37, 12],
               ].map(([name, x, y]) => (
                 <span key={name} className="absolute text-[11px] text-[hsl(var(--muted-foreground))]" style={{ left: `${x}%`, top: `${y}%` }}>
                   {name}
