@@ -35,8 +35,16 @@ test.describe('World settings, a page per group', () => {
     await page.goto(`/#/worlds/${worldId}/settings`, { waitUntil: 'load' })
     await expect(page).toHaveURL(/\/settings\/book$/)
     await expect(heading(page)).toHaveText('This book')
-    await expect(pages(page).getByRole('link')).toHaveText(['This book', 'Story tools', 'Backup & sharing', 'Look', 'Repair'])
+    // Each page says once what its settings apply to (D-3).
+    await expect(page.getByRole('main').getByText('Applies to this book only.')).toBeVisible()
+    await expect(pages(page).getByRole('link')).toHaveText(['This book', 'Story tools', 'Backup & sharing', 'Look', 'Repair', /^App settings/])
     await expect(pages(page).getByRole('link', { name: 'This book' })).toHaveAttribute('aria-current', 'page')
+    // App settings is every book's, so it is a list of its own below this book's five.
+    const lists = pages(page).getByRole('list')
+    await expect(lists).toHaveCount(2)
+    await expect(lists.first().getByRole('link')).toHaveCount(5)
+    await expect(lists.last().getByRole('link')).toHaveText([/^App settings/])
+    await expect(lists.last().getByRole('link', { name: 'App settings' })).toHaveAccessibleDescription('For every book on this device')
 
     // Each page, from the list: its own sections, and none of another page's.
     const expected: [string, string, string][] = [
@@ -45,6 +53,7 @@ test.describe('World settings, a page per group', () => {
       ['Look', '#settings-theme', '#settings-cloud-sync'],
       ['Repair', '#settings-db-health', '#settings-theme'],
       ['This book', '#settings-world', '#settings-db-health'],
+      ['App settings', '#settings-app-theme', '#settings-theme'],
     ]
     for (const [name, own, other] of expected) {
       await pages(page).getByRole('link', { name }).click()
@@ -53,6 +62,9 @@ test.describe('World settings, a page per group', () => {
       await expect(page.locator(own)).toBeVisible()
       await expect(page.locator(other)).toHaveCount(0)
     }
+    // App settings is every book's, and says so where this book's pages do not.
+    await expect(page.getByRole('main').getByText('Applies to every book on this device.')).toBeVisible()
+    await expect(page.getByRole('main').getByText('Applies to this book only.')).toHaveCount(0)
     // The old index across the top is gone with the one long page.
     await expect(page.getByRole('navigation', { name: 'Settings sections' })).toHaveCount(0)
   })
@@ -85,7 +97,7 @@ test.describe('World settings, a page per group', () => {
     await page.goto(`/#/worlds/${worldId}/settings`, { waitUntil: 'load' })
     await expect(heading(page)).toHaveText('Settings')
     const list = pages(page)
-    await expect(list.getByRole('link')).toHaveText([/This book/, /Story tools/, /Backup & sharing/, /Look/, /Repair/])
+    await expect(list.getByRole('link')).toHaveText([/This book/, /Story tools/, /Backup & sharing/, /Look/, /Repair/, /App settings/])
     // Named by the page alone, and described by what it holds.
     await expect(list.getByRole('link', { name: 'Story tools', exact: true })).toHaveAccessibleDescription('Custom fields, travel modes, continuity, prose checks')
     await expect(page.locator('[data-settings-section]')).toHaveCount(0)
@@ -136,13 +148,36 @@ test.describe('World settings, a page per group', () => {
     await expect(page.locator('#settings-cloud-sync')).toBeInViewport()
   })
 
+  test('a book of a series says, on the pages where it is so, what its series shares; a book on its own does not', async ({ page }) => {
+    await newWorld(page)
+    await page.goto('/#/', { waitUntil: 'load' })
+    const main = page.getByRole('main')
+    await main.getByRole('button', { name: 'More actions for Thaw' }).click()
+    await main.getByRole('menuitem', { name: /Make a series/ }).click()
+    await page.getByRole('dialog', { name: 'Make a series' }).getByLabel('Series name').fill('The Salt Books')
+    await page.getByRole('dialog', { name: 'Make a series' }).getByRole('button', { name: 'Make the series' }).click()
+    await main.getByRole('region', { name: 'Series: The Salt Books' }).getByRole('button', { name: 'Add a book' }).click()
+    await page.getByLabel('Title').fill('The Second Road')
+    await page.getByRole('button', { name: 'Add the book' }).click()
+    await expect(page).toHaveURL(/#\/worlds\//)
+    const two = page.url().split('/worlds/')[1].split('/')[0]
+
+    const scope = page.getByRole('main').getByText(/^Applies to /)
+    await page.goto(`/#/worlds/${two}/settings/story`, { waitUntil: 'load' })
+    await expect(scope).toHaveText('Applies to this book. Custom fields are its series’, shared by every book in it.')
+    await page.goto(`/#/worlds/${two}/settings/backup`, { waitUntil: 'load' })
+    await expect(scope).toHaveText('Applies to this book. Cloud Sync keeps its whole series, as one file.')
+    await page.goto(`/#/worlds/${two}/settings/book`, { waitUntil: 'load' })
+    await expect(scope).toHaveText('Applies to this book only.')
+  })
+
   test('in reading mode, a reader has This book, Backup & sharing and Look, and a writer all five', async ({ page }) => {
     const worldId = await newWorld(page)
     await page.evaluate(async (id: string) => {
       await ((window as { __pwdb?: never }).__pwdb as unknown as Db).worlds.update(id, { readingMode: true })
     }, worldId)
     await page.goto(`/#/worlds/${worldId}/settings`, { waitUntil: 'load' })
-    await expect(pages(page).getByRole('link')).toHaveText(['This book', 'Backup & sharing', 'Look'])
+    await expect(pages(page).getByRole('link')).toHaveText(['This book', 'Backup & sharing', 'Look', /^App settings/])
     // This book holds only reading mode; Backup & sharing only pictures.
     await expect(page.locator('#settings-reading-mode')).toBeVisible()
     await expect(page.locator('#settings-world')).toHaveCount(0)
@@ -157,6 +192,6 @@ test.describe('World settings, a page per group', () => {
 
     // Reading mode off: all five, the same list.
     await page.getByRole('button', { name: 'Use reading mode', exact: true }).click()
-    await expect(pages(page).getByRole('link')).toHaveText(['This book', 'Story tools', 'Backup & sharing', 'Look', 'Repair'])
+    await expect(pages(page).getByRole('link')).toHaveText(['This book', 'Story tools', 'Backup & sharing', 'Look', 'Repair', /^App settings/])
   })
 })

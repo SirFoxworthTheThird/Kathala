@@ -1050,6 +1050,12 @@ const shots = [
     ready: (page) => page.getByRole('button', { name: /Ch\. 24|The Ransom/ }).first(),
   },
   {
+    /* App settings from the world list, with no book open (settings-plan.md, Part 3). */
+    name: '172-app-settings', book: ILIAD, reading: false,
+    go: (page) => page.goto(`${BASE}/#/settings`, { waitUntil: 'load' }),
+    ready: (page) => page.getByLabel('App theme'),
+  },
+  {
     /* Settings on a laptop: the list of pages beside This book (settings-plan.md, Part 2). */
     name: '60-settings-pages', book: ILIAD, reading: false,
     go: (page, id) => page.goto(`${BASE}/#/worlds/${id}/settings/book`, { waitUntil: 'load' }),

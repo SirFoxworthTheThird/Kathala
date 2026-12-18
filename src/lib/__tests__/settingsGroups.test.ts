@@ -3,7 +3,7 @@ import { readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import {
   SECTION_GROUP, SETTINGS_GROUPS, settingsGroups, groupOfSection, groupNamed,
-  settingsPath, sectionsOf, sectionFolds,
+  settingsPath, sectionsOf, sectionFolds, scopeOf,
 } from '@/lib/settingsGroups'
 
 /*
@@ -46,10 +46,15 @@ describe('the section table', () => {
 })
 
 describe('the groups offered', () => {
-  it('offers a writer all five, and a reader This book, Backup & sharing and Look', () => {
-    expect(settingsGroups(false).map((g) => g.id)).toEqual(['book', 'story', 'backup', 'look', 'repair'])
+  it('offers a writer the five book pages and App settings, and a reader This book, Backup & sharing, Look and App settings', () => {
+    expect(settingsGroups(false).map((g) => g.id)).toEqual(['book', 'story', 'backup', 'look', 'repair', 'app'])
     // Measured in Part 1: Pictures is a reader's too, so Backup & sharing stays in reading mode.
-    expect(settingsGroups(true).map((g) => g.id)).toEqual(['book', 'backup', 'look'])
+    expect(settingsGroups(true).map((g) => g.id)).toEqual(['book', 'backup', 'look', 'app'])
+  })
+
+  it('sets apart App settings alone, as every book’s rather than this one’s', () => {
+    expect(SETTINGS_GROUPS.filter((g) => g.device).map((g) => g.id)).toEqual(['app'])
+    expect(sectionsOf('app')).toEqual(['settings-app-theme', 'settings-spelling'])
   })
 })
 
@@ -67,6 +72,23 @@ describe('finding a section', () => {
     expect(groupNamed('story')?.label).toBe('Story tools')
     expect(groupNamed('settings')).toBeUndefined()
     expect(groupNamed(undefined)).toBeUndefined()
+  })
+})
+
+describe('what a page applies to', () => {
+  it('says it once for every page, from one table', () => {
+    for (const g of SETTINGS_GROUPS) expect(scopeOf(g.id, false)).toMatch(/^Applies to /)
+    expect(scopeOf('app', false)).toBe('Applies to every book on this device.')
+    expect(scopeOf('book', false)).toBe('Applies to this book only.')
+  })
+
+  it('says what a series shares, on the pages where it does, and nowhere else', () => {
+    expect(scopeOf('story', true)).toMatch(/Custom fields are its series’/)
+    expect(scopeOf('backup', true)).toMatch(/keeps its whole series/)
+    expect(scopeOf('book', true)).toBe('Applies to this book only.')
+    // Not in a series, the same pages say only this book.
+    expect(scopeOf('story', false)).toBe('Applies to this book only.')
+    expect(scopeOf('backup', false)).toBe('Applies to this book only.')
   })
 })
 

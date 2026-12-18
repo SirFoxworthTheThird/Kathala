@@ -7,11 +7,12 @@
  * which group a section is in: the pages read it to show their sections, and
  * a link that names a section (`state.section`) reads it to find its page.
  *
- * Spelling and the app theme are in **Look** until App settings exists (the
- * plan's Part 3), which takes the settings that are every book's.
+ * **App settings** (Part 3, D-2) holds what is every book's on this device:
+ * the app theme and the desktop app's spelling languages. It is listed last in
+ * a book's settings, set apart, and is reached from the world list too.
  */
 
-export type SettingsGroupId = 'book' | 'story' | 'backup' | 'look' | 'repair'
+export type SettingsGroupId = 'book' | 'story' | 'backup' | 'look' | 'repair' | 'app'
 
 export interface SettingsGroup {
   id: SettingsGroupId
@@ -29,14 +30,17 @@ export interface SettingsGroup {
   folds: boolean
   /** Shown in reading mode, where only a reader's own decisions are offered. */
   reader: boolean
+  /** Every book's on this device rather than this book's: listed apart (D-2). */
+  device?: boolean
 }
 
 export const SETTINGS_GROUPS: readonly SettingsGroup[] = [
   { id: 'book', label: 'This book', holds: 'Name, word target, when the story begins, calendar, reading mode', readerHolds: 'Reading mode', folds: true, reader: true },
   { id: 'story', label: 'Story tools', holds: 'Custom fields, travel modes, continuity, prose checks', folds: true, reader: false },
   { id: 'backup', label: 'Backup & sharing', holds: 'Cloud Sync, exports, pictures', readerHolds: 'Pictures', folds: false, reader: true },
-  { id: 'look', label: 'Look', holds: 'Theme', folds: false, reader: true },
+  { id: 'look', label: 'Look', holds: 'This book’s theme', folds: false, reader: true },
   { id: 'repair', label: 'Repair', holds: 'Records left behind by a deletion', folds: false, reader: false },
+  { id: 'app', label: 'App settings', holds: 'For every book on this device', folds: false, reader: true, device: true },
 ]
 
 /** The group each section is on, in the order its page shows them. */
@@ -54,8 +58,9 @@ export const SECTION_GROUP: Readonly<Record<string, SettingsGroupId>> = {
   'settings-share': 'backup',
   'settings-pictures': 'backup',
   'settings-theme': 'look',
-  'settings-spelling': 'look',
   'settings-db-health': 'repair',
+  'settings-app-theme': 'app',
+  'settings-spelling': 'app',
 }
 
 /** A group's sections, in the order its page shows them. */
@@ -81,6 +86,19 @@ export function groupOfSection(sectionId: string | undefined): SettingsGroupId {
 /** The address of a section's page. Pass the section id as `state.section` too, to land on it. */
 export function settingsPath(worldId: string, sectionId?: string): string {
   return `/worlds/${worldId}/settings/${groupOfSection(sectionId)}`
+}
+
+/**
+ * What a page's settings apply to, said once under its title (D-3), so a
+ * setting's reach is never a surprise and no section has to say it again.
+ * In a series, custom fields are the series' and Cloud Sync keeps the series
+ * whole, so those two pages say so.
+ */
+export function scopeOf(group: SettingsGroupId, inSeries: boolean): string {
+  if (group === 'app') return 'Applies to every book on this device.'
+  if (inSeries && group === 'story') return 'Applies to this book. Custom fields are its series’, shared by every book in it.'
+  if (inSeries && group === 'backup') return 'Applies to this book. Cloud Sync keeps its whole series, as one file.'
+  return 'Applies to this book only.'
 }
 
 /** Whether a section's heading folds it: only in the groups that run past two screens. */

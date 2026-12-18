@@ -1,16 +1,17 @@
 # World Settings
 
-Per-world settings live under **Settings** in the navigation rail, as five pages:
+Per-world settings live under **Settings** in the navigation rail, as five pages, with **App settings** listed apart below them:
 
 | Page | What is on it |
 |---|---|
 | **This book** | Name, description, cover image; word target and deadline; when the story begins; calendar; reading mode |
 | **Story tools** | Custom fields; travel modes; continuity; prose checks |
 | **Backup & sharing** | Cloud Sync, first; Export as HTML; pictures |
-| **Look** | The book's theme and the app theme; the desktop app's spelling languages |
+| **Look** | The book's theme |
 | **Repair** | DB Health |
+| **App settings** | Every book's on this device: the app theme, and the desktop app's spelling languages. Listed apart, and also reached from the world list |
 
-On a laptop the pages are listed down the left of Settings, which opens on **This book**. On a phone Settings opens on the list of pages, and **All settings** goes back to it. The sections of **This book** and **Story tools** fold: click a heading to close or open it, and the choice is remembered on this device.
+Each page says under its name what its settings apply to: this book only, or every book on this device. On a laptop the pages are listed down the left of Settings, which opens on **This book**. On a phone Settings opens on the list of pages, and **All settings** goes back to it. The sections of **This book** and **Story tools** fold: click a heading to close or open it, and the choice is remembered on this device.
 
 ---
 
@@ -137,7 +138,7 @@ Both versions survive. Sort it out whenever you like: **Load** compares the fold
 
 ## While reading
 
-[Reading mode](Reading-Mode) keeps only what a reader can decide: three pages, **This book** holding only reading mode itself, **Backup & sharing** holding only pictures, and **Look**. Travel speeds, the continuity threshold, word target and deadline, the calendar definition, folder sync, and the HTML export all wait until reading mode is off.
+[Reading mode](Reading-Mode) keeps only what a reader can decide: three of the book's pages, **This book** holding only reading mode itself, **Backup & sharing** holding only pictures, and **Look**, and **App settings**. Travel speeds, the continuity threshold, word target and deadline, the calendar definition, folder sync, and the HTML export all wait until reading mode is off.
 
 ---
 

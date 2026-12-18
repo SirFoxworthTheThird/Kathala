@@ -1,6 +1,6 @@
 import { useState, useRef, useMemo } from 'react'
 import faviconUrl from '/logo-128.png'
-import { Plus, Scroll, Upload, Sparkles, AlertCircle, FileText, BookOpen, Cloud, Server } from 'lucide-react'
+import { Plus, Scroll, Upload, Sparkles, AlertCircle, FileText, BookOpen, Cloud, Server, Settings } from 'lucide-react'
 import { dropboxAvailable } from '@/lib/dropbox'
 import { OpenFromDropboxDialog } from './OpenFromDropboxDialog'
 import { OpenFromServerDialog } from './OpenFromServerDialog'
@@ -16,7 +16,7 @@ import { CreateWorldDialog } from './CreateWorldDialog'
 import { ImportManuscriptDialog } from './ImportManuscriptDialog'
 import { LibraryDialog, LibraryRail } from './LibraryDialog'
 import { LLMPromptDialog } from './LLMPromptDialog'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, Link } from 'react-router-dom'
 import { importWorld, importWorldImages, importSeriesData, isSeriesFile, readSeriesFile, type SeriesExportFile } from '@/lib/exportImport'
 import { startReadingAtOpening } from '@/db/hooks/useReadingStart'
 import { partitionShelfWorlds, readingLeads } from '@/lib/worldShelves'
@@ -254,6 +254,14 @@ export default function WorldSelectorView() {
               <h1 className="text-xl font-bold text-[hsl(var(--foreground))]">Kathala</h1>
               <p className="text-sm text-[hsl(var(--muted-foreground))]">Where stories take shape across time and worlds</p>
             </div>
+            {/* What is every book's on this device, reachable without opening one (settings-plan.md, D-2). */}
+            <Link
+              to="/settings"
+              className="ml-auto inline-flex min-h-11 shrink-0 items-center gap-1.5 self-start whitespace-nowrap rounded-md px-2 text-sm text-[hsl(var(--muted-foreground))] transition-colors hover:bg-[hsl(var(--accent)/0.5)] hover:text-[hsl(var(--foreground))] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--ring))] sm:ml-2 sm:self-center"
+            >
+              <Settings className="h-4 w-4" aria-hidden="true" />
+              App settings
+            </Link>
           </div>
           {/*
             Five equal-weight buttons in a row meant a newcomer had to read all

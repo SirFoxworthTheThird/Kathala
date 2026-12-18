@@ -406,7 +406,7 @@ test.describe('on the screen, at 390 and 320', () => {
     // There is no index now: the list is the screen, and a page has none above it.
     await expect(page.getByRole('navigation', { name: 'Settings sections' })).toHaveCount(0)
     const links = page.getByRole('navigation', { name: 'Settings pages' }).getByRole('link')
-    await expect(links).toHaveCount(5)
+    await expect(links).toHaveCount(6)
     const width = await page.evaluate(() => window.innerWidth)
     for (const link of await links.all()) {
       const b = await box(link)
